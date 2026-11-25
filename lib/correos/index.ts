@@ -97,3 +97,68 @@ export { readPreferences, savePreferences, leaveAllPreferences, readChoices, MAX
 export type { Choice, PreferenceList, PreferenceState, PreferencesView } from './preferences';
 export { whoWouldBeMailed } from './audience';
 export type { Recipient, AudienceResult } from './audience';
+
+// Release 3: writing and sending campaigns, the engine, the webhook events of campaign mail.
+export type {
+  CampaignHost,
+  CampaignMessage,
+  CampaignTag,
+  CampaignGroupResult,
+  CampaignSender,
+} from './types';
+export {
+  CAMPAIGN_TAG,
+  CAMPAIGN_ID_TAG_NAME,
+  SEND_ID_PARAM,
+  PREVIEW_TOKEN,
+  PREVIEW_SEND_ID,
+  storedBlocks,
+  campaignContent,
+  campaignOneClickUrl,
+  campaignLinks,
+  campaignHeaders,
+  campaignTags,
+  campaignMessage,
+  campaignPreview,
+} from './campaign-message';
+export type { GroupRow, StoredCampaignContent } from './campaign-message';
+export { runCampaignEngine, ENGINE_DEFAULTS, shortCode } from './engine';
+export type { EngineOptions, EngineSummary, EngineEnd } from './engine';
+export {
+  CAMPAIGN_MESSAGES,
+  EDITABLE_STATES,
+  MAX_CAMPAIGN_LISTS,
+  MAX_SUBJECT_LENGTH,
+  MAX_PREVIEW_LINE_LENGTH,
+  CAMPAIGNS_PAGE_SIZE,
+  MAX_DAILY_LIMIT,
+  listCampaigns,
+  getCampaign,
+  getCampaignContent,
+  parseCampaignInput,
+  createCampaign,
+  saveCampaign,
+  audienceCount,
+  startCampaign,
+  readTime,
+  scheduleCampaign,
+  cancelCampaign,
+  stopCampaign,
+  campaignReport,
+  readDailyLimit,
+  readDailyLimitInput,
+  setDailyLimit,
+  testSendCampaign,
+} from './campaigns';
+export type { CampaignState, CampaignListItem, CampaignDetail, CampaignInput } from './campaigns';
+export {
+  CAMPAIGN_EVENT_TYPES,
+  hasCampaignTag,
+  campaignEventType,
+  resendEmailId,
+  bouncePermanent,
+  eventDetail,
+  campaignEventArgs,
+  recordCampaignEvent,
+} from './webhook';
+export type { CampaignEventType, CampaignEventVerdict, ResendWebhookEvent } from './webhook';

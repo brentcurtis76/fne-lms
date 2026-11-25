@@ -199,9 +199,36 @@ export async function leaveEverything(db: SupabaseClient, contactId: string, now
   if (stampError) throw new PublicDatabaseError('stamp contact');
 }
 
-/** The one-click POST (U2, U4, U5): the same answer for every token; a real one leaves everything. */
-export async function oneClickUnsubscribe(db: SupabaseClient, host: Pick<PublicCorreosHost, 'now'>, token: unknown): Promise<PublicAnswer> {
+/**
+ * The one-click POST (U2, U4, U5): the same answer for every token; a real one leaves everything.
+ *
+ * Release 3: a campaign email's link also carries its send id (`s`). With a real token and a well-formed send
+ * id, the send row is stamped as unsubscribed (`email_campaign_note_unsubscribe`, which itself checks that the
+ * token is that row's person's). A missing, malformed or foreign send id changes nothing: the same answer, the
+ * same leave; a failure of the stamp alone does not change the answer either (the person has left already).
+ */
+export async function oneClickUnsubscribe(
+  db: SupabaseClient,
+  host: Pick<PublicCorreosHost, 'now'>,
+  token: unknown,
+  sendId?: unknown
+): Promise<PublicAnswer> {
   const found = await contactByToken(db, readToken(token));
-  if (found) await leaveEverything(db, found.contact.id, host.now());
+  if (found) {
+    const now = host.now();
+    await leaveEverything(db, found.contact.id, now);
+    const send = readToken(sendId);
+    if (send) {
+      try {
+        await db.rpc('email_campaign_note_unsubscribe', {
+          p_send_id: send,
+          p_unsubscribe_token: found.contact.unsubscribe_token,
+          p_now: now.toISOString(),
+        });
+      } catch {
+        // The stamp is for the report only; the person has left either way.
+      }
+    }
+  }
   return PUBLIC_ANSWERS.oneClickDone();
 }

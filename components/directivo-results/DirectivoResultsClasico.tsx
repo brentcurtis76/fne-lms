@@ -98,10 +98,10 @@ export const DirectivoResultsClasico: React.FC<{ directivoResults: DirectivoResu
     schoolResults,
     refreshing,
     activeTab,
-    setActiveTab,
-    choosesSchool,
     handleRefresh,
     handleChangeSchool,
+    showOverviewTab,
+    showCoursesTab,
     hasResults,
     areas,
     overall,
@@ -112,6 +112,18 @@ export const DirectivoResultsClasico: React.FC<{ directivoResults: DirectivoResu
     radarData,
     coursesMetExpectations,
     pieData,
+    showsChangeSchool,
+    refreshDisabled,
+    showsExpectedLevel,
+    hasUnavailableResults,
+    unavailableNoteIsSingular,
+    showsOverview,
+    showsCourses,
+    showsRadar,
+    showsCourseSummary,
+    hasAreaBreakdown,
+    hasNoAreaBreakdown,
+    showsNoCourses,
   } = directivoResults;
   const PIE_COLORS = ['rgb(var(--color-legacy-10b981))', '#f59e0b'];
 
@@ -122,7 +134,7 @@ export const DirectivoResultsClasico: React.FC<{ directivoResults: DirectivoResu
         title="Panel de Resultados"
         subtitle={schoolResults?.school?.name || 'Escuela'}
       >
-        {choosesSchool && (
+        {showsChangeSchool && (
           <button
             onClick={handleChangeSchool}
             data-testid="results-change-school"
@@ -139,7 +151,7 @@ export const DirectivoResultsClasico: React.FC<{ directivoResults: DirectivoResu
           <div>
             <p className="text-gray-600">
               Año de transformación: <strong>{schoolResults?.transformationYear || 1}</strong>
-              {schoolResults?.expectedLevel && (
+              {showsExpectedLevel && (
                 <span className="ml-2 text-sm">
                   (Nivel esperado: {schoolResults.expectedLevel.label})
                 </span>
@@ -148,7 +160,7 @@ export const DirectivoResultsClasico: React.FC<{ directivoResults: DirectivoResu
           </div>
           <button
             onClick={handleRefresh}
-            disabled={refreshing}
+            disabled={refreshDisabled}
             className="inline-flex items-center px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
           >
             <RefreshCw className={`w-4 h-4 mr-1 ${refreshing ? 'animate-spin' : ''}`} />
@@ -156,9 +168,9 @@ export const DirectivoResultsClasico: React.FC<{ directivoResults: DirectivoResu
           </button>
         </div>
 
-        {(schoolResults?.unavailableResults ?? 0) > 0 && (
+        {hasUnavailableResults && (
           <div className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800" data-testid="results-unavailable-note">
-            {schoolResults!.unavailableResults === 1
+            {unavailableNoteIsSingular()
               ? 'Un registro completado aún no tiene resultado disponible y no se incluye en los promedios.'
               : `${schoolResults!.unavailableResults} registros completados aún no tienen resultado disponible y no se incluyen en los promedios.`}
           </div>
@@ -167,7 +179,7 @@ export const DirectivoResultsClasico: React.FC<{ directivoResults: DirectivoResu
         {!hasResults ? (
           <div className="bg-white shadow-md rounded-lg p-8 text-center">
             <School className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-            {(schoolResults?.unavailableResults ?? 0) > 0 ? (
+            {hasUnavailableResults ? (
               <>
                 <h3 className="text-lg font-medium text-gray-700 mb-2" data-testid="results-all-unavailable">
                   Resultados aún no disponibles
@@ -193,7 +205,7 @@ export const DirectivoResultsClasico: React.FC<{ directivoResults: DirectivoResu
             <div className="border-b border-gray-200 mb-6">
               <nav className="flex space-x-8">
                 <button
-                  onClick={() => setActiveTab('overview')}
+                  onClick={showOverviewTab}
                   className={`py-2 px-1 border-b-2 font-medium text-sm ${
                     activeTab === 'overview'
                       ? 'border-brand_blue text-brand_blue'
@@ -203,7 +215,7 @@ export const DirectivoResultsClasico: React.FC<{ directivoResults: DirectivoResu
                   Vista General
                 </button>
                 <button
-                  onClick={() => setActiveTab('courses')}
+                  onClick={showCoursesTab}
                   className={`py-2 px-1 border-b-2 font-medium text-sm ${
                     activeTab === 'courses'
                       ? 'border-brand_blue text-brand_blue'
@@ -215,7 +227,7 @@ export const DirectivoResultsClasico: React.FC<{ directivoResults: DirectivoResu
               </nav>
             </div>
 
-            {activeTab === 'overview' && (
+            {showsOverview && (
               <>
                 {/* Summary cards */}
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
@@ -307,7 +319,7 @@ export const DirectivoResultsClasico: React.FC<{ directivoResults: DirectivoResu
                   </div>
 
                   {/* Radar chart */}
-                  {radarData.length >= 3 && (
+                  {showsRadar && (
                     <div className="bg-white shadow-md rounded-lg p-6">
                       <h3 className="text-lg font-semibold text-gray-800 mb-4">
                         Perfil de Transformación
@@ -366,10 +378,10 @@ export const DirectivoResultsClasico: React.FC<{ directivoResults: DirectivoResu
               </>
             )}
 
-            {activeTab === 'courses' && (
+            {showsCourses && (
               <>
                 {/* Pie chart for course expectations */}
-                {scoredCourses.length > 0 && (
+                {showsCourseSummary && (
                   <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
                     <div className="bg-white shadow-md rounded-lg p-6">
                       <h3 className="text-lg font-semibold text-gray-800 mb-4">
@@ -492,7 +504,7 @@ export const DirectivoResultsClasico: React.FC<{ directivoResults: DirectivoResu
                         </div>
 
                         {/* Area breakdown */}
-                        {Object.keys(course.byArea).length > 0 && (
+                        {hasAreaBreakdown(course) && (
                           <div className="border-t border-gray-200 pt-4">
                             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
                               {Object.values(course.byArea).map((areaResult) => (
@@ -511,7 +523,7 @@ export const DirectivoResultsClasico: React.FC<{ directivoResults: DirectivoResu
                           </div>
                         )}
 
-                        {Object.keys(course.byArea).length === 0 && (
+                        {hasNoAreaBreakdown(course) && (
                           <p className="text-sm text-gray-500 italic">
                             {(course.summary.unavailableResults ?? 0) > 0
                               ? `${course.summary.unavailableResults} registro${course.summary.unavailableResults === 1 ? '' : 's'} completado${course.summary.unavailableResults === 1 ? '' : 's'} sin resultado disponible`
@@ -523,7 +535,7 @@ export const DirectivoResultsClasico: React.FC<{ directivoResults: DirectivoResu
                   })}
                 </div>
 
-                {courses.length === 0 && (
+                {showsNoCourses && (
                   <div className="bg-white shadow-md rounded-lg p-8 text-center">
                     <Users className="w-12 h-12 text-gray-300 mx-auto mb-4" />
                     <h3 className="text-lg font-medium text-gray-700 mb-2">

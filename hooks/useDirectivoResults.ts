@@ -178,6 +178,10 @@ export function useDirectivoResults() {
     router.push('/directivo/assessments/dashboard', undefined, { shallow: true });
   };
 
+  // The tabs' handlers, written inline in today's markup.
+  const showOverviewTab = () => setActiveTab('overview');
+  const showCoursesTab = () => setActiveTab('courses');
+
   // Worked out after the page's early returns, as today: the page calls this there.
   const decide = () => {
     const hasResults = schoolResults?.results?.overall?.totalInstances > 0;
@@ -212,6 +216,21 @@ export function useDirectivoResults() {
       { name: 'En desarrollo', value: coursesNotMet },
     ];
 
+    // Today's markup decisions, one copy each, from the same expressions.
+    const showsChangeSchool = choosesSchool;
+    const refreshDisabled = refreshing;
+    const showsExpectedLevel = schoolResults?.expectedLevel;
+    const hasUnavailableResults = (schoolResults?.unavailableResults ?? 0) > 0;
+    // A function: today's markup evaluates it only inside the note, where the results exist.
+    const unavailableNoteIsSingular = () => schoolResults!.unavailableResults === 1;
+    const showsOverview = activeTab === 'overview';
+    const showsCourses = activeTab === 'courses';
+    const showsRadar = radarData.length >= 3;
+    const showsCourseSummary = scoredCourses.length > 0;
+    const hasAreaBreakdown = (course: CourseResult) => Object.keys(course.byArea).length > 0;
+    const hasNoAreaBreakdown = (course: CourseResult) => Object.keys(course.byArea).length === 0;
+    const showsNoCourses = courses.length === 0;
+
     return {
       hasResults,
       areas,
@@ -224,6 +243,18 @@ export function useDirectivoResults() {
       coursesMetExpectations,
       coursesNotMet,
       pieData,
+      showsChangeSchool,
+      refreshDisabled,
+      showsExpectedLevel,
+      hasUnavailableResults,
+      unavailableNoteIsSingular,
+      showsOverview,
+      showsCourses,
+      showsRadar,
+      showsCourseSummary,
+      hasAreaBreakdown,
+      hasNoAreaBreakdown,
+      showsNoCourses,
     };
   };
 
@@ -243,6 +274,8 @@ export function useDirectivoResults() {
     handleLogout,
     handleSchoolSelect,
     handleChangeSchool,
+    showOverviewTab,
+    showCoursesTab,
     decide,
   };
 }

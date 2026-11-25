@@ -8,15 +8,20 @@ export interface PickableList {
   archived_at: string | null;
 }
 
-/** Tick one or more lists that are not archived. Nothing is ticked at first. */
+/**
+ * Tick one or more lists that are not archived. Nothing is ticked at first. `help` replaces the line under the
+ * label (the default speaks of adding a person).
+ */
 export function ListPicker({
   value,
   onChange,
   idPrefix,
+  help = 'Elige una o más. La persona queda suscrita a cada una.',
 }: {
   value: string[];
   onChange: (ids: string[]) => void;
   idPrefix: string;
+  help?: string;
 }) {
   const [lists, setLists] = useState<PickableList[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +49,7 @@ export function ListPicker({
   };
 
   return (
-    <Field label="Listas" group required help="Elige una o más. La persona queda suscrita a cada una.">
+    <Field label="Listas" group required help={help}>
       {lists.map((list) => (
         <Checkbox
           key={list.id}

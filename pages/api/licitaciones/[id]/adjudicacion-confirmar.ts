@@ -21,6 +21,7 @@ import { z } from 'zod';
 import { uuidSchema } from '@/lib/validation/schemas';
 import { confirmAdjudicacion } from '@/lib/licitacionService';
 import notificationService from '@/lib/notificationService';
+import { empateEnPrimerLugar, MENSAJE_EMPATE } from '@/lib/licitaciones/empate';
 
 // The route's own input check: the decision, and the provider selected on the
 // screen (optional, so an older client that sends only es_fne still works).
@@ -95,6 +96,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // it, it must be the stored winner (the screen saves before confirming).
     if (selectedAteId !== undefined && selectedAteId !== licitacion.ganador_ate_id) {
       return sendAuthError(res, GANADOR_NO_GUARDADO, 409);
+    }
+
+    // LIC-D16 (Brent, 20 Nov 2026: "Commission breaks it"): while the stored totals of the providers with a
+    // proposal tie at the top, the tender has no winner and the award is not confirmed (a tender that
+    // reached the award before the tie build).
+    const { data: atesTotales, error: atesError } = await serviceClient
+      .from('licitacion_ates')
+      .select('id, puntaje_total')
+      .eq('licitacion_id', licitacionId)
+      .not('propuesta_url', 'is', null);
+    if (atesError) {
+      return sendAuthError(res, 'Error al verificar los puntajes de la evaluacion', 500, atesError.message);
+    }
+    if (empateEnPrimerLugar(Array.isArray(atesTotales) ? atesTotales : []).length > 0) {
+      return sendAuthError(res, MENSAJE_EMPATE, 409);
     }
 
     // Execute confirmation (handles state transition + historial)

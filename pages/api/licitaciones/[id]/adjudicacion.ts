@@ -18,6 +18,7 @@ import {
 import { getUserRoles } from '@/utils/roleUtils';
 import { uuidSchema } from '@/lib/validation/schemas';
 import { AdjudicacionSchema } from '@/types/licitaciones';
+import { empateEnPrimerLugar, MENSAJE_EMPATE } from '@/lib/licitaciones/empate';
 
 // The award values the Carta de adjudicación prints (lib/cartaGenerator.ts):
 // when one of them changes, a Carta generated earlier no longer matches.
@@ -126,6 +127,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     if (!ateCheck) {
       return sendAuthError(res, 'El ATE ganador no pertenece a esta licitacion', 400);
+    }
+
+    // LIC-D16 (Brent, 20 Nov 2026: "Commission breaks it"): while the stored totals of the providers with a
+    // proposal tie at the top, the tender has no winner, so none can be chosen here (a tender that reached
+    // the award before the tie build).
+    const { data: atesTotales, error: atesError } = await serviceClient
+      .from('licitacion_ates')
+      .select('id, puntaje_total')
+      .eq('licitacion_id', licitacionId)
+      .not('propuesta_url', 'is', null);
+    if (atesError) {
+      return sendAuthError(res, 'Error al verificar los puntajes de la evaluacion', 500, atesError.message);
+    }
+    if (empateEnPrimerLugar(Array.isArray(atesTotales) ? atesTotales : []).length > 0) {
+      return sendAuthError(res, MENSAJE_EMPATE, 409);
     }
 
     // Build update payload

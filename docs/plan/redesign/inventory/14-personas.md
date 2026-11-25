@@ -1,7 +1,7 @@
 # Personas (users, schools, networks, roles, profile)
 
 Area `14-personas`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `1162b4483` (2026-12-01).
+Read from commit `658859375` (2026-12-01).
 
 7 screen files, 33 API files, 24 pieces.
 
@@ -23,7 +23,7 @@ File `pages/admin/network-management.tsx` · 1179 lines · frame: MainLayout
 
 ### Who reaches it
 
-- Menu: Personas › «Redes de Colegios» → `/admin/network-management` — admin only; the group: admin only (`Sidebar.tsx` l.452)
+- Menu: Personas › «Redes de Colegios» → `/admin/network-management` — admin only; the group: admin only (`Sidebar.tsx` l.461)
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
   - l.125 `router.push → /login  (when !session?.user)`
@@ -31,7 +31,7 @@ File `pages/admin/network-management.tsx` · 1179 lines · frame: MainLayout
   - l.143 `router.push → /dashboard  (when profileData && role !== 'admin')`
   - l.153 `router.push → /login`
   - l.579 `router.push → /login`
-- Linked from: `components/layout/Sidebar.tsx:454`
+- Linked from: `components/layout/Sidebar.tsx:463`
 - Tests: browser tests that CI runs: `tests/e2e/network-supervisors.spec.ts`.
 - QA scenarios that name this address: admin 1, community_manager 1, consultor 1, equipo_directivo 1, lider_comunidad 1, supervisor_de_red 1.
 
@@ -269,7 +269,7 @@ File `pages/admin/role-management.tsx` · 675 lines · frame: MainLayout
 
 ### Who reaches it
 
-- Menu: Sistema › «Roles y Permisos» → `/admin/role-management` — superadmin only; permission: manage_permissions; the group: everyone signed in (`Sidebar.tsx` l.740)
+- Menu: Sistema › «Roles y Permisos» → `/admin/role-management` — superadmin only; permission: manage_permissions; the group: everyone signed in (`Sidebar.tsx` l.749)
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
   - l.217 `router.push → /login`
@@ -277,7 +277,7 @@ File `pages/admin/role-management.tsx` · 675 lines · frame: MainLayout
   - l.236 `router.push → /dashboard  (when !response.ok)`
   - l.247 `router.push → /dashboard  (when !(data.is_superadmin))`
   - l.251 `router.push → /dashboard`
-- Linked from: `components/layout/Sidebar.tsx:742`
+- Linked from: `components/layout/Sidebar.tsx:751`
 - Tests: no browser test that CI runs.
 - QA scenarios that name this address: admin 1, community_manager 1.
 
@@ -422,14 +422,14 @@ File `pages/admin/school-users.tsx` · 821 lines · frame: MainLayout · getServ
 
 ### Who reaches it
 
-- Menu: «Usuarios del Colegio» → `/admin/school-users` — roles: equipo_directivo (`Sidebar.tsx` l.389)
+- Menu: «Usuarios del Colegio» → `/admin/school-users` — roles: equipo_directivo (`Sidebar.tsx` l.390)
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
   - l.49 `server redirect → /login  (when !user)`
   - l.54 `if (await isGlobalAdmin(service, user.id)) { return { redirect: { destination: '/admin/user-management', permanent: false } }; }`
   - l.60 `server redirect → /dashboard  (when schoolId === null)`
   - l.268 `router.push → /login`
-- Linked from: `components/layout/Sidebar.tsx:392`, `middleware.ts:235`
+- Linked from: `components/layout/Sidebar.tsx:393`, `middleware.ts:235`
 - Tests: no browser test that CI runs; unit tests of the page: `__tests__/lib/api-auth.server-side-user.test.ts`.
 
 | Role | Sees it in the menu | Middleware |
@@ -617,7 +617,7 @@ File `pages/admin/schools.tsx` · 1550 lines · frame: MainLayout
 
 ### Who reaches it
 
-- Menu: Personas › «Escuelas» → `/admin/schools` — admin only; the group: admin only (`Sidebar.tsx` l.444)
+- Menu: Personas › «Escuelas» → `/admin/schools` — admin only; the group: admin only (`Sidebar.tsx` l.453)
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
   - l.151 `router.push → /login  (when !user)`
@@ -625,7 +625,7 @@ File `pages/admin/schools.tsx` · 1550 lines · frame: MainLayout
   - l.167 `userRole = await getUserPrimaryRole(user.id)`
   - l.170 `router.push → /dashboard  (when userRole !== 'admin')`
   - l.178 `router.push → /login`
-- Linked from: `components/layout/Sidebar.tsx:446`, `pages/api/qa/seed-codebase-index.ts:133`
+- Linked from: `components/layout/Sidebar.tsx:455`, `pages/api/qa/seed-codebase-index.ts:133`
 - Tests: browser tests that CI runs: `tests/e2e/ci-fixture.spec.ts`; browser tests CI skips: `tests/qa/auth-redirects.spec.ts`; unit tests of the page: `__tests__/pages/admin/schools.filler-rut.test.tsx`.
 - QA scenarios that name this address: admin 3, community_manager 1, consultor 1, equipo_directivo 1, lider_comunidad 1, lider_generacion 1, supervisor_de_red 1.
 
@@ -879,14 +879,14 @@ File `pages/admin/tractor-signups.tsx` · 776 lines · frame: MainLayout · getS
 
 ### Who reaches it
 
-- Menu: Personas › «Registros» → `/admin/tractor-signups` — admin only; the group: admin only (`Sidebar.tsx` l.412)
+- Menu: Personas › «Registros» → `/admin/tractor-signups` — admin only; the group: admin only (`Sidebar.tsx` l.413)
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
   - l.65 `server redirect → /login  (when !user)`
   - l.69 `isAdmin = await isGlobalAdmin(service, user.id)`
   - l.69 `isAdmin = await isGlobalAdmin(service, user.id)`
   - l.71 `server redirect → /dashboard  (when !isAdmin)`
-- Linked from: `components/layout/Sidebar.tsx:414`
+- Linked from: `components/layout/Sidebar.tsx:415`
 - Tests: browser tests that CI runs: `tests/e2e/auth-lifecycle.spec.ts`; unit tests of the page: `__tests__/components/TractorSignupsPage.grantWarning.test.tsx`, `__tests__/lib/api-auth.server-side-user.test.ts`.
 
 | Role | Sees it in the menu | Middleware |
@@ -1099,7 +1099,7 @@ File `pages/admin/user-management.tsx` · 1028 lines · frame: MainLayout
 
 ### Who reaches it
 
-- Menu: Personas › «Usuarios» → `/admin/user-management` — admin only; the group: admin only (`Sidebar.tsx` l.404)
+- Menu: Personas › «Usuarios» → `/admin/user-management` — admin only; the group: admin only (`Sidebar.tsx` l.405)
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
   - l.321 `router.push → /login  (when !session?.user)`
@@ -1108,7 +1108,7 @@ File `pages/admin/user-management.tsx` · 1028 lines · frame: MainLayout
   - l.340 `router.push → /dashboard  (when !adminRole)`
   - l.676 `router.push → /login`
   - l.741 `Solo administradores pueden acceder a la gestión de usuarios.`
-- Linked from: `components/layout/Sidebar.tsx:406`, `components/notifications/ModernNotificationCenter.tsx:316`, `components/notifications/NotificationDropdown.tsx:145`, `pages/admin/qa/index.tsx:875`, `pages/admin/qa/index.tsx:876`, `pages/admin/qa/index.tsx:893`, `pages/admin/qa/index.tsx:894`, `pages/admin/school-users.tsx:55`, `pages/api/qa/seed-codebase-index.ts:18`, `pages/notifications.tsx:277`
+- Linked from: `components/layout/Sidebar.tsx:407`, `components/notifications/ModernNotificationCenter.tsx:316`, `components/notifications/NotificationDropdown.tsx:145`, `pages/admin/qa/index.tsx:875`, `pages/admin/qa/index.tsx:876`, `pages/admin/qa/index.tsx:893`, `pages/admin/qa/index.tsx:894`, `pages/admin/school-users.tsx:55`, `pages/api/qa/seed-codebase-index.ts:18`, `pages/notifications.tsx:277`
 - Tests: browser tests that CI runs: `tests/e2e/auth-lifecycle.spec.ts`; unit tests of the page: `__tests__/pages/admin/user-management.expense-access.test.tsx`.
 - QA scenarios that name this address: admin 2, community_manager 1, consultor 1, equipo_directivo 1, lider_comunidad 1, lider_generacion 1, supervisor_de_red 1.
 
@@ -1343,14 +1343,14 @@ File `pages/profile.tsx` · 819 lines · frame: MainLayout
 
 ### Who reaches it
 
-- Menu: «Mi Perfil» → `/profile` — everyone signed in (`Sidebar.tsx` l.124)
+- Menu: «Mi Perfil» → `/profile` — everyone signed in (`Sidebar.tsx` l.125)
 - Middleware: no role rule. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: yes.
 - In the page:
   - l.83 `router.push → /login?next=[*]  (when !session?.user)`
   - l.95 `adminRole = metadataHasRole(userData?.user?.user_metadata, 'admin')`
   - l.463 `router.push → /pending-approval  (when !(updateError) && isNewUser)`
   - l.475 `router.push → /login`
-- Linked from: `components/DynamicFavicon.tsx:18`, `components/layout/MainLayout.tsx:391`, `components/layout/Sidebar.tsx:127`, `components/layout/Sidebar.tsx:1309`, `components/layout/TopBarNuevo.tsx:109`, `components/panel/PanelClasico.tsx:86`, `components/panel/PanelClasico.tsx:87`, `components/panel/PanelNuevo.tsx:88`, `components/panel/PanelNuevo.tsx:89`, `hooks/usePanel.ts:248`, `lib/auth/forced-password-change.ts:156`, `lib/frontend-auth-utils.ts:143` and 4 more
+- Linked from: `components/DynamicFavicon.tsx:18`, `components/layout/MainLayout.tsx:391`, `components/layout/Sidebar.tsx:128`, `components/layout/Sidebar.tsx:1318`, `components/layout/TopBarNuevo.tsx:109`, `components/panel/PanelClasico.tsx:86`, `components/panel/PanelClasico.tsx:87`, `components/panel/PanelNuevo.tsx:88`, `components/panel/PanelNuevo.tsx:89`, `hooks/usePanel.ts:248`, `lib/auth/forced-password-change.ts:156`, `lib/frontend-auth-utils.ts:143` and 4 more
 - Tests: browser tests that CI runs: `tests/e2e/look-frame.spec.ts`, `tests/e2e/look-panel.spec.ts`, `tests/e2e/notification-settings.spec.ts`; browser tests CI skips: `tests/e2e/panel-pin.spec.ts`, `tests/qa/auth-redirects.spec.ts`; unit tests of the page: `__tests__/notifications/entry-points.test.tsx`, `__tests__/pages/profile.direct-open.test.tsx`.
 - QA scenarios that name this address: admin 1, community_manager 2.
 

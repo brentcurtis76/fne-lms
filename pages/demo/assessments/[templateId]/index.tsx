@@ -22,11 +22,18 @@ import {
 import { ModuleCard } from '@/components/assessment';
 import type { IndicatorData, ModuleData, ObjectiveData, ResponseData } from '@/components/assessment';
 import { resolveCoberturaGate } from '@/lib/services/assessment-builder/coberturaGatePolicy';
+import RegistroNuevo from '@/components/assessment-form/nuevo/RegistroNuevo';
+import { RegistroCargandoNuevo } from '@/components/assessment-form/nuevo/RegistroEstadosNuevo';
+import { modeloDemo } from '@/components/assessment-form/nuevo/registroNuevoModelo';
+import { useLook } from '@/contexts/LookContext';
 
 const DemoAssessmentForm: React.FC = () => {
   const router = useRouter();
   const { templateId } = router.query;
   const supabase = useSupabaseClient();
+  // Release GC2: which view draws the demo registro, from the live look (not waited for; unknown counts
+  // as today's). The state, the data call and the handlers stay here, above both views.
+  const isNuevo = useLook().look === 'nuevo';
 
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -234,10 +241,58 @@ const DemoAssessmentForm: React.FC = () => {
 
   // Loading state
   if (loading || !user) {
+    if (isNuevo) {
+      return (
+        <MainLayout
+          user={user}
+          currentPage="assessments"
+          pageTitle=""
+          breadcrumbs={[]}
+          isAdmin={false}
+          onLogout={handleLogout}
+          avatarUrl={avatarUrl}
+        >
+          <RegistroCargandoNuevo />
+        </MainLayout>
+      );
+    }
     return (
       <div className="min-h-screen bg-brand_light flex justify-center items-center">
         <p className="text-xl text-brand_primary">Cargando...</p>
       </div>
+    );
+  }
+
+  if (isNuevo) {
+    return (
+      <MainLayout
+        user={user}
+        currentPage="assessments"
+        pageTitle=""
+        breadcrumbs={[]}
+        isAdmin={false}
+        onLogout={handleLogout}
+        avatarUrl={avatarUrl}
+      >
+        <RegistroNuevo
+          modelo={modeloDemo({
+            template,
+            progress,
+            objectives,
+            modules,
+            responses,
+            expandedModules,
+            toggleModule,
+            handleResponseChange,
+            year,
+            setYear,
+            generationType,
+            setGenerationType,
+            handleReset,
+            handleViewResults,
+          })}
+        />
+      </MainLayout>
     );
   }
 

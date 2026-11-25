@@ -12,6 +12,7 @@ import {
 } from '@/types/assessment-builder';
 import type { IndicatorData, ModuleData, ObjectiveData, ResponseData } from '@/components/assessment';
 import { resolveCoberturaGate } from '@/lib/services/assessment-builder/coberturaGatePolicy';
+import type { Look } from '@/lib/look';
 
 const INSTANCE_STATUS_LABELS: Record<InstanceStatus, string> = {
   pending: 'Pendiente',
@@ -44,7 +45,7 @@ function saveRefusalReasons(status: number, data: any): string[] | null {
  * `pages/docente/assessments/[instanceId]/index.tsx`. What today's page worked out only after its
  * early returns is worked out by `decide()`, which the page calls at that same place.
  */
-export function useAssessmentResponseForm() {
+export function useAssessmentResponseForm(look: Look = 'clasico') {
   const router = useRouter();
   const { instanceId } = router.query;
   const supabase = useSupabaseClient();
@@ -124,6 +125,11 @@ export function useAssessmentResponseForm() {
 
   const loadSequence = useRef(0);
   const submittingRef = useRef(false);
+  // Release GC2 (C5): the look of this render, for the leave guard below; and the address a router
+  // navigation was stopped at while the new look asks its question. Today's look never sets it.
+  const lookRef = useRef(look);
+  lookRef.current = look;
+  const [leaveUrl, setLeaveUrl] = useState<string | null>(null);
 
   // Preserve the reviewed internal-navigation guard, using main's durable
   // draft session as the single source of pending answers. Dispose on actual
@@ -133,6 +139,11 @@ export function useAssessmentResponseForm() {
     if (!events || !draftSession) return;
     const onRouteChangeStart = (url: string) => {
       if (navigationAllowedRef.current || draftSession.state.pendingCount === 0) return;
+      if (lookRef.current === 'nuevo') {
+        setLeaveUrl(url);
+        events.emit('routeChangeError', new Error('unsaved-responses'), url, { shallow: false });
+        throw new Error('Navegación cancelada: hay respuestas sin guardar');
+      }
       if (window.confirm(LEAVE_WITH_UNSAVED_MESSAGE)) return;
       events.emit('routeChangeError', new Error('unsaved-responses'), url, { shallow: false });
       throw new Error('Navegación cancelada: hay respuestas sin guardar');
@@ -140,6 +151,11 @@ export function useAssessmentResponseForm() {
     events.on('routeChangeStart', onRouteChangeStart);
     return () => events.off('routeChangeStart', onRouteChangeStart);
   }, [router.events, draftSession]);
+
+  // Release GC2 (C5): a question left open is dropped when the look leaves the new one.
+  useEffect(() => {
+    if (look !== 'nuevo') setLeaveUrl(null);
+  }, [look]);
 
   // Check auth
   useEffect(() => {
@@ -338,6 +354,21 @@ export function useAssessmentResponseForm() {
     }
   };
 
+  // Release GC2 (C5): the new look's answers to the leave question. «Cancelar» keeps everything as it
+  // is; «Aceptar» goes to the stopped address once, with the guard allowed, as handleBack does.
+  const stayAfterLeaveQuestion = () => setLeaveUrl(null);
+  const leaveAfterLeaveQuestion = async () => {
+    const url = leaveUrl;
+    setLeaveUrl(null);
+    if (!url) return;
+    navigationAllowedRef.current = true;
+    try {
+      await router.push(url);
+    } finally {
+      navigationAllowedRef.current = false;
+    }
+  };
+
   const recoverDraft = (key: string) => {
     const recovered = draftSession?.recover(key);
     if (recovered) {
@@ -479,6 +510,11 @@ export function useAssessmentResponseForm() {
     discardRecoveryDrafts,
     cancelSubmitConfirm,
     decide,
+    // Release GC2: the new view's read-only line (C3) reads the assignee; the leave question (C5).
+    assignee,
+    leaveUrl,
+    stayAfterLeaveQuestion,
+    leaveAfterLeaveQuestion,
   };
 }
 

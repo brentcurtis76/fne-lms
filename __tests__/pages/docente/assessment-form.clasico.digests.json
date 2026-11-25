@@ -13,7 +13,7 @@
   "P-A14c. read-only (canEdit false) and «Sin autorización para enviar» (canSubmit false)": "de52cb3f7b4276e66948d9d05234d0fb871193ceedcc9469f07d999bad136c29",
   "P-A14d. plain modules, an objective with no modules, pending status and missing labels": "e74277cb014b3cd88316a32c36820ed499561698f6d1b29b4715112c11fa8323",
   "P-A14e. module toggles, and the layout marker: sign-out": "0d2322c8b87e16588952a0cbaab21339e082f98686c296717076cd93d8fc701c",
-  "P-A15. mount count and the page component’s hooks, in order": "aa66073dc8b9bfc29127d7227fed3d09379f6bbf94231c41df9a6ac4f0f61933",
+  "P-A15. mount count and the page component’s hooks, in order": "0ed0fef2ecda8daf33954a4af3830941ddfbfd6d669e0a51720f736615a61424",
   "P-A1b. session pending, and a router without instanceId": "c10e11e3fc461b0ec4009787b5f7c6e980fa03ea4ef42226cc9c6116657d1ec1",
   "P-A2. opening: getSession, avatar, one GET; the first module expanded": "36293c379a6da0ea16672b18b6c9d661928dd644fb9acaf65f91e71d6868965d",
   "P-A3a. load error with an error text; «Reintentar carga» repeats the GET once": "87047ac0dfa7c82642ce978cef7df32b17350159d79b8bedd7959b7190a4a450",

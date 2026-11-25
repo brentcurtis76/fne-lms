@@ -48,6 +48,7 @@ export const MENSAJE_CERRADA = 'La licitación está cerrada: no se pueden agreg
 export const MENSAJE_SOLO_ANEXOS = 'La licitación está cerrada: solo se pueden agregar anexos u otros documentos.';
 export const MENSAJE_NO_ELIMINAR = 'La licitación ya fue adjudicada: no se puede eliminar.';
 export const MENSAJE_BASES_ADJUDICADA = 'La licitación ya fue adjudicada: no se pueden generar nuevas Bases.';
+export const MENSAJE_OTRA_FUNDACION = 'Otra ATE de esta licitación ya está marcada como la Fundación.';
 
 /** True when `estado` is a known state at or after `desde` in the ordered list. */
 function alcanzo(estado: string | null | undefined, desde: LicitacionEstado): boolean {
@@ -72,6 +73,11 @@ export function puedeSubirPropuesta(estado: string | null | undefined): boolean 
 
 /** Rule 2: the admin may change the tender's own data (not notes, image or timeline: always open). */
 export function puedeEditarDatos(estado: string | null | undefined): boolean {
+  return !alcanzo(estado, INICIO_ADJUDICADA);
+}
+
+/** F24b, LIC-D3: the Fundación tick of a provider may change until the tender is awarded (adjudicacion_pendiente included). */
+export function puedeMarcarFundacion(estado: string | null | undefined): boolean {
   return !alcanzo(estado, INICIO_ADJUDICADA);
 }
 

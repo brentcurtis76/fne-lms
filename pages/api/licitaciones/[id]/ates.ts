@@ -15,7 +15,14 @@ import { getUserRoles } from '@/utils/roleUtils';
 import { uuidSchema } from '@/lib/validation/schemas';
 import { CreateAteSchema, UpdateAteSchema } from '@/types/licitaciones';
 import { validateRut } from '@/utils/rutValidation';
-import { MENSAJE_EVALUACION_INICIADA, puedeModificarAtes, puedeSubirPropuesta } from '@/lib/licitaciones/estados';
+import {
+  MENSAJE_ADJUDICADA,
+  MENSAJE_EVALUACION_INICIADA,
+  MENSAJE_OTRA_FUNDACION,
+  puedeMarcarFundacion,
+  puedeModificarAtes,
+  puedeSubirPropuesta,
+} from '@/lib/licitaciones/estados';
 import { leerEstadoActual } from '@/lib/licitaciones/lecturas';
 
 // File uploads need bodyParser disabled
@@ -109,11 +116,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     // Once the evaluation has begun, providers and proposals stay as they are
     // (a proposal replaced after scoring would change the file the commission scored).
-    const permitido = req.method === 'PATCH'
-      ? puedeSubirPropuesta(licitacion.estado)
-      : puedeModificarAtes(licitacion.estado);
-    if (!permitido) {
-      return sendAuthError(res, MENSAJE_EVALUACION_INICIADA, 409);
+    // PUT applies the same lock after reading its body (a change of only the Fundación tick
+    // has its own rule, F24b).
+    if (req.method !== 'PUT') {
+      const permitido = req.method === 'PATCH'
+        ? puedeSubirPropuesta(licitacion.estado)
+        : puedeModificarAtes(licitacion.estado);
+      if (!permitido) {
+        return sendAuthError(res, MENSAJE_EVALUACION_INICIADA, 409);
+      }
     }
 
     // ============================================================
@@ -173,6 +184,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const body = await parseJsonBody(req);
       const { ate_id, ...updateFields } = body as { ate_id?: string } & Record<string, unknown>;
 
+      // F24b, LIC-D3: a change of ONLY the Fundación tick is accepted until the tender is
+      // awarded (the award step sets it); every other change keeps the evaluation lock.
+      const soloFundacion = Object.keys(updateFields).length === 1 && 'es_fne' in updateFields;
+      if (soloFundacion) {
+        if (!puedeMarcarFundacion(licitacion.estado)) {
+          return sendAuthError(res, MENSAJE_ADJUDICADA, 409);
+        }
+      } else if (!puedeModificarAtes(licitacion.estado)) {
+        return sendAuthError(res, MENSAJE_EVALUACION_INICIADA, 409);
+      }
+
       if (!ate_id) {
         return sendAuthError(res, 'ate_id requerido en el body', 400);
       }
@@ -207,6 +229,22 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         return sendAuthError(res, 'RUT invalido. Por favor ingrese un RUT valido', 400);
       }
 
+      // One Fundación per tender: ticking a provider while ANOTHER one is ticked is refused
+      // (nothing is unticked silently).
+      if (safeUpdate.es_fne === true) {
+        const { data: marcadas, error: marcadasError } = await serviceClient
+          .from('licitacion_ates')
+          .select('id')
+          .eq('licitacion_id', licitacionId)
+          .eq('es_fne', true);
+        if (marcadasError) {
+          return sendAuthError(res, 'Error al verificar las ATE de la licitacion', 500, marcadasError.message);
+        }
+        if ((marcadas || []).some((m: { id: string }) => m.id !== ateIdParse.data)) {
+          return sendAuthError(res, MENSAJE_OTRA_FUNDACION, 409);
+        }
+      }
+
       const { data: updated, error: updateError } = await serviceClient
         .from('licitacion_ates')
         .update(safeUpdate)
@@ -226,6 +264,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           estado_anterior: licitacion.estado,
           estado_nuevo: licitacion.estado,
           detalles: { ate_id: ateIdParse.data, fecha_envio_bases: safeUpdate.fecha_envio_bases },
+          user_id: user.id,
+        });
+      }
+
+      // Historial for the Fundación tick
+      if (typeof safeUpdate.es_fne === 'boolean') {
+        await serviceClient.from('licitacion_historial').insert({
+          licitacion_id: licitacionId,
+          accion: `${safeUpdate.es_fne ? 'ATE marcada' : 'ATE desmarcada'} como la Fundación: ${existingAte.nombre_ate}`,
+          estado_anterior: licitacion.estado,
+          estado_nuevo: licitacion.estado,
+          detalles: { ate_id: ateIdParse.data, es_fne: safeUpdate.es_fne },
           user_id: user.id,
         });
       }

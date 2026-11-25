@@ -4,8 +4,8 @@
  "note": "Redesigned separately and live since 12 Nov 2026. Listed so that every file under pages/ has a place.",
  "routesOnly": false,
  "readFrom": {
-  "commit": "7da0f054b40bcd953e210612b01a0f4cd73c01b9",
-  "date": "2026-12-01T18:03:29-03:00"
+  "commit": "1162b44834fafff04a9deaa156e0e0a791968c18",
+  "date": "2026-12-01T18:56:01-03:00"
  },
  "screens": [
   {
@@ -62,7 +62,7 @@
     },
     "inPage": [],
     "linkedFrom": [
-     "lib/correos-host/host.ts:104"
+     "lib/correos-host/host.ts:337"
     ],
     "qaScenarios": {},
     "tests": {
@@ -581,7 +581,7 @@
     },
     "inPage": [],
     "linkedFrom": [
-     "lib/correos-host/host.ts:105"
+     "lib/correos-host/host.ts:338"
     ],
     "qaScenarios": {},
     "tests": {
@@ -8971,7 +8971,11 @@
    "guards": [],
    "calledBy": [],
    "referencedIn": [
+    "__tests__/api/cron/correos-envios.test.ts",
     "__tests__/correos/boletin-routes.test.ts",
+    "__tests__/correos/campaign-host.test.ts",
+    "__tests__/correos/campaign-routes.test.ts",
+    "__tests__/correos/campaign-unsubscribe.test.ts",
     "lib/correos-host/host.ts",
     "tests/e2e/correos-boletin.spec.ts"
    ]

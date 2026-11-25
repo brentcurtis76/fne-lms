@@ -1,7 +1,7 @@
 # Sitio público (nuevaeducacion.org pages; not part of the platform redesign)
 
 Area `20-sitio-publico`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `7da0f054b` (2026-12-01).
+Read from commit `1162b4483` (2026-12-01).
 
 Redesigned separately and live since 12 Nov 2026. Listed so that every file under pages/ has a place.
 
@@ -32,7 +32,7 @@ File `pages/boletin/confirmar.tsx` · 110 lines · frame: none · getServerSideP
 - Menu: no entry.
 - Middleware: not covered. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: no.
 - In the page: no access check found by the script.
-- Linked from: `lib/correos-host/host.ts:104`
+- Linked from: `lib/correos-host/host.ts:337`
 - Tests: browser tests that CI runs: `tests/e2e/correos-boletin.spec.ts`; unit tests of the page: `__tests__/correos/boletin-pages.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
@@ -216,7 +216,7 @@ File `pages/boletin/preferencias.tsx` · 201 lines · frame: none · getServerSi
 - Menu: no entry.
 - Middleware: not covered. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: no.
 - In the page: no access check found by the script.
-- Linked from: `lib/correos-host/host.ts:105`
+- Linked from: `lib/correos-host/host.ts:338`
 - Tests: browser tests that CI runs: `tests/e2e/correos-boletin.spec.ts`; unit tests of the page: `__tests__/correos/boletin-pages.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
@@ -2653,7 +2653,7 @@ Used by: `/noticias`
 
 | Address | File | Methods | Screens that call it | Also named in |
 |---|---|---|---|---|
-| `/api/boletin/baja` | `pages/api/boletin/baja.ts` |  | **no screen** | `__tests__/correos/boletin-routes.test.ts`, `lib/correos-host/host.ts`, `tests/e2e/correos-boletin.spec.ts` |
+| `/api/boletin/baja` | `pages/api/boletin/baja.ts` |  | **no screen** | `__tests__/api/cron/correos-envios.test.ts`, `__tests__/correos/boletin-routes.test.ts`, `__tests__/correos/campaign-host.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-unsubscribe.test.ts` +2 |
 | `/api/boletin/confirmar` | `pages/api/boletin/confirmar.ts` |  | `/boletin/confirmar` | `__tests__/correos/boletin-pages.test.tsx`, `__tests__/correos/boletin-routes.test.ts`, `pages/boletin/confirmar.tsx` |
 | `/api/boletin/preferencias` | `pages/api/boletin/preferencias.ts` |  | `/boletin/preferencias` | `__tests__/correos/boletin-pages.test.tsx`, `__tests__/correos/boletin-routes.test.ts`, `pages/boletin/preferencias.tsx` |
 | `/api/boletin/suscribir` | `pages/api/boletin/suscribir.ts` |  | `/boletin` | `__tests__/correos/boletin-pages.test.tsx`, `__tests__/correos/boletin-routes.test.ts`, `pages/boletin/index.tsx`, `tests/e2e/correos-boletin.spec.ts` |

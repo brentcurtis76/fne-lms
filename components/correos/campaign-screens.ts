@@ -339,6 +339,16 @@ export function sendBlockedReason(listIds: string[], people: number | null): str
   return null;
 }
 
+/**
+ * The send step, after «Continuar»: the campaign was scheduled before the save and is a draft after it. The
+ * database takes a scheduled campaign off the schedule in the same write that gives it other lists, so it goes
+ * out only after it is scheduled or sent again.
+ */
+export const UNSCHEDULED_NOTICE = {
+  title: 'Se quitó la programación.',
+  text: 'Las listas de esta campaña programada cambiaron, así que ya no saldrá a la hora que tenía y volvió a ser un borrador. Para que se envíe, vuelve a programarla o envíala ahora.',
+} as const;
+
 /** «Se enviará a 1 persona», «Se enviará a 1.200 personas». */
 export function peopleSentence(people: number): string {
   return `Se enviará a ${countPeople(people)}`;

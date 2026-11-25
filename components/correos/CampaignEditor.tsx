@@ -29,7 +29,8 @@ type Result = { tone: 'success' | 'error' | 'warning'; title: string; text?: str
  * beside the field they are about. A campaign that has started (or was cancelled) is shown read-only.
  *
  * `campaign` null is a new campaign: the first save creates it and the page moves to its address. A picture is
- * uploaded to the campaign it belongs to, so pictures can be added once the campaign has been saved once.
+ * uploaded to the campaign it belongs to, so pictures can be added once the campaign has been saved once: before
+ * that, «Agregar imagen» is off and says why beside it.
  */
 export function CampaignEditor({ campaign, onSaved }: { campaign: CampaignDetail | null; onSaved?: () => void }) {
   const router = useRouter();
@@ -302,12 +303,26 @@ export function CampaignEditor({ campaign, onSaved }: { campaign: CampaignDetail
             <Button type="button" variant="outline" onClick={() => add('text')} data-testid="correos-agregar-texto">
               Agregar texto
             </Button>
-            <Button type="button" variant="outline" onClick={() => add('picture')} data-testid="correos-agregar-imagen">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={campaign === null}
+              aria-describedby={campaign === null ? 'correos-agregar-imagen-por-que' : undefined}
+              onClick={() => {
+                if (campaign !== null) add('picture');
+              }}
+              data-testid="correos-agregar-imagen"
+            >
               Agregar imagen
             </Button>
             <Button type="button" variant="outline" onClick={() => add('button')} data-testid="correos-agregar-boton">
               Agregar botón
             </Button>
+            {campaign === null ? (
+              <span id="correos-agregar-imagen-por-que" className="self-center text-sm text-gray-600" data-testid="correos-agregar-imagen-por-que">
+                Guarda la campaña una vez para agregar imágenes.
+              </span>
+            ) : null}
           </div>
         )}
       </section>

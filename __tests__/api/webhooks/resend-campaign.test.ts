@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * R1-R5 at the route: the campaign branch of `pages/api/webhooks/resend.ts` (Correos release 3). Signed with the
- * real svix library, as `resend.test.ts` does (that file is not edited and must keep passing: R5). The database
+ * real svix library, as `resend.test.ts` does (that file must keep passing: R5; its only change is a fake campaign lookup that finds no row, added to its client). The database
  * client is a recorder. Invented ids and addresses only.
  */
 import { PassThrough } from 'node:stream';
@@ -210,6 +210,27 @@ describe('R4: forged or foreign events', () => {
   it('without the tag and the lookup answers an error: 500 (Resend tries again), nothing written', async () => {
     sendRows({ error: { code: '08006' } });
     const res = await signed(event('email.delivered', {}, null));
+    expect(res._getStatusCode()).toBe(500);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it.each(['delivered', 'bounced'])('without the tag and the lookup throws (email.%s): 500 (Resend tries again), nothing written', async (type) => {
+    from.mockImplementation(() => {
+      throw new Error('connection lost');
+    });
+    const res = await signed(event(`email.${type}`, {}, null));
+    expect(res._getStatusCode()).toBe(500);
+    expect(from).toHaveBeenCalledWith('email_campaign_sends');
+    expect(rpc).not.toHaveBeenCalled();
+    expect(logged()).not.toContain(EMAIL_ID);
+  });
+
+  it('without the tag and the lookup rejects while it is awaited: 500, nothing written', async () => {
+    from.mockImplementation(() => {
+      const chain: any = { select: () => chain, eq: () => chain, limit: async () => { throw new Error('timeout'); } };
+      return chain;
+    });
+    const res = await signed(event('email.bounced', {}, null));
     expect(res._getStatusCode()).toBe(500);
     expect(rpc).not.toHaveBeenCalled();
   });

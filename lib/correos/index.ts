@@ -18,6 +18,12 @@ export type {
   SingleMessage,
   SingleSendResult,
   TextBlock,
+  PublicPaths,
+  SignupLimits,
+  ConfirmationEmailWording,
+  PublicWording,
+  VisitorMessage,
+  PublicCorreosHost,
 } from './types';
 export { parseBody, bodyToText, safeUrl } from './markup';
 export type { BodyNode, Inline } from './markup';
@@ -67,3 +73,27 @@ export type {
   BlockReason,
 } from './contacts';
 export { STATE_LABELS, JOINED_VIA_LABELS, UNSUBSCRIBED_BY_LABELS, BLOCK_REASON_LABELS, labelFor, formatDate } from './labels';
+
+// Release 2: the public side (signup, confirmation, one-click unsubscribe, preferences, who would be mailed).
+export { SIGNUP_LIMITS, confirmationStillValid } from './limits';
+export {
+  PUBLIC_ANSWERS,
+  ONE_CLICK_VALUE,
+  confirmationUrl,
+  preferencesUrl,
+  oneClickUrl,
+  listUnsubscribeHeaders,
+  isOneClickBody,
+  maskAddress,
+  readToken,
+  oneClickUnsubscribe,
+  leaveEverything,
+  PublicDatabaseError,
+} from './public';
+export type { PublicAnswer } from './public';
+export { signup, readConfirmation, confirmSubscription, cleanVisitorName, consentGiven, confirmationContent, MAX_NAME_LENGTH } from './signup';
+export type { SignupInput, SignupOutcome, SignupResult } from './signup';
+export { readPreferences, savePreferences, leaveAllPreferences, readChoices, MAX_CHOICES } from './preferences';
+export type { Choice, PreferenceList, PreferenceState, PreferencesView } from './preferences';
+export { whoWouldBeMailed } from './audience';
+export type { Recipient, AudienceResult } from './audience';

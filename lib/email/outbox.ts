@@ -39,6 +39,29 @@ export interface CapturedMessage {
   html: string;
   /** The message's own headers (the digest's RFC 8058 ones); recorded only when given. */
   headers?: Record<string, string>;
+  /** The plain-text version; recorded only when given. */
+  text?: string;
+  /** Every link address of the HTML, in order (see `linksIn`); recorded only when given. */
+  links?: string[];
+}
+
+/**
+ * The `href` of every link in an HTML message, in order, with the HTML escapes of an attribute undone
+ * (`&amp;` becomes `&`), so a spec can open the address exactly as a reader's click would. Test path only.
+ */
+export function linksIn(html: string): string[] {
+  const found: string[] = [];
+  for (const match of html.matchAll(/<a\b[^>]*?\shref="([^"]*)"/gi)) {
+    found.push(
+      match[1]
+        .replace(/&quot;/g, '"')
+        .replace(/&#x27;|&#39;/g, "'")
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&')
+    );
+  }
+  return found;
 }
 
 /** Whether capture is active for this process. Evaluated per call, not cached. */
@@ -73,6 +96,8 @@ export function captureOutboundEmail(message: CapturedMessage): void {
         subject: message.subject,
         html: message.html,
         ...(message.headers ? { headers: { ...message.headers } } : {}),
+        ...(typeof message.text === 'string' ? { text: message.text } : {}),
+        ...(message.links ? { links: [...message.links] } : {}),
       })}\n`,
       'utf8'
     );

@@ -1,6 +1,7 @@
 import React, { useId, useRef, useState } from 'react';
 import { Button, Notice } from '../ui/kit';
 import { MAX_CSV_BYTES } from '../../lib/correos/csv';
+import { formatFileSize } from '../../lib/correos/labels';
 
 export interface PickedFile {
   name: string;
@@ -75,7 +76,7 @@ export function CsvFilePicker({
           {file ? 'Elegir otro archivo' : 'Elegir archivo'}
         </Button>
         <span className="text-sm text-gray-700" data-testid="correos-importar-nombre">
-          {file ? `${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)` : 'Ningún archivo elegido'}
+          {file ? `${file.name} (${formatFileSize(file.size)})` : 'Ningún archivo elegido'}
         </span>
       </div>
       <p className="text-xs text-gray-600">

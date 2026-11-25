@@ -16,7 +16,9 @@ const fmt = formatCount;
 /**
  * The result of bringing people in: each count, and that they add up to the total. When it appears it is
  * scrolled into view and takes the focus (it is a status region, so a screen reader reads it out): the button
- * that started the work was at the foot of the form, far below.
+ * that started the work was at the foot of the form, far below. Its scroll margin (7rem, 112 px) is larger than the
+ * fixed top bar (80 px today, 56 px in the new look; `--topbar-height` in styles/fne-tokens.css), so the first line
+ * is never hidden under the bar (X3).
  */
 export function AddResult({ counts, noun = NOUNS.fila }: { counts: AddCounts; noun?: Noun }) {
   const box = useRef<HTMLDivElement>(null);
@@ -34,7 +36,7 @@ export function AddResult({ counts, noun = NOUNS.fila }: { counts: AddCounts; no
       tabIndex={-1}
       role="status"
       aria-live="polite"
-      className="flex flex-col gap-3 scroll-mt-6 focus:outline-none"
+      className="flex flex-col gap-3 scroll-mt-28 focus:outline-none"
       data-testid="correos-resultado"
     >
       <Notice tone={counts.accepted > 0 ? 'success' : 'neutral'} title="Listo.">

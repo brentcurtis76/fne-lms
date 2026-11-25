@@ -266,7 +266,7 @@ async function handleDelete(req: NextApiRequest, res: NextApiResponse, licitacio
       return sendAuthError(res, 'Licitacion no encontrada', 404);
     }
 
-    // An awarded tender stays; a historical record may still be deleted.
+    // An awarded or closed tender stays, historical records included (Brent, 20 Nov 2026).
     // Checked before anything (files, rows) is removed.
     const esHistorica = licitacion.estado === 'cerrada'
       && await esLicitacionHistorica(serviceClient, licitacionId);

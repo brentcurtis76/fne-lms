@@ -95,8 +95,8 @@ describe.each(TODOS)('puedeEliminarLicitacion in %s', (estado) => {
   it('not historical: allowed only before contrato_pendiente', () => {
     expect(puedeEliminarLicitacion(estado, false)).toBe(ANTES_DE_ADJUDICAR.includes(estado));
   });
-  it('a historical record: always allowed', () => {
-    expect(puedeEliminarLicitacion(estado, true)).toBe(true);
+  it('a historical record: the same rule, allowed only before contrato_pendiente', () => {
+    expect(puedeEliminarLicitacion(estado, true)).toBe(ANTES_DE_ADJUDICAR.includes(estado));
   });
 });
 

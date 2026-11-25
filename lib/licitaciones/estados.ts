@@ -83,10 +83,11 @@ export function puedeMarcarFundacion(estado: string | null | undefined): boolean
 
 /**
  * Send-back 1: the whole tender may be deleted (with its files and rows) only
- * before it is awarded; a historical record may always be deleted by an admin.
+ * before it is awarded; a historical record follows the same rule (Brent, 20 Nov
+ * 2026: "Never deleted either"). esHistorica is kept so the callers stay as they are.
  */
 export function puedeEliminarLicitacion(estado: string | null | undefined, esHistorica: boolean): boolean {
-  return esHistorica || !alcanzo(estado, INICIO_ADJUDICADA);
+  return !alcanzo(estado, INICIO_ADJUDICADA);
 }
 
 /** Join fix 1: new bases («Generar Bases») may be generated only before the tender is awarded. */

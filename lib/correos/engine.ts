@@ -16,6 +16,12 @@
  *   4. Bounds: claiming stops after `maxMillis` (40 s) or `maxGroups` (30) groups, whichever first; at least
  *      `minGapMs` (150 ms) between the starts of two calls to the mail service; a claim that answers nothing
  *      pending or the daily limit ends the run.
+ *      Immediately before each call to the mail service the engine checks that the call (the sender's own
+ *      timeout, else `sendTimeoutMs`, 15 s) and its note (`noteMarginMs`, 5 s) still fit inside `runLimitMs`
+ *      (60 s, the timer route's limit). When they do not (a slow preparation), the mail service is NOT called:
+ *      the group is left exactly like a "try later" (no note; once stale after 5 minutes, a later claim hands
+ *      back the very same group and key) and the run ends `no_time_to_send`. With the defaults, 40 s + 15 s +
+ *      5 s = 60 s: a call started before claiming stops still ends, with its note, inside the route's limit.
  *   5. The result holds counts only: no address, no token, no key.
  *
  * The time comes from the host's clock (or `options.now`), and waits go through `options.sleep`, so a test
@@ -36,6 +42,12 @@ export const ENGINE_DEFAULTS = Object.freeze({
   maxAttemptsPerGroup: 3,
   /** The most due scheduled campaigns started in one run. */
   maxStarts: 20,
+  /** The hard limit of the run (the timer route's 60 s): no call to the mail service may end past it. */
+  runLimitMs: 60_000,
+  /** The longest call to the mail service, when the host's sender does not say (the host's own is 15 s). */
+  sendTimeoutMs: 15_000,
+  /** The time kept after a call for its note. */
+  noteMarginMs: 5_000,
 });
 
 export interface EngineOptions {
@@ -46,6 +58,9 @@ export interface EngineOptions {
   minGapMs?: number;
   maxAttemptsPerGroup?: number;
   maxStarts?: number;
+  runLimitMs?: number;
+  sendTimeoutMs?: number;
+  noteMarginMs?: number;
   /** The clock; defaults to the host's. */
   now?: () => Date;
   /** How the run waits (pace, a short Retry-After). Defaults to a timer. */
@@ -59,6 +74,7 @@ export type EngineEnd =
   | 'time'
   | 'groups'
   | 'try_later'
+  | 'no_time_to_send'
   | 'note_failed'
   | 'claim_failed'
   | 'content_failed'
@@ -195,11 +211,18 @@ export async function runCampaignEngine(db: Rpc, host: CampaignHost, options: En
     return !result.error && result.data && result.data.ok === true ? (result.data as { changed?: number }) : null;
   };
 
-  const send = async (messages: CampaignMessage[], key: string): Promise<CampaignGroupResult> => {
+  const senderTimeout = host.campaignSender.timeoutMs;
+  const callMs = Math.max(settings.sendTimeoutMs, typeof senderTimeout === 'number' && Number.isFinite(senderTimeout) ? senderTimeout : 0);
+  /** Whether a call to the mail service started now, and its note, still end inside the run's hard limit. */
+  const roomForACall = () => elapsed() + callMs + settings.noteMarginMs <= settings.runLimitMs;
+
+  /** One call under the group's key, after the pace; null (and no call) when the call no longer fits. */
+  const send = async (messages: CampaignMessage[], key: string): Promise<CampaignGroupResult | null> => {
     if (lastCallAt !== null) {
       const wait = settings.minGapMs - (clock().getTime() - lastCallAt);
       if (wait > 0) await sleep(wait);
     }
+    if (!roomForACall()) return null;
     lastCallAt = clock().getTime();
     summary.calls += 1;
     try {
@@ -214,7 +237,7 @@ export async function runCampaignEngine(db: Rpc, host: CampaignHost, options: En
       summary.ended = 'groups';
       break;
     }
-    if (elapsed() >= settings.maxMillis) {
+    if (elapsed() >= settings.maxMillis || !roomForACall()) {
       summary.ended = 'time';
       break;
     }
@@ -303,6 +326,11 @@ export async function runCampaignEngine(db: Rpc, host: CampaignHost, options: En
     let stop: EngineEnd | null = null;
     for (let attempt = 1; ; attempt += 1) {
       const result = await send(messages, key);
+      if (result === null) {
+        // Not called: the group is left as a "try later" leaves it (no note), and comes back stale, same key.
+        stop = 'no_time_to_send';
+        break;
+      }
       if (result.status === 'accepted') {
         const noted = idsHold(result, toSend.length)
           ? await note(key, 'accepted', toSend.map((row, index) => ({ send_id: row.send_id, resend_email_id: result.ids[index].trim() })), null)

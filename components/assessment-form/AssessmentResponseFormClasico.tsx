@@ -36,19 +36,16 @@ const AssessmentResponseFormClasico: React.FC<{
     submitting,
     leaving,
     hasUnsavedChanges,
-    canSubmit,
     handleSubmit,
     draftState,
     progress,
     confirmSubmitOpen,
-    setConfirmSubmitOpen,
     confirmSubmit,
     instance,
     gradeLabel,
     generationLabel,
     statusLabel,
     recoverDraft,
-    draftSession,
     describeRefusal,
     saveRefusal,
     objectives,
@@ -58,6 +55,15 @@ const AssessmentResponseFormClasico: React.FC<{
     toggleModule,
     handleResponseChange,
     handleBack,
+    discardRecoveryDrafts,
+    cancelSubmitConfirm,
+    showSaveButton,
+    saveDisabled,
+    showSubmitButton,
+    submitDisabled,
+    showSubmitUnavailable,
+    showRecovery,
+    showSaveStatus,
   } = form;
 
   return (
@@ -91,10 +97,10 @@ const AssessmentResponseFormClasico: React.FC<{
                 Guardando...
               </span>
             )}
-            {!isCompleted && canEdit && (
+            {showSaveButton && (
               <button
                 onClick={handleManualSave}
-                disabled={saving || submitting || leaving || !hasUnsavedChanges}
+                disabled={saveDisabled}
                 data-testid="assessment-save-button"
                 className="inline-flex items-center px-4 py-2 text-sm font-medium border border-brand_primary/15 text-brand_primary/70 rounded-lg hover:bg-brand_primary/[0.03] disabled:opacity-40 transition-colors"
               >
@@ -102,10 +108,10 @@ const AssessmentResponseFormClasico: React.FC<{
                 Guardar
               </button>
             )}
-            {!isCompleted && canSubmit && (
+            {showSubmitButton && (
               <button
                 onClick={handleSubmit}
-                disabled={submitting || leaving || !draftState.ready || draftState.recovery.length > 0 || progress.percentage < 100}
+                disabled={submitDisabled}
                 data-testid="assessment-submit-button"
                 className="inline-flex items-center px-5 py-2 text-sm font-semibold bg-brand_accent text-brand_primary rounded-lg hover:bg-brand_accent_hover disabled:opacity-40 transition-colors shadow-sm"
               >
@@ -122,7 +128,7 @@ const AssessmentResponseFormClasico: React.FC<{
                 )}
               </button>
             )}
-            {!isCompleted && !canSubmit && (
+            {showSubmitUnavailable && (
               <span
                 data-testid="assessment-submit-unavailable"
                 className="text-sm text-brand_primary/50"
@@ -153,7 +159,7 @@ const AssessmentResponseFormClasico: React.FC<{
               <div className="mt-6 flex justify-end gap-3">
                 <button
                   type="button"
-                  onClick={() => setConfirmSubmitOpen(false)}
+                  onClick={cancelSubmitConfirm}
                   data-testid="assessment-submit-cancel"
                   className="px-4 py-2 text-sm font-medium border border-brand_primary/15 text-brand_primary/70 rounded-lg hover:bg-brand_primary/[0.03]"
                 >
@@ -208,7 +214,7 @@ const AssessmentResponseFormClasico: React.FC<{
             </dd>
           </div>
         </dl>
-        {draftState.recovery.length > 0 && (
+        {showRecovery && (
           <div className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-5" role="alert">
             <h2 className="font-semibold">Encontramos un borrador pendiente en este navegador</h2>
             <p className="mt-2 text-sm">Puedes recuperarlo para continuar. Sus respuestas reemplazarán las correspondientes del formulario; las demás se conservarán. Si otra persona o pestaña actualizó el registro, revisa antes de recuperar.</p>
@@ -218,12 +224,12 @@ const AssessmentResponseFormClasico: React.FC<{
                 Recuperar borrador ({new Date(draft.savedAt).toLocaleString('es-CL')})
               </button>
             ))}
-            <button data-testid="discard-assessment-drafts" className="mt-3 underline" onClick={() => draftSession.discardRecovery()}>
+            <button data-testid="discard-assessment-drafts" className="mt-3 underline" onClick={discardRecoveryDrafts}>
               Descartar borradores y usar las respuestas del servidor
             </button>
           </div>
         )}
-        {!isCompleted && draftState.ready && !draftState.recovery.length && (
+        {showSaveStatus && (
           <div className="mb-5 text-sm" aria-live="polite" data-testid="assessment-save-status">
             {saving ? 'Guardando respuestas…' : hasUnsavedChanges
               ? 'Cambios pendientes de guardar en el servidor.' : 'Respuestas guardadas en el servidor.'}

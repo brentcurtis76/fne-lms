@@ -402,6 +402,10 @@ export function useAssessmentResponseForm() {
     router.push('/login');
   };
 
+  // The markup's inline handlers, named, with today's bodies.
+  const discardRecoveryDrafts = () => draftSession.discardRecovery();
+  const cancelSubmitConfirm = () => setConfirmSubmitOpen(false);
+
   // Called by the page after its load-error and loading returns, where today's code computed these.
   const decide = () => {
     const isCompleted = instance?.status === 'completed';
@@ -415,7 +419,29 @@ export function useAssessmentResponseForm() {
       : 'Sin generación';
     const statusLabel = INSTANCE_STATUS_LABELS[instance?.status as InstanceStatus] ?? 'Sin estado';
     const canEdit = assignee?.canEdit && !isCompleted && instance?.status !== 'archived' && !submitting && !leaving && draftState.ready && !draftState.recovery.length;
-    return { isCompleted, canSubmit, gradeLabel, generationLabel, statusLabel, canEdit };
+    // The markup's decisions, named, from today's expressions word for word.
+    const showSaveButton = !isCompleted && canEdit;
+    const saveDisabled = saving || submitting || leaving || !hasUnsavedChanges;
+    const showSubmitButton = !isCompleted && canSubmit;
+    const submitDisabled = submitting || leaving || !draftState.ready || draftState.recovery.length > 0 || progress.percentage < 100;
+    const showSubmitUnavailable = !isCompleted && !canSubmit;
+    const showRecovery = draftState.recovery.length > 0;
+    const showSaveStatus = !isCompleted && draftState.ready && !draftState.recovery.length;
+    return {
+      isCompleted,
+      canSubmit,
+      gradeLabel,
+      generationLabel,
+      statusLabel,
+      canEdit,
+      showSaveButton,
+      saveDisabled,
+      showSubmitButton,
+      submitDisabled,
+      showSubmitUnavailable,
+      showRecovery,
+      showSaveStatus,
+    };
   };
 
   return {
@@ -433,7 +459,6 @@ export function useAssessmentResponseForm() {
     progress,
     expandedModules,
     confirmSubmitOpen,
-    setConfirmSubmitOpen,
     leaving,
     draftState,
     saveRefusal,
@@ -451,6 +476,8 @@ export function useAssessmentResponseForm() {
     handleSubmit,
     confirmSubmit,
     handleLogout,
+    discardRecoveryDrafts,
+    cancelSubmitConfirm,
     decide,
   };
 }

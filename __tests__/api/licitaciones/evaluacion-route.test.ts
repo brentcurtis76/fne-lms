@@ -194,19 +194,50 @@ describe('evaluation route — no stale winner after a re-save (LIC-D16)', () =>
     expect(ate(ATE_FOREIGN).puntaje_total).toBe(90);
   });
 
-  it('a tie at the top stays as today: both marked winner, the tender\'s winner is the first in the amounts list', async () => {
-    // The owner decides ties (F20 decision, 19 Nov 2026): this pins today's behaviour, it does not choose it.
+  // F24c, LIC-D16 (Brent, 20 Nov 2026: "Commission breaks it"): changed on purpose from the F20 pin
+  // "both marked winner, the tender's winner is the first in the amounts list".
+  it('a tie at the top marks no winner: nobody flagged, the tender\'s winner empty, the totals stored, the tie named', async () => {
     const r = await post({
       scores: [score(ATE_A, 80), score(ATE_B, 80)],
       montos: [{ ate_id: ATE_B, monto_propuesto: 400 }, { ate_id: ATE_A, monto_propuesto: 400 }],
     });
     expect(r.status).toBe(200);
-    expect(ate(ATE_A).es_ganador).toBe(true);
-    expect(ate(ATE_B).es_ganador).toBe(true);
+    expect(ate(ATE_A).es_ganador).toBe(false);
+    expect(ate(ATE_B).es_ganador).toBe(false);
     expect(ate(ATE_A).puntaje_total).toBe(86);
     expect(ate(ATE_B).puntaje_total).toBe(86);
+    expect(tender().ganador_ate_id).toBeNull();
+    expect(r.json.data.saved).toBe(true);
+    expect(Object.keys(r.json.data).sort()).toEqual(['empate', 'saved']);
+    expect(new Set(r.json.data.empate)).toEqual(new Set([ATE_A, ATE_B]));
+    expect(r.json.data.empate).toHaveLength(2);
+  });
+
+  it('a save that breaks an earlier tie flags only the new first and names no tie', async () => {
+    ate(ATE_A).es_ganador = true;
+    ate(ATE_B).es_ganador = true;
+    ate(ATE_A).puntaje_total = 86;
+    ate(ATE_B).puntaje_total = 86;
+    tender().ganador_ate_id = ATE_A;
+    // A: technical 70 → 49 + economic 100 → 30 = 79. B: technical 80 → 56 + 30 = 86.
+    const r = await post({
+      scores: [score(ATE_A, 70), score(ATE_B, 80)],
+      montos: [{ ate_id: ATE_A, monto_propuesto: 400 }, { ate_id: ATE_B, monto_propuesto: 400 }],
+    });
+    expect(r.status).toBe(200);
+    expect(ate(ATE_A).es_ganador).toBe(false);
+    expect(ate(ATE_B).es_ganador).toBe(true);
     expect(tender().ganador_ate_id).toBe(ATE_B);
-    expect(r.json.data).toEqual({ saved: true });
+    expect(r.json.data).toEqual({ saved: true, empate: [] });
+  });
+
+  it('a save without a tie answers an empty tie', async () => {
+    const r = await post({
+      scores: [score(ATE_A, 80), score(ATE_B, 60)],
+      montos: [{ ate_id: ATE_A, monto_propuesto: 400 }, { ate_id: ATE_B, monto_propuesto: 500 }],
+    });
+    expect(r.status).toBe(200);
+    expect(r.json.data).toEqual({ saved: true, empate: [] });
   });
 });
 

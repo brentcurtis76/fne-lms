@@ -25,6 +25,7 @@ import {
   calculateWeightedScores,
   rankATEs,
 } from '@/lib/evaluacionService';
+import { empateEnPrimerLugar } from '@/lib/licitaciones/empate';
 
 /** Send-back 1 (c): the answer when any write of a save fails. */
 const INCOMPLETE_SAVE = 'No se pudo guardar la evaluación completa. Vuelva a guardar antes de generar el Acta.';
@@ -167,6 +168,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return sendAuthError(res, 'Datos invalidos: hay un monto para una ATE que no pertenece a esta licitación.', 400);
     }
 
+    // LIC-D16: the providers tied at the top after this save ([] without a tie), named in the answer
+    let empate: string[] = [];
+
     // Send-back 1 (c): every write below is checked; the first failure answers 500 and nothing further is written.
     try {
       // Save committee — map Zod output to CommitteeMember[]
@@ -254,16 +258,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
         // Rank ATEs
         const ranked = rankATEs(calculatedAtes.map(a => ({ id: a.id, puntaje_total: a.puntaje_total })));
+        // LIC-D16 (Brent, 20 Nov 2026: "Commission breaks it"): a tie at the top marks NO winner.
+        // The scores and totals are stored as calculated; the commission breaks the tie by its scores.
+        empate = empateEnPrimerLugar(calculatedAtes);
         const finalAtes = calculatedAtes.map(a => {
           const rank = ranked.find(r => r.id === a.id);
-          return { ...a, es_ganador: rank?.es_ganador || false };
+          return { ...a, es_ganador: empate.length > 0 ? false : (rank?.es_ganador || false) };
         });
 
         await saveCalculatedScores(serviceClient, licitacionId, finalAtes);
 
-        // A tie at the top is the owner's question (F20, 19 Nov 2026): unchanged, rankATEs marks every
-        // top score and the tender's winner is the first of them in the amounts list's order.
-        winnerId = finalAtes.find(a => a.es_ganador)?.id ?? null;
+        winnerId = empate.length > 0 ? null : (finalAtes.find(a => a.es_ganador)?.id ?? null);
       }
 
       // Update ganador_ate_id on licitacion: the winner, or empty when nobody has an amount
@@ -290,7 +295,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       user_id: user.id,
     });
 
-    return sendApiResponse(res, { saved: true }, 200);
+    return sendApiResponse(res, { saved: true, empate }, 200);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Error inesperado';
     return sendAuthError(res, 'Error al procesar evaluacion', 500, message);

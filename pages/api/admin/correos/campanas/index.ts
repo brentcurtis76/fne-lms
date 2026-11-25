@@ -1,0 +1,28 @@
+/**
+ * Correos campaigns (release 3).
+ *
+ *   GET   ?page=N  the campaigns, newest first, 50 a page: { campaigns, page, pageSize, total }.
+ *   POST  a new draft: { subject, previewLine, blocks, listIds } (all checked on the server with the kit's
+ *         `validateContent`; plain Spanish refusals, 422 { error, errors }). 201 { id }.
+ *
+ * Admins only (401 visitor, 403 non-admin, 405 other methods). No campaign is ever deleted.
+ */
+import { readPage } from '../../../../../lib/correos/address';
+import { createCampaign, listCampaigns, parseCampaignInput } from '../../../../../lib/correos/campaigns';
+import { correosAdminRoute, sendFailure } from '../../../../../lib/correos-host/admin-route';
+
+export default correosAdminRoute('campanas', {
+  async GET(req, res, { db }) {
+    const result = await listCampaigns(db, readPage(req.query.page));
+    if (result.ok === false) return sendFailure(res, result);
+    return res.status(200).json({ campaigns: result.campaigns, page: result.page, pageSize: result.pageSize, total: result.total });
+  },
+
+  async POST(req, res, { db, adminId }) {
+    const parsed = parseCampaignInput(req.body);
+    if (parsed.ok === false) return res.status(parsed.status).json({ error: parsed.message, errors: parsed.errors ?? [parsed.message] });
+    const created = await createCampaign(db, parsed.input, adminId);
+    if (created.ok === false) return sendFailure(res, created);
+    return res.status(201).json({ id: created.id });
+  },
+});

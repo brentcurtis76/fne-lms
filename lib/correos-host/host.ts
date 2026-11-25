@@ -11,22 +11,62 @@
  *   (`PUBLIC_OUTBOUND_EMAIL`, as the contact and pasantías forms), from the brand file's campaign sender with the
  *   brand file's reply-to, the local E2E outbox (headers, text and links too), then `deliverOutboundEmail`.
  *   `lib/email/provider.ts` is unchanged.
+ * - Release 3, campaign mail (`campaignHostParts`, used by `buildCorreosHost` and by the timer's
+ *   `buildCampaignHost`):
+ *   * sending one group (`sendCampaignGroup`): from the brand file's campaign sender with its reply-to, ONE raw
+ *     `fetch` to Resend's batch address with `Idempotency-Key` = the group's key, exactly the way
+ *     `lib/email/provider.ts` sends one email with a key (the installed SDK's batch call has no idempotency
+ *     option). The call itself is `postResendBatch` in `lib/email/provider.ts`, the only module the repository
+ *     lets call the provider (`__tests__/lib/email/qa-outbound-boundary.test.ts`); it was added there, nothing
+ *     existing in that file changed. With `E2E_MAIL_OUTBOX` active it records every message (headers, tags and key too), answers
+ *     accepted with invented ids and never calls the network. Without a key and without the outbox: not
+ *     configured.
+ *   * may these addresses be mailed (`generaRefusedAddresses`): an address that belongs to a GENERA account is
+ *     judged as that user (`authorizeUserEmail`: tied to a QA school is refused); an address without an account
+ *     is public mail and allowed; a failed lookup refuses every address it could not judge.
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { checkIsAdmin, createServiceRoleClient, getForcedPasswordChangeVerdict } from '../api-auth';
 import { authorizeUserEmail, PUBLIC_OUTBOUND_EMAIL, type OutboundEmailAuthorization } from '../email/outbound-policy';
-import { captureOutboundEmail, linksIn } from '../email/outbox';
-import { deliverOutboundEmail, resolveSender, type EmailTransport, type ProviderDelivery } from '../email/provider';
+import { captureOutboundEmail, linksIn, outboxPath } from '../email/outbox';
+import {
+  deliverOutboundEmail,
+  parseRetryAfter,
+  postResendBatch,
+  resolveSender,
+  RESEND_BATCH_URL,
+  type EmailTransport,
+  type ProviderDelivery,
+} from '../email/provider';
 import { getAppBaseUrl } from '../utils/app-url';
 import { SIGNUP_LIMITS } from '../correos/limits';
-import type { AdminIdentity, Brand, CorreosHost, PublicCorreosHost, PublicPaths, SingleMessage, SingleSendResult, VisitorMessage } from '../correos';
+import { shortCode } from '../correos/engine';
+import type {
+  AdminIdentity,
+  Brand,
+  CampaignGroupResult,
+  CampaignHost,
+  CampaignMessage,
+  CorreosHost,
+  PublicCorreosHost,
+  PublicPaths,
+  SingleMessage,
+  SingleSendResult,
+  VisitorMessage,
+} from '../correos';
 import { generaBrand } from './brand';
 import { boletinPublicWording } from './boletin-wording';
 
 export interface GeneraHostOptions {
   /** Tests only: a fake transport. Without it, `deliverOutboundEmail` uses the real provider when configured. */
   transport?: EmailTransport;
+  /** Tests only: the `fetch` the campaign batch call uses (a recording fake; never the network in a test). */
+  batchFetch?: typeof fetch;
+  /** Tests only: the database client the outbound rule reads (else the service-role client). */
+  policyDb?: SupabaseClient;
+  /** Tests only: a fixed clock. */
+  now?: () => Date;
 }
 
 /** Who is asking: an admin (with id and address) or a refusal. Every Correos route calls this first. */
@@ -85,13 +125,206 @@ function toSendResult(result: ProviderDelivery): SingleSendResult {
 
 /** The `CorreosHost` for this request. Throws only when the base address cannot be resolved. */
 export function buildCorreosHost(req: NextApiRequest, res: NextApiResponse, options: GeneraHostOptions = {}): CorreosHost {
+  const campaign = buildCampaignHost(req, options);
+  return {
+    ...campaign,
+    identify: () => identify(req, res),
+    sendSingle: (message) => sendSingle(message, options, campaign.brand.replyTo),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Release 3: campaign mail
+// ---------------------------------------------------------------------------------------------------------
+
+/** Resend's batch address (one call per group of at most 100 messages); the call itself is `postResendBatch`. */
+export { RESEND_BATCH_URL };
+
+/** The longest one batch call may take before it counts as "try later" (the timer route's limit is 60 s). */
+export const CAMPAIGN_SEND_TIMEOUT_MS = 15_000;
+
+/** Whether `sendCampaignGroup` can send at all: a valid campaign sender, and the outbox or a Resend key. */
+export function campaignSenderReady(brand: Brand): boolean {
+  if (!campaignSender(brand)) return false;
+  return outboxPath() !== null || Boolean(process.env.RESEND_API_KEY);
+}
+
+/**
+ * One group, one call, one key. Never throws. The answer holds no address and no provider text: a definite
+ * refusal carries Resend's short error name only.
+ *
+ *   2xx            accepted, with the ids in the order sent (an answer without them is accepted with no ids,
+ *                  which the engine notes as unknown)
+ *   409            conflict (the key is held for another payload, or the first call is still running)
+ *   429, 5xx       try later, with the seconds of a valid Retry-After
+ *   401, 403       try later: the key or the sending domain is not accepted right now, nothing went out, and the
+ *                  group must not be burnt for a configuration problem (it stays for a later run, same key)
+ *   other 4xx      definitely refused
+ *   no answer      try later (a transport error or the timeout: it is open whether anything went out)
+ */
+export async function sendCampaignGroup(
+  brand: Brand,
+  messages: CampaignMessage[],
+  idempotencyKey: string,
+  options: GeneraHostOptions = {}
+): Promise<CampaignGroupResult> {
+  try {
+    const from = campaignSender(brand);
+    if (!from) return { status: 'not_configured' };
+    if (messages.length === 0) return { status: 'accepted', ids: [] };
+
+    if (outboxPath() !== null) {
+      // The local E2E outbox: every message recorded, invented ids, never the network.
+      messages.forEach((message) =>
+        captureOutboundEmail({
+          to: message.to,
+          subject: message.subject,
+          html: message.html,
+          text: message.text,
+          links: linksIn(message.html),
+          headers: { ...message.headers },
+          tags: message.tags,
+          idempotencyKey,
+        })
+      );
+      return { status: 'accepted', ids: messages.map((_, index) => `outbox-${idempotencyKey}-${index}`) };
+    }
+
+    const apiKey = process.env.RESEND_API_KEY;
+    if (!apiKey) return { status: 'not_configured' };
+
+    const payload = messages.map((message) => ({
+      from,
+      to: message.to,
+      subject: message.subject,
+      html: message.html,
+      text: message.text,
+      ...(brand.replyTo ? { reply_to: brand.replyTo } : {}),
+      headers: { ...message.headers },
+      tags: message.tags.map((tag) => ({ name: tag.name, value: tag.value })),
+    }));
+
+    const answer = await postResendBatch({
+      apiKey,
+      messages: payload,
+      idempotencyKey,
+      timeoutMs: CAMPAIGN_SEND_TIMEOUT_MS,
+      fetchImpl: options.batchFetch,
+    });
+    if (answer.kind === 'no_answer') return { status: 'try_later' };
+
+    const status = answer.status;
+    const body = (answer.body && typeof answer.body === 'object' ? answer.body : null) as { data?: unknown; name?: unknown } | null;
+    if (status >= 200 && status < 300) {
+      const list = Array.isArray(body?.data) ? (body?.data as unknown[]) : [];
+      const ids = list.map((entry) => (entry && typeof (entry as { id?: unknown }).id === 'string' ? (entry as { id: string }).id : ''));
+      return { status: 'accepted', ids };
+    }
+    if (status === 409) return { status: 'conflict' };
+    if (status === 429 || status >= 500 || status === 401 || status === 403) {
+      const retryAfterSeconds = parseRetryAfter(answer.retryAfter);
+      return { status: 'try_later', ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }) };
+    }
+    return { status: 'refused', code: shortCode(typeof body?.name === 'string' ? body.name : `http_${status}`) };
+  } catch {
+    return { status: 'try_later' };
+  }
+}
+
+const POLICY_LOOKUPS_AT_ONCE = 10;
+
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
+}
+
+/**
+ * GENERA's outbound rule for the addresses of one group: the ones that may NOT be mailed, as given. An address
+ * of a GENERA account (any letter case) is judged as that user; an account tied to a QA school, or one whose
+ * schools cannot be read, is refused. An address with no account is public mail and allowed. A failed lookup
+ * refuses every address it could not judge.
+ */
+export async function generaRefusedAddresses(db: SupabaseClient, addresses: string[]): Promise<string[]> {
+  const given = [...new Set(addresses.filter((address) => typeof address === 'string'))];
+  if (given.length === 0) return [];
+  const lower = (address: string) => address.trim().toLowerCase();
+  const refused = new Set<string>();
+  const usersOf = new Map<string, Set<string>>();
+  const addUser = (email: unknown, id: unknown) => {
+    if (typeof email !== 'string' || typeof id !== 'string') return;
+    const key = lower(email);
+    if (!usersOf.has(key)) usersOf.set(key, new Set());
+    usersOf.get(key)?.add(id);
+  };
+
+  // Exact matches first (as given and in lower case), then each remaining address in any letter case.
+  try {
+    const candidates = [...new Set([...given.map((address) => address.trim()), ...given.map(lower)])];
+    const { data, error } = await db.from('profiles').select('id, email').in('email', candidates);
+    if (error) return given;
+    for (const row of (data ?? []) as { id: unknown; email: unknown }[]) addUser(row.email, row.id);
+  } catch {
+    return given;
+  }
+  const remaining = given.filter((address) => !usersOf.has(lower(address)));
+  for (let index = 0; index < remaining.length; index += POLICY_LOOKUPS_AT_ONCE) {
+    await Promise.all(
+      remaining.slice(index, index + POLICY_LOOKUPS_AT_ONCE).map(async (address) => {
+        try {
+          const { data, error } = await db.from('profiles').select('id, email').ilike('email', escapeLike(address.trim())).limit(20);
+          if (error) {
+            refused.add(address);
+            return;
+          }
+          for (const row of (data ?? []) as { id: unknown; email: unknown }[]) {
+            if (typeof row.email === 'string' && lower(row.email) === lower(address)) addUser(row.email, row.id);
+          }
+        } catch {
+          refused.add(address);
+        }
+      })
+    );
+  }
+
+  // Every account found is judged as that user; one refusal refuses the address.
+  const verdicts = new Map<string, boolean>();
+  for (const address of given) {
+    if (refused.has(address)) continue;
+    const users = usersOf.get(lower(address));
+    if (!users) continue;
+    for (const userId of users) {
+      if (!verdicts.has(userId)) {
+        let allowed = false;
+        try {
+          allowed = (await authorizeUserEmail(db, userId)).kind === 'allow';
+        } catch {
+          allowed = false;
+        }
+        verdicts.set(userId, allowed);
+      }
+      if (!verdicts.get(userId)) refused.add(address);
+    }
+  }
+  return given.filter((address) => refused.has(address));
+}
+
+/**
+ * The campaign side of the host for one request: brand, links, the group sender, the outbound rule, the clock.
+ * The timer route uses it alone (it has no signed-in person). Throws only when the base address cannot be
+ * resolved.
+ */
+export function buildCampaignHost(req: NextApiRequest, options: GeneraHostOptions = {}): CampaignHost {
   const baseUrl = getAppBaseUrl(req);
   const brand = generaBrand(baseUrl);
   return {
     brand,
     baseUrl,
-    identify: () => identify(req, res),
-    sendSingle: (message) => sendSingle(message, options, brand.replyTo),
+    paths: BOLETIN_PATHS,
+    campaignSender: {
+      ready: () => campaignSenderReady(brand),
+      sendGroup: (messages, key) => sendCampaignGroup(brand, messages, key, options),
+    },
+    refusedAddresses: (addresses) => generaRefusedAddresses(options.policyDb ?? (createServiceRoleClient() as SupabaseClient), addresses),
+    now: options.now ?? (() => new Date()),
   };
 }
 

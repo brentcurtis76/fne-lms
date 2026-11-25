@@ -639,6 +639,8 @@ describe('D5 — the schedule', () => {
       { path: '/api/cron/pasantias-letters', schedule: '0 12 * * *' },
       { path: '/api/cron/pasantias-retention', schedule: '30 12 * * *' },
       { path: '/api/cron/assessment-delivery', schedule: '* * * * *' },
+      // Correos release 3: the per-minute campaign sending run.
+      { path: '/api/cron/correos-envios', schedule: '* * * * *' },
     ]);
   });
 });

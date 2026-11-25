@@ -227,11 +227,22 @@ describe('W1: the blocks round trip and move up and down', () => {
     expect(screen.getByTestId('correos-editor-asunto')).toHaveAttribute('readonly');
   });
 
-  it('a new campaign cannot upload a picture before its first save, and says so', () => {
-    render(<CampaignEditor campaign={null} />);
-    fireEvent.click(screen.getByTestId('correos-agregar-imagen'));
-    expect(screen.getByText('Guarda la campaña una vez para poder subir imágenes.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Subir imagen' })).toBeDisabled();
+  it('a new campaign cannot add a picture block before its first save, and says why beside the button', () => {
+    const { rerender } = render(<CampaignEditor campaign={null} />);
+    const add = screen.getByTestId('correos-agregar-imagen');
+    expect(add).toBeDisabled();
+    expect(add).toHaveAccessibleDescription('Guarda la campaña una vez para agregar imágenes.');
+    fireEvent.click(add);
+    expect(screen.queryAllByTestId('correos-bloque').map((block) => block.getAttribute('data-kind'))).toEqual(['text']);
+
+    // After the first save the page shows the saved campaign in the same editor, without a reload.
+    rerender(<CampaignEditor campaign={campaignOf({ blocks: [BLOCKS[0]] })} />);
+    const again = screen.getByTestId('correos-agregar-imagen');
+    expect(again).toBeEnabled();
+    expect(screen.queryByTestId('correos-agregar-imagen-por-que')).toBeNull();
+    fireEvent.click(again);
+    expect(screen.queryAllByTestId('correos-bloque').map((block) => block.getAttribute('data-kind'))).toEqual(['text', 'picture']);
+    expect(screen.getByRole('button', { name: 'Subir imagen' })).toBeEnabled();
   });
 });
 

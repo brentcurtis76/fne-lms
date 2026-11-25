@@ -66,10 +66,13 @@ const PEOPLE_FIXED: readonly string[] = ['sending', 'sent', 'sent_with_errors', 
 
 /**
  * How many people: fixed only once a campaign has started, so it is asked of each started campaign's report
- * (a few at a time). A draft or a scheduled campaign has no number yet: the send step counts it.
+ * (a few at a time). A draft or a scheduled campaign has no number yet: the send step counts it. A report that
+ * could not be read is marked 'failed', so the row says the number could not be loaded (never the draft's «—»).
  */
-async function peopleOf(rows: CampaignRow[]): Promise<Record<string, number>> {
-  const out: Record<string, number> = {};
+type PeopleCount = number | 'failed';
+
+async function peopleOf(rows: CampaignRow[]): Promise<Record<string, PeopleCount>> {
+  const out: Record<string, PeopleCount> = {};
   const started = rows.filter((row) => PEOPLE_FIXED.includes(row.state));
   for (let start = 0; start < started.length; start += 5) {
     const answers = await Promise.all(
@@ -79,7 +82,7 @@ async function peopleOf(rows: CampaignRow[]): Promise<Record<string, number>> {
     );
     for (const { id, answer } of answers) {
       const people = answer.body?.report?.counts?.people;
-      if (answer.status === 200 && typeof people === 'number') out[id] = people;
+      out[id] = answer.status === 200 && typeof people === 'number' ? people : 'failed';
     }
   }
   return out;
@@ -89,7 +92,7 @@ export default function CorreosCampanas() {
   const router = useRouter();
   const [page, setPage] = useState(1);
   const [data, setData] = useState<CampaignPage | null>(null);
-  const [people, setPeople] = useState<Record<string, number>>({});
+  const [people, setPeople] = useState<Record<string, PeopleCount>>({});
   const [error, setError] = useState<string | null>(null);
   const begin = useLatestRequest();
 
@@ -172,7 +175,11 @@ export default function CorreosCampanas() {
                       <TableCell label="Personas" align="right">
                         <span data-testid="correos-campana-fila-personas">
                           {typeof people[row.id] === 'number' ? (
-                            formatWhole(people[row.id])
+                            formatWhole(people[row.id] as number)
+                          ) : people[row.id] === 'failed' ? (
+                            <span className="text-sm text-red-600" data-testid="correos-campana-fila-personas-error">
+                              No se pudo cargar<span className="sr-only"> el número de personas</span>
+                            </span>
                           ) : (
                             <>
                               <span aria-hidden="true">—</span>

@@ -303,3 +303,67 @@ describe('evaluation route — every write of the save is checked (send-back 1)'
     expect(h.db.writes.some((w: any) => w.table === 'licitacion_historial')).toBe(false);
   });
 });
+
+// ---------------------------------------------------------------------------
+// F24c send-back 1, item 3: a cleared score means the same on the screen and in what is saved. A score
+// the screen sends as cleared is removed from the stored scores, so the saved totals treat that provider
+// as the code already treats a provider never scored on that criterion (it counts 0 to the technical total).
+// ---------------------------------------------------------------------------
+describe('evaluation route — a cleared score is removed (F24c send-back 1)', () => {
+  const stored = () => h.db.tables.licitacion_evaluaciones.filter((e: any) => e.licitacion_id === LIC);
+  const both = [{ ate_id: ATE_A, monto_propuesto: 400 }, { ate_id: ATE_B, monto_propuesto: 400 }];
+
+  it('a saved 80/80 tie, then B\'s score cleared: B\'s stored score is gone, the totals are those of B never scored, A wins', async () => {
+    await post({ scores: [score(ATE_A, 80), score(ATE_B, 80)], montos: both });
+    expect(ate(ATE_A).puntaje_total).toBe(86);
+    expect(ate(ATE_B).puntaje_total).toBe(86);
+    const r = await post({ scores: [score(ATE_A, 80)], cleared_scores: [{ ate_id: ATE_B, criterio_id: CRIT_1 }], montos: both });
+    expect(r.status).toBe(200);
+    expect(stored().map((e: any) => e.ate_id)).toEqual([ATE_A]);
+    // B: technical 0 → 0, economic 100 → 30, total 30 — as for a provider that was never scored.
+    expect(ate(ATE_B).puntaje_total).toBe(30);
+    expect(ate(ATE_A).puntaje_total).toBe(86);
+    expect(ate(ATE_A).es_ganador).toBe(true);
+    expect(tender().ganador_ate_id).toBe(ATE_A);
+    expect(r.json.data).toEqual({ saved: true, empate: [] });
+
+    // The same as a save in which B was never scored.
+    h.db = seed();
+    await post({ scores: [score(ATE_A, 80)], montos: both });
+    expect(ate(ATE_B).puntaje_total).toBe(30);
+  });
+
+  it('removes only the named score of this tender', async () => {
+    h.db.tables.licitacion_evaluaciones = [
+      { id: 'e-a', licitacion_id: LIC, ate_id: ATE_A, criterio_id: CRIT_1, puntaje: 80 },
+      { id: 'e-b', licitacion_id: LIC, ate_id: ATE_B, criterio_id: CRIT_1, puntaje: 80 },
+      { id: 'e-f', licitacion_id: OTHER_LIC, ate_id: ATE_B, criterio_id: CRIT_1, puntaje: 50 },
+    ];
+    const r = await post({ scores: [score(ATE_A, 80)], cleared_scores: [{ ate_id: ATE_B, criterio_id: CRIT_1 }], montos: both });
+    expect(r.status).toBe(200);
+    expect(h.db.tables.licitacion_evaluaciones.map((e: any) => e.id).sort()).toEqual(['e-a', 'e-f']);
+  });
+
+  it('a request without cleared scores (an older client) removes nothing', async () => {
+    await post({ scores: [score(ATE_A, 80), score(ATE_B, 80)], montos: both });
+    const r = await post({ scores: [score(ATE_A, 80)], montos: both });
+    expect(r.status).toBe(200);
+    expect(stored()).toHaveLength(2);
+    expect(h.db.writes.some((w: any) => w.table === 'licitacion_evaluaciones' && w.op === 'delete')).toBe(false);
+  });
+
+  it('an invalid cleared score is refused with 400 before anything is written', async () => {
+    const r = await post({ scores: [], cleared_scores: [{ ate_id: 'no-uuid', criterio_id: CRIT_1 }], montos: [] });
+    expect(r.status).toBe(400);
+    expect(h.db.writes).toEqual([]);
+  });
+
+  it('a failure of the removal → 500 with the sentence, and no later write', async () => {
+    h.db.failWrite.match = (w: any) => w.table === 'licitacion_evaluaciones' && w.op === 'delete';
+    const r = await post({ scores: [score(ATE_A, 80)], cleared_scores: [{ ate_id: ATE_B, criterio_id: CRIT_1 }], montos: both });
+    expect(r.status).toBe(500);
+    expect(r.json.error).toBe(INCOMPLETE);
+    const failedAt = h.db.writes.findIndex((w: any) => w.failed);
+    expect(failedAt).toBe(h.db.writes.length - 1);
+  });
+});

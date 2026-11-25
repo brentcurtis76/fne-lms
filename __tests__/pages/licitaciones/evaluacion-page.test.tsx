@@ -307,3 +307,42 @@ describe('evaluation screen — uploading the signed Acta after resolving a tie 
     await waitFor(() => expect(uploadButton()).toBeEnabled());
   });
 });
+
+// ---------------------------------------------------------------------------
+// F24c send-back 1, item 3: a cleared score is sent as cleared, so the stored score is removed and the
+// saved totals match the live ranking (both treat the provider as never scored on that criterion).
+// ---------------------------------------------------------------------------
+describe('evaluation screen — a cleared score is saved as cleared (F24c send-back 1)', () => {
+  it('clearing B\'s stored score sends it in cleared_scores and not in scores; the live ranking gives A the star', async () => {
+    h.evalData = evaluation({
+      committee: [
+        { nombre: 'Persona Inventada Uno', rut: null, cargo: null, orden: 1 },
+        { nombre: 'Persona Inventada Dos', rut: null, cargo: null, orden: 2 },
+        { nombre: 'Persona Inventada Tres', rut: null, cargo: null, orden: 3 },
+      ],
+      scores: [
+        { ate_id: 'ate-a', criterio_id: 'crit-1', puntaje: 80, comentario: null },
+        { ate_id: 'ate-b', criterio_id: 'crit-1', puntaje: 80, comentario: null },
+      ],
+      ates: [
+        { id: 'ate-a', nombre_ate: 'ATE Inventada A', monto_propuesto: 400 },
+        { id: 'ate-b', nombre_ate: 'ATE Inventada B', monto_propuesto: 400 },
+      ],
+    });
+    await renderPage();
+    await waitFor(() => expect((document.getElementById('score-ate-b-crit-1') as HTMLInputElement).value).toBe('80'));
+    fireEvent.change(document.getElementById('score-ate-b-crit-1') as HTMLInputElement, { target: { value: '' } });
+    await waitFor(() => {
+      const rows = Array.from(document.querySelectorAll('tbody tr')) as HTMLElement[];
+      expect(rows.find(r => r.textContent?.includes('ATE Inventada A'))!.textContent).toContain('★');
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Guardar Evaluacion/ }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([u, o]) =>
+      u === '/api/licitaciones/lic-1/evaluacion' && (o as { method?: string })?.method === 'POST')).toBe(true));
+    const saveCall = fetchMock.mock.calls.find(([u, o]) =>
+      u === '/api/licitaciones/lic-1/evaluacion' && (o as { method?: string })?.method === 'POST')!;
+    const sent = JSON.parse((saveCall[1] as { body: string }).body);
+    expect(sent.cleared_scores).toEqual([{ ate_id: 'ate-b', criterio_id: 'crit-1' }]);
+    expect(sent.scores).toEqual([{ ate_id: 'ate-a', criterio_id: 'crit-1', puntaje: 80, comentario: null }]);
+  });
+});

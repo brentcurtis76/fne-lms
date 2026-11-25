@@ -5,6 +5,7 @@
  */
 
 import { NextApiRequest, NextApiResponse } from 'next';
+import { z } from 'zod';
 import {
   getApiUser,
   createServiceRoleClient,
@@ -26,6 +27,16 @@ import {
   rankATEs,
 } from '@/lib/evaluacionService';
 import { empateEnPrimerLugar } from '@/lib/licitaciones/empate';
+
+/**
+ * F24c send-back 1: the scores the screen cleared (a stored score whose field is now empty). They are
+ * removed, so the saved totals treat that provider as one never scored on that criterion, as the live
+ * ranking does. Optional: a request without it (an older client) removes nothing.
+ */
+const ClearedScoresSchema = z.array(z.object({
+  ate_id: z.string().uuid('UUID invalido'),
+  criterio_id: z.string().uuid('UUID invalido'),
+})).optional();
 
 /** Send-back 1 (c): the answer when any write of a save fails. */
 const INCOMPLETE_SAVE = 'No se pudo guardar la evaluación completa. Vuelva a guardar antes de generar el Acta.';
@@ -152,6 +163,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const { committee, hora_inicio, hora_fin, fecha_evaluacion, scores, montos } = parseResult.data;
 
+    const clearedParse = ClearedScoresSchema.safeParse(rawBody.cleared_scores);
+    if (!clearedParse.success) {
+      const errors = clearedParse.error.errors.map(e => `cleared_scores.${e.path.join('.')}: ${e.message}`).join('; ');
+      return sendAuthError(res, `Datos invalidos: ${errors}`, 400);
+    }
+    const clearedScores = clearedParse.data ?? [];
+
     // N46: every amount must name a provider of THIS tender (with a proposal); checked before anything is written
     const { data: atesData, error: atesError } = await serviceClient
       .from('licitacion_ates')
@@ -194,6 +212,24 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           .eq('id', licitacionId);
         if (fechaError) {
           throw new Error(`Error al guardar fecha y horas de evaluacion: ${fechaError.message}`);
+        }
+      }
+
+      // F24c send-back 1: remove the scores the screen cleared, before the sent scores are written (a score
+      // that is both cleared and sent is kept). Only this tender's rows can match.
+      const clearedByAte = new Map<string, string[]>();
+      for (const c of clearedScores) {
+        clearedByAte.set(c.ate_id, [...(clearedByAte.get(c.ate_id) ?? []), c.criterio_id]);
+      }
+      for (const [ateId, criterioIds] of clearedByAte) {
+        const { error: clearError } = await serviceClient
+          .from('licitacion_evaluaciones')
+          .delete()
+          .eq('licitacion_id', licitacionId)
+          .eq('ate_id', ateId)
+          .in('criterio_id', criterioIds);
+        if (clearError) {
+          throw new Error(`Error al quitar puntajes borrados: ${clearError.message}`);
         }
       }
 

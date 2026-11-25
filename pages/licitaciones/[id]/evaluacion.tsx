@@ -502,7 +502,10 @@ export default function EvaluacionPage() {
       })).filter(m => m.nombre);
 
       // Build scores array
+      // An empty score field is sent as cleared (F24c send-back 1): a stored score is then removed, so the
+      // saved totals count it as the live ranking does, as a criterion never scored.
       const scoresArr: EvaluationScore[] = [];
+      const clearedArr: Array<{ ate_id: string; criterio_id: string }> = [];
       for (const [ateId, ateScores] of Object.entries(scores)) {
         for (const [criterioId, sc] of Object.entries(ateScores)) {
           const puntaje = parseFloat(sc.puntaje);
@@ -513,6 +516,8 @@ export default function EvaluacionPage() {
               puntaje,
               comentario: sc.comentario || null,
             });
+          } else {
+            clearedArr.push({ ate_id: ateId, criterio_id: criterioId });
           }
         }
       }
@@ -531,6 +536,7 @@ export default function EvaluacionPage() {
         hora_fin: horaFin || null,
         fecha_evaluacion: fechaEvaluacion || null,
         scores: scoresArr,
+        cleared_scores: clearedArr,
         montos: montosArr,
       };
 

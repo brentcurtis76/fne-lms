@@ -1,6 +1,6 @@
 # API files that no screen calls
 
-Written by `scripts/redesign/inventory.mjs` from commit `52300351f`. An API file is listed here when no screen, and no piece a screen draws, names its address. "Named in" shows where else the address appears (scheduled jobs in `vercel.json`, server code, tests). Nothing here is a verdict: an address can be called from outside the platform (a webhook, a link in an email).
+Written by `scripts/redesign/inventory.mjs` from commit `88f7cd240`. An API file is listed here when no screen, and no piece a screen draws, names its address. "Named in" shows where else the address appears (scheduled jobs in `vercel.json`, server code, tests). Nothing here is a verdict: an address can be called from outside the platform (a webhook, a link in an email).
 
 ## Marco (the frame around every screen)
 
@@ -184,12 +184,9 @@ Written by `scripts/redesign/inventory.mjs` from commit `52300351f`. An API file
 
 | Address | File | Methods | Named in |
 |---|---|---|---|
-| `/api/boletin/baja` | `pages/api/boletin/baja.ts` |  | `__tests__/correos/boletin-routes.test.ts`, `lib/correos-host/host.ts` |
-| `/api/boletin/confirmar` | `pages/api/boletin/confirmar.ts` |  | `__tests__/correos/boletin-routes.test.ts` |
-| `/api/boletin/preferencias` | `pages/api/boletin/preferencias.ts` |  | `__tests__/correos/boletin-routes.test.ts` |
-| `/api/boletin/suscribir` | `pages/api/boletin/suscribir.ts` |  | `__tests__/correos/boletin-routes.test.ts` |
+| `/api/boletin/baja` | `pages/api/boletin/baja.ts` |  | `__tests__/correos/boletin-routes.test.ts`, `lib/correos-host/host.ts`, `tests/e2e/correos-boletin.spec.ts` |
 
-92 of 385 API files.
+89 of 385 API files.
 
 ## Addresses the code names that have no file
 

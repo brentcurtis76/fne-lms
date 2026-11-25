@@ -1,7 +1,7 @@
 # Comunicación (news and events)
 
 Area `15-comunicacion`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `52300351f` (2026-11-26).
+Read from commit `88f7cd240` (2026-11-26).
 
 9 screen files, 13 API files, 31 pieces.
 
@@ -10,8 +10,8 @@ Read from commit `52300351f` (2026-11-26).
 | Address | File | Lines | Menu | Marks |
 |---|---|---|---|---|
 | `/admin/correos/contactos/[id]` | `pages/admin/correos/contactos/[id].tsx` | 105 | — |  |
-| `/admin/correos/contactos` | `pages/admin/correos/contactos/index.tsx` | 347 | — |  |
-| `/admin/correos/importar` | `pages/admin/correos/importar.tsx` | 121 | — |  |
+| `/admin/correos/contactos` | `pages/admin/correos/contactos/index.tsx` | 352 | — |  |
+| `/admin/correos/importar` | `pages/admin/correos/importar.tsx` | 152 | — |  |
 | `/admin/correos/listas` | `pages/admin/correos/listas.tsx` | 249 | — |  |
 | `/admin/correos/pasantias` | `pages/admin/correos/pasantias.tsx` | 90 | — |  |
 | `/admin/correos/usuarios` | `pages/admin/correos/usuarios.tsx` | 59 | — |  |
@@ -28,7 +28,7 @@ File `pages/admin/correos/contactos/[id].tsx` · 105 lines · frame: MainLayout 
 - Menu: no entry.
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
-- Linked from: `pages/admin/correos/contactos/index.tsx:201`, `pages/admin/correos/contactos/index.tsx:249`, `pages/admin/correos/contactos/index.tsx:252`
+- Linked from: `pages/admin/correos/contactos/index.tsx:206`, `pages/admin/correos/contactos/index.tsx:254`, `pages/admin/correos/contactos/index.tsx:257`
 - Tests: no browser test that CI runs.
 
 | Role | Sees it in the menu | Middleware |
@@ -118,7 +118,7 @@ File `pages/admin/correos/contactos/[id].tsx` · 105 lines · frame: MainLayout 
 
 ## /admin/correos/contactos
 
-File `pages/admin/correos/contactos/index.tsx` · 347 lines · frame: MainLayout · getServerSideProps
+File `pages/admin/correos/contactos/index.tsx` · 352 lines · frame: MainLayout · getServerSideProps
 
 ### Who reaches it
 
@@ -126,7 +126,7 @@ File `pages/admin/correos/contactos/index.tsx` · 347 lines · frame: MainLayout
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
 - Linked from: `components/correos/CorreosNav.tsx:8`, `pages/admin/correos/contactos/[id].tsx:61`, `pages/admin/correos/contactos/[id].tsx:78`
-- Tests: browser tests that CI runs: `tests/e2e/correos-importar.spec.ts`, `tests/e2e/correos-listas-contactos.spec.ts`.
+- Tests: browser tests that CI runs: `tests/e2e/correos-importar.spec.ts`, `tests/e2e/correos-listas-contactos.spec.ts`; unit tests of the page: `__tests__/correos/parked-x.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -146,117 +146,123 @@ File `pages/admin/correos/contactos/index.tsx` · 347 lines · frame: MainLayout
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «Cancelar» | `{() => setDraft(null)}` |  |  |  | CorreosContactos · l.280 |
-| «Agregar» (submits the form) |  |  |  | `testid=correos-persona-guardar` | CorreosContactos · l.283 |
+| «Cancelar» | `{() => setDraft(null)}` |  |  |  | CorreosContactos · l.285 |
+| «Agregar» (submits the form) |  |  |  | `testid=correos-persona-guardar` | CorreosContactos · l.288 |
 
 **Links** (2)
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
-| «Ver a la persona» | `/admin/correos/contactos/[*]` | `outcome && outcome.contactId` |  | CorreosContactos · l.201 |
-| «{row.email}» | `/admin/correos/contactos/[*]` | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` |  | CorreosContactos · l.252 |
+| «Ver a la persona» | `/admin/correos/contactos/[*]` | `outcome && outcome.contactId` |  | CorreosContactos · l.206 |
+| «{row.email}» | `/admin/correos/contactos/[*]` | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` |  | CorreosContactos · l.257 |
 
 **Other things that react to a click** (1)
 
 | Element | Text | Does | Shown when | Where |
 |---|---|---|---|---|
-| `TableRow` | «{row.email} Bloqueada {fullName(row)} / — {row.organization} / — {formatDate(row.created_at)}» | `{() => router.push('/admin/correos/contactos/${row.id}')}` | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` | CorreosContactos · l.245 |
+| `TableRow` | «{row.email} Bloqueada {fullName(row)} / — {row.organization} / — {formatDate(row.created_at)}» | `{() => router.push('/admin/correos/contactos/${row.id}')}` | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` | CorreosContactos · l.250 |
 
 **Fields** (4)
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
-|  | email |  |  | `draft` | `testid=correos-persona-correo id=correos-persona-email` | CorreosContactos · l.292 |
-|  | text | `maxLength={200}` |  | `draft` | `testid=correos-persona-nombre` | CorreosContactos · l.303 |
-|  | text | `maxLength={200}` |  | `draft` | `testid=correos-persona-apellido` | CorreosContactos · l.311 |
-|  | text | `maxLength={200}` |  | `draft` | `testid=correos-persona-organizacion` | CorreosContactos · l.320 |
+|  | email |  |  | `draft` | `testid=correos-persona-correo id=correos-persona-email` | CorreosContactos · l.297 |
+|  | text | `maxLength={200}` |  | `draft` | `testid=correos-persona-nombre` | CorreosContactos · l.308 |
+|  | text | `maxLength={200}` |  | `draft` | `testid=correos-persona-apellido` | CorreosContactos · l.316 |
+|  | text | `maxLength={200}` |  | `draft` | `testid=correos-persona-organizacion` | CorreosContactos · l.325 |
 
 **Forms** (1)
 
 | On submit | Shown when | Where |
 |---|---|---|
-| `{addOne}` | `draft` | CorreosContactos · l.290 |
+| `{addOne}` | `draft` | CorreosContactos · l.295 |
 
 **Pop-ups** (1)
 
 | Name or title | How | Opens when | Texts passed to it | Where |
 |---|---|---|---|---|
-| `Dialog` | component | `{draft !== null}` | title: Agregar persona | CorreosContactos · l.272 |
+| `Dialog` | component | `{draft !== null}` | title: Agregar persona | CorreosContactos · l.277 |
 
 **Messages set on the page** (1)
 
 | Text | Set by | When | Where |
 |---|---|---|---|
-| «Elige al menos una lista.» | `setFormError` | `draft.list_ids.length === 0` | addOne · l.140 |
+| «Elige al menos una lista.» | `setFormError` | `draft.list_ids.length === 0` | addOne · l.145 |
 
 **Moves to another page from code** (1)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/admin/correos/contactos/[*]` | `router.push` | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` | CorreosContactos · l.249 |
+| `/admin/correos/contactos/[*]` | `router.push` | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` | CorreosContactos · l.254 |
+
+**Draws nothing when** (1)
+
+| Condition | Where |
+|---|---|
+| `!isCurrent()` | CorreosContactos · l.122 |
 
 **Pieces placed here, with the texts and settings handed to them** (29)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` | pageTitle: Contactos de correo · breadcrumbs: Administración / Correos / Contactos |  |  | CorreosContactos · l.175 |
-| `PageHeader` | eyebrow: Correos · title: Contactos · description: Las personas a quienes podemos escribir. Busca por parte del correo, del nombre o de la organización. · searchPlaceholder: Buscar personas... · searchLabel: Buscar personas · primaryAction: Agregar persona |  |  | CorreosContactos · l.181 |
-| `CorreosNav` | current: contactos |  |  | CorreosContactos · l.195 |
-| `Notice` |  | `outcome` | `testid=correos-contactos-aviso` | CorreosContactos · l.198 |
-| `Notice` | tone: error · title: No se pudo buscar. | `loadError` |  | CorreosContactos · l.210 |
-| `LoadingBlock` | label: Buscando | `!(loadError) && !result` |  | CorreosContactos · l.214 |
-| `EmptyState` | title: Nadie coincide con la búsqueda / Todavía no hay contactos · description: Prueba con otra parte del correo o del nombre. / Agrega una persona o importa un archivo. | `!(loadError) && !(!result) && result.items.length === 0` |  | CorreosContactos · l.216 |
-| `Table` | aria-label: Contactos | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | CorreosContactos · l.221 |
-| `Pager` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` | `testid=correos-contactos-paginas` | CorreosContactos · l.225 |
-| `TableHead` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | CorreosContactos · l.235 |
-| `TableRow` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | CorreosContactos · l.236 |
-| `TableHeaderCell` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | CorreosContactos · l.237 |
-| `TableHeaderCell` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | CorreosContactos · l.238 |
-| `TableHeaderCell` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | CorreosContactos · l.239 |
-| `TableHeaderCell` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | CorreosContactos · l.240 |
-| `TableBody` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | CorreosContactos · l.243 |
-| `TableRow` |  | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` | `testid=correos-contacto-fila` | CorreosContactos · l.245 |
-| `TableCell` | label: Correo | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` |  | CorreosContactos · l.251 |
-| `Badge` | tone: error | `!(!result) && !(result.items.length === 0) && each result.items && row.blocked` |  | CorreosContactos · l.256 |
-| `TableCell` | label: Nombre | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` |  | CorreosContactos · l.261 |
-| `TableCell` | label: Organización | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` |  | CorreosContactos · l.262 |
-| `TableCell` | label: Agregada | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` |  | CorreosContactos · l.263 |
-| `Field` | label: Correo | `draft` |  | CorreosContactos · l.291 |
-| `Field` | label: Nombre | `draft` |  | CorreosContactos · l.302 |
-| `Field` | label: Apellido | `draft` |  | CorreosContactos · l.310 |
-| `Field` | label: Organización | `draft` |  | CorreosContactos · l.319 |
-| `ListPicker` | idPrefix: correos-persona | `draft` |  | CorreosContactos · l.327 |
-| `ReasonFields` | idPrefix: correos-persona | `draft` |  | CorreosContactos · l.328 |
-| `Notice` | tone: error | `draft && formError` | `testid=correos-persona-error` | CorreosContactos · l.336 |
+| `MainLayout` | pageTitle: Contactos de correo · breadcrumbs: Administración / Correos / Contactos |  |  | CorreosContactos · l.180 |
+| `PageHeader` | eyebrow: Correos · title: Contactos · description: Las personas a quienes podemos escribir. Busca por parte del correo, del nombre o de la organización. · searchPlaceholder: Buscar personas... · searchLabel: Buscar personas · primaryAction: Agregar persona |  |  | CorreosContactos · l.186 |
+| `CorreosNav` | current: contactos |  |  | CorreosContactos · l.200 |
+| `Notice` |  | `outcome` | `testid=correos-contactos-aviso` | CorreosContactos · l.203 |
+| `Notice` | tone: error · title: No se pudo buscar. | `loadError` |  | CorreosContactos · l.215 |
+| `LoadingBlock` | label: Buscando | `!(loadError) && !result` |  | CorreosContactos · l.219 |
+| `EmptyState` | title: Nadie coincide con la búsqueda / Todavía no hay contactos · description: Prueba con otra parte del correo o del nombre. / Agrega una persona o importa un archivo. | `!(loadError) && !(!result) && result.items.length === 0` |  | CorreosContactos · l.221 |
+| `Table` | aria-label: Contactos | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | CorreosContactos · l.226 |
+| `Pager` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` | `testid=correos-contactos-paginas` | CorreosContactos · l.230 |
+| `TableHead` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | CorreosContactos · l.240 |
+| `TableRow` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | CorreosContactos · l.241 |
+| `TableHeaderCell` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | CorreosContactos · l.242 |
+| `TableHeaderCell` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | CorreosContactos · l.243 |
+| `TableHeaderCell` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | CorreosContactos · l.244 |
+| `TableHeaderCell` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | CorreosContactos · l.245 |
+| `TableBody` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | CorreosContactos · l.248 |
+| `TableRow` |  | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` | `testid=correos-contacto-fila` | CorreosContactos · l.250 |
+| `TableCell` | label: Correo | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` |  | CorreosContactos · l.256 |
+| `Badge` | tone: error | `!(!result) && !(result.items.length === 0) && each result.items && row.blocked` |  | CorreosContactos · l.261 |
+| `TableCell` | label: Nombre | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` |  | CorreosContactos · l.266 |
+| `TableCell` | label: Organización | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` |  | CorreosContactos · l.267 |
+| `TableCell` | label: Agregada | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` |  | CorreosContactos · l.268 |
+| `Field` | label: Correo | `draft` |  | CorreosContactos · l.296 |
+| `Field` | label: Nombre | `draft` |  | CorreosContactos · l.307 |
+| `Field` | label: Apellido | `draft` |  | CorreosContactos · l.315 |
+| `Field` | label: Organización | `draft` |  | CorreosContactos · l.324 |
+| `ListPicker` | idPrefix: correos-persona | `draft` |  | CorreosContactos · l.332 |
+| `ReasonFields` | idPrefix: correos-persona | `draft` |  | CorreosContactos · l.333 |
+| `Notice` | tone: error | `draft && formError` | `testid=correos-persona-error` | CorreosContactos · l.341 |
 
 **Texts kept in lists and helpers in the code (labels, options, status names)** (1)
 
 | Name | Texts | Where |
 |---|---|---|
-| `message` | «Esa dirección de correo no es válida. Revísala.» | addOne · l.134 |
+| `message` | «Esa dirección de correo no es válida. Revísala.» | addOne · l.139 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (2)
 
 | Kind | What | Where |
 |---|---|---|
-| scroll | `element.scrollIntoView()` | CorreosContactos · l.93 |
-| mark | `testid=correos-contactos` | CorreosContactos · l.180 |
+| scroll | `element.scrollIntoView()` | CorreosContactos · l.94 |
+| mark | `testid=correos-contactos` | CorreosContactos · l.185 |
 
 **Values shown from data** (5)
 
-- `{loadError}` — CorreosContactos · l.210, when `loadError`
-- `{fullName(row)} / —` — CorreosContactos · l.261, when `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items`
-- `{row.organization} / —` — CorreosContactos · l.262, when `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items`
-- `{formatDate(row.created_at)}` — CorreosContactos · l.263, when `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items`
-- `{formError}` — CorreosContactos · l.336, when `draft && formError`
+- `{loadError}` — CorreosContactos · l.215, when `loadError`
+- `{fullName(row)} / —` — CorreosContactos · l.266, when `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items`
+- `{row.organization} / —` — CorreosContactos · l.267, when `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items`
+- `{formatDate(row.created_at)}` — CorreosContactos · l.268, when `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items`
+- `{formError}` — CorreosContactos · l.341, when `draft && formError`
 
 **Other texts on screen** (5)
 
-- «Correo» — CorreosContactos · l.237, when `!(loadError) && !(!result) && !(result.items.length === 0)`
-- «Nombre» — CorreosContactos · l.238, when `!(loadError) && !(!result) && !(result.items.length === 0)`
-- «Organización» — CorreosContactos · l.239, when `!(loadError) && !(!result) && !(result.items.length === 0)`
-- «Agregada» — CorreosContactos · l.240, when `!(loadError) && !(!result) && !(result.items.length === 0)`
-- «Bloqueada» — CorreosContactos · l.257, when `!(!result) && !(result.items.length === 0) && each result.items && row.blocked`
+- «Correo» — CorreosContactos · l.242, when `!(loadError) && !(!result) && !(result.items.length === 0)`
+- «Nombre» — CorreosContactos · l.243, when `!(loadError) && !(!result) && !(result.items.length === 0)`
+- «Organización» — CorreosContactos · l.244, when `!(loadError) && !(!result) && !(result.items.length === 0)`
+- «Agregada» — CorreosContactos · l.245, when `!(loadError) && !(!result) && !(result.items.length === 0)`
+- «Bloqueada» — CorreosContactos · l.262, when `!(!result) && !(result.items.length === 0) && each result.items && row.blocked`
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
@@ -285,12 +291,12 @@ File `pages/admin/correos/contactos/index.tsx` · 347 lines · frame: MainLayout
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/admin/correos/contactos` | POST | `pages/admin/correos/contactos/index.tsx:117`, `pages/admin/correos/contactos/index.tsx:149` |
+| `/api/admin/correos/contactos` | POST | `pages/admin/correos/contactos/index.tsx:120`, `pages/admin/correos/contactos/index.tsx:154` |
 | `/api/admin/correos/listas` | ? | `components/correos/ListPicker.tsx:26` |
 
 ## /admin/correos/importar
 
-File `pages/admin/correos/importar.tsx` · 121 lines · frame: MainLayout · getServerSideProps
+File `pages/admin/correos/importar.tsx` · 152 lines · frame: MainLayout · getServerSideProps
 
 ### Who reaches it
 
@@ -298,7 +304,7 @@ File `pages/admin/correos/importar.tsx` · 121 lines · frame: MainLayout · get
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
 - Linked from: `components/correos/CorreosNav.tsx:10`
-- Tests: browser tests that CI runs: `tests/e2e/correos-importar.spec.ts`.
+- Tests: browser tests that CI runs: `tests/e2e/correos-importar.spec.ts`; unit tests of the page: `__tests__/correos/parked-x.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -318,53 +324,67 @@ File `pages/admin/correos/importar.tsx` · 121 lines · frame: MainLayout · get
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «Importar otro archivo» | `{() => setCounts(null)}` | `counts` |  | `testid=correos-importar-otro` | CorreosImportar · l.86 |
-| «Importar» (submits the form) |  | `!(counts)` | `{!ready}` | `testid=correos-importar-empezar` | CorreosImportar · l.109 |
+| «Importar otro archivo» | `{() => setCounts(null)}` | `counts` |  | `testid=correos-importar-otro` | CorreosImportar · l.105 |
+| «Importar» (submits the form) |  | `!(counts)` | `{!ready}` | `testid=correos-importar-empezar` | CorreosImportar · l.128 |
 
 **Forms** (1)
 
 | On submit | Shown when | Where |
 |---|---|---|
-| `{start}` | `!(counts)` | CorreosImportar · l.93 |
+| `{start}` | `!(counts)` | CorreosImportar · l.112 |
 
-**Messages set on the page** (3)
+**Messages set on the page** (8)
 
 | Text | Set by | When | Where |
 |---|---|---|---|
-| «Elige un archivo.» | `setError` | `!file` | start · l.44 |
-| «Elige al menos una lista.» | `setError` | `listIds.length === 0` | start · l.45 |
-| «El archivo es demasiado grande (más de 8 MB). No se importó nada: divídelo en archivos más pequeños.» | `setError` | `!(answer.status === 200 && answer.body) && answer.status === 413` | start · l.65 |
+| «el archivo» | `missing.push` | `!file` | importMissingText · l.36 |
+| «al menos una lista» | `missing.push` | `listIds.length === 0` | importMissingText · l.37 |
+| «de dónde viene el permiso» | `missing.push` | `problems.basis` | importMissingText · l.38 |
+| «la nota sobre el permiso» | `missing.push` | `problems.note` | importMissingText · l.39 |
+| «la versión del aviso de privacidad» | `missing.push` | `problems.version` | importMissingText · l.40 |
+| «Elige un archivo.» | `setError` | `!file` | start · l.63 |
+| «Elige al menos una lista.» | `setError` | `listIds.length === 0` | start · l.64 |
+| «El archivo es demasiado grande (más de 8 MB). No se importó nada: divídelo en archivos más pequeños.» | `setError` | `!(answer.status === 200 && answer.body) && answer.status === 413` | start · l.84 |
 
 **Pieces placed here, with the texts and settings handed to them** (10)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` | pageTitle: Importar contactos · breadcrumbs: Administración / Correos / Importar archivo |  |  | CorreosImportar · l.70 |
-| `PageHeader` | eyebrow: Correos · title: Importar un archivo · description: Agrega muchas personas de una vez desde un archivo CSV. Las direcciones bloqueadas y quienes se dieron de baja no se agregan. |  |  | CorreosImportar · l.76 |
-| `CorreosNav` | current: importar |  |  | CorreosImportar · l.81 |
-| `AddResult` |  | `counts` |  | CorreosImportar · l.85 |
-| `Card` |  | `!(counts)` |  | CorreosImportar · l.91 |
-| `CardBody` |  | `!(counts)` |  | CorreosImportar · l.92 |
-| `CsvFilePicker` |  | `!(counts)` |  | CorreosImportar · l.94 |
-| `ListPicker` | idPrefix: correos-importar | `!(counts)` |  | CorreosImportar · l.95 |
-| `ReasonFields` | idPrefix: correos-importar · basisHelp: Vale para todas las personas del archivo. Se guarda junto a cada una, con la fecha de hoy y tu nombre. | `!(counts)` |  | CorreosImportar · l.96 |
-| `Notice` | tone: error · title: No se importó nada. | `!(counts) && error` | `testid=correos-importar-error` | CorreosImportar · l.104 |
+| `MainLayout` | pageTitle: Importar contactos · breadcrumbs: Administración / Correos / Importar archivo |  |  | CorreosImportar · l.89 |
+| `PageHeader` | eyebrow: Correos · title: Importar un archivo · description: Agrega muchas personas de una vez desde un archivo CSV. Las direcciones bloqueadas y quienes se dieron de baja no se agregan. |  |  | CorreosImportar · l.95 |
+| `CorreosNav` | current: importar |  |  | CorreosImportar · l.100 |
+| `AddResult` |  | `counts` |  | CorreosImportar · l.104 |
+| `Card` |  | `!(counts)` |  | CorreosImportar · l.110 |
+| `CardBody` |  | `!(counts)` |  | CorreosImportar · l.111 |
+| `CsvFilePicker` |  | `!(counts)` |  | CorreosImportar · l.113 |
+| `ListPicker` | idPrefix: correos-importar | `!(counts)` |  | CorreosImportar · l.114 |
+| `ReasonFields` | idPrefix: correos-importar · basisHelp: Vale para todas las personas del archivo. Se guarda junto a cada una, con la fecha de hoy y tu nombre. | `!(counts)` |  | CorreosImportar · l.115 |
+| `Notice` | tone: error · title: No se importó nada. | `!(counts) && error` | `testid=correos-importar-error` | CorreosImportar · l.123 |
 
-**Other texts written in the code (safety net: not tied to an element by the script)** (1)
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `importMissingText()` | «Para importar falta elegir o escribir: {listed}.» | importMissingText · l.43 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (2)
 
 | Text | Where |
 |---|---|
-| «{missing} Vale para todo el archivo.» | CorreosImportar · l.49 |
+| «Para importar falta elegir o escribir: {listed}.» | importMissingText · l.43 |
+| «{missing} Vale para todo el archivo.» | CorreosImportar · l.68 |
 
-**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (2)
 
 | Kind | What | Where |
 |---|---|---|
-| mark | `testid=correos-importar` | CorreosImportar · l.75 |
+| mark | `testid=correos-importar` | CorreosImportar · l.94 |
+| mark | `testid=correos-importar-falta id=correos-importar-falta` | CorreosImportar · l.139 |
 
-**Values shown from data** (1)
+**Values shown from data** (2)
 
-- `{error}` — CorreosImportar · l.104, when `!(counts) && error`
+- `{error}` — CorreosImportar · l.123, when `!(counts) && error`
+- `{missingText}` — CorreosImportar · l.139, when `!(counts) && missingText`
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
@@ -384,6 +404,7 @@ File `pages/admin/correos/importar.tsx` · 121 lines · frame: MainLayout · get
 - `lib/api-auth.ts`
 - `lib/auth/forced-password-change.ts`
 - `lib/correos-host/page-guard.ts`
+- `lib/correos/labels.ts`
 - `lib/correos/reason.ts`
 - `types/roles.ts`
 - `utils/roleUtils.ts`
@@ -392,7 +413,7 @@ File `pages/admin/correos/importar.tsx` · 121 lines · frame: MainLayout · get
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/admin/correos/importar` | POST | `pages/admin/correos/importar.tsx:55` |
+| `/api/admin/correos/importar` | POST | `pages/admin/correos/importar.tsx:74` |
 | `/api/admin/correos/listas` | ? | `components/correos/ListPicker.tsx:26` |
 
 ## /admin/correos/listas
@@ -1201,13 +1222,13 @@ Used by: `/admin/correos/importar`, `/admin/correos/pasantias`, `/admin/correos/
 
 | Condition | Where |
 |---|---|
-| `!element` | AddResult · l.25 |
+| `!element` | AddResult · l.27 |
 
 **Pieces placed here, with the texts and settings handed to them** (1)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `Notice` | title: Listo. |  |  | AddResult · l.40 |
+| `Notice` | title: Listo. |  |  | AddResult · l.42 |
 
 **Texts kept in lists and helpers in the code (labels, options, status names)** (1)
 
@@ -1219,24 +1240,24 @@ Used by: `/admin/correos/importar`, `/admin/correos/pasantias`, `/admin/correos/
 
 | Kind | What | Where |
 |---|---|---|
-| scroll | `element.scrollIntoView()` | AddResult · l.26 |
-| role | `role=status aria-live=polite` | AddResult · l.32 |
-| mark | `testid=correos-resultado` | AddResult · l.32 |
-| mark | `testid=correos-resultado-{row.testId}` | AddResult · l.48 |
-| mark | `testid=correos-resultado-total` | AddResult · l.55 |
-| mark | `testid=correos-resultado-suma` | AddResult · l.60 |
+| scroll | `element.scrollIntoView()` | AddResult · l.28 |
+| role | `role=status aria-live=polite` | AddResult · l.34 |
+| mark | `testid=correos-resultado` | AddResult · l.34 |
+| mark | `testid=correos-resultado-{row.testId}` | AddResult · l.50 |
+| mark | `testid=correos-resultado-total` | AddResult · l.57 |
+| mark | `testid=correos-resultado-suma` | AddResult · l.62 |
 
 **Values shown from data** (3)
 
-- `{row.label}` — AddResult · l.47, when `each ROWS`
-- `{fmt(counts[row.key])}` — AddResult · l.48, when `each ROWS`
-- `{fmt(counts.total)}` — AddResult · l.55
+- `{row.label}` — AddResult · l.49, when `each ROWS`
+- `{fmt(counts[row.key])}` — AddResult · l.50, when `each ROWS`
+- `{fmt(counts.total)}` — AddResult · l.57
 
 **Other texts on screen** (3)
 
-- «Se revisó / Se revisaron {countOf(counts.total, noun)} . Se agregó / Se agregaron {fmt(counts.accepted)} .» — AddResult · l.40
-- «Total» — AddResult · l.54
-- «Las cinco cifras suman {fmt(sum)}, el total. / Las cifras suman {fmt(sum)} y el total es {fmt(counts.total)}: avisa al equipo técnico.» — AddResult · l.60
+- «Se revisó / Se revisaron {countOf(counts.total, noun)} . Se agregó / Se agregaron {fmt(counts.accepted)} .» — AddResult · l.42
+- «Total» — AddResult · l.56
+- «Las cinco cifras suman {fmt(sum)}, el total. / Las cifras suman {fmt(sum)} y el total es {fmt(counts.total)}: avisa al equipo técnico.» — AddResult · l.62
 
 ### components/correos/ContactDetails.tsx
 
@@ -1346,42 +1367,42 @@ Used by: `/admin/correos/importar`
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «Elegir otro archivo / Elegir archivo» | `{() => inputRef.current?.click()}` |  | `{disabled}` |  | CsvFilePicker · l.74 |
+| «Elegir otro archivo / Elegir archivo» | `{() => inputRef.current?.click()}` |  | `{disabled}` |  | CsvFilePicker · l.75 |
 
 **Fields** (1)
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
-| «Archivo CSV» | file | disabled: `{disabled}` · accepts `.csv,text/csv,text/plain` |  | hidden by its class (`sr-only`); another control opens it or it is for screen readers | `testid=correos-importar-archivo` | CsvFilePicker · l.63 |
+| «Archivo CSV» | file | disabled: `{disabled}` · accepts `.csv,text/csv,text/plain` |  | hidden by its class (`sr-only`); another control opens it or it is for screen readers | `testid=correos-importar-archivo` | CsvFilePicker · l.64 |
 
 **Messages set on the page** (2)
 
 | Text | Set by | When | Where |
 |---|---|---|---|
-| «El archivo pesa más de 8 MB. Divídelo en archivos más pequeños.» | `setError` | `picked.size > MAX_CSV_BYTES` | choose · l.36 |
-| «No se pudo leer el archivo. Inténtalo de nuevo.» | `setError` |  | choose · l.51 |
+| «El archivo pesa más de 8 MB. Divídelo en archivos más pequeños.» | `setError` | `picked.size > MAX_CSV_BYTES` | choose · l.37 |
+| «No se pudo leer el archivo. Inténtalo de nuevo.» | `setError` |  | choose · l.52 |
 
 **Pieces placed here, with the texts and settings handed to them** (1)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `Notice` | tone: error · title: No se pudo usar el archivo. | `error` |  | CsvFilePicker · l.86 |
+| `Notice` | tone: error · title: No se pudo usar el archivo. | `error` |  | CsvFilePicker · l.87 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
 
 | Kind | What | Where |
 |---|---|---|
-| mark | `testid=correos-importar-nombre` | CsvFilePicker · l.77 |
+| mark | `testid=correos-importar-nombre` | CsvFilePicker · l.78 |
 
 **Values shown from data** (1)
 
-- `{error}` — CsvFilePicker · l.86, when `error`
+- `{error}` — CsvFilePicker · l.87, when `error`
 
 **Other texts on screen** (3)
 
-- «Archivo CSV» (label) — CsvFilePicker · l.60
-- «{file.name} ({Math.max(1, Math.round(file…} KB) / Ningún archivo elegido» — CsvFilePicker · l.77
-- «La primera fila nombra las columnas: «correo» (obligatoria), y si quieres «nombre», «apellido» y «organización». Separado por comas o por punto y coma. Hasta 20.000 filas.» — CsvFilePicker · l.82
+- «Archivo CSV» (label) — CsvFilePicker · l.61
+- «{file.name} ({formatFileSize(file.size)}) / Ningún archivo elegido» — CsvFilePicker · l.78
+- «La primera fila nombra las columnas: «correo» (obligatoria), y si quieres «nombre», «apellido» y «organización». Separado por comas o por punto y coma. Hasta 20.000 filas.» — CsvFilePicker · l.83
 
 ### components/correos/ListPicker.tsx
 
@@ -1447,76 +1468,82 @@ Used by: `/admin/correos/pasantias`, `/admin/correos/usuarios`
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «Agregar más personas» | `{() => setCounts(null)}` | `counts` |  | `testid={testPrefix}-otra-vez` | PickPeople · l.151 |
-| «Agregar a las listas» (submits the form) |  |  |  | `testid={testPrefix}-agregar` | PickPeople · l.275 |
+| «Agregar más personas» | `{() => setCounts(null)}` | `counts` |  | `testid={testPrefix}-otra-vez` | PickPeople · l.156 |
+| «Agregar a las listas» (submits the form) |  |  |  | `testid={testPrefix}-agregar` | PickPeople · l.280 |
 
 **Fields** (1)
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
-|  | checkbox |  |  | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` | `testid={testPrefix}-elegir` | PickPeople · l.227 |
+|  | checkbox |  |  | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` | `testid={testPrefix}-elegir` | PickPeople · l.232 |
 
 **Forms** (1)
 
 | On submit | Shown when | Where |
 |---|---|---|
-| `{add}` |  | PickPeople · l.253 |
+| `{add}` |  | PickPeople · l.258 |
 
 **Messages set on the page** (2)
 
 | Text | Set by | When | Where |
 |---|---|---|---|
-| «Marca al menos una persona.» | `setError` | `picked.size === 0` | add · l.125 |
-| «Elige al menos una lista.» | `setError` | `listIds.length === 0` | add · l.126 |
+| «Marca al menos una persona.» | `setError` | `picked.size === 0` | add · l.130 |
+| «Elige al menos una lista.» | `setError` | `listIds.length === 0` | add · l.131 |
+
+**Draws nothing when** (1)
+
+| Condition | Where |
+|---|---|
+| `!isCurrent()` | PickPeople · l.107 |
 
 **Pieces placed here, with the texts and settings handed to them** (21)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `AddResult` |  | `counts` |  | PickPeople · l.150 |
-| `SearchInput` |  |  | `testid={testPrefix}-buscar` | PickPeople · l.161 |
-| `Notice` | tone: error · title: No se pudo cargar la lista. | `loadError` |  | PickPeople · l.171 |
-| `LoadingBlock` | label: Cargando | `!(loadError) && !result` |  | PickPeople · l.175 |
-| `Pager` |  | `!(loadError) && !(!result) && result.items.length === 0 && (result.page > 1 \|\| result.total > result.pageSize)` | `testid={testPrefix}-paginas` | PickPeople · l.186 |
-| `EmptyState` |  | `!(loadError) && !(!result) && result.items.length === 0 && (!(result.page > 1 \|\| result.total > result.pageSize))` |  | PickPeople · l.196 |
-| `Table` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | PickPeople · l.199 |
-| `Pager` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` | `testid={testPrefix}-paginas` | PickPeople · l.203 |
-| `TableHead` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | PickPeople · l.213 |
-| `TableRow` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | PickPeople · l.214 |
-| `TableHeaderCell` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | PickPeople · l.215 |
-| `TableHeaderCell` |  | `!(loadError) && !(!result) && !(result.items.length === 0) && each columns` |  | PickPeople · l.219 |
-| `TableBody` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | PickPeople · l.223 |
-| `TableRow` |  | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` | `testid={testPrefix}-fila` | PickPeople · l.225 |
-| `TableCell` | label: Elegir | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` |  | PickPeople · l.226 |
-| `TableCell` |  | `!(!result) && !(result.items.length === 0) && each result.items && each columns` |  | PickPeople · l.235 |
-| `Card` |  |  |  | PickPeople · l.251 |
-| `CardBody` |  |  |  | PickPeople · l.252 |
-| `ListPicker` |  |  |  | PickPeople · l.259 |
-| `ReasonFields` |  |  |  | PickPeople · l.260 |
-| `Notice` | tone: error · title: No se agregó a nadie. | `error` | `testid={testPrefix}-error` | PickPeople · l.270 |
+| `AddResult` |  | `counts` |  | PickPeople · l.155 |
+| `SearchInput` |  |  | `testid={testPrefix}-buscar` | PickPeople · l.166 |
+| `Notice` | tone: error · title: No se pudo cargar la lista. | `loadError` |  | PickPeople · l.176 |
+| `LoadingBlock` | label: Cargando | `!(loadError) && !result` |  | PickPeople · l.180 |
+| `Pager` |  | `!(loadError) && !(!result) && result.items.length === 0 && (result.page > 1 \|\| result.total > result.pageSize)` | `testid={testPrefix}-paginas` | PickPeople · l.191 |
+| `EmptyState` |  | `!(loadError) && !(!result) && result.items.length === 0 && (!(result.page > 1 \|\| result.total > result.pageSize))` |  | PickPeople · l.201 |
+| `Table` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | PickPeople · l.204 |
+| `Pager` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` | `testid={testPrefix}-paginas` | PickPeople · l.208 |
+| `TableHead` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | PickPeople · l.218 |
+| `TableRow` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | PickPeople · l.219 |
+| `TableHeaderCell` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | PickPeople · l.220 |
+| `TableHeaderCell` |  | `!(loadError) && !(!result) && !(result.items.length === 0) && each columns` |  | PickPeople · l.224 |
+| `TableBody` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | PickPeople · l.228 |
+| `TableRow` |  | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` | `testid={testPrefix}-fila` | PickPeople · l.230 |
+| `TableCell` | label: Elegir | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` |  | PickPeople · l.231 |
+| `TableCell` |  | `!(!result) && !(result.items.length === 0) && each result.items && each columns` |  | PickPeople · l.240 |
+| `Card` |  |  |  | PickPeople · l.256 |
+| `CardBody` |  |  |  | PickPeople · l.257 |
+| `ListPicker` |  |  |  | PickPeople · l.264 |
+| `ReasonFields` |  |  |  | PickPeople · l.265 |
+| `Notice` | tone: error · title: No se agregó a nadie. | `error` | `testid={testPrefix}-error` | PickPeople · l.275 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
 
 | Kind | What | Where |
 |---|---|---|
-| mark | `testid={testPrefix}-pagina-vacia` | PickPeople · l.181 |
-| mark | `testid={testPrefix}-ocultas` | PickPeople · l.245 |
-| mark | `testid={testPrefix}-elegidas` | PickPeople · l.254 |
+| mark | `testid={testPrefix}-pagina-vacia` | PickPeople · l.186 |
+| mark | `testid={testPrefix}-ocultas` | PickPeople · l.250 |
+| mark | `testid={testPrefix}-elegidas` | PickPeople · l.259 |
 
 **Values shown from data** (4)
 
-- `{loadError}` — PickPeople · l.171, when `loadError`
-- `{column.header}` — PickPeople · l.219, when `!(loadError) && !(!result) && !(result.items.length === 0) && each columns`
-- `{column.cell(row)}` — PickPeople · l.235, when `!(!result) && !(result.items.length === 0) && each result.items && each columns`
-- `{error}` — PickPeople · l.270, when `error`
+- `{loadError}` — PickPeople · l.176, when `loadError`
+- `{column.header}` — PickPeople · l.224, when `!(loadError) && !(!result) && !(result.items.length === 0) && each columns`
+- `{column.cell(row)}` — PickPeople · l.240, when `!(!result) && !(result.items.length === 0) && each result.items && each columns`
+- `{error}` — PickPeople · l.275, when `error`
 
 **Other texts on screen** (5)
 
-- «Las personas de esta página no se pueden agregar. Pasa a la página siguiente para ver a las demás. / Las personas de esta página no se pueden agregar, y no hay más páginas. Vuelve a la página anterior.» — PickPeople · l.181, when `!(loadError) && !(!result) && result.items.length === 0 && (result.page > 1 \|\| result.total > result.pageSize)`
-- «Elegir» — PickPeople · l.216, when `!(loadError) && !(!result) && !(result.items.length === 0)`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
-- «Elegir a {rowLabel(row)}» — PickPeople · l.228, when `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
-- «En esta página hay {formatCount(result.hidden)} persona que no se ofrece / personas que no se ofrecen : no tienen un correo válido o están vinculadas a un colegio de prueba.» — PickPeople · l.245, when `result?.hidden`
-- «Todavía no marcaste a nadie. / Marcaste {formatCount(picked.size)} {picked.size === 1 ? 'person…}.» — PickPeople · l.254
+- «Las personas de esta página no se pueden agregar. Pasa a la página siguiente para ver a las demás. / Las personas de esta página no se pueden agregar, y no hay más páginas. Vuelve a la página anterior.» — PickPeople · l.186, when `!(loadError) && !(!result) && result.items.length === 0 && (result.page > 1 \|\| result.total > result.pageSize)`
+- «Elegir» — PickPeople · l.221, when `!(loadError) && !(!result) && !(result.items.length === 0)`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
+- «Elegir a {rowLabel(row)}» — PickPeople · l.233, when `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
+- «En esta página hay {formatCount(result.hidden)} persona que no se ofrece / personas que no se ofrecen : no tienen un correo válido o están vinculadas a un colegio de prueba.» — PickPeople · l.250, when `result?.hidden`
+- «Todavía no marcaste a nadie. / Marcaste {formatCount(picked.size)} {picked.size === 1 ? 'person…}.» — PickPeople · l.259
 
 ### components/correos/ReasonFields.tsx
 
@@ -1888,9 +1915,9 @@ Used by: `/admin/correos/contactos/[id]`, `/admin/correos/contactos`, `/admin/co
 
 ### lib/correos/labels.ts
 
-Used by: `/admin/correos/contactos/[id]`
+Used by: `/admin/correos/contactos/[id]`, `/admin/correos/importar`
 
-**Texts kept in lists and helpers in the code (labels, options, status names)** (4)
+**Texts kept in lists and helpers in the code (labels, options, status names)** (5)
 
 | Name | Texts | Where |
 |---|---|---|
@@ -1898,6 +1925,7 @@ Used by: `/admin/correos/contactos/[id]`
 | `JOINED_VIA_LABELS` | «Agregada a mano», «Importada desde un archivo», «Usuario de la plataforma», «Interesada en pasantías», «Formulario de inscripción», «Formulario antiguo», «Otro origen» | l.9 |
 | `UNSUBSCRIBED_BY_LABELS` | «por decisión propia», «por un administrador» | l.19 |
 | `BLOCK_REASON_LABELS` | «Su correo rebotó de forma permanente», «Marcó un correo nuestro como spam», «Bloqueada a mano», «Los envíos a su dirección fallaron», «Bloqueada», «Se borraron sus datos» | l.24 |
+| `formatFileSize()` | «0 bytes» | formatFileSize · l.68 |
 
 ### lib/correos/reason.ts
 
@@ -2054,9 +2082,9 @@ Used by: `/admin/news`
 | `/api/admin/correos/contactos` | `pages/api/admin/correos/contactos/index.ts` |  | `/admin/correos/contactos` | `__tests__/correos/routes-access.test.ts`, `pages/admin/correos/contactos/index.tsx`, `tests/e2e/correos-listas-contactos.spec.ts` |
 | `/api/admin/correos/importar` | `pages/api/admin/correos/importar.ts` |  | `/admin/correos/importar` | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts`, `pages/admin/correos/importar.tsx`, `tests/e2e/correos-importar.spec.ts` |
 | `/api/admin/correos/listas/[id]` | `pages/api/admin/correos/listas/[id].ts` |  | **no screen** | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts` |
-| `/api/admin/correos/listas` | `pages/api/admin/correos/listas/index.ts` |  | `/admin/correos/contactos`, `/admin/correos/importar`, `/admin/correos/listas`, `/admin/correos/pasantias`, `/admin/correos/usuarios` | `components/correos/ListPicker.tsx`, `pages/admin/correos/listas.tsx`, `tests/e2e/correos-importar.spec.ts`, `tests/e2e/correos-listas-contactos.spec.ts` |
+| `/api/admin/correos/listas` | `pages/api/admin/correos/listas/index.ts` |  | `/admin/correos/contactos`, `/admin/correos/importar`, `/admin/correos/listas`, `/admin/correos/pasantias`, `/admin/correos/usuarios` | `__tests__/correos/parked-x.test.tsx`, `components/correos/ListPicker.tsx`, `pages/admin/correos/listas.tsx`, `tests/e2e/correos-importar.spec.ts`, `tests/e2e/correos-listas-contactos.spec.ts` |
 | `/api/admin/correos/pasantias` | `pages/api/admin/correos/pasantias.ts` |  | `/admin/correos/pasantias` | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts`, `pages/admin/correos/pasantias.tsx`, `tests/e2e/correos-importar.spec.ts` |
-| `/api/admin/correos/usuarios` | `pages/api/admin/correos/usuarios.ts` |  | `/admin/correos/usuarios` | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts`, `pages/admin/correos/usuarios.tsx`, `tests/e2e/correos-importar.spec.ts` |
+| `/api/admin/correos/usuarios` | `pages/api/admin/correos/usuarios.ts` |  | `/admin/correos/usuarios` | `__tests__/correos/parked-x.test.tsx`, `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts`, `pages/admin/correos/usuarios.tsx`, `tests/e2e/correos-importar.spec.ts` |
 | `/api/admin/correos/vista-previa` | `pages/api/admin/correos/vista-previa.ts` | GET, POST | `/admin/correos/vista-previa` | `__tests__/correos/vista-previa-api.test.ts`, `pages/admin/correos/vista-previa.tsx` |
 | `/api/admin/news` | `pages/api/admin/news.ts` | DELETE, GET, POST, PUT | `/admin/news` | `pages/admin/news.tsx` |
 | `/api/news/[slug]` | `pages/api/news/[slug].ts` | GET | **no screen** |  |

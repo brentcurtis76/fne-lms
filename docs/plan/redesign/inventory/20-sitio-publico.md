@@ -1,16 +1,19 @@
 # Sitio público (nuevaeducacion.org pages; not part of the platform redesign)
 
 Area `20-sitio-publico`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `52300351f` (2026-11-26).
+Read from commit `88f7cd240` (2026-11-26).
 
 Redesigned separately and live since 12 Nov 2026. Listed so that every file under pages/ has a place.
 
-8 screen files, 5 API files, 29 pieces.
+11 screen files, 5 API files, 36 pieces.
 
 ## Screens
 
 | Address | File | Lines | Menu | Marks |
 |---|---|---|---|---|
+| `/boletin/confirmar` | `pages/boletin/confirmar.tsx` | 110 | — |  |
+| `/boletin` | `pages/boletin/index.tsx` | 192 | — |  |
+| `/boletin/preferencias` | `pages/boletin/preferencias.tsx` | 201 | — |  |
 | `/equipo` | `pages/equipo.tsx` | 31 | — |  |
 | `/` | `pages/index.tsx` | 511 | — |  |
 | `/nosotros` | `pages/nosotros.tsx` | 110 | — |  |
@@ -19,6 +22,300 @@ Redesigned separately and live since 12 Nov 2026. Listed so that every file unde
 | `/pasantias` | `pages/pasantias.tsx` | 1341 | — |  |
 | `/privacidad` | `pages/privacidad.tsx` | 46 | — |  |
 | `/programas` | `pages/programas.tsx` | 202 | — |  |
+
+## /boletin/confirmar
+
+File `pages/boletin/confirmar.tsx` · 110 lines · frame: none · getServerSideProps
+
+### Who reaches it
+
+- Menu: no entry.
+- Middleware: not covered. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: no.
+- In the page: no access check found by the script.
+- Linked from: `lib/correos-host/host.ts:103`
+- Tests: browser tests that CI runs: `tests/e2e/correos-boletin.spec.ts`; unit tests of the page: `__tests__/correos/boletin-pages.test.tsx`.
+
+| Role | Sees it in the menu | Middleware |
+|---|---|---|
+| admin | — | pass |
+| consultor | — | pass |
+| equipo_directivo | — | pass |
+| lider_generacion | — | pass |
+| lider_comunidad | — | pass |
+| supervisor_de_red | — | pass |
+| community_manager | — | pass |
+| docente | — | pass |
+| encargado_licitacion | — | pass |
+
+### What the page file itself draws
+
+**Buttons** (1)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «{W.confirmPage.ready.button}» | `{confirm}` |  |  | `testid=boletin-confirmar-boton` | BoletinConfirmar · l.103 |
+
+**Pieces placed here, with the texts and settings handed to them** (4)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `BoletinShell` |  |  |  | shell · l.71 |
+| `LoadingBlock` |  | `view === 'loading'` |  | BoletinConfirmar · l.77 |
+| `InvalidLink` |  | `view === 'invalid'` |  | BoletinConfirmar · l.89 |
+| `Notice` | tone: error | `view === 'failed'` | `testid=boletin-confirmar-error` | BoletinConfirmar · l.97 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (4)
+
+| Kind | What | Where |
+|---|---|---|
+| focus | `document.querySelector<HTMLElement>('[data-testid….focus()` | BoletinConfirmar · l.62 |
+| lookup | `querySelector([data-testid="boletin-confirmar-titulo"])` | BoletinConfirmar · l.62 |
+| role | `role=status` | BoletinConfirmar · l.83 |
+| mark | `testid=boletin-confirmar-listo` | BoletinConfirmar · l.83 |
+
+**Values shown from data** (4)
+
+- `{children}` — shell · l.71
+- `{W.confirmPage.done.text}` — BoletinConfirmar · l.83, when `view === 'done'`
+- `{W.confirmPage.ready.text}` — BoletinConfirmar · l.95
+- `{W.pages.failed}` — BoletinConfirmar · l.97, when `view === 'failed'`
+
+### Pieces it uses (each is listed once, under "Pieces" below)
+
+- `components/PrivacyPolicyContent.tsx`
+- `components/PrivacyPolicyModal.tsx`
+- `components/TermsOfUseModal.tsx`
+- `components/boletin/BoletinShell.tsx`
+- `components/boletin/InvalidLink.tsx`
+- `components/site/SiteLayout.tsx`
+- `components/site/useSiteEffects.ts`
+- `components/ui/kit/Button.tsx`
+- `components/ui/kit/Loading.tsx`
+- `components/ui/kit/Notice.tsx`
+- `lib/correos-host/boletin-wording.ts`
+- `lib/legal/privacy-notice.ts`
+
+### API addresses it calls
+
+| Address | Method | Called from |
+|---|---|---|
+| `/api/boletin/confirmar` | GET, POST | `pages/boletin/confirmar.tsx:35`, `pages/boletin/confirmar.tsx:36` |
+
+## /boletin
+
+File `pages/boletin/index.tsx` · 192 lines · frame: none
+
+### Who reaches it
+
+- Menu: no entry.
+- Middleware: not covered. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: no.
+- In the page: no access check found by the script.
+- Linked from: `components/site/SiteLayout.tsx:177`, `lib/correos-host/boletin-wording.ts:102`
+- Tests: browser tests that CI runs: `tests/e2e/correos-boletin.spec.ts`, `tests/e2e/footer-heading-order.spec.ts`; unit tests of the page: `__tests__/correos/boletin-pages.test.tsx`.
+
+| Role | Sees it in the menu | Middleware |
+|---|---|---|
+| admin | — | pass |
+| consultor | — | pass |
+| equipo_directivo | — | pass |
+| lider_generacion | — | pass |
+| lider_comunidad | — | pass |
+| supervisor_de_red | — | pass |
+| community_manager | — | pass |
+| docente | — | pass |
+| encargado_licitacion | — | pass |
+
+### What the page file itself draws
+
+**Buttons** (1)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «{W.form.button}» (submits the form) |  |  |  | `testid=boletin-enviar` | BoletinPage · l.184 |
+
+**Links** (1)
+
+| Text | Goes to | Shown when | Hook | Where |
+|---|---|---|---|---|
+| «{W.form.privacyLinkText}» | `{W.form.privacyHref}` (new tab) |  | `testid=boletin-privacidad` | BoletinPage · l.170 |
+
+**Fields** (4)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+| «email» | email | `email` |  |  | `testid=boletin-correo id=boletin-correo` | BoletinPage · l.112 |
+| «name» | text | `name` · `maxLength={100}` |  |  | `testid=boletin-nombre id=boletin-nombre` | BoletinPage · l.125 |
+| «Sitio web» | text | `website` |  |  | `testid=boletin-website id=boletin-website (id used by code)` | BoletinPage · l.143 |
+| «consent» | checkbox | `consent` |  |  | `testid=boletin-consentimiento id=boletin-consentimiento` | BoletinPage · l.156 |
+
+**Forms** (1)
+
+| On submit | Shown when | Where |
+|---|---|---|
+| `{send}` |  | BoletinPage · l.110 |
+
+**Pieces placed here, with the texts and settings handed to them** (5)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `BoletinShell` |  | `received` |  | BoletinPage · l.95 |
+| `BoletinShell` |  |  |  | BoletinPage · l.109 |
+| `Field` |  |  |  | BoletinPage · l.111 |
+| `Field` |  |  |  | BoletinPage · l.124 |
+| `Notice` | tone: error | `problem` | `testid=boletin-error` | BoletinPage · l.178 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (9)
+
+| Kind | What | Where |
+|---|---|---|
+| listener | `window.addEventListener('pageshow')` | BoletinPage · l.41 |
+| focus | `document.querySelector<HTMLElement>('[data-testid….focus()` | BoletinPage · l.46 |
+| lookup | `querySelector([data-testid="boletin-titulo"])` | BoletinPage · l.46 |
+| focus | `emailRef.current.focus()` | refuse · l.56 |
+| focus | `consentRef.current.focus()` | refuse · l.57 |
+| focus | `problemRef.current.focus()` | refuse · l.58 |
+| role | `role=status` | BoletinPage · l.101 |
+| mark | `testid=boletin-recibido` | BoletinPage · l.101 |
+| mark | `testid=boletin-consentimiento-nota id=boletin-consentimiento-nota` | BoletinPage · l.168 |
+
+**Values shown from data** (2)
+
+- `{W.received.text}` — BoletinPage · l.102, when `received`
+- `{signupProblemText(problem)}` — BoletinPage · l.178, when `problem`
+
+**Other texts on screen** (1)
+
+- «Sitio web» (label) — BoletinPage · l.142
+
+### Pieces it uses (each is listed once, under "Pieces" below)
+
+- `components/PrivacyPolicyContent.tsx`
+- `components/PrivacyPolicyModal.tsx`
+- `components/TermsOfUseModal.tsx`
+- `components/boletin/BoletinShell.tsx`
+- `components/site/SiteLayout.tsx`
+- `components/site/useSiteEffects.ts`
+- `components/ui/kit/Button.tsx`
+- `components/ui/kit/Field.tsx`
+- `components/ui/kit/Notice.tsx`
+- `lib/correos-host/boletin-wording.ts`
+- `lib/legal/privacy-notice.ts`
+
+### API addresses it calls
+
+| Address | Method | Called from |
+|---|---|---|
+| `/api/boletin/suscribir` | POST | `pages/boletin/index.tsx:72` |
+
+## /boletin/preferencias
+
+File `pages/boletin/preferencias.tsx` · 201 lines · frame: none · getServerSideProps
+
+### Who reaches it
+
+- Menu: no entry.
+- Middleware: not covered. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: no.
+- In the page: no access check found by the script.
+- Linked from: `lib/correos-host/host.ts:104`
+- Tests: browser tests that CI runs: `tests/e2e/correos-boletin.spec.ts`; unit tests of the page: `__tests__/correos/boletin-pages.test.tsx`.
+
+| Role | Sees it in the menu | Middleware |
+|---|---|---|
+| admin | — | pass |
+| consultor | — | pass |
+| equipo_directivo | — | pass |
+| lider_generacion | — | pass |
+| lider_comunidad | — | pass |
+| supervisor_de_red | — | pass |
+| community_manager | — | pass |
+| docente | — | pass |
+| encargado_licitacion | — | pass |
+
+### What the page file itself draws
+
+**Buttons** (2)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «{W.preferencesPage.save}» (submits the form) |  | `lists.length > 0` | `{busy === 'leave'}` | `testid=boletin-preferencias-guardar` | BoletinPreferencias · l.190 |
+| «{W.preferencesPage.leaveAll}» | `{() => act('leave')}` |  | `{busy === 'save'}` | `testid=boletin-preferencias-baja-todo` | BoletinPreferencias · l.194 |
+
+**Fields** (1)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+|  | checkbox |  |  | `lists.length > 0 && each lists` | `testid=boletin-preferencias-casilla id=boletin-lista-{list.id}` | BoletinPreferencias · l.152 |
+
+**Forms** (1)
+
+| On submit | Shown when | Where |
+|---|---|---|
+| `{(event) => { event.preventDefault(); act('save'); }}` |  | BoletinPreferencias · l.132 |
+
+**Draws nothing when** (1)
+
+| Condition | Where |
+|---|---|
+| `!current` | BoletinPreferencias · l.75 |
+
+**Pieces placed here, with the texts and settings handed to them** (7)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `BoletinShell` |  |  |  | shell · l.90 |
+| `LoadingBlock` |  | `answer === 'loading'` |  | BoletinPreferencias · l.95 |
+| `InvalidLink` |  | `answer === 'invalid'` |  | BoletinPreferencias · l.96 |
+| `Notice` | tone: error | `answer === 'failed'` | `testid=boletin-preferencias-error` | BoletinPreferencias · l.101 |
+| `Notice` | tone: success | `notice === 'saved'` | `testid=boletin-preferencias-guardado` | BoletinPreferencias · l.175 |
+| `Notice` | tone: success | `!(notice === 'saved') && notice === 'left'` | `testid=boletin-preferencias-baja` | BoletinPreferencias · l.179 |
+| `Notice` | tone: error | `!(notice === 'saved') && !(notice === 'left') && notice === 'failed'` | `testid=boletin-preferencias-error` | BoletinPreferencias · l.183 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (5)
+
+| Kind | What | Where |
+|---|---|---|
+| focus | `document.querySelector<HTMLElement>('[data-testid….focus()` | BoletinPreferencias · l.86 |
+| lookup | `querySelector([data-testid="boletin-preferencias-titulo"])` | BoletinPreferencias · l.86 |
+| mark | `testid=boletin-preferencias-correo` | BoletinPreferencias · l.142 |
+| mark | `testid=boletin-preferencias-lista` | BoletinPreferencias · l.151 |
+| mark | `testid=boletin-preferencias-aceptas` | BoletinPreferencias · l.165 |
+
+**Values shown from data** (8)
+
+- `{children}` — shell · l.90
+- `{W.pages.failed}` — BoletinPreferencias · l.101, when `answer === 'failed'`
+- `{view.address}` — BoletinPreferencias · l.143, when `view.address`
+- `{list.name}` — BoletinPreferencias · l.154, when `lists.length > 0 && each lists`
+- `{W.preferencesPage.joinNote}` — BoletinPreferencias · l.165, when `lists.length > 0 && each lists && showsJoinNote(list, view, ticks)`
+- `{W.preferencesPage.saved}` — BoletinPreferencias · l.175, when `notice === 'saved'`
+- `{W.preferencesPage.leftAll}` — BoletinPreferencias · l.179, when `!(notice === 'saved') && notice === 'left'`
+- `{W.pages.failed}` — BoletinPreferencias · l.183, when `!(notice === 'saved') && !(notice === 'left') && notice === 'failed'`
+
+**Other texts on screen** (1)
+
+- «{W.preferencesPage.text}» (label) — BoletinPreferencias · l.149, when `lists.length > 0`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
+
+### Pieces it uses (each is listed once, under "Pieces" below)
+
+- `components/PrivacyPolicyContent.tsx`
+- `components/PrivacyPolicyModal.tsx`
+- `components/TermsOfUseModal.tsx`
+- `components/boletin/BoletinShell.tsx`
+- `components/boletin/InvalidLink.tsx`
+- `components/site/SiteLayout.tsx`
+- `components/site/useSiteEffects.ts`
+- `components/ui/kit/Button.tsx`
+- `components/ui/kit/Field.tsx`
+- `components/ui/kit/Loading.tsx`
+- `components/ui/kit/Notice.tsx`
+- `lib/correos-host/boletin-wording.ts`
+- `lib/legal/privacy-notice.ts`
+
+### API addresses it calls
+
+| Address | Method | Called from |
+|---|---|---|
+| `/api/boletin/preferencias` | GET, POST | `pages/boletin/preferencias.tsx:46`, `pages/boletin/preferencias.tsx:52` |
 
 ## /equipo
 
@@ -30,7 +327,7 @@ File `pages/equipo.tsx` · 31 lines · frame: none
 - Middleware: no role rule. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
 - Linked from: `components/DynamicFavicon.tsx:38`, `components/Footer.tsx:95`, `components/layout/FooterNuevo.tsx:19`, `components/site/SiteLayout.tsx:176`, `lib/auth/forced-password-change.ts:148`, `lib/look.ts:105`, `middleware.ts:349`
-- Tests: browser tests that CI runs: `tests/e2e/footer-heading-order.spec.ts`; browser tests CI skips: `tests/e2e/urgent-anonymous-boundaries.spec.ts`, `tests/e2e/urgent-anonymous-current.spec.ts`.
+- Tests: browser tests that CI runs: `tests/e2e/correos-boletin.spec.ts`, `tests/e2e/footer-heading-order.spec.ts`; browser tests CI skips: `tests/e2e/urgent-anonymous-boundaries.spec.ts`, `tests/e2e/urgent-anonymous-current.spec.ts`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -81,6 +378,7 @@ File `pages/equipo.tsx` · 31 lines · frame: none
 - `components/site/TeamSection.tsx`
 - `components/site/teamData.ts`
 - `components/site/useSiteEffects.ts`
+- `lib/correos-host/boletin-wording.ts`
 - `lib/legal/privacy-notice.ts`
 
 ## /
@@ -307,6 +605,7 @@ File `pages/index.tsx` · 511 lines · frame: none
 - `components/site/news.ts`
 - `components/site/programsData.ts`
 - `components/site/useSiteEffects.ts`
+- `lib/correos-host/boletin-wording.ts`
 - `lib/legal/privacy-notice.ts`
 - `lib/pasantias/cohort-public.ts`
 
@@ -327,7 +626,7 @@ File `pages/nosotros.tsx` · 110 lines · frame: none
 - Middleware: not covered. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: no.
 - In the page: no access check found by the script.
 - Linked from: `components/Footer.tsx:94`, `components/layout/FooterNuevo.tsx:18`, `components/site/SiteLayout.tsx:175`, `components/site/SiteLayout.tsx:26`, `lib/look.ts:104`, `pages/equipo.tsx:23`
-- Tests: browser tests that CI runs: `tests/e2e/footer-heading-order.spec.ts`; browser tests CI skips: `tests/e2e/urgent-anonymous-boundaries.spec.ts`, `tests/e2e/urgent-anonymous-current.spec.ts`.
+- Tests: browser tests that CI runs: `tests/e2e/correos-boletin.spec.ts`, `tests/e2e/footer-heading-order.spec.ts`; browser tests CI skips: `tests/e2e/urgent-anonymous-boundaries.spec.ts`, `tests/e2e/urgent-anonymous-current.spec.ts`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -415,6 +714,7 @@ File `pages/nosotros.tsx` · 110 lines · frame: none
 - `components/site/TeamSection.tsx`
 - `components/site/teamData.ts`
 - `components/site/useSiteEffects.ts`
+- `lib/correos-host/boletin-wording.ts`
 - `lib/legal/privacy-notice.ts`
 
 ## /noticias
@@ -533,6 +833,7 @@ File `pages/noticias.tsx` · 249 lines · frame: none
 - `components/site/SiteLayout.tsx`
 - `components/site/news.ts`
 - `components/site/useSiteEffects.ts`
+- `lib/correos-host/boletin-wording.ts`
 - `lib/legal/privacy-notice.ts`
 - `utils/dateUtils.ts`
 
@@ -656,6 +957,7 @@ File `pages/noticias/[slug].tsx` · 157 lines · frame: none
 - `components/site/SiteLayout.tsx`
 - `components/site/news.ts`
 - `components/site/useSiteEffects.ts`
+- `lib/correos-host/boletin-wording.ts`
 - `lib/legal/privacy-notice.ts`
 - `lib/sanitize.ts`
 
@@ -675,7 +977,7 @@ File `pages/pasantias.tsx` · 1341 lines · frame: none · getServerSideProps
 - Middleware: not covered. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: no.
 - In the page: no access check found by the script.
 - Linked from: `components/Footer.tsx:91`, `components/layout/FooterNuevo.tsx:15`, `components/site/SiteLayout.tsx:172`, `components/site/SiteLayout.tsx:23`, `lib/look.ts:109`, `lib/pasantias/pdf/contact.ts:22`, `pages/index.tsx:376`, `pages/programas.tsx:157`
-- Tests: browser tests that CI runs: `tests/e2e/footer-heading-order.spec.ts`, `tests/e2e/pasantias-flow.spec.ts`, `tests/e2e/pasantias-form.spec.ts`, `tests/e2e/pasantias-page.spec.ts`; unit tests of the page: `__tests__/pages/pasantias-hardcoded-cohort.test.ts`, `__tests__/pages/pasantias.test.tsx`.
+- Tests: browser tests that CI runs: `tests/e2e/correos-boletin.spec.ts`, `tests/e2e/footer-heading-order.spec.ts`, `tests/e2e/pasantias-flow.spec.ts`, `tests/e2e/pasantias-form.spec.ts`, `tests/e2e/pasantias-page.spec.ts`; unit tests of the page: `__tests__/pages/pasantias-hardcoded-cohort.test.ts`, `__tests__/pages/pasantias.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -906,6 +1208,7 @@ File `pages/pasantias.tsx` · 1341 lines · frame: none · getServerSideProps
 - `components/site/Ecosistema.tsx`
 - `components/site/SiteLayout.tsx`
 - `components/site/useSiteEffects.ts`
+- `lib/correos-host/boletin-wording.ts`
 - `lib/legal/privacy-notice.ts`
 - `lib/pasantias/cohort-public.ts`
 - `lib/pasantias/consent.ts`
@@ -929,8 +1232,8 @@ File `pages/privacidad.tsx` · 46 lines · frame: none
 - Menu: no entry.
 - Middleware: not covered. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: no.
 - In the page: no access check found by the script.
-- Linked from: `lib/correos-host/boletin-wording.ts:33`, `lib/look.ts:106`, `lib/pasantias/consent.ts:28`, `pages/registro-tractor.tsx:400`, `pages/registro-tractor.tsx:401`, `pages/registro.tsx:485`, `pages/registro.tsx:486`
-- Tests: no browser test that CI runs.
+- Linked from: `lib/correos-host/boletin-wording.ts:62`, `lib/look.ts:106`, `lib/pasantias/consent.ts:28`, `pages/registro-tractor.tsx:400`, `pages/registro-tractor.tsx:401`, `pages/registro.tsx:485`, `pages/registro.tsx:486`
+- Tests: browser tests that CI runs: `tests/e2e/correos-boletin.spec.ts`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -978,6 +1281,7 @@ File `pages/privacidad.tsx` · 46 lines · frame: none
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
 - `components/PrivacyPolicyContent.tsx`
+- `lib/correos-host/boletin-wording.ts`
 - `lib/legal/privacy-notice.ts`
 
 ## /programas
@@ -990,7 +1294,7 @@ File `pages/programas.tsx` · 202 lines · frame: none
 - Middleware: not covered. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: no.
 - In the page: no access check found by the script.
 - Linked from: `components/Footer.tsx:92`, `components/layout/FooterNuevo.tsx:16`, `components/site/Puertas.tsx:25`, `components/site/Puertas.tsx:28`, `components/site/SiteLayout.tsx:173`, `components/site/SiteLayout.tsx:24`, `lib/look.ts:103`, `pages/index.tsx:162`, `pages/nosotros.tsx:101`
-- Tests: browser tests that CI runs: `tests/e2e/footer-heading-order.spec.ts`, `tests/e2e/pasantias-page.spec.ts`.
+- Tests: browser tests that CI runs: `tests/e2e/correos-boletin.spec.ts`, `tests/e2e/footer-heading-order.spec.ts`, `tests/e2e/pasantias-page.spec.ts`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -1100,6 +1404,7 @@ File `pages/programas.tsx` · 202 lines · frame: none
 - `components/site/SiteLayout.tsx`
 - `components/site/programsData.ts`
 - `components/site/useSiteEffects.ts`
+- `lib/correos-host/boletin-wording.ts`
 - `lib/legal/privacy-notice.ts`
 
 ## Pieces
@@ -1130,88 +1435,90 @@ Used by: `/noticias/[slug]`
 
 ### components/PrivacyPolicyContent.tsx
 
-Used by: `/equipo`, `/`, `/nosotros`, `/noticias`, `/noticias/[slug]`, `/pasantias`, `/privacidad`, `/programas`
+Used by: `/boletin/confirmar`, `/boletin`, `/boletin/preferencias`, `/equipo`, `/`, `/nosotros`, `/noticias`, `/noticias/[slug]`, `/pasantias`, `/privacidad`, `/programas`
 
 **Titles** (10)
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
-| «1. Información que Recopilamos» | h3 |  | PrivacyPolicyContent · l.37 |
-| «2. Uso de la Información» | h3 |  | PrivacyPolicyContent · l.50 |
-| «3. Protección de Datos» | h3 |  | PrivacyPolicyContent · l.63 |
-| «4. Compartir Información» | h3 |  | PrivacyPolicyContent · l.74 |
-| «5. Retención de Datos» | h3 |  | PrivacyPolicyContent · l.85 |
-| «6. Sus Derechos» | h3 |  | PrivacyPolicyContent · l.90 |
-| «7. Cookies y Tecnologías Similares» | h3 |  | PrivacyPolicyContent · l.103 |
-| «8. Menores de Edad» | h3 |  | PrivacyPolicyContent · l.108 |
-| «9. Cambios a esta Política» | h3 |  | PrivacyPolicyContent · l.113 |
-| «10. Contacto» | h3 |  | PrivacyPolicyContent · l.118 |
+| «1. Información que Recopilamos» | h3 |  | PrivacyPolicyContent · l.38 |
+| «2. Uso de la Información» | h3 |  | PrivacyPolicyContent · l.51 |
+| «3. Protección de Datos» | h3 |  | PrivacyPolicyContent · l.64 |
+| «4. Compartir Información» | h3 |  | PrivacyPolicyContent · l.75 |
+| «5. Retención de Datos» | h3 |  | PrivacyPolicyContent · l.86 |
+| «6. Sus Derechos» | h3 |  | PrivacyPolicyContent · l.91 |
+| «7. Cookies y Tecnologías Similares» | h3 |  | PrivacyPolicyContent · l.109 |
+| «8. Menores de Edad» | h3 |  | PrivacyPolicyContent · l.114 |
+| «9. Cambios a esta Política» | h3 |  | PrivacyPolicyContent · l.119 |
+| «10. Contacto» | h3 |  | PrivacyPolicyContent · l.124 |
 
 **Links** (1)
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
-| «{LEGAL_IDENTITY.contactEmail}» | `mailto:[*]` |  |  | PrivacyPolicyContent · l.127 |
+| «{LEGAL_IDENTITY.contactEmail}» | `mailto:[*]` |  |  | PrivacyPolicyContent · l.133 |
 
-**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (4)
 
 | Kind | What | Where |
 |---|---|---|
-| mark | `testid=privacy-notice-version` | PrivacyPolicyContent · l.26 |
-| mark | `testid=privacy-controller-identity` | PrivacyPolicyContent · l.30 |
-| mark | `testid=privacy-contact-block` | PrivacyPolicyContent · l.122 |
+| mark | `testid=privacy-notice-version` | PrivacyPolicyContent · l.27 |
+| mark | `testid=privacy-controller-identity` | PrivacyPolicyContent · l.31 |
+| mark | `testid=privacy-boletin` | PrivacyPolicyContent · l.105 |
+| mark | `testid=privacy-contact-block` | PrivacyPolicyContent · l.128 |
 
-**Values shown from data** (1)
+**Values shown from data** (2)
 
-- `{LEGAL_IDENTITY.brandName}` — PrivacyPolicyContent · l.123
+- `{BOLETIN_WORDING.privacyParagraph.ti…}` — PrivacyPolicyContent · l.106
+- `{LEGAL_IDENTITY.brandName}` — PrivacyPolicyContent · l.129
 
 **Other texts on screen** (41)
 
-- «Última actualización: {PRIVACY_NOTICE_UPDATED_LABEL} · Versión {PRIVACY_NOTICE_VERSION}» — PrivacyPolicyContent · l.26
-- «El responsable del tratamiento de sus datos personales es {LEGAL_IDENTITY.brandName} (razón social: {LEGAL_IDENTITY.legalName} , {LEGAL_IDENTITY.taxId} ), con domicilio en {LEGAL_IDENTITY.streetAddress} , {LEGAL_IDENTITY.city} , {LEGAL_IDE…» — PrivacyPolicyContent · l.30
-- «En FNE recopilamos información que usted nos proporciona directamente, tales como:» — PrivacyPolicyContent · l.39
-- «Nombre y apellidos» — PrivacyPolicyContent · l.42
-- «Dirección de correo electrónico» — PrivacyPolicyContent · l.43
-- «Institución educativa a la que pertenece» — PrivacyPolicyContent · l.44
-- «Cargo o rol dentro de la institución» — PrivacyPolicyContent · l.45
-- «Información de contacto profesional» — PrivacyPolicyContent · l.46
-- «Contenido de mensajes y consultas enviadas a través de nuestros formularios» — PrivacyPolicyContent · l.47
-- «Utilizamos la información recopilada para los siguientes propósitos:» — PrivacyPolicyContent · l.52
-- «Responder a sus consultas y solicitudes de información» — PrivacyPolicyContent · l.55
-- «Proporcionar acceso a nuestra plataforma educativa» — PrivacyPolicyContent · l.56
-- «Enviar comunicaciones sobre nuestros programas y servicios educativos» — PrivacyPolicyContent · l.57
-- «Mejorar nuestros servicios y desarrollar nuevos programas» — PrivacyPolicyContent · l.58
-- «Cumplir con obligaciones legales y regulatorias» — PrivacyPolicyContent · l.59
-- «Generar estadísticas agregadas sobre el uso de nuestros servicios» — PrivacyPolicyContent · l.60
-- «Implementamos medidas de seguridad técnicas y organizativas apropiadas para proteger su información personal contra acceso no autorizado, alteración, divulgación o destrucción. Estas medidas incluyen:» — PrivacyPolicyContent · l.65
-- «Encriptación de datos en tránsito y en reposo» — PrivacyPolicyContent · l.68
-- «Acceso restringido a información personal» — PrivacyPolicyContent · l.69
-- «Monitoreo regular de nuestros sistemas» — PrivacyPolicyContent · l.70
-- «Capacitación del personal en protección de datos» — PrivacyPolicyContent · l.71
-- «No vendemos, alquilamos ni compartimos su información personal con terceros, excepto en los siguientes casos:» — PrivacyPolicyContent · l.76
-- «Con su consentimiento explícito» — PrivacyPolicyContent · l.79
-- «Para cumplir con requerimientos legales» — PrivacyPolicyContent · l.80
-- «Con proveedores de servicios que nos ayudan a operar nuestra plataforma (bajo acuerdos de confidencialidad)» — PrivacyPolicyContent · l.81
-- «Para proteger los derechos y seguridad de FNE, nuestros usuarios o el público» — PrivacyPolicyContent · l.82
-- «Conservamos su información personal durante el tiempo necesario para cumplir con los propósitos descritos en esta política, a menos que la ley requiera o permita un período de retención más largo.» — PrivacyPolicyContent · l.87
-- «Usted tiene derecho a:» — PrivacyPolicyContent · l.92
-- «Acceder a su información personal» — PrivacyPolicyContent · l.95
-- «Corregir datos inexactos o incompletos» — PrivacyPolicyContent · l.96
-- «Solicitar la eliminación de sus datos» — PrivacyPolicyContent · l.97
-- «Oponerse al procesamiento de sus datos» — PrivacyPolicyContent · l.98
-- «Solicitar la portabilidad de sus datos» — PrivacyPolicyContent · l.99
-- «Retirar su consentimiento en cualquier momento» — PrivacyPolicyContent · l.100
-- «Utilizamos cookies y tecnologías similares para mejorar su experiencia en nuestro sitio web, analizar el tráfico y personalizar el contenido. Puede configurar su navegador para rechazar cookies, aunque esto podría afectar algunas funcionalidades del sitio.» — PrivacyPolicyContent · l.105
-- «Nuestros servicios están dirigidos a profesionales de la educación. No recopilamos intencionalmente información personal de menores de 18 años sin el consentimiento de sus padres o tutores.» — PrivacyPolicyContent · l.110
-- «Podemos actualizar esta política de privacidad periódicamente. Le notificaremos sobre cambios significativos publicando la nueva política en nuestro sitio web y actualizando la fecha de &quot;última actualización&quot;.» — PrivacyPolicyContent · l.115
-- «Si tiene preguntas sobre esta política de privacidad o sobre el tratamiento de sus datos personales, puede contactarnos en:» — PrivacyPolicyContent · l.120
-- «Razón social: {LEGAL_IDENTITY.legalName} · {LEGAL_IDENTITY.taxId}» — PrivacyPolicyContent · l.124
-- «Email:» — PrivacyPolicyContent · l.126
-- «Dirección: {LEGAL_IDENTITY.streetAddress} , {LEGAL_IDENTITY.city} , {LEGAL_IDENTITY.country}» — PrivacyPolicyContent · l.134
+- «Última actualización: {PRIVACY_NOTICE_UPDATED_LABEL} · Versión {PRIVACY_NOTICE_VERSION}» — PrivacyPolicyContent · l.27
+- «El responsable del tratamiento de sus datos personales es {LEGAL_IDENTITY.brandName} (razón social: {LEGAL_IDENTITY.legalName} , {LEGAL_IDENTITY.taxId} ), con domicilio en {LEGAL_IDENTITY.streetAddress} , {LEGAL_IDENTITY.city} , {LEGAL_IDE…» — PrivacyPolicyContent · l.31
+- «En FNE recopilamos información que usted nos proporciona directamente, tales como:» — PrivacyPolicyContent · l.40
+- «Nombre y apellidos» — PrivacyPolicyContent · l.43
+- «Dirección de correo electrónico» — PrivacyPolicyContent · l.44
+- «Institución educativa a la que pertenece» — PrivacyPolicyContent · l.45
+- «Cargo o rol dentro de la institución» — PrivacyPolicyContent · l.46
+- «Información de contacto profesional» — PrivacyPolicyContent · l.47
+- «Contenido de mensajes y consultas enviadas a través de nuestros formularios» — PrivacyPolicyContent · l.48
+- «Utilizamos la información recopilada para los siguientes propósitos:» — PrivacyPolicyContent · l.53
+- «Responder a sus consultas y solicitudes de información» — PrivacyPolicyContent · l.56
+- «Proporcionar acceso a nuestra plataforma educativa» — PrivacyPolicyContent · l.57
+- «Enviar comunicaciones sobre nuestros programas y servicios educativos» — PrivacyPolicyContent · l.58
+- «Mejorar nuestros servicios y desarrollar nuevos programas» — PrivacyPolicyContent · l.59
+- «Cumplir con obligaciones legales y regulatorias» — PrivacyPolicyContent · l.60
+- «Generar estadísticas agregadas sobre el uso de nuestros servicios» — PrivacyPolicyContent · l.61
+- «Implementamos medidas de seguridad técnicas y organizativas apropiadas para proteger su información personal contra acceso no autorizado, alteración, divulgación o destrucción. Estas medidas incluyen:» — PrivacyPolicyContent · l.66
+- «Encriptación de datos en tránsito y en reposo» — PrivacyPolicyContent · l.69
+- «Acceso restringido a información personal» — PrivacyPolicyContent · l.70
+- «Monitoreo regular de nuestros sistemas» — PrivacyPolicyContent · l.71
+- «Capacitación del personal en protección de datos» — PrivacyPolicyContent · l.72
+- «No vendemos, alquilamos ni compartimos su información personal con terceros, excepto en los siguientes casos:» — PrivacyPolicyContent · l.77
+- «Con su consentimiento explícito» — PrivacyPolicyContent · l.80
+- «Para cumplir con requerimientos legales» — PrivacyPolicyContent · l.81
+- «Con proveedores de servicios que nos ayudan a operar nuestra plataforma (bajo acuerdos de confidencialidad)» — PrivacyPolicyContent · l.82
+- «Para proteger los derechos y seguridad de FNE, nuestros usuarios o el público» — PrivacyPolicyContent · l.83
+- «Conservamos su información personal durante el tiempo necesario para cumplir con los propósitos descritos en esta política, a menos que la ley requiera o permita un período de retención más largo.» — PrivacyPolicyContent · l.88
+- «Usted tiene derecho a:» — PrivacyPolicyContent · l.93
+- «Acceder a su información personal» — PrivacyPolicyContent · l.96
+- «Corregir datos inexactos o incompletos» — PrivacyPolicyContent · l.97
+- «Solicitar la eliminación de sus datos» — PrivacyPolicyContent · l.98
+- «Oponerse al procesamiento de sus datos» — PrivacyPolicyContent · l.99
+- «Solicitar la portabilidad de sus datos» — PrivacyPolicyContent · l.100
+- «Retirar su consentimiento en cualquier momento» — PrivacyPolicyContent · l.101
+- «Utilizamos cookies y tecnologías similares para mejorar su experiencia en nuestro sitio web, analizar el tráfico y personalizar el contenido. Puede configurar su navegador para rechazar cookies, aunque esto podría afectar algunas funcionalidades del sitio.» — PrivacyPolicyContent · l.111
+- «Nuestros servicios están dirigidos a profesionales de la educación. No recopilamos intencionalmente información personal de menores de 18 años sin el consentimiento de sus padres o tutores.» — PrivacyPolicyContent · l.116
+- «Podemos actualizar esta política de privacidad periódicamente. Le notificaremos sobre cambios significativos publicando la nueva política en nuestro sitio web y actualizando la fecha de &quot;última actualización&quot;.» — PrivacyPolicyContent · l.121
+- «Si tiene preguntas sobre esta política de privacidad o sobre el tratamiento de sus datos personales, puede contactarnos en:» — PrivacyPolicyContent · l.126
+- «Razón social: {LEGAL_IDENTITY.legalName} · {LEGAL_IDENTITY.taxId}» — PrivacyPolicyContent · l.130
+- «Email:» — PrivacyPolicyContent · l.132
+- «Dirección: {LEGAL_IDENTITY.streetAddress} , {LEGAL_IDENTITY.city} , {LEGAL_IDENTITY.country}» — PrivacyPolicyContent · l.140
 
 ### components/PrivacyPolicyModal.tsx
 
-Used by: `/equipo`, `/`, `/nosotros`, `/noticias`, `/noticias/[slug]`, `/pasantias`, `/programas`
+Used by: `/boletin/confirmar`, `/boletin`, `/boletin/preferencias`, `/equipo`, `/`, `/nosotros`, `/noticias`, `/noticias/[slug]`, `/pasantias`, `/programas`
 
 **Titles** (1)
 
@@ -1251,7 +1558,7 @@ Used by: `/equipo`, `/`, `/nosotros`, `/noticias`, `/noticias/[slug]`, `/pasanti
 
 ### components/TermsOfUseModal.tsx
 
-Used by: `/equipo`, `/`, `/nosotros`, `/noticias`, `/noticias/[slug]`, `/pasantias`, `/programas`
+Used by: `/boletin/confirmar`, `/boletin`, `/boletin/preferencias`, `/equipo`, `/`, `/nosotros`, `/noticias`, `/noticias/[slug]`, `/pasantias`, `/programas`
 
 **Titles** (15)
 
@@ -1349,6 +1656,50 @@ Used by: `/equipo`, `/`, `/nosotros`, `/noticias`, `/noticias/[slug]`, `/pasanti
 - «Email:» — TermsOfUseModal · l.148
 - «Dirección: Santiago, Chile» — TermsOfUseModal · l.149
 - «ATE certificada por RPA Mineduc» — TermsOfUseModal · l.150
+
+### components/boletin/BoletinShell.tsx
+
+Used by: `/boletin/confirmar`, `/boletin`, `/boletin/preferencias`
+
+**Titles** (1)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «{title}» | h1 |  | BoletinShell · l.41 |
+
+**Pieces placed here, with the texts and settings handed to them** (1)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `SiteLayout` |  |  |  | BoletinShell · l.38 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (2)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid={testId}-bajada` | BoletinShell · l.45 |
+| mark | `testid={testId}` | BoletinShell · l.51 |
+
+**Values shown from data** (2)
+
+- `{lead}` — BoletinShell · l.45, when `lead`
+- `{children}` — BoletinShell · l.52, when `children`
+
+### components/boletin/InvalidLink.tsx
+
+Used by: `/boletin/confirmar`, `/boletin/preferencias`
+
+**Links** (1)
+
+| Text | Goes to | Shown when | Hook | Where |
+|---|---|---|---|---|
+| «{parts.link}» | `{parts.href}` |  | `testid={testId}-ir-al-boletin` | InvalidLink · l.14 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid={testId}-no-valido` | InvalidLink · l.12 |
 
 ### components/pasantias/LeadForm.tsx
 
@@ -1730,24 +2081,24 @@ Used by: `/`
 
 ### components/site/SiteLayout.tsx
 
-Used by: `/equipo`, `/`, `/nosotros`, `/noticias`, `/noticias/[slug]`, `/pasantias`, `/programas`
+Used by: `/boletin/confirmar`, `/boletin`, `/boletin/preferencias`, `/equipo`, `/`, `/nosotros`, `/noticias`, `/noticias/[slug]`, `/pasantias`, `/programas`
 
 **Titles** (2)
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
 | «Navegación» | h2 |  | SiteLayout · l.170 |
-| «Contacto» | h2 |  | SiteLayout · l.181 |
+| «Contacto» | h2 |  | SiteLayout · l.182 |
 
 **Buttons** (3)
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
 | «{menuOpen ? 'Cerrar menú' : 'Abrir menú'}» | `{() => setMenuOpen((open) => !open)}` |  |  | `testid=site-nav-burger` | SiteLayout · l.137 |
-| «Política de Privacidad» | `{() => setShowPrivacy(true)}` |  |  | `testid=site-footer-privacidad` | SiteLayout · l.210 |
-| «Términos de Uso» | `{() => setShowTerms(true)}` |  |  | `testid=site-footer-terminos` | SiteLayout · l.213 |
+| «Política de Privacidad» | `{() => setShowPrivacy(true)}` |  |  | `testid=site-footer-privacidad` | SiteLayout · l.211 |
+| «Términos de Uso» | `{() => setShowTerms(true)}` |  |  | `testid=site-footer-terminos` | SiteLayout · l.214 |
 
-**Links** (14)
+**Links** (15)
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
@@ -1762,9 +2113,10 @@ Used by: `/equipo`, `/`, `/nosotros`, `/noticias`, `/noticias/[slug]`, `/pasanti
 | «Noticias y Eventos» | `/noticias` |  |  | SiteLayout · l.174 |
 | «Nosotros» | `/nosotros` |  |  | SiteLayout · l.175 |
 | «Equipo» | `/equipo` |  |  | SiteLayout · l.176 |
-| «Contacto» | `{contactHref}` |  |  | SiteLayout · l.177 |
-| «info@nuevaeducacion.org» | `mailto:info@nuevaeducacion.org` |  |  | SiteLayout · l.183 |
-| «Hub de Transformación» | `/login` |  |  | SiteLayout · l.186 |
+| «Boletín» | `/boletin` |  | `testid=site-footer-boletin` | SiteLayout · l.177 |
+| «Contacto» | `{contactHref}` |  |  | SiteLayout · l.178 |
+| «info@nuevaeducacion.org» | `mailto:info@nuevaeducacion.org` |  |  | SiteLayout · l.184 |
+| «Hub de Transformación» | `/login` |  |  | SiteLayout · l.187 |
 
 **Other things that react to a click** (1)
 
@@ -1776,8 +2128,8 @@ Used by: `/equipo`, `/`, `/nosotros`, `/noticias`, `/noticias/[slug]`, `/pasanti
 
 | Name or title | How | Opens when | Texts passed to it | Where |
 |---|---|---|---|---|
-| `PrivacyPolicyModal` | component | `{showPrivacy}` |  | SiteLayout · l.222 |
-| `TermsOfUseModal` | component | `{showTerms}` |  | SiteLayout · l.223 |
+| `PrivacyPolicyModal` | component | `{showPrivacy}` |  | SiteLayout · l.223 |
+| `TermsOfUseModal` | component | `{showTerms}` |  | SiteLayout · l.224 |
 
 **Draws nothing when** (1)
 
@@ -1804,18 +2156,18 @@ Used by: `/equipo`, `/`, `/nosotros`, `/noticias`, `/noticias/[slug]`, `/pasanti
 
 - `{title}` — SiteLayout · l.85
 - `{children}` — SiteLayout · l.150
-- `{member.strong}` — SiteLayout · l.201, when `each FAMILY`
+- `{member.strong}` — SiteLayout · l.202, when `each FAMILY`
 
 **Other texts on screen** (8)
 
 - «Acompañamos a las comunidades educativas a dar el salto hacia una Nueva Educación basada en la autonomía y la colaboración, para la expresión plena del potencial de cada estudiante.» — SiteLayout · l.158
 - «Redes sociales» (aria-label) — SiteLayout · l.161
-- «Santiago, Chile» — SiteLayout · l.184
-- «ATE certificada por RPA Mineduc» — SiteLayout · l.185
-- «Grupo Nueva Educación» (aria-label) — SiteLayout · l.190
-- «Fundación» — SiteLayout · l.194
-- «Nueva Educación» — SiteLayout · l.194
-- «© {new Date().getFullYear()} Fundación Nueva Educación. Todos los derechos reservados.» — SiteLayout · l.208
+- «Santiago, Chile» — SiteLayout · l.185
+- «ATE certificada por RPA Mineduc» — SiteLayout · l.186
+- «Grupo Nueva Educación» (aria-label) — SiteLayout · l.191
+- «Fundación» — SiteLayout · l.195
+- «Nueva Educación» — SiteLayout · l.195
+- «© {new Date().getFullYear()} Fundación Nueva Educación. Todos los derechos reservados.» — SiteLayout · l.209
 
 ### components/site/Sociograma.tsx
 
@@ -2052,7 +2404,7 @@ Used by: `/equipo`, `/nosotros`
 
 ### components/site/useSiteEffects.ts
 
-Used by: `/equipo`, `/`, `/nosotros`, `/noticias`, `/noticias/[slug]`, `/pasantias`, `/programas`
+Used by: `/boletin/confirmar`, `/boletin`, `/boletin/preferencias`, `/equipo`, `/`, `/nosotros`, `/noticias`, `/noticias/[slug]`, `/pasantias`, `/programas`
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (15)
 
@@ -2074,9 +2426,118 @@ Used by: `/equipo`, `/`, `/nosotros`, `/noticias`, `/noticias/[slug]`, `/pasanti
 | lookup | `querySelector(.hero .iso, .phero .iso, .pas-hero .iso)` | useSiteEffects · l.200 |
 | listener | `window.addEventListener('mousemove')` | useSiteEffects · l.206 |
 
+### components/ui/kit/Button.tsx
+
+Used by: `/boletin/confirmar`, `/boletin`, `/boletin/preferencias`
+
+**Buttons** (1)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «{content}» | `{(event) => { if (loading) { // Not clickable while it works; also keeps a submi…}` |  |  |  | l.159 |
+
+**Links** (3)
+
+| Text | Goes to | Shown when | Hook | Where |
+|---|---|---|---|---|
+| «{content}» |  | `typeof rest.href === 'string' && inert` |  | l.131 |
+| «{content}» | `{href}` | `typeof rest.href === 'string' && href.startsWith('/')` |  | l.145 |
+| «{content}» | `{href}` | `typeof rest.href === 'string'` |  | l.151 |
+
+**Pieces placed here, with the texts and settings handed to them** (1)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `SpinnerMark` |  | `loading` |  | l.120 |
+
+### components/ui/kit/Field.tsx
+
+Used by: `/boletin`, `/boletin/preferencias`
+
+**Fields** (5)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+|  | {type} |  |  |  |  | l.229 |
+|  | textarea |  |  |  |  | l.237 |
+|  | select |  |  |  |  | l.248 |
+|  | {type} |  |  |  |  | l.268 |
+| «{label}» | {kind} | required |  |  |  | Choice · l.304 |
+
+**Pieces placed here, with the texts and settings handed to them** (4)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `AlertCircle` | aria-hidden: true | `error` |  | Field · l.133 |
+| `ChevronDown` | aria-hidden: true | hidden by its class (`hidden`); another control opens it or it is for screen readers |  | l.251 |
+| `Search` | aria-hidden: true |  |  | l.264 |
+| `Check` | aria-hidden: true | `kind === 'checkbox'` · hidden by its class (`hidden`); another control opens it or it is for screen readers |  | Choice · l.314 |
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `AT_LEAST_ONE` | «Marca al menos una opción.» | l.181 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
+
+| Kind | What | Where |
+|---|---|---|
+| lookup | `querySelectorAll(input[type="checkbox"])` | boxes · l.194 |
+| listener | `group.addEventListener('change')` | useAtLeastOneTicked · l.203 |
+| listener | `form.addEventListener('reset')` | useAtLeastOneTicked · l.204 |
+
+**Values shown from data** (4)
+
+- `{help}` — Field · l.127, when `help`
+- `{children}` — Field · l.157, when `group`
+- `{children}` — Field · l.170
+- `{help}` — Choice · l.330, when `help`
+
+**Other texts on screen** (3)
+
+- «{label} {mark}» (label) — Field · l.152, when `group`
+- «{label} {mark}» (label) — Field · l.166
+- «{label}» (label) — Choice · l.302
+
+### components/ui/kit/Loading.tsx
+
+Used by: `/boletin/confirmar`, `/boletin/preferencias`
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
+
+| Kind | What | Where |
+|---|---|---|
+| role | `role=status` | l.94 |
+
+**Values shown from data** (1)
+
+- `{label}` — l.105
+
+### components/ui/kit/Notice.tsx
+
+Used by: `/boletin/confirmar`, `/boletin`, `/boletin/preferencias`
+
+**Values shown from data** (1)
+
+- `{title}` — l.68, when `title`
+
+### lib/correos-host/boletin-wording.ts
+
+Used by: `/boletin/confirmar`, `/boletin`, `/boletin/preferencias`, `/equipo`, `/`, `/nosotros`, `/noticias`, `/noticias/[slug]`, `/pasantias`, `/privacidad`, `/programas`
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (4)
+
+| Name | Texts | Where |
+|---|---|---|
+| `BOLETIN_PRIVACY_LEGAL_NAME` | «[razón social]» | l.25 |
+| `BOLETIN_PRIVACY_POSTAL_ADDRESS` | «[dirección postal]» | l.27 |
+| `BOLETIN_PRIVACY_REPLY_MAILBOX` | «[casilla de respuesta]» | l.28 |
+| `BOLETIN_WORDING` | «Boletín de Fundación Nueva Educación», «Recibe en tu correo novedades sobre nuestros programas, pasantías y publicaciones.», «Correo electrónico», «Nombre», «Soy mayor de 18 años y acepto recibir el boletín de Fundación Nueva Educación en este correo.», «Usaremos tu correo solo para enviarte el boletín. Puedes darte de baja cuando quieras desde el enlace que trae cada correo. Más información en nuestra», «Política de privacidad», «Suscribirme», «Para suscribirte necesitamos que marques la casilla.», «Revisa el correo electrónico: parece incompleto.», «Hemos recibido muchos intentos. Vuelve a probar en unos minutos.», «Revisa tu correo», «Si la dirección puede suscribirse, te enviamos un mensaje para confirmar. El enlace vale 30 días. Si no lo ves, mira en la carpeta de correo no deseado.», «Confirma tu suscripción al boletín de Fundación Nueva Educación», «Recibimos una solicitud para suscribir esta dirección al boletín de Fundación Nueva Educación.», «Recibimos una solicitud para suscribir esta dirección al boletín de Fundación Nueva Educación. Si fuiste tú, confirma con este botón. El enlace vale 30 días.», «Confirmar suscripción», «Si no fuiste tú, no hagas nada: no te volveremos a escribir.», «Confirma tu suscripción», «Un paso más: confirma que quieres recibir el boletín de Fundación Nueva Educación.», «Suscripción confirmada», «Listo. Desde ahora recibirás nuestro boletín. Puedes darte de baja cuando quieras desde el enlace que trae cada correo.», «Este enlace ya no sirve», «El enlace no es válido o ya venció. Puedes suscribirte de nuevo en la página del boletín.», «página del boletín», «Tus preferencias de correo», «Elige qué quieres recibir de Fundación Nueva Educación.», «Guardar cambios», «Guardamos tus preferencias.», «Darme de baja de todo», «Ya no recibirás correos nuestros. Si cambias de opinión, puedes volver a suscribirte desde esta misma página.», «Al marcarla aceptas recibir este boletín en tu correo.», «Boletín por correo electrónico.», «Si te suscribes a nuestro boletín, {BOLETIN_PRIVACY_LEGAL_NAME}, RUT {BOLETIN_PRIVACY_RUT}, con domicilio en {BOLETIN_PRIVACY_POSTAL_ADDR…}, trata tu correo el…», «· Fundación Nueva Educación», «Cargando», «Algo falló. Inténtalo de nuevo en un momento.» | l.47 |
+
 ### lib/legal/privacy-notice.ts
 
-Used by: `/equipo`, `/`, `/nosotros`, `/noticias`, `/noticias/[slug]`, `/pasantias`, `/privacidad`, `/programas`
+Used by: `/boletin/confirmar`, `/boletin`, `/boletin/preferencias`, `/equipo`, `/`, `/nosotros`, `/noticias`, `/noticias/[slug]`, `/pasantias`, `/privacidad`, `/programas`
 
 **Texts kept in lists and helpers in the code (labels, options, status names)** (1)
 
@@ -2194,9 +2655,9 @@ Used by: `/noticias`
 
 | Address | File | Methods | Screens that call it | Also named in |
 |---|---|---|---|---|
-| `/api/boletin/baja` | `pages/api/boletin/baja.ts` |  | **no screen** | `__tests__/correos/boletin-routes.test.ts`, `lib/correos-host/host.ts` |
-| `/api/boletin/confirmar` | `pages/api/boletin/confirmar.ts` |  | **no screen** | `__tests__/correos/boletin-routes.test.ts` |
-| `/api/boletin/preferencias` | `pages/api/boletin/preferencias.ts` |  | **no screen** | `__tests__/correos/boletin-routes.test.ts` |
-| `/api/boletin/suscribir` | `pages/api/boletin/suscribir.ts` |  | **no screen** | `__tests__/correos/boletin-routes.test.ts` |
+| `/api/boletin/baja` | `pages/api/boletin/baja.ts` |  | **no screen** | `__tests__/correos/boletin-routes.test.ts`, `lib/correos-host/host.ts`, `tests/e2e/correos-boletin.spec.ts` |
+| `/api/boletin/confirmar` | `pages/api/boletin/confirmar.ts` |  | `/boletin/confirmar` | `__tests__/correos/boletin-pages.test.tsx`, `__tests__/correos/boletin-routes.test.ts`, `pages/boletin/confirmar.tsx` |
+| `/api/boletin/preferencias` | `pages/api/boletin/preferencias.ts` |  | `/boletin/preferencias` | `__tests__/correos/boletin-pages.test.tsx`, `__tests__/correos/boletin-routes.test.ts`, `pages/boletin/preferencias.tsx` |
+| `/api/boletin/suscribir` | `pages/api/boletin/suscribir.ts` |  | `/boletin` | `__tests__/correos/boletin-pages.test.tsx`, `__tests__/correos/boletin-routes.test.ts`, `pages/boletin/index.tsx`, `tests/e2e/correos-boletin.spec.ts` |
 | `/api/contact` | `pages/api/contact.ts` | POST | `/` | `__tests__/api/contact.test.ts`, `__tests__/pages/home-contact-form.test.tsx`, `pages/index.tsx` |
 

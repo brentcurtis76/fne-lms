@@ -1,10 +1,10 @@
 {
  "readFrom": {
-  "commit": "52300351f00b9ea01290946ad214733018bbc26f",
-  "date": "2026-11-26T18:52:45-03:00"
+  "commit": "88f7cd240dbccb61c09d5d79e531749e3192ee17",
+  "date": "2026-11-26T18:53:31-03:00"
  },
  "counts": {
-  "screens": 162,
+  "screens": 165,
   "api": 385
  },
  "menu": {
@@ -6991,6 +6991,144 @@
    "area": "19-sistema",
    "dynamic": false,
    "frame": "MainLayout",
+   "marks": [],
+   "roles": {
+    "admin": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "consultor": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "equipo_directivo": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "lider_generacion": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "lider_comunidad": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "supervisor_de_red": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "community_manager": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "docente": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "encargado_licitacion": {
+     "menu": "—",
+     "middleware": "pass"
+    }
+   }
+  },
+  {
+   "route": "/boletin/confirmar",
+   "file": "pages/boletin/confirmar.tsx",
+   "area": "20-sitio-publico",
+   "dynamic": false,
+   "frame": "none",
+   "marks": [],
+   "roles": {
+    "admin": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "consultor": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "equipo_directivo": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "lider_generacion": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "lider_comunidad": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "supervisor_de_red": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "community_manager": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "docente": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "encargado_licitacion": {
+     "menu": "—",
+     "middleware": "pass"
+    }
+   }
+  },
+  {
+   "route": "/boletin",
+   "file": "pages/boletin/index.tsx",
+   "area": "20-sitio-publico",
+   "dynamic": false,
+   "frame": "none",
+   "marks": [],
+   "roles": {
+    "admin": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "consultor": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "equipo_directivo": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "lider_generacion": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "lider_comunidad": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "supervisor_de_red": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "community_manager": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "docente": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "encargado_licitacion": {
+     "menu": "—",
+     "middleware": "pass"
+    }
+   }
+  },
+  {
+   "route": "/boletin/preferencias",
+   "file": "pages/boletin/preferencias.tsx",
+   "area": "20-sitio-publico",
+   "dynamic": false,
+   "frame": "none",
    "marks": [],
    "roles": {
     "admin": {

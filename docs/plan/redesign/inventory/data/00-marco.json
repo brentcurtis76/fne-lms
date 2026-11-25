@@ -5,8 +5,8 @@
  "routesOnly": false,
  "frame": true,
  "readFrom": {
-  "commit": "52300351f00b9ea01290946ad214733018bbc26f",
-  "date": "2026-11-26T18:52:45-03:00"
+  "commit": "88f7cd240dbccb61c09d5d79e531749e3192ee17",
+  "date": "2026-11-26T18:53:31-03:00"
  },
  "screens": [
   {
@@ -279,11 +279,11 @@
    "usedBy": [
     "(the frame)"
    ],
-   "lines": 141,
+   "lines": 147,
    "rows": [
     {
      "kind": "hook",
-     "line": 26,
+     "line": 27,
      "in": "PrivacyPolicyContent",
      "text": "testid=privacy-notice-version",
      "type": "mark",
@@ -291,13 +291,13 @@
     },
     {
      "kind": "text",
-     "line": 26,
+     "line": 27,
      "in": "PrivacyPolicyContent",
      "text": "Última actualización: {PRIVACY_NOTICE_UPDATED_LABEL} · Versión {PRIVACY_NOTICE_VERSION}"
     },
     {
      "kind": "hook",
-     "line": 30,
+     "line": 31,
      "in": "PrivacyPolicyContent",
      "text": "testid=privacy-controller-identity",
      "type": "mark",
@@ -305,301 +305,315 @@
     },
     {
      "kind": "text",
-     "line": 30,
+     "line": 31,
      "in": "PrivacyPolicyContent",
      "text": "El responsable del tratamiento de sus datos personales es {LEGAL_IDENTITY.brandName} (razón social: {LEGAL_IDENTITY.legalName} , {LEGAL_IDENTITY.taxId} ), con domicilio en {LEGAL_IDENTITY.streetAddress} , {LEGAL_IDENTITY.city} , {LEGAL_IDE…"
     },
     {
      "kind": "heading",
-     "line": 37,
+     "line": 38,
      "in": "PrivacyPolicyContent",
      "text": "1. Información que Recopilamos",
      "level": 3
     },
     {
      "kind": "text",
-     "line": 39,
+     "line": 40,
      "in": "PrivacyPolicyContent",
      "text": "En FNE recopilamos información que usted nos proporciona directamente, tales como:"
     },
     {
      "kind": "text",
-     "line": 42,
+     "line": 43,
      "in": "PrivacyPolicyContent",
      "text": "Nombre y apellidos"
     },
     {
      "kind": "text",
-     "line": 43,
+     "line": 44,
      "in": "PrivacyPolicyContent",
      "text": "Dirección de correo electrónico"
     },
     {
      "kind": "text",
-     "line": 44,
+     "line": 45,
      "in": "PrivacyPolicyContent",
      "text": "Institución educativa a la que pertenece"
     },
     {
      "kind": "text",
-     "line": 45,
+     "line": 46,
      "in": "PrivacyPolicyContent",
      "text": "Cargo o rol dentro de la institución"
     },
     {
      "kind": "text",
-     "line": 46,
+     "line": 47,
      "in": "PrivacyPolicyContent",
      "text": "Información de contacto profesional"
     },
     {
      "kind": "text",
-     "line": 47,
+     "line": 48,
      "in": "PrivacyPolicyContent",
      "text": "Contenido de mensajes y consultas enviadas a través de nuestros formularios"
     },
     {
      "kind": "heading",
-     "line": 50,
+     "line": 51,
      "in": "PrivacyPolicyContent",
      "text": "2. Uso de la Información",
      "level": 3
     },
     {
      "kind": "text",
-     "line": 52,
+     "line": 53,
      "in": "PrivacyPolicyContent",
      "text": "Utilizamos la información recopilada para los siguientes propósitos:"
     },
     {
      "kind": "text",
-     "line": 55,
+     "line": 56,
      "in": "PrivacyPolicyContent",
      "text": "Responder a sus consultas y solicitudes de información"
     },
     {
      "kind": "text",
-     "line": 56,
+     "line": 57,
      "in": "PrivacyPolicyContent",
      "text": "Proporcionar acceso a nuestra plataforma educativa"
     },
     {
      "kind": "text",
-     "line": 57,
+     "line": 58,
      "in": "PrivacyPolicyContent",
      "text": "Enviar comunicaciones sobre nuestros programas y servicios educativos"
     },
     {
      "kind": "text",
-     "line": 58,
+     "line": 59,
      "in": "PrivacyPolicyContent",
      "text": "Mejorar nuestros servicios y desarrollar nuevos programas"
     },
     {
      "kind": "text",
-     "line": 59,
+     "line": 60,
      "in": "PrivacyPolicyContent",
      "text": "Cumplir con obligaciones legales y regulatorias"
     },
     {
      "kind": "text",
-     "line": 60,
+     "line": 61,
      "in": "PrivacyPolicyContent",
      "text": "Generar estadísticas agregadas sobre el uso de nuestros servicios"
     },
     {
      "kind": "heading",
-     "line": 63,
+     "line": 64,
      "in": "PrivacyPolicyContent",
      "text": "3. Protección de Datos",
      "level": 3
     },
     {
      "kind": "text",
-     "line": 65,
+     "line": 66,
      "in": "PrivacyPolicyContent",
      "text": "Implementamos medidas de seguridad técnicas y organizativas apropiadas para proteger su información personal contra acceso no autorizado, alteración, divulgación o destrucción. Estas medidas incluyen:",
      "access": true
     },
     {
      "kind": "text",
-     "line": 68,
+     "line": 69,
      "in": "PrivacyPolicyContent",
      "text": "Encriptación de datos en tránsito y en reposo"
     },
     {
      "kind": "text",
-     "line": 69,
+     "line": 70,
      "in": "PrivacyPolicyContent",
      "text": "Acceso restringido a información personal",
      "access": true
     },
     {
      "kind": "text",
-     "line": 70,
+     "line": 71,
      "in": "PrivacyPolicyContent",
      "text": "Monitoreo regular de nuestros sistemas"
     },
     {
      "kind": "text",
-     "line": 71,
+     "line": 72,
      "in": "PrivacyPolicyContent",
      "text": "Capacitación del personal en protección de datos"
     },
     {
      "kind": "heading",
-     "line": 74,
+     "line": 75,
      "in": "PrivacyPolicyContent",
      "text": "4. Compartir Información",
      "level": 3
     },
     {
      "kind": "text",
-     "line": 76,
+     "line": 77,
      "in": "PrivacyPolicyContent",
      "text": "No vendemos, alquilamos ni compartimos su información personal con terceros, excepto en los siguientes casos:"
     },
     {
      "kind": "text",
-     "line": 79,
+     "line": 80,
      "in": "PrivacyPolicyContent",
      "text": "Con su consentimiento explícito"
     },
     {
      "kind": "text",
-     "line": 80,
+     "line": 81,
      "in": "PrivacyPolicyContent",
      "text": "Para cumplir con requerimientos legales"
     },
     {
      "kind": "text",
-     "line": 81,
+     "line": 82,
      "in": "PrivacyPolicyContent",
      "text": "Con proveedores de servicios que nos ayudan a operar nuestra plataforma (bajo acuerdos de confidencialidad)"
     },
     {
      "kind": "text",
-     "line": 82,
+     "line": 83,
      "in": "PrivacyPolicyContent",
      "text": "Para proteger los derechos y seguridad de FNE, nuestros usuarios o el público"
     },
     {
      "kind": "heading",
-     "line": 85,
+     "line": 86,
      "in": "PrivacyPolicyContent",
      "text": "5. Retención de Datos",
      "level": 3
     },
     {
      "kind": "text",
-     "line": 87,
+     "line": 88,
      "in": "PrivacyPolicyContent",
      "text": "Conservamos su información personal durante el tiempo necesario para cumplir con los propósitos descritos en esta política, a menos que la ley requiera o permita un período de retención más largo."
     },
     {
      "kind": "heading",
-     "line": 90,
+     "line": 91,
      "in": "PrivacyPolicyContent",
      "text": "6. Sus Derechos",
      "level": 3
     },
     {
      "kind": "text",
-     "line": 92,
+     "line": 93,
      "in": "PrivacyPolicyContent",
      "text": "Usted tiene derecho a:"
     },
     {
      "kind": "text",
-     "line": 95,
+     "line": 96,
      "in": "PrivacyPolicyContent",
      "text": "Acceder a su información personal"
     },
     {
      "kind": "text",
-     "line": 96,
+     "line": 97,
      "in": "PrivacyPolicyContent",
      "text": "Corregir datos inexactos o incompletos"
     },
     {
      "kind": "text",
-     "line": 97,
+     "line": 98,
      "in": "PrivacyPolicyContent",
      "text": "Solicitar la eliminación de sus datos"
     },
     {
      "kind": "text",
-     "line": 98,
+     "line": 99,
      "in": "PrivacyPolicyContent",
      "text": "Oponerse al procesamiento de sus datos"
     },
     {
      "kind": "text",
-     "line": 99,
+     "line": 100,
      "in": "PrivacyPolicyContent",
      "text": "Solicitar la portabilidad de sus datos"
     },
     {
      "kind": "text",
-     "line": 100,
+     "line": 101,
      "in": "PrivacyPolicyContent",
      "text": "Retirar su consentimiento en cualquier momento"
     },
     {
+     "kind": "hook",
+     "line": 105,
+     "in": "PrivacyPolicyContent",
+     "text": "testid=privacy-boletin",
+     "type": "mark",
+     "tag": "p"
+    },
+    {
+     "kind": "value",
+     "line": 106,
+     "in": "PrivacyPolicyContent",
+     "text": "{BOLETIN_WORDING.privacyParagraph.ti…}"
+    },
+    {
      "kind": "heading",
-     "line": 103,
+     "line": 109,
      "in": "PrivacyPolicyContent",
      "text": "7. Cookies y Tecnologías Similares",
      "level": 3
     },
     {
      "kind": "text",
-     "line": 105,
+     "line": 111,
      "in": "PrivacyPolicyContent",
      "text": "Utilizamos cookies y tecnologías similares para mejorar su experiencia en nuestro sitio web, analizar el tráfico y personalizar el contenido. Puede configurar su navegador para rechazar cookies, aunque esto podría afectar algunas funcionalidades del sitio."
     },
     {
      "kind": "heading",
-     "line": 108,
+     "line": 114,
      "in": "PrivacyPolicyContent",
      "text": "8. Menores de Edad",
      "level": 3
     },
     {
      "kind": "text",
-     "line": 110,
+     "line": 116,
      "in": "PrivacyPolicyContent",
      "text": "Nuestros servicios están dirigidos a profesionales de la educación. No recopilamos intencionalmente información personal de menores de 18 años sin el consentimiento de sus padres o tutores."
     },
     {
      "kind": "heading",
-     "line": 113,
+     "line": 119,
      "in": "PrivacyPolicyContent",
      "text": "9. Cambios a esta Política",
      "level": 3
     },
     {
      "kind": "text",
-     "line": 115,
+     "line": 121,
      "in": "PrivacyPolicyContent",
      "text": "Podemos actualizar esta política de privacidad periódicamente. Le notificaremos sobre cambios significativos publicando la nueva política en nuestro sitio web y actualizando la fecha de &quot;última actualización&quot;."
     },
     {
      "kind": "heading",
-     "line": 118,
+     "line": 124,
      "in": "PrivacyPolicyContent",
      "text": "10. Contacto",
      "level": 3
     },
     {
      "kind": "text",
-     "line": 120,
+     "line": 126,
      "in": "PrivacyPolicyContent",
      "text": "Si tiene preguntas sobre esta política de privacidad o sobre el tratamiento de sus datos personales, puede contactarnos en:"
     },
     {
      "kind": "hook",
-     "line": 122,
+     "line": 128,
      "in": "PrivacyPolicyContent",
      "text": "testid=privacy-contact-block",
      "type": "mark",
@@ -607,32 +621,32 @@
     },
     {
      "kind": "value",
-     "line": 123,
+     "line": 129,
      "in": "PrivacyPolicyContent",
      "text": "{LEGAL_IDENTITY.brandName}"
     },
     {
      "kind": "text",
-     "line": 124,
+     "line": 130,
      "in": "PrivacyPolicyContent",
      "text": "Razón social: {LEGAL_IDENTITY.legalName} · {LEGAL_IDENTITY.taxId}"
     },
     {
      "kind": "text",
-     "line": 126,
+     "line": 132,
      "in": "PrivacyPolicyContent",
      "text": "Email:"
     },
     {
      "kind": "link",
-     "line": 127,
+     "line": 133,
      "in": "PrivacyPolicyContent",
      "text": "{LEGAL_IDENTITY.contactEmail}",
      "target": "mailto:[*]"
     },
     {
      "kind": "text",
-     "line": 134,
+     "line": 140,
      "in": "PrivacyPolicyContent",
      "text": "Dirección: {LEGAL_IDENTITY.streetAddress} , {LEGAL_IDENTITY.city} , {LEGAL_IDENTITY.country}"
     }
@@ -3961,6 +3975,83 @@
      "in": "createReporter",
      "text": "setTimeout(…, 1000)",
      "type": "timer"
+    }
+   ],
+   "db": []
+  },
+  "lib/correos-host/boletin-wording.ts": {
+   "usedBy": [
+    "(the frame)"
+   ],
+   "lines": 153,
+   "rows": [
+    {
+     "kind": "list",
+     "line": 25,
+     "text": "BOLETIN_PRIVACY_LEGAL_NAME",
+     "items": [
+      "[razón social]"
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 27,
+     "text": "BOLETIN_PRIVACY_POSTAL_ADDRESS",
+     "items": [
+      "[dirección postal]"
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 28,
+     "text": "BOLETIN_PRIVACY_REPLY_MAILBOX",
+     "items": [
+      "[casilla de respuesta]"
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 47,
+     "text": "BOLETIN_WORDING",
+     "items": [
+      "Boletín de Fundación Nueva Educación",
+      "Recibe en tu correo novedades sobre nuestros programas, pasantías y publicaciones.",
+      "Correo electrónico",
+      "Nombre",
+      "Soy mayor de 18 años y acepto recibir el boletín de Fundación Nueva Educación en este correo.",
+      "Usaremos tu correo solo para enviarte el boletín. Puedes darte de baja cuando quieras desde el enlace que trae cada correo. Más información en nuestra",
+      "Política de privacidad",
+      "Suscribirme",
+      "Para suscribirte necesitamos que marques la casilla.",
+      "Revisa el correo electrónico: parece incompleto.",
+      "Hemos recibido muchos intentos. Vuelve a probar en unos minutos.",
+      "Revisa tu correo",
+      "Si la dirección puede suscribirse, te enviamos un mensaje para confirmar. El enlace vale 30 días. Si no lo ves, mira en la carpeta de correo no deseado.",
+      "Confirma tu suscripción al boletín de Fundación Nueva Educación",
+      "Recibimos una solicitud para suscribir esta dirección al boletín de Fundación Nueva Educación.",
+      "Recibimos una solicitud para suscribir esta dirección al boletín de Fundación Nueva Educación. Si fuiste tú, confirma con este botón. El enlace vale 30 días.",
+      "Confirmar suscripción",
+      "Si no fuiste tú, no hagas nada: no te volveremos a escribir.",
+      "Confirma tu suscripción",
+      "Un paso más: confirma que quieres recibir el boletín de Fundación Nueva Educación.",
+      "Suscripción confirmada",
+      "Listo. Desde ahora recibirás nuestro boletín. Puedes darte de baja cuando quieras desde el enlace que trae cada correo.",
+      "Este enlace ya no sirve",
+      "El enlace no es válido o ya venció. Puedes suscribirte de nuevo en la página del boletín.",
+      "página del boletín",
+      "Tus preferencias de correo",
+      "Elige qué quieres recibir de Fundación Nueva Educación.",
+      "Guardar cambios",
+      "Guardamos tus preferencias.",
+      "Darme de baja de todo",
+      "Ya no recibirás correos nuestros. Si cambias de opinión, puedes volver a suscribirte desde esta misma página.",
+      "Al marcarla aceptas recibir este boletín en tu correo.",
+      "Boletín por correo electrónico.",
+      "Si te suscribes a nuestro boletín, {BOLETIN_PRIVACY_LEGAL_NAME}, RUT {BOLETIN_PRIVACY_RUT}, con domicilio en {BOLETIN_PRIVACY_POSTAL_ADDR…}, trata tu correo el…",
+      "· Fundación Nueva Educación",
+      "Cargando",
+      "Algo falló. Inténtalo de nuevo en un momento."
+     ]
     }
    ],
    "db": []

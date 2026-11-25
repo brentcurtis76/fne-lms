@@ -1,11 +1,11 @@
 # Screens and their tests
 
-Written by `scripts/redesign/inventory.mjs` from commit `52300351f`. For phase 3 (the safety net). A browser test is counted for a screen when the test file names the screen's address; that is weaker than "the test checks the screen". CI runs 34 of 75 browser test files (`scripts/ci/e2e-mandatory.mjs`).
+Written by `scripts/redesign/inventory.mjs` from commit `88f7cd240`. For phase 3 (the safety net). A browser test is counted for a screen when the test file names the screen's address; that is weaker than "the test checks the screen". CI runs 35 of 76 browser test files (`scripts/ci/e2e-mandatory.mjs`).
 
-- 159 screens with an address.
-- 44 are named by a browser test that CI runs.
+- 162 screens with an address.
+- 48 are named by a browser test that CI runs.
 - 55 are named only by tests CI skips, or have only unit tests.
-- 60 have no test at all.
+- 59 have no test at all.
 
 ## No test at all
 
@@ -70,7 +70,6 @@ Written by `scripts/redesign/inventory.mjs` from commit `52300351f`. For phase 3
 | 18-qa | `/admin/qa/runs/[runId]` | `pages/admin/qa/runs/[runId].tsx` |
 | 18-qa | `/admin/qa/time-tracking` | `pages/admin/qa/time-tracking.tsx` |
 | 19-sistema | `/admin/roadmap` | `pages/admin/roadmap.tsx` |
-| 20-sitio-publico | `/privacidad` | `pages/privacidad.tsx` |
 
 ## No browser test that CI runs
 
@@ -174,10 +173,14 @@ Written by `scripts/redesign/inventory.mjs` from commit `52300351f`. For phase 3
 | 16-notificaciones | `/configuracion/piezas` | `e2e/look-kit.spec.ts` |
 | 16-notificaciones | `/notifications` | `e2e/notification-settings.spec.ts` |
 | 19-sistema | `/admin/configuration` | `e2e/notification-settings.spec.ts` |
-| 20-sitio-publico | `/equipo` | `e2e/footer-heading-order.spec.ts` |
-| 20-sitio-publico | `/nosotros` | `e2e/footer-heading-order.spec.ts` |
+| 20-sitio-publico | `/boletin/confirmar` | `e2e/correos-boletin.spec.ts` |
+| 20-sitio-publico | `/boletin` | `e2e/correos-boletin.spec.ts`, `e2e/footer-heading-order.spec.ts` |
+| 20-sitio-publico | `/boletin/preferencias` | `e2e/correos-boletin.spec.ts` |
+| 20-sitio-publico | `/equipo` | `e2e/correos-boletin.spec.ts`, `e2e/footer-heading-order.spec.ts` |
+| 20-sitio-publico | `/nosotros` | `e2e/correos-boletin.spec.ts`, `e2e/footer-heading-order.spec.ts` |
 | 20-sitio-publico | `/noticias` | `e2e/footer-heading-order.spec.ts` |
 | 20-sitio-publico | `/noticias/[slug]` | `e2e/footer-heading-order.spec.ts` |
-| 20-sitio-publico | `/pasantias` | `e2e/footer-heading-order.spec.ts`, `e2e/pasantias-flow.spec.ts`, `e2e/pasantias-form.spec.ts`, `e2e/pasantias-page.spec.ts` |
-| 20-sitio-publico | `/programas` | `e2e/footer-heading-order.spec.ts`, `e2e/pasantias-page.spec.ts` |
+| 20-sitio-publico | `/pasantias` | `e2e/correos-boletin.spec.ts`, `e2e/footer-heading-order.spec.ts`, `e2e/pasantias-flow.spec.ts`, `e2e/pasantias-form.spec.ts`, `e2e/pasantias-page.spec.ts` |
+| 20-sitio-publico | `/privacidad` | `e2e/correos-boletin.spec.ts` |
+| 20-sitio-publico | `/programas` | `e2e/correos-boletin.spec.ts`, `e2e/footer-heading-order.spec.ts`, `e2e/pasantias-page.spec.ts` |
 

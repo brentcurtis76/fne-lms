@@ -4,10 +4,853 @@
  "note": "Redesigned separately and live since 12 Nov 2026. Listed so that every file under pages/ has a place.",
  "routesOnly": false,
  "readFrom": {
-  "commit": "52300351f00b9ea01290946ad214733018bbc26f",
-  "date": "2026-11-26T18:52:45-03:00"
+  "commit": "88f7cd240dbccb61c09d5d79e531749e3192ee17",
+  "date": "2026-11-26T18:53:31-03:00"
  },
  "screens": [
+  {
+   "file": "pages/boletin/confirmar.tsx",
+   "route": "/boletin/confirmar",
+   "lines": 110,
+   "marks": {},
+   "frame": "none",
+   "server": "getServerSideProps",
+   "reach": {
+    "menu": [],
+    "middleware": {
+     "rule": "not covered",
+     "signedOut": "not stopped by the middleware",
+     "passwordChangeHold": false
+    },
+    "roles": {
+     "admin": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "consultor": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "equipo_directivo": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "lider_generacion": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "lider_comunidad": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "supervisor_de_red": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "community_manager": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "docente": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "encargado_licitacion": {
+      "menu": "—",
+      "middleware": "pass"
+     }
+    },
+    "inPage": [],
+    "linkedFrom": [
+     "lib/correos-host/host.ts:103"
+    ],
+    "qaScenarios": {},
+    "tests": {
+     "e2eCi": [
+      "tests/e2e/correos-boletin.spec.ts"
+     ],
+     "e2e": [],
+     "unit": [
+      "__tests__/correos/boletin-pages.test.tsx"
+     ]
+    }
+   },
+   "rows": [
+    {
+     "kind": "hook",
+     "line": 62,
+     "in": "BoletinConfirmar",
+     "when": "view === 'done' || view === 'invalid'",
+     "text": "document.querySelector<HTMLElement>('[data-testid….focus()",
+     "type": "focus"
+    },
+    {
+     "kind": "hook",
+     "line": 62,
+     "in": "BoletinConfirmar",
+     "when": "view === 'done' || view === 'invalid'",
+     "text": "querySelector([data-testid=\"boletin-confirmar-titulo\"])",
+     "type": "lookup"
+    },
+    {
+     "kind": "piece",
+     "line": 71,
+     "in": "shell",
+     "text": "",
+     "tag": "BoletinShell"
+    },
+    {
+     "kind": "value",
+     "line": 71,
+     "in": "shell",
+     "text": "{children}"
+    },
+    {
+     "kind": "piece",
+     "line": 77,
+     "in": "BoletinConfirmar",
+     "when": "view === 'loading'",
+     "text": "",
+     "tag": "LoadingBlock"
+    },
+    {
+     "kind": "hook",
+     "line": 83,
+     "in": "BoletinConfirmar",
+     "when": "view === 'done'",
+     "text": "role=status",
+     "type": "role",
+     "tag": "p"
+    },
+    {
+     "kind": "hook",
+     "line": 83,
+     "in": "BoletinConfirmar",
+     "when": "view === 'done'",
+     "text": "testid=boletin-confirmar-listo",
+     "type": "mark",
+     "tag": "p"
+    },
+    {
+     "kind": "value",
+     "line": 83,
+     "in": "BoletinConfirmar",
+     "when": "view === 'done'",
+     "text": "{W.confirmPage.done.text}"
+    },
+    {
+     "kind": "piece",
+     "line": 89,
+     "in": "BoletinConfirmar",
+     "when": "view === 'invalid'",
+     "text": "",
+     "tag": "InvalidLink"
+    },
+    {
+     "kind": "value",
+     "line": 95,
+     "in": "BoletinConfirmar",
+     "text": "{W.confirmPage.ready.text}"
+    },
+    {
+     "kind": "piece",
+     "line": 97,
+     "in": "BoletinConfirmar",
+     "when": "view === 'failed'",
+     "text": "tone: error",
+     "tag": "Notice",
+     "hook": {
+      "testid": "boletin-confirmar-error"
+     }
+    },
+    {
+     "kind": "value",
+     "line": 97,
+     "in": "BoletinConfirmar",
+     "when": "view === 'failed'",
+     "text": "{W.pages.failed}"
+    },
+    {
+     "kind": "button",
+     "line": 103,
+     "in": "BoletinConfirmar",
+     "text": "{W.confirmPage.ready.button}",
+     "action": "{confirm}",
+     "hook": {
+      "testid": "boletin-confirmar-boton"
+     }
+    }
+   ],
+   "db": [],
+   "pieces": [
+    "components/PrivacyPolicyContent.tsx",
+    "components/PrivacyPolicyModal.tsx",
+    "components/TermsOfUseModal.tsx",
+    "components/boletin/BoletinShell.tsx",
+    "components/boletin/InvalidLink.tsx",
+    "components/site/SiteLayout.tsx",
+    "components/site/useSiteEffects.ts",
+    "components/ui/kit/Button.tsx",
+    "components/ui/kit/Loading.tsx",
+    "components/ui/kit/Notice.tsx",
+    "lib/correos-host/boletin-wording.ts",
+    "lib/legal/privacy-notice.ts"
+   ],
+   "api": [
+    {
+     "file": "pages/api/boletin/confirmar.ts",
+     "route": "/api/boletin/confirmar",
+     "methods": [
+      "GET",
+      "POST"
+     ],
+     "from": [
+      "pages/boletin/confirmar.tsx:35",
+      "pages/boletin/confirmar.tsx:36"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "pages/boletin/index.tsx",
+   "route": "/boletin",
+   "lines": 192,
+   "marks": {},
+   "frame": "none",
+   "server": "none",
+   "reach": {
+    "menu": [],
+    "middleware": {
+     "rule": "not covered",
+     "signedOut": "not stopped by the middleware",
+     "passwordChangeHold": false
+    },
+    "roles": {
+     "admin": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "consultor": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "equipo_directivo": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "lider_generacion": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "lider_comunidad": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "supervisor_de_red": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "community_manager": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "docente": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "encargado_licitacion": {
+      "menu": "—",
+      "middleware": "pass"
+     }
+    },
+    "inPage": [],
+    "linkedFrom": [
+     "components/site/SiteLayout.tsx:177",
+     "lib/correos-host/boletin-wording.ts:102"
+    ],
+    "qaScenarios": {},
+    "tests": {
+     "e2eCi": [
+      "tests/e2e/correos-boletin.spec.ts",
+      "tests/e2e/footer-heading-order.spec.ts"
+     ],
+     "e2e": [],
+     "unit": [
+      "__tests__/correos/boletin-pages.test.tsx"
+     ]
+    }
+   },
+   "rows": [
+    {
+     "kind": "hook",
+     "line": 41,
+     "in": "BoletinPage",
+     "text": "window.addEventListener('pageshow')",
+     "type": "listener"
+    },
+    {
+     "kind": "hook",
+     "line": 46,
+     "in": "BoletinPage",
+     "when": "received",
+     "text": "document.querySelector<HTMLElement>('[data-testid….focus()",
+     "type": "focus"
+    },
+    {
+     "kind": "hook",
+     "line": 46,
+     "in": "BoletinPage",
+     "when": "received",
+     "text": "querySelector([data-testid=\"boletin-titulo\"])",
+     "type": "lookup"
+    },
+    {
+     "kind": "hook",
+     "line": 56,
+     "in": "refuse",
+     "when": "next === 'address'",
+     "text": "emailRef.current.focus()",
+     "type": "focus"
+    },
+    {
+     "kind": "hook",
+     "line": 57,
+     "in": "refuse",
+     "when": "!(next === 'address') && next === 'consent'",
+     "text": "consentRef.current.focus()",
+     "type": "focus"
+    },
+    {
+     "kind": "hook",
+     "line": 58,
+     "in": "refuse",
+     "when": "!(next === 'address') && !(next === 'consent')",
+     "text": "problemRef.current.focus()",
+     "type": "focus"
+    },
+    {
+     "kind": "piece",
+     "line": 95,
+     "in": "BoletinPage",
+     "when": "received",
+     "text": "",
+     "tag": "BoletinShell"
+    },
+    {
+     "kind": "hook",
+     "line": 101,
+     "in": "BoletinPage",
+     "when": "received",
+     "text": "role=status",
+     "type": "role",
+     "tag": "div"
+    },
+    {
+     "kind": "hook",
+     "line": 101,
+     "in": "BoletinPage",
+     "when": "received",
+     "text": "testid=boletin-recibido",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "value",
+     "line": 102,
+     "in": "BoletinPage",
+     "when": "received",
+     "text": "{W.received.text}"
+    },
+    {
+     "kind": "piece",
+     "line": 109,
+     "in": "BoletinPage",
+     "text": "",
+     "tag": "BoletinShell"
+    },
+    {
+     "kind": "form",
+     "line": 110,
+     "in": "BoletinPage",
+     "text": "{send}",
+     "hook": {
+      "testid": "boletin-formulario"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 111,
+     "in": "BoletinPage",
+     "text": "",
+     "tag": "Field"
+    },
+    {
+     "kind": "field",
+     "line": 112,
+     "in": "BoletinPage",
+     "text": "email",
+     "type": "email",
+     "name": "email",
+     "action": "{(event) => set('email', event.currentTarget.value)}",
+     "hook": {
+      "testid": "boletin-correo",
+      "id": "boletin-correo"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 124,
+     "in": "BoletinPage",
+     "text": "",
+     "tag": "Field"
+    },
+    {
+     "kind": "field",
+     "line": 125,
+     "in": "BoletinPage",
+     "text": "name",
+     "type": "text",
+     "name": "name",
+     "limits": "maxLength={100}",
+     "action": "{(event) => set('name', event.currentTarget.value)}",
+     "hook": {
+      "testid": "boletin-nombre",
+      "id": "boletin-nombre"
+     }
+    },
+    {
+     "kind": "label",
+     "line": 142,
+     "in": "BoletinPage",
+     "text": "Sitio web",
+     "for": "boletin-website"
+    },
+    {
+     "kind": "field",
+     "line": 143,
+     "in": "BoletinPage",
+     "text": "Sitio web",
+     "type": "text",
+     "name": "website",
+     "action": "{(event) => set('website', event.currentTarget.value)}",
+     "hook": {
+      "testid": "boletin-website",
+      "id": "boletin-website",
+      "idUsed": true
+     }
+    },
+    {
+     "kind": "field",
+     "line": 156,
+     "in": "BoletinPage",
+     "text": "consent",
+     "type": "checkbox",
+     "name": "consent",
+     "action": "{(event) => set('consent', event.currentTarget.checked)}",
+     "hook": {
+      "testid": "boletin-consentimiento",
+      "id": "boletin-consentimiento"
+     }
+    },
+    {
+     "kind": "hook",
+     "line": 168,
+     "in": "BoletinPage",
+     "text": "testid=boletin-consentimiento-nota id=boletin-consentimiento-nota",
+     "type": "mark",
+     "tag": "p"
+    },
+    {
+     "kind": "link",
+     "line": 170,
+     "in": "BoletinPage",
+     "text": "{W.form.privacyLinkText}",
+     "target": "{W.form.privacyHref}",
+     "newTab": true,
+     "hook": {
+      "testid": "boletin-privacidad"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 178,
+     "in": "BoletinPage",
+     "when": "problem",
+     "text": "tone: error",
+     "tag": "Notice",
+     "hook": {
+      "testid": "boletin-error"
+     }
+    },
+    {
+     "kind": "value",
+     "line": 178,
+     "in": "BoletinPage",
+     "when": "problem",
+     "text": "{signupProblemText(problem)}"
+    },
+    {
+     "kind": "button",
+     "line": 184,
+     "in": "BoletinPage",
+     "text": "{W.form.button}",
+     "submit": true,
+     "hook": {
+      "testid": "boletin-enviar"
+     }
+    }
+   ],
+   "db": [],
+   "pieces": [
+    "components/PrivacyPolicyContent.tsx",
+    "components/PrivacyPolicyModal.tsx",
+    "components/TermsOfUseModal.tsx",
+    "components/boletin/BoletinShell.tsx",
+    "components/site/SiteLayout.tsx",
+    "components/site/useSiteEffects.ts",
+    "components/ui/kit/Button.tsx",
+    "components/ui/kit/Field.tsx",
+    "components/ui/kit/Notice.tsx",
+    "lib/correos-host/boletin-wording.ts",
+    "lib/legal/privacy-notice.ts"
+   ],
+   "api": [
+    {
+     "file": "pages/api/boletin/suscribir.ts",
+     "route": "/api/boletin/suscribir",
+     "methods": [
+      "POST"
+     ],
+     "from": [
+      "pages/boletin/index.tsx:72"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "pages/boletin/preferencias.tsx",
+   "route": "/boletin/preferencias",
+   "lines": 201,
+   "marks": {},
+   "frame": "none",
+   "server": "getServerSideProps",
+   "reach": {
+    "menu": [],
+    "middleware": {
+     "rule": "not covered",
+     "signedOut": "not stopped by the middleware",
+     "passwordChangeHold": false
+    },
+    "roles": {
+     "admin": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "consultor": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "equipo_directivo": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "lider_generacion": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "lider_comunidad": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "supervisor_de_red": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "community_manager": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "docente": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "encargado_licitacion": {
+      "menu": "—",
+      "middleware": "pass"
+     }
+    },
+    "inPage": [],
+    "linkedFrom": [
+     "lib/correos-host/host.ts:104"
+    ],
+    "qaScenarios": {},
+    "tests": {
+     "e2eCi": [
+      "tests/e2e/correos-boletin.spec.ts"
+     ],
+     "e2e": [],
+     "unit": [
+      "__tests__/correos/boletin-pages.test.tsx"
+     ]
+    }
+   },
+   "rows": [
+    {
+     "kind": "gate",
+     "line": 75,
+     "in": "BoletinPreferencias",
+     "text": "!current"
+    },
+    {
+     "kind": "hook",
+     "line": 86,
+     "in": "BoletinPreferencias",
+     "when": "answer === 'invalid'",
+     "text": "document.querySelector<HTMLElement>('[data-testid….focus()",
+     "type": "focus"
+    },
+    {
+     "kind": "hook",
+     "line": 86,
+     "in": "BoletinPreferencias",
+     "when": "answer === 'invalid'",
+     "text": "querySelector([data-testid=\"boletin-preferencias-titulo\"])",
+     "type": "lookup"
+    },
+    {
+     "kind": "piece",
+     "line": 90,
+     "in": "shell",
+     "text": "",
+     "tag": "BoletinShell"
+    },
+    {
+     "kind": "value",
+     "line": 90,
+     "in": "shell",
+     "text": "{children}"
+    },
+    {
+     "kind": "piece",
+     "line": 95,
+     "in": "BoletinPreferencias",
+     "when": "answer === 'loading'",
+     "text": "",
+     "tag": "LoadingBlock"
+    },
+    {
+     "kind": "piece",
+     "line": 96,
+     "in": "BoletinPreferencias",
+     "when": "answer === 'invalid'",
+     "text": "",
+     "tag": "InvalidLink"
+    },
+    {
+     "kind": "piece",
+     "line": 101,
+     "in": "BoletinPreferencias",
+     "when": "answer === 'failed'",
+     "text": "tone: error",
+     "tag": "Notice",
+     "hook": {
+      "testid": "boletin-preferencias-error"
+     }
+    },
+    {
+     "kind": "value",
+     "line": 101,
+     "in": "BoletinPreferencias",
+     "when": "answer === 'failed'",
+     "text": "{W.pages.failed}"
+    },
+    {
+     "kind": "form",
+     "line": 132,
+     "in": "BoletinPreferencias",
+     "text": "{(event) => { event.preventDefault(); act('save'); }}",
+     "hook": {
+      "testid": "boletin-preferencias-formulario"
+     }
+    },
+    {
+     "kind": "hook",
+     "line": 142,
+     "in": "BoletinPreferencias",
+     "when": "view.address",
+     "text": "testid=boletin-preferencias-correo",
+     "type": "mark",
+     "tag": "p"
+    },
+    {
+     "kind": "value",
+     "line": 143,
+     "in": "BoletinPreferencias",
+     "when": "view.address",
+     "text": "{view.address}"
+    },
+    {
+     "kind": "label",
+     "line": 149,
+     "in": "BoletinPreferencias",
+     "when": "lists.length > 0",
+     "screen": "sr-only",
+     "text": "{W.preferencesPage.text}"
+    },
+    {
+     "kind": "hook",
+     "line": 151,
+     "in": "BoletinPreferencias",
+     "when": "lists.length > 0 && each lists",
+     "text": "testid=boletin-preferencias-lista",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "field",
+     "line": 152,
+     "in": "BoletinPreferencias",
+     "when": "lists.length > 0 && each lists",
+     "text": "",
+     "type": "checkbox",
+     "action": "{(event) => { const checked = event.currentTarget.checked; setTicks((current) =>…}",
+     "hook": {
+      "testid": "boletin-preferencias-casilla",
+      "id": "boletin-lista-{list.id}"
+     }
+    },
+    {
+     "kind": "value",
+     "line": 154,
+     "in": "BoletinPreferencias",
+     "when": "lists.length > 0 && each lists",
+     "text": "{list.name}"
+    },
+    {
+     "kind": "hook",
+     "line": 165,
+     "in": "BoletinPreferencias",
+     "when": "lists.length > 0 && each lists && showsJoinNote(list, view, ticks)",
+     "text": "testid=boletin-preferencias-aceptas",
+     "type": "mark",
+     "tag": "p"
+    },
+    {
+     "kind": "value",
+     "line": 165,
+     "in": "BoletinPreferencias",
+     "when": "lists.length > 0 && each lists && showsJoinNote(list, view, ticks)",
+     "text": "{W.preferencesPage.joinNote}"
+    },
+    {
+     "kind": "piece",
+     "line": 175,
+     "in": "BoletinPreferencias",
+     "when": "notice === 'saved'",
+     "text": "tone: success",
+     "tag": "Notice",
+     "hook": {
+      "testid": "boletin-preferencias-guardado"
+     }
+    },
+    {
+     "kind": "value",
+     "line": 175,
+     "in": "BoletinPreferencias",
+     "when": "notice === 'saved'",
+     "text": "{W.preferencesPage.saved}"
+    },
+    {
+     "kind": "piece",
+     "line": 179,
+     "in": "BoletinPreferencias",
+     "when": "!(notice === 'saved') && notice === 'left'",
+     "text": "tone: success",
+     "tag": "Notice",
+     "hook": {
+      "testid": "boletin-preferencias-baja"
+     }
+    },
+    {
+     "kind": "value",
+     "line": 179,
+     "in": "BoletinPreferencias",
+     "when": "!(notice === 'saved') && notice === 'left'",
+     "text": "{W.preferencesPage.leftAll}"
+    },
+    {
+     "kind": "piece",
+     "line": 183,
+     "in": "BoletinPreferencias",
+     "when": "!(notice === 'saved') && !(notice === 'left') && notice === 'failed'",
+     "text": "tone: error",
+     "tag": "Notice",
+     "hook": {
+      "testid": "boletin-preferencias-error"
+     }
+    },
+    {
+     "kind": "value",
+     "line": 183,
+     "in": "BoletinPreferencias",
+     "when": "!(notice === 'saved') && !(notice === 'left') && notice === 'failed'",
+     "text": "{W.pages.failed}"
+    },
+    {
+     "kind": "button",
+     "line": 190,
+     "in": "BoletinPreferencias",
+     "when": "lists.length > 0",
+     "text": "{W.preferencesPage.save}",
+     "submit": true,
+     "disabled": "{busy === 'leave'}",
+     "hook": {
+      "testid": "boletin-preferencias-guardar"
+     }
+    },
+    {
+     "kind": "button",
+     "line": 194,
+     "in": "BoletinPreferencias",
+     "text": "{W.preferencesPage.leaveAll}",
+     "action": "{() => act('leave')}",
+     "disabled": "{busy === 'save'}",
+     "hook": {
+      "testid": "boletin-preferencias-baja-todo"
+     }
+    }
+   ],
+   "db": [],
+   "pieces": [
+    "components/PrivacyPolicyContent.tsx",
+    "components/PrivacyPolicyModal.tsx",
+    "components/TermsOfUseModal.tsx",
+    "components/boletin/BoletinShell.tsx",
+    "components/boletin/InvalidLink.tsx",
+    "components/site/SiteLayout.tsx",
+    "components/site/useSiteEffects.ts",
+    "components/ui/kit/Button.tsx",
+    "components/ui/kit/Field.tsx",
+    "components/ui/kit/Loading.tsx",
+    "components/ui/kit/Notice.tsx",
+    "lib/correos-host/boletin-wording.ts",
+    "lib/legal/privacy-notice.ts"
+   ],
+   "api": [
+    {
+     "file": "pages/api/boletin/preferencias.ts",
+     "route": "/api/boletin/preferencias",
+     "methods": [
+      "GET",
+      "POST"
+     ],
+     "from": [
+      "pages/boletin/preferencias.tsx:46",
+      "pages/boletin/preferencias.tsx:52"
+     ]
+    }
+   ]
+  },
   {
    "file": "pages/equipo.tsx",
    "route": "/equipo",
@@ -73,6 +916,7 @@
     "qaScenarios": {},
     "tests": {
      "e2eCi": [
+      "tests/e2e/correos-boletin.spec.ts",
       "tests/e2e/footer-heading-order.spec.ts"
      ],
      "e2e": [
@@ -144,6 +988,7 @@
     "components/site/TeamSection.tsx",
     "components/site/teamData.ts",
     "components/site/useSiteEffects.ts",
+    "lib/correos-host/boletin-wording.ts",
     "lib/legal/privacy-notice.ts"
    ],
    "api": []
@@ -1119,6 +1964,7 @@
     "components/site/news.ts",
     "components/site/programsData.ts",
     "components/site/useSiteEffects.ts",
+    "lib/correos-host/boletin-wording.ts",
     "lib/legal/privacy-notice.ts",
     "lib/pasantias/cohort-public.ts"
    ],
@@ -1209,6 +2055,7 @@
     "qaScenarios": {},
     "tests": {
      "e2eCi": [
+      "tests/e2e/correos-boletin.spec.ts",
       "tests/e2e/footer-heading-order.spec.ts"
      ],
      "e2e": [
@@ -1416,6 +2263,7 @@
     "components/site/TeamSection.tsx",
     "components/site/teamData.ts",
     "components/site/useSiteEffects.ts",
+    "lib/correos-host/boletin-wording.ts",
     "lib/legal/privacy-notice.ts"
    ],
    "api": []
@@ -1801,6 +2649,7 @@
     "components/site/SiteLayout.tsx",
     "components/site/news.ts",
     "components/site/useSiteEffects.ts",
+    "lib/correos-host/boletin-wording.ts",
     "lib/legal/privacy-notice.ts",
     "utils/dateUtils.ts"
    ],
@@ -2119,6 +2968,7 @@
     "components/site/SiteLayout.tsx",
     "components/site/news.ts",
     "components/site/useSiteEffects.ts",
+    "lib/correos-host/boletin-wording.ts",
     "lib/legal/privacy-notice.ts",
     "lib/sanitize.ts"
    ],
@@ -2201,6 +3051,7 @@
     "qaScenarios": {},
     "tests": {
      "e2eCi": [
+      "tests/e2e/correos-boletin.spec.ts",
       "tests/e2e/footer-heading-order.spec.ts",
       "tests/e2e/pasantias-flow.spec.ts",
       "tests/e2e/pasantias-form.spec.ts",
@@ -3436,6 +4287,7 @@
     "components/site/Ecosistema.tsx",
     "components/site/SiteLayout.tsx",
     "components/site/useSiteEffects.ts",
+    "lib/correos-host/boletin-wording.ts",
     "lib/legal/privacy-notice.ts",
     "lib/pasantias/cohort-public.ts",
     "lib/pasantias/consent.ts",
@@ -3524,7 +4376,7 @@
     },
     "inPage": [],
     "linkedFrom": [
-     "lib/correos-host/boletin-wording.ts:33",
+     "lib/correos-host/boletin-wording.ts:62",
      "lib/look.ts:106",
      "lib/pasantias/consent.ts:28",
      "pages/registro-tractor.tsx:400",
@@ -3534,7 +4386,9 @@
     ],
     "qaScenarios": {},
     "tests": {
-     "e2eCi": [],
+     "e2eCi": [
+      "tests/e2e/correos-boletin.spec.ts"
+     ],
      "e2e": [],
      "unit": []
     }
@@ -3582,6 +4436,7 @@
    "db": [],
    "pieces": [
     "components/PrivacyPolicyContent.tsx",
+    "lib/correos-host/boletin-wording.ts",
     "lib/legal/privacy-notice.ts"
    ],
    "api": []
@@ -3653,6 +4508,7 @@
     "qaScenarios": {},
     "tests": {
      "e2eCi": [
+      "tests/e2e/correos-boletin.spec.ts",
       "tests/e2e/footer-heading-order.spec.ts",
       "tests/e2e/pasantias-page.spec.ts"
      ],
@@ -3926,6 +4782,7 @@
     "components/site/SiteLayout.tsx",
     "components/site/programsData.ts",
     "components/site/useSiteEffects.ts",
+    "lib/correos-host/boletin-wording.ts",
     "lib/legal/privacy-notice.ts"
    ],
    "api": []
@@ -3979,6 +4836,9 @@
   },
   "components/PrivacyPolicyContent.tsx": {
    "usedBy": [
+    "/boletin/confirmar",
+    "/boletin",
+    "/boletin/preferencias",
     "/equipo",
     "/",
     "/nosotros",
@@ -3988,11 +4848,11 @@
     "/privacidad",
     "/programas"
    ],
-   "lines": 141,
+   "lines": 147,
    "rows": [
     {
      "kind": "hook",
-     "line": 26,
+     "line": 27,
      "in": "PrivacyPolicyContent",
      "text": "testid=privacy-notice-version",
      "type": "mark",
@@ -4000,13 +4860,13 @@
     },
     {
      "kind": "text",
-     "line": 26,
+     "line": 27,
      "in": "PrivacyPolicyContent",
      "text": "Última actualización: {PRIVACY_NOTICE_UPDATED_LABEL} · Versión {PRIVACY_NOTICE_VERSION}"
     },
     {
      "kind": "hook",
-     "line": 30,
+     "line": 31,
      "in": "PrivacyPolicyContent",
      "text": "testid=privacy-controller-identity",
      "type": "mark",
@@ -4014,301 +4874,315 @@
     },
     {
      "kind": "text",
-     "line": 30,
+     "line": 31,
      "in": "PrivacyPolicyContent",
      "text": "El responsable del tratamiento de sus datos personales es {LEGAL_IDENTITY.brandName} (razón social: {LEGAL_IDENTITY.legalName} , {LEGAL_IDENTITY.taxId} ), con domicilio en {LEGAL_IDENTITY.streetAddress} , {LEGAL_IDENTITY.city} , {LEGAL_IDE…"
     },
     {
      "kind": "heading",
-     "line": 37,
+     "line": 38,
      "in": "PrivacyPolicyContent",
      "text": "1. Información que Recopilamos",
      "level": 3
     },
     {
      "kind": "text",
-     "line": 39,
+     "line": 40,
      "in": "PrivacyPolicyContent",
      "text": "En FNE recopilamos información que usted nos proporciona directamente, tales como:"
     },
     {
      "kind": "text",
-     "line": 42,
+     "line": 43,
      "in": "PrivacyPolicyContent",
      "text": "Nombre y apellidos"
     },
     {
      "kind": "text",
-     "line": 43,
+     "line": 44,
      "in": "PrivacyPolicyContent",
      "text": "Dirección de correo electrónico"
     },
     {
      "kind": "text",
-     "line": 44,
+     "line": 45,
      "in": "PrivacyPolicyContent",
      "text": "Institución educativa a la que pertenece"
     },
     {
      "kind": "text",
-     "line": 45,
+     "line": 46,
      "in": "PrivacyPolicyContent",
      "text": "Cargo o rol dentro de la institución"
     },
     {
      "kind": "text",
-     "line": 46,
+     "line": 47,
      "in": "PrivacyPolicyContent",
      "text": "Información de contacto profesional"
     },
     {
      "kind": "text",
-     "line": 47,
+     "line": 48,
      "in": "PrivacyPolicyContent",
      "text": "Contenido de mensajes y consultas enviadas a través de nuestros formularios"
     },
     {
      "kind": "heading",
-     "line": 50,
+     "line": 51,
      "in": "PrivacyPolicyContent",
      "text": "2. Uso de la Información",
      "level": 3
     },
     {
      "kind": "text",
-     "line": 52,
+     "line": 53,
      "in": "PrivacyPolicyContent",
      "text": "Utilizamos la información recopilada para los siguientes propósitos:"
     },
     {
      "kind": "text",
-     "line": 55,
+     "line": 56,
      "in": "PrivacyPolicyContent",
      "text": "Responder a sus consultas y solicitudes de información"
     },
     {
      "kind": "text",
-     "line": 56,
+     "line": 57,
      "in": "PrivacyPolicyContent",
      "text": "Proporcionar acceso a nuestra plataforma educativa"
     },
     {
      "kind": "text",
-     "line": 57,
+     "line": 58,
      "in": "PrivacyPolicyContent",
      "text": "Enviar comunicaciones sobre nuestros programas y servicios educativos"
     },
     {
      "kind": "text",
-     "line": 58,
+     "line": 59,
      "in": "PrivacyPolicyContent",
      "text": "Mejorar nuestros servicios y desarrollar nuevos programas"
     },
     {
      "kind": "text",
-     "line": 59,
+     "line": 60,
      "in": "PrivacyPolicyContent",
      "text": "Cumplir con obligaciones legales y regulatorias"
     },
     {
      "kind": "text",
-     "line": 60,
+     "line": 61,
      "in": "PrivacyPolicyContent",
      "text": "Generar estadísticas agregadas sobre el uso de nuestros servicios"
     },
     {
      "kind": "heading",
-     "line": 63,
+     "line": 64,
      "in": "PrivacyPolicyContent",
      "text": "3. Protección de Datos",
      "level": 3
     },
     {
      "kind": "text",
-     "line": 65,
+     "line": 66,
      "in": "PrivacyPolicyContent",
      "text": "Implementamos medidas de seguridad técnicas y organizativas apropiadas para proteger su información personal contra acceso no autorizado, alteración, divulgación o destrucción. Estas medidas incluyen:",
      "access": true
     },
     {
      "kind": "text",
-     "line": 68,
+     "line": 69,
      "in": "PrivacyPolicyContent",
      "text": "Encriptación de datos en tránsito y en reposo"
     },
     {
      "kind": "text",
-     "line": 69,
+     "line": 70,
      "in": "PrivacyPolicyContent",
      "text": "Acceso restringido a información personal",
      "access": true
     },
     {
      "kind": "text",
-     "line": 70,
+     "line": 71,
      "in": "PrivacyPolicyContent",
      "text": "Monitoreo regular de nuestros sistemas"
     },
     {
      "kind": "text",
-     "line": 71,
+     "line": 72,
      "in": "PrivacyPolicyContent",
      "text": "Capacitación del personal en protección de datos"
     },
     {
      "kind": "heading",
-     "line": 74,
+     "line": 75,
      "in": "PrivacyPolicyContent",
      "text": "4. Compartir Información",
      "level": 3
     },
     {
      "kind": "text",
-     "line": 76,
+     "line": 77,
      "in": "PrivacyPolicyContent",
      "text": "No vendemos, alquilamos ni compartimos su información personal con terceros, excepto en los siguientes casos:"
     },
     {
      "kind": "text",
-     "line": 79,
+     "line": 80,
      "in": "PrivacyPolicyContent",
      "text": "Con su consentimiento explícito"
     },
     {
      "kind": "text",
-     "line": 80,
+     "line": 81,
      "in": "PrivacyPolicyContent",
      "text": "Para cumplir con requerimientos legales"
     },
     {
      "kind": "text",
-     "line": 81,
+     "line": 82,
      "in": "PrivacyPolicyContent",
      "text": "Con proveedores de servicios que nos ayudan a operar nuestra plataforma (bajo acuerdos de confidencialidad)"
     },
     {
      "kind": "text",
-     "line": 82,
+     "line": 83,
      "in": "PrivacyPolicyContent",
      "text": "Para proteger los derechos y seguridad de FNE, nuestros usuarios o el público"
     },
     {
      "kind": "heading",
-     "line": 85,
+     "line": 86,
      "in": "PrivacyPolicyContent",
      "text": "5. Retención de Datos",
      "level": 3
     },
     {
      "kind": "text",
-     "line": 87,
+     "line": 88,
      "in": "PrivacyPolicyContent",
      "text": "Conservamos su información personal durante el tiempo necesario para cumplir con los propósitos descritos en esta política, a menos que la ley requiera o permita un período de retención más largo."
     },
     {
      "kind": "heading",
-     "line": 90,
+     "line": 91,
      "in": "PrivacyPolicyContent",
      "text": "6. Sus Derechos",
      "level": 3
     },
     {
      "kind": "text",
-     "line": 92,
+     "line": 93,
      "in": "PrivacyPolicyContent",
      "text": "Usted tiene derecho a:"
     },
     {
      "kind": "text",
-     "line": 95,
+     "line": 96,
      "in": "PrivacyPolicyContent",
      "text": "Acceder a su información personal"
     },
     {
      "kind": "text",
-     "line": 96,
+     "line": 97,
      "in": "PrivacyPolicyContent",
      "text": "Corregir datos inexactos o incompletos"
     },
     {
      "kind": "text",
-     "line": 97,
+     "line": 98,
      "in": "PrivacyPolicyContent",
      "text": "Solicitar la eliminación de sus datos"
     },
     {
      "kind": "text",
-     "line": 98,
+     "line": 99,
      "in": "PrivacyPolicyContent",
      "text": "Oponerse al procesamiento de sus datos"
     },
     {
      "kind": "text",
-     "line": 99,
+     "line": 100,
      "in": "PrivacyPolicyContent",
      "text": "Solicitar la portabilidad de sus datos"
     },
     {
      "kind": "text",
-     "line": 100,
+     "line": 101,
      "in": "PrivacyPolicyContent",
      "text": "Retirar su consentimiento en cualquier momento"
     },
     {
+     "kind": "hook",
+     "line": 105,
+     "in": "PrivacyPolicyContent",
+     "text": "testid=privacy-boletin",
+     "type": "mark",
+     "tag": "p"
+    },
+    {
+     "kind": "value",
+     "line": 106,
+     "in": "PrivacyPolicyContent",
+     "text": "{BOLETIN_WORDING.privacyParagraph.ti…}"
+    },
+    {
      "kind": "heading",
-     "line": 103,
+     "line": 109,
      "in": "PrivacyPolicyContent",
      "text": "7. Cookies y Tecnologías Similares",
      "level": 3
     },
     {
      "kind": "text",
-     "line": 105,
+     "line": 111,
      "in": "PrivacyPolicyContent",
      "text": "Utilizamos cookies y tecnologías similares para mejorar su experiencia en nuestro sitio web, analizar el tráfico y personalizar el contenido. Puede configurar su navegador para rechazar cookies, aunque esto podría afectar algunas funcionalidades del sitio."
     },
     {
      "kind": "heading",
-     "line": 108,
+     "line": 114,
      "in": "PrivacyPolicyContent",
      "text": "8. Menores de Edad",
      "level": 3
     },
     {
      "kind": "text",
-     "line": 110,
+     "line": 116,
      "in": "PrivacyPolicyContent",
      "text": "Nuestros servicios están dirigidos a profesionales de la educación. No recopilamos intencionalmente información personal de menores de 18 años sin el consentimiento de sus padres o tutores."
     },
     {
      "kind": "heading",
-     "line": 113,
+     "line": 119,
      "in": "PrivacyPolicyContent",
      "text": "9. Cambios a esta Política",
      "level": 3
     },
     {
      "kind": "text",
-     "line": 115,
+     "line": 121,
      "in": "PrivacyPolicyContent",
      "text": "Podemos actualizar esta política de privacidad periódicamente. Le notificaremos sobre cambios significativos publicando la nueva política en nuestro sitio web y actualizando la fecha de &quot;última actualización&quot;."
     },
     {
      "kind": "heading",
-     "line": 118,
+     "line": 124,
      "in": "PrivacyPolicyContent",
      "text": "10. Contacto",
      "level": 3
     },
     {
      "kind": "text",
-     "line": 120,
+     "line": 126,
      "in": "PrivacyPolicyContent",
      "text": "Si tiene preguntas sobre esta política de privacidad o sobre el tratamiento de sus datos personales, puede contactarnos en:"
     },
     {
      "kind": "hook",
-     "line": 122,
+     "line": 128,
      "in": "PrivacyPolicyContent",
      "text": "testid=privacy-contact-block",
      "type": "mark",
@@ -4316,32 +5190,32 @@
     },
     {
      "kind": "value",
-     "line": 123,
+     "line": 129,
      "in": "PrivacyPolicyContent",
      "text": "{LEGAL_IDENTITY.brandName}"
     },
     {
      "kind": "text",
-     "line": 124,
+     "line": 130,
      "in": "PrivacyPolicyContent",
      "text": "Razón social: {LEGAL_IDENTITY.legalName} · {LEGAL_IDENTITY.taxId}"
     },
     {
      "kind": "text",
-     "line": 126,
+     "line": 132,
      "in": "PrivacyPolicyContent",
      "text": "Email:"
     },
     {
      "kind": "link",
-     "line": 127,
+     "line": 133,
      "in": "PrivacyPolicyContent",
      "text": "{LEGAL_IDENTITY.contactEmail}",
      "target": "mailto:[*]"
     },
     {
      "kind": "text",
-     "line": 134,
+     "line": 140,
      "in": "PrivacyPolicyContent",
      "text": "Dirección: {LEGAL_IDENTITY.streetAddress} , {LEGAL_IDENTITY.city} , {LEGAL_IDENTITY.country}"
     }
@@ -4350,6 +5224,9 @@
   },
   "components/PrivacyPolicyModal.tsx": {
    "usedBy": [
+    "/boletin/confirmar",
+    "/boletin",
+    "/boletin/preferencias",
     "/equipo",
     "/",
     "/nosotros",
@@ -4407,6 +5284,9 @@
   },
   "components/TermsOfUseModal.tsx": {
    "usedBy": [
+    "/boletin/confirmar",
+    "/boletin",
+    "/boletin/preferencias",
     "/equipo",
     "/",
     "/nosotros",
@@ -4823,6 +5703,93 @@
      "line": 150,
      "in": "TermsOfUseModal",
      "text": "ATE certificada por RPA Mineduc"
+    }
+   ],
+   "db": []
+  },
+  "components/boletin/BoletinShell.tsx": {
+   "usedBy": [
+    "/boletin/confirmar",
+    "/boletin",
+    "/boletin/preferencias"
+   ],
+   "lines": 57,
+   "rows": [
+    {
+     "kind": "piece",
+     "line": 38,
+     "in": "BoletinShell",
+     "text": "",
+     "tag": "SiteLayout"
+    },
+    {
+     "kind": "heading",
+     "line": 41,
+     "in": "BoletinShell",
+     "text": "{title}",
+     "level": 1,
+     "hook": {
+      "testid": "{testId}-titulo"
+     }
+    },
+    {
+     "kind": "hook",
+     "line": 45,
+     "in": "BoletinShell",
+     "when": "lead",
+     "text": "testid={testId}-bajada",
+     "type": "mark",
+     "tag": "p"
+    },
+    {
+     "kind": "value",
+     "line": 45,
+     "in": "BoletinShell",
+     "when": "lead",
+     "text": "{lead}"
+    },
+    {
+     "kind": "hook",
+     "line": 51,
+     "in": "BoletinShell",
+     "text": "testid={testId}",
+     "type": "mark",
+     "tag": "section"
+    },
+    {
+     "kind": "value",
+     "line": 52,
+     "in": "BoletinShell",
+     "when": "children",
+     "text": "{children}"
+    }
+   ],
+   "db": []
+  },
+  "components/boletin/InvalidLink.tsx": {
+   "usedBy": [
+    "/boletin/confirmar",
+    "/boletin/preferencias"
+   ],
+   "lines": 21,
+   "rows": [
+    {
+     "kind": "hook",
+     "line": 12,
+     "in": "InvalidLink",
+     "text": "testid={testId}-no-valido",
+     "type": "mark",
+     "tag": "p"
+    },
+    {
+     "kind": "link",
+     "line": 14,
+     "in": "InvalidLink",
+     "text": "{parts.link}",
+     "target": "{parts.href}",
+     "hook": {
+      "testid": "{testId}-ir-al-boletin"
+     }
     }
    ],
    "db": []
@@ -6078,6 +7045,9 @@
   },
   "components/site/SiteLayout.tsx": {
    "usedBy": [
+    "/boletin/confirmar",
+    "/boletin",
+    "/boletin/preferencias",
     "/equipo",
     "/",
     "/nosotros",
@@ -6086,7 +7056,7 @@
     "/pasantias",
     "/programas"
    ],
-   "lines": 227,
+   "lines": 228,
    "rows": [
     {
      "kind": "list",
@@ -6295,77 +7265,87 @@
      "kind": "link",
      "line": 177,
      "in": "SiteLayout",
+     "text": "Boletín",
+     "target": "/boletin",
+     "hook": {
+      "testid": "site-footer-boletin"
+     }
+    },
+    {
+     "kind": "link",
+     "line": 178,
+     "in": "SiteLayout",
      "text": "Contacto",
      "target": "{contactHref}"
     },
     {
      "kind": "heading",
-     "line": 181,
+     "line": 182,
      "in": "SiteLayout",
      "text": "Contacto",
      "level": 2
     },
     {
      "kind": "link",
-     "line": 183,
+     "line": 184,
      "in": "SiteLayout",
      "text": "info@nuevaeducacion.org",
      "target": "mailto:info@nuevaeducacion.org"
     },
     {
      "kind": "text",
-     "line": 184,
+     "line": 185,
      "in": "SiteLayout",
      "text": "Santiago, Chile"
     },
     {
      "kind": "text",
-     "line": 185,
+     "line": 186,
      "in": "SiteLayout",
      "text": "ATE certificada por RPA Mineduc"
     },
     {
      "kind": "link",
-     "line": 186,
+     "line": 187,
      "in": "SiteLayout",
      "text": "Hub de Transformación",
      "target": "/login"
     },
     {
      "kind": "text",
-     "line": 190,
+     "line": 191,
      "in": "SiteLayout",
      "text": "Grupo Nueva Educación",
      "attr": "aria-label"
     },
     {
      "kind": "text",
-     "line": 194,
+     "line": 195,
      "in": "SiteLayout",
      "text": "Fundación"
     },
     {
      "kind": "text",
-     "line": 194,
+     "line": 195,
      "in": "SiteLayout",
      "text": "Nueva Educación"
     },
     {
      "kind": "value",
-     "line": 201,
+     "line": 202,
      "in": "SiteLayout",
      "when": "each FAMILY",
      "text": "{member.strong}"
     },
     {
      "kind": "text",
-     "line": 208,
+     "line": 209,
      "in": "SiteLayout",
      "text": "© {new Date().getFullYear()} Fundación Nueva Educación. Todos los derechos reservados."
     },
     {
      "kind": "button",
-     "line": 210,
+     "line": 211,
      "in": "SiteLayout",
      "text": "Política de Privacidad",
      "action": "{() => setShowPrivacy(true)}",
@@ -6375,7 +7355,7 @@
     },
     {
      "kind": "button",
-     "line": 213,
+     "line": 214,
      "in": "SiteLayout",
      "text": "Términos de Uso",
      "action": "{() => setShowTerms(true)}",
@@ -6385,7 +7365,7 @@
     },
     {
      "kind": "popup",
-     "line": 222,
+     "line": 223,
      "in": "SiteLayout",
      "text": "PrivacyPolicyModal",
      "how": "component",
@@ -6393,7 +7373,7 @@
     },
     {
      "kind": "popup",
-     "line": 223,
+     "line": 224,
      "in": "SiteLayout",
      "text": "TermsOfUseModal",
      "how": "component",
@@ -7175,6 +8155,9 @@
   },
   "components/site/useSiteEffects.ts": {
    "usedBy": [
+    "/boletin/confirmar",
+    "/boletin",
+    "/boletin/preferencias",
     "/equipo",
     "/",
     "/nosotros",
@@ -7299,8 +8282,334 @@
    ],
    "db": []
   },
+  "components/ui/kit/Button.tsx": {
+   "usedBy": [
+    "/boletin/confirmar",
+    "/boletin",
+    "/boletin/preferencias"
+   ],
+   "lines": 178,
+   "rows": [
+    {
+     "kind": "piece",
+     "line": 120,
+     "when": "loading",
+     "text": "",
+     "tag": "SpinnerMark"
+    },
+    {
+     "kind": "link",
+     "line": 131,
+     "when": "typeof rest.href === 'string' && inert",
+     "text": "{content}",
+     "target": ""
+    },
+    {
+     "kind": "link",
+     "line": 145,
+     "when": "typeof rest.href === 'string' && href.startsWith('/')",
+     "text": "{content}",
+     "target": "{href}",
+     "action": "{onClick}"
+    },
+    {
+     "kind": "link",
+     "line": 151,
+     "when": "typeof rest.href === 'string'",
+     "text": "{content}",
+     "target": "{href}",
+     "action": "{onClick}"
+    },
+    {
+     "kind": "button",
+     "line": 159,
+     "text": "{content}",
+     "action": "{(event) => { if (loading) { // Not clickable while it works; also keeps a submi…}"
+    }
+   ],
+   "db": []
+  },
+  "components/ui/kit/Field.tsx": {
+   "usedBy": [
+    "/boletin",
+    "/boletin/preferencias"
+   ],
+   "lines": 396,
+   "rows": [
+    {
+     "kind": "value",
+     "line": 127,
+     "in": "Field",
+     "when": "help",
+     "text": "{help}"
+    },
+    {
+     "kind": "piece",
+     "line": 133,
+     "in": "Field",
+     "when": "error",
+     "text": "aria-hidden: true",
+     "tag": "AlertCircle"
+    },
+    {
+     "kind": "label",
+     "line": 152,
+     "in": "Field",
+     "when": "group",
+     "text": "{label} {mark}"
+    },
+    {
+     "kind": "value",
+     "line": 157,
+     "in": "Field",
+     "when": "group",
+     "text": "{children}"
+    },
+    {
+     "kind": "label",
+     "line": 166,
+     "in": "Field",
+     "text": "{label} {mark}",
+     "for": "{id}"
+    },
+    {
+     "kind": "value",
+     "line": 170,
+     "in": "Field",
+     "text": "{children}"
+    },
+    {
+     "kind": "list",
+     "line": 181,
+     "text": "AT_LEAST_ONE",
+     "items": [
+      "Marca al menos una opción."
+     ]
+    },
+    {
+     "kind": "hook",
+     "line": 194,
+     "in": "boxes",
+     "text": "querySelectorAll(input[type=\"checkbox\"])",
+     "type": "lookup"
+    },
+    {
+     "kind": "hook",
+     "line": 203,
+     "in": "useAtLeastOneTicked",
+     "text": "group.addEventListener('change')",
+     "type": "listener"
+    },
+    {
+     "kind": "hook",
+     "line": 204,
+     "in": "useAtLeastOneTicked",
+     "text": "form.addEventListener('reset')",
+     "type": "listener"
+    },
+    {
+     "kind": "field",
+     "line": 229,
+     "text": "",
+     "type": "{type}"
+    },
+    {
+     "kind": "field",
+     "line": 237,
+     "text": "",
+     "type": "textarea",
+     "limits": ""
+    },
+    {
+     "kind": "field",
+     "line": 248,
+     "text": "",
+     "type": "select"
+    },
+    {
+     "kind": "piece",
+     "line": 251,
+     "screen": "hidden",
+     "text": "aria-hidden: true",
+     "tag": "ChevronDown"
+    },
+    {
+     "kind": "piece",
+     "line": 264,
+     "text": "aria-hidden: true",
+     "tag": "Search"
+    },
+    {
+     "kind": "field",
+     "line": 268,
+     "text": "",
+     "type": "{type}"
+    },
+    {
+     "kind": "label",
+     "line": 302,
+     "in": "Choice",
+     "text": "{label}",
+     "for": "{inputId}"
+    },
+    {
+     "kind": "field",
+     "line": 304,
+     "in": "Choice",
+     "text": "{label}",
+     "type": "{kind}",
+     "required": "{isRequired}"
+    },
+    {
+     "kind": "piece",
+     "line": 314,
+     "in": "Choice",
+     "when": "kind === 'checkbox'",
+     "screen": "hidden",
+     "text": "aria-hidden: true",
+     "tag": "Check"
+    },
+    {
+     "kind": "value",
+     "line": 330,
+     "in": "Choice",
+     "when": "help",
+     "text": "{help}"
+    }
+   ],
+   "db": []
+  },
+  "components/ui/kit/Loading.tsx": {
+   "usedBy": [
+    "/boletin/confirmar",
+    "/boletin/preferencias"
+   ],
+   "lines": 109,
+   "rows": [
+    {
+     "kind": "hook",
+     "line": 94,
+     "text": "role=status",
+     "type": "role",
+     "tag": "div"
+    },
+    {
+     "kind": "value",
+     "line": 105,
+     "text": "{label}"
+    }
+   ],
+   "db": []
+  },
+  "components/ui/kit/Notice.tsx": {
+   "usedBy": [
+    "/boletin/confirmar",
+    "/boletin",
+    "/boletin/preferencias"
+   ],
+   "lines": 76,
+   "rows": [
+    {
+     "kind": "value",
+     "line": 68,
+     "when": "title",
+     "text": "{title}"
+    }
+   ],
+   "db": []
+  },
+  "lib/correos-host/boletin-wording.ts": {
+   "usedBy": [
+    "/boletin/confirmar",
+    "/boletin",
+    "/boletin/preferencias",
+    "/equipo",
+    "/",
+    "/nosotros",
+    "/noticias",
+    "/noticias/[slug]",
+    "/pasantias",
+    "/privacidad",
+    "/programas"
+   ],
+   "lines": 153,
+   "rows": [
+    {
+     "kind": "list",
+     "line": 25,
+     "text": "BOLETIN_PRIVACY_LEGAL_NAME",
+     "items": [
+      "[razón social]"
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 27,
+     "text": "BOLETIN_PRIVACY_POSTAL_ADDRESS",
+     "items": [
+      "[dirección postal]"
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 28,
+     "text": "BOLETIN_PRIVACY_REPLY_MAILBOX",
+     "items": [
+      "[casilla de respuesta]"
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 47,
+     "text": "BOLETIN_WORDING",
+     "items": [
+      "Boletín de Fundación Nueva Educación",
+      "Recibe en tu correo novedades sobre nuestros programas, pasantías y publicaciones.",
+      "Correo electrónico",
+      "Nombre",
+      "Soy mayor de 18 años y acepto recibir el boletín de Fundación Nueva Educación en este correo.",
+      "Usaremos tu correo solo para enviarte el boletín. Puedes darte de baja cuando quieras desde el enlace que trae cada correo. Más información en nuestra",
+      "Política de privacidad",
+      "Suscribirme",
+      "Para suscribirte necesitamos que marques la casilla.",
+      "Revisa el correo electrónico: parece incompleto.",
+      "Hemos recibido muchos intentos. Vuelve a probar en unos minutos.",
+      "Revisa tu correo",
+      "Si la dirección puede suscribirse, te enviamos un mensaje para confirmar. El enlace vale 30 días. Si no lo ves, mira en la carpeta de correo no deseado.",
+      "Confirma tu suscripción al boletín de Fundación Nueva Educación",
+      "Recibimos una solicitud para suscribir esta dirección al boletín de Fundación Nueva Educación.",
+      "Recibimos una solicitud para suscribir esta dirección al boletín de Fundación Nueva Educación. Si fuiste tú, confirma con este botón. El enlace vale 30 días.",
+      "Confirmar suscripción",
+      "Si no fuiste tú, no hagas nada: no te volveremos a escribir.",
+      "Confirma tu suscripción",
+      "Un paso más: confirma que quieres recibir el boletín de Fundación Nueva Educación.",
+      "Suscripción confirmada",
+      "Listo. Desde ahora recibirás nuestro boletín. Puedes darte de baja cuando quieras desde el enlace que trae cada correo.",
+      "Este enlace ya no sirve",
+      "El enlace no es válido o ya venció. Puedes suscribirte de nuevo en la página del boletín.",
+      "página del boletín",
+      "Tus preferencias de correo",
+      "Elige qué quieres recibir de Fundación Nueva Educación.",
+      "Guardar cambios",
+      "Guardamos tus preferencias.",
+      "Darme de baja de todo",
+      "Ya no recibirás correos nuestros. Si cambias de opinión, puedes volver a suscribirte desde esta misma página.",
+      "Al marcarla aceptas recibir este boletín en tu correo.",
+      "Boletín por correo electrónico.",
+      "Si te suscribes a nuestro boletín, {BOLETIN_PRIVACY_LEGAL_NAME}, RUT {BOLETIN_PRIVACY_RUT}, con domicilio en {BOLETIN_PRIVACY_POSTAL_ADDR…}, trata tu correo el…",
+      "· Fundación Nueva Educación",
+      "Cargando",
+      "Algo falló. Inténtalo de nuevo en un momento."
+     ]
+    }
+   ],
+   "db": []
+  },
   "lib/legal/privacy-notice.ts": {
    "usedBy": [
+    "/boletin/confirmar",
+    "/boletin",
+    "/boletin/preferencias",
     "/equipo",
     "/",
     "/nosotros",
@@ -7677,7 +8986,8 @@
    "calledBy": [],
    "referencedIn": [
     "__tests__/correos/boletin-routes.test.ts",
-    "lib/correos-host/host.ts"
+    "lib/correos-host/host.ts",
+    "tests/e2e/correos-boletin.spec.ts"
    ]
   },
   {
@@ -7685,9 +8995,13 @@
    "route": "/api/boletin/confirmar",
    "methods": [],
    "guards": [],
-   "calledBy": [],
+   "calledBy": [
+    "/boletin/confirmar"
+   ],
    "referencedIn": [
-    "__tests__/correos/boletin-routes.test.ts"
+    "__tests__/correos/boletin-pages.test.tsx",
+    "__tests__/correos/boletin-routes.test.ts",
+    "pages/boletin/confirmar.tsx"
    ]
   },
   {
@@ -7695,9 +9009,13 @@
    "route": "/api/boletin/preferencias",
    "methods": [],
    "guards": [],
-   "calledBy": [],
+   "calledBy": [
+    "/boletin/preferencias"
+   ],
    "referencedIn": [
-    "__tests__/correos/boletin-routes.test.ts"
+    "__tests__/correos/boletin-pages.test.tsx",
+    "__tests__/correos/boletin-routes.test.ts",
+    "pages/boletin/preferencias.tsx"
    ]
   },
   {
@@ -7705,9 +9023,14 @@
    "route": "/api/boletin/suscribir",
    "methods": [],
    "guards": [],
-   "calledBy": [],
+   "calledBy": [
+    "/boletin"
+   ],
    "referencedIn": [
-    "__tests__/correos/boletin-routes.test.ts"
+    "__tests__/correos/boletin-pages.test.tsx",
+    "__tests__/correos/boletin-routes.test.ts",
+    "pages/boletin/index.tsx",
+    "tests/e2e/correos-boletin.spec.ts"
    ]
   },
   {

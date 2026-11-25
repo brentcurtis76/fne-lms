@@ -3,7 +3,8 @@
  * evaluation and Acta route tests (GENERA fixes F20b). It keeps rows per table
  * and understands the few query shapes those routes use: select / eq /
  * not(col,'is',null) / not(col,'in','(a,b)') / order / single, update, upsert,
- * delete and insert. Every write is recorded, so a test can say "nothing was
+ * delete and insert; a select asked for { count: 'exact', head: true } answers the count
+ * (F24c, for the advance route). Every write is recorded, so a test can say "nothing was
  * written". A table can be told to fail its next reads, and a chosen write can
  * be told to fail. Synthetic data only.
  */
@@ -39,12 +40,16 @@ export function createMemoryTenderDb() {
     let values: any = null;
     let orderBy: { col: string; asc: boolean } | null = null;
     let conflictKeys: string[] = [];
+    let countOpts: { count?: string; head?: boolean } | null = null;
 
     const run = (terminal: 'await' | 'single') => {
       const matching = () => rows(table).filter(r => filters.every(f => f(r)));
       if (op === 'select') {
         if (failSelect[table]) return { data: null, error: { message: failSelect[table] } };
         let out = matching().map(r => ({ ...r }));
+        if (countOpts?.count) {
+          return { data: countOpts.head ? null : out, count: out.length, error: null };
+        }
         if (orderBy) {
           const { col, asc } = orderBy;
           out = out.sort((a, b) => (a[col] > b[col] ? 1 : a[col] < b[col] ? -1 : 0) * (asc ? 1 : -1));
@@ -90,7 +95,10 @@ export function createMemoryTenderDb() {
     };
 
     const chain: any = {
-      select: () => chain,
+      select: (_cols?: string, opts?: { count?: string; head?: boolean }) => {
+        if (opts) countOpts = opts;
+        return chain;
+      },
       eq: (col: string, val: unknown) => {
         filters.push(r => r[col] === val);
         filterText.push(`${col}=${String(val)}`);

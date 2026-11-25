@@ -45,6 +45,8 @@ export const CAMPAIGN_MESSAGES = {
   notStartable: 'Esta campaña ya no se puede enviar.',
   notDue: 'Esta campaña está programada para más adelante. Cancela la programación si quieres enviarla ahora.',
   notDraft: 'Solo se puede programar un borrador.',
+  listsChanged: 'Las listas de esta campaña cambiaron. Revísalas y vuelve a confirmar.',
+  listsNotConfirmed: 'Falta la selección de listas que confirmaste. Vuelve a cargar la página y confirma las listas otra vez.',
   timeInvalid: 'Elige una fecha y hora válidas.',
   timeNotInFuture: 'Elige una fecha y hora que todavía no hayan pasado.',
   notScheduled: 'Solo se puede cancelar una campaña programada que todavía no empieza.',
@@ -66,6 +68,7 @@ const CODE_FAILURES: Record<string, () => Failure> = {
   nobody: () => fail(422, CAMPAIGN_MESSAGES.nobody, 'nobody'),
   not_startable: () => fail(409, CAMPAIGN_MESSAGES.notStartable, 'not_startable'),
   not_due: () => fail(409, CAMPAIGN_MESSAGES.notDue, 'not_due'),
+  lists_changed: () => fail(409, CAMPAIGN_MESSAGES.listsChanged, 'lists_changed'),
   not_scheduled: () => fail(409, CAMPAIGN_MESSAGES.notScheduled, 'not_scheduled'),
   not_sending: () => fail(409, CAMPAIGN_MESSAGES.notSending, 'not_sending'),
 };
@@ -258,12 +261,34 @@ async function storedContentFailure(db: SupabaseClient, id: string): Promise<Fai
   return errors.length > 0 ? { ...fail(422, errors[0]), code: 'content_invalid' } : null;
 }
 
-/** "Send now": the draft starts (who gets it is fixed now). Refused with no list or nobody. */
-export async function startCampaign(db: SupabaseClient, id: unknown, now: Date): Promise<{ ok: true; people: number; already: boolean } | Failure> {
+/**
+ * The list selection the admin confirmed, as a send or a schedule request carries it (`listIds`): one to
+ * MAX_CAMPAIGN_LISTS ids, repeats dropped. Anything else (missing, empty, not ids) is null: such a request is
+ * refused (400), never sent without the check.
+ */
+export function readConfirmedLists(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_CAMPAIGN_LISTS || !value.every(isUuid)) return null;
+  return [...new Set(value.map((id) => id.toLowerCase()))];
+}
+
+/**
+ * "Send now": the draft starts (who gets it is fixed now), only if the lists it holds are still exactly the
+ * confirmed ones (`confirmedLists`; order does not matter). The comparison and the start are one database call
+ * under the campaign's row lock (`email_campaign_start_confirmed`), so no save can land between them; a
+ * different set answers 409 and nothing changes. Refused with no list or nobody.
+ */
+export async function startCampaign(
+  db: SupabaseClient,
+  id: unknown,
+  confirmedLists: unknown,
+  now: Date
+): Promise<{ ok: true; people: number; already: boolean } | Failure> {
   if (!isUuid(id)) return fail(404, CAMPAIGN_MESSAGES.notFound);
+  const expected = readConfirmedLists(confirmedLists);
+  if (!expected) return fail(400, CAMPAIGN_MESSAGES.listsNotConfirmed, 'lists_not_confirmed');
   const invalid = await storedContentFailure(db, id);
   if (invalid) return invalid;
-  const { data, error } = await db.rpc('email_campaign_start', { p_campaign_id: id, p_now: now.toISOString() });
+  const { data, error } = await db.rpc('email_campaign_start_confirmed', { p_campaign_id: id, p_expected_list_ids: expected, p_now: now.toISOString() });
   if (error || !data) return fail(500, GENERIC_FAILURE);
   if (data.ok !== true) return codeFailure(data.code);
   return { ok: true, people: Number(data.people) || 0, already: data.started !== true };
@@ -277,18 +302,27 @@ export function readTime(value: unknown): Date | null {
   return Number.isNaN(at.getTime()) ? null : at;
 }
 
+/** Schedule a draft, only if the lists it holds are still exactly the confirmed ones (as `startCampaign`). */
 export async function scheduleCampaign(
   db: SupabaseClient,
   id: unknown,
   at: unknown,
+  confirmedLists: unknown,
   now: Date
 ): Promise<{ ok: true; scheduled_at: string; people: number } | Failure> {
   if (!isUuid(id)) return fail(404, CAMPAIGN_MESSAGES.notFound);
+  const expected = readConfirmedLists(confirmedLists);
+  if (!expected) return fail(400, CAMPAIGN_MESSAGES.listsNotConfirmed, 'lists_not_confirmed');
   const when = readTime(at);
   if (!when) return fail(422, CAMPAIGN_MESSAGES.timeInvalid, 'time_invalid');
   const invalid = await storedContentFailure(db, id);
   if (invalid) return invalid;
-  const { data, error } = await db.rpc('email_campaign_schedule', { p_campaign_id: id, p_at: when.toISOString(), p_now: now.toISOString() });
+  const { data, error } = await db.rpc('email_campaign_schedule_confirmed', {
+    p_campaign_id: id,
+    p_expected_list_ids: expected,
+    p_at: when.toISOString(),
+    p_now: now.toISOString(),
+  });
   if (error || !data) return fail(500, GENERIC_FAILURE);
   if (data.ok !== true) return codeFailure(data.code);
   return { ok: true, scheduled_at: String(data.scheduled_at), people: Number(data.people) || 0 };

@@ -33,12 +33,6 @@ const ConfirmarInputSchema = z.object({
 const GANADOR_NO_GUARDADO =
   'El ganador seleccionado no está guardado. Guarde la adjudicación y vuelva a confirmar.';
 
-// F24b, LIC-D3: the decision must match the Fundación tick of the stored winner.
-const GANADOR_NO_ES_FUNDACION =
-  'El ganador no está marcado como la Fundación: confírmelo como proveedor externo.';
-const GANADOR_ES_FUNDACION =
-  'El ganador está marcado como la Fundación: confirme la adjudicación como Proveedor FNE.';
-
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   logApiRequest(req, 'licitaciones-adjudicacion-confirmar');
 
@@ -102,25 +96,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // it, it must be the stored winner (the screen saves before confirming).
     if (selectedAteId !== undefined && selectedAteId !== licitacion.ganador_ate_id) {
       return sendAuthError(res, GANADOR_NO_GUARDADO, 409);
-    }
-
-    // F24b, LIC-D3: only the confirmation that matches the stored winner's Fundación tick is
-    // accepted (a ticked winner continues to the contract, an unticked one closes as external).
-    // Without a stored winner the service refuses as before.
-    if (licitacion.ganador_ate_id) {
-      const { data: ganador, error: ganadorError } = await serviceClient
-        .from('licitacion_ates')
-        .select('id, es_fne')
-        .eq('id', licitacion.ganador_ate_id)
-        .eq('licitacion_id', licitacionId)
-        .maybeSingle();
-      if (ganadorError) {
-        return sendAuthError(res, 'Error al verificar el ganador', 500, ganadorError.message);
-      }
-      const ganadorEsFne = ganador?.es_fne === true;
-      if (es_fne !== ganadorEsFne) {
-        return sendAuthError(res, ganadorEsFne ? GANADOR_ES_FUNDACION : GANADOR_NO_ES_FUNDACION, 409);
-      }
     }
 
     // LIC-D16 (Brent, 20 Nov 2026: "Commission breaks it"): while the stored totals of the providers with a

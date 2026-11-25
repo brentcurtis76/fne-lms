@@ -16,12 +16,8 @@ vi.mock('react-hot-toast', () => ({ toast: toastMock }));
 
 import Step6Adjudicacion from '@/components/licitaciones/Step6Adjudicacion';
 
-const ATE_A = { id: 'ate-a', nombre_ate: 'ATE Alfa Inventada', puntaje_total: 90, monto_propuesto: 400, es_fne: false };
-const ATE_B = { id: 'ate-b', nombre_ate: 'ATE Beta Inventada', puntaje_total: 80, monto_propuesto: 450, es_fne: false };
-// F24b (LIC-D3): only the confirmation that matches the selected provider's tick is offered,
-// so a case that clicks «Proveedor FNE» ticks the provider it confirms.
-let atesList: Array<typeof ATE_A> = [ATE_A, ATE_B];
-const ticked = (ate: typeof ATE_A) => ({ ...ate, es_fne: true });
+const ATE_A = { id: 'ate-a', nombre_ate: 'ATE Alfa Inventada', puntaje_total: 90, monto_propuesto: 400 };
+const ATE_B = { id: 'ate-b', nombre_ate: 'ATE Beta Inventada', puntaje_total: 80, monto_propuesto: 450 };
 
 const fetchMock = vi.fn();
 let saveOk = true;
@@ -41,14 +37,13 @@ const calls = () => fetchMock.mock.calls.map(([url, opts]) => ({
 }));
 
 beforeEach(() => {
-  atesList = [ATE_A, ATE_B];
   saveOk = true;
   saveAnswer = { data: { licitacion: {} } };
   vi.stubGlobal('fetch', fetchMock);
   vi.stubGlobal('confirm', vi.fn(() => true));
   vi.stubGlobal('open', vi.fn());
   fetchMock.mockImplementation(async (url: string) => {
-    if (url.endsWith('/ates')) return { ok: true, json: async () => ({ data: { ates: atesList } }) };
+    if (url.endsWith('/ates')) return { ok: true, json: async () => ({ data: { ates: [ATE_A, ATE_B] } }) };
     if (url.endsWith('/adjudicacion')) {
       return saveOk
         ? { ok: true, json: async () => saveAnswer }
@@ -68,7 +63,6 @@ async function selectB() {
 
 describe('Step 6 — the confirmation is for the provider on the screen (LIC-D2)', () => {
   it('saves B first, then confirms with B\'s id, while A is the stored winner', async () => {
-    atesList = [ATE_A, ticked(ATE_B)];
     const onRefresh = vi.fn();
     render(<Step6Adjudicacion licitacion={lic()} isAdmin onRefresh={onRefresh} />);
     await selectB();
@@ -95,7 +89,6 @@ describe('Step 6 — the confirmation is for the provider on the screen (LIC-D2)
   });
 
   it('sends no confirmation when the save fails, and shows the error', async () => {
-    atesList = [ATE_A, ticked(ATE_B)];
     saveOk = false;
     const onRefresh = vi.fn();
     render(<Step6Adjudicacion licitacion={lic()} isAdmin onRefresh={onRefresh} />);
@@ -121,7 +114,6 @@ describe('Step 6 — a Carta made for earlier values asks for a new one (LIC-D2)
   const ASK = 'Genere la Carta de adjudicación antes de confirmar la adjudicación.';
 
   it('after a save that voids the Carta, the foundation button is not offered until a new Carta exists', async () => {
-    atesList = [ticked(ATE_A), ATE_B];
     const onRefresh = vi.fn();
     const view = render(<Step6Adjudicacion licitacion={lic()} isAdmin onRefresh={onRefresh} />);
     expect(await screen.findByRole('button', { name: /Proveedor FNE/ })).toBeEnabled();
@@ -208,14 +200,13 @@ describe('Step 6 — the save answers that another Carta was generated meanwhile
   const SENTENCE = 'Otra persona generó o cambió la Carta mientras guardaba. Recargue la página y revise los datos antes de continuar.';
   beforeEach(() => {
     fetchMock.mockImplementation(async (url: string) => {
-      if (url.endsWith('/ates')) return { ok: true, json: async () => ({ data: { ates: atesList } }) };
+      if (url.endsWith('/ates')) return { ok: true, json: async () => ({ data: { ates: [ATE_A, ATE_B] } }) };
       if (url.endsWith('/adjudicacion')) return { ok: false, status: 409, json: async () => ({ error: SENTENCE }) };
       return { ok: true, json: async () => ({ data: { url: null } }) };
     });
   });
 
   it('confirming: the sentence is shown and no confirmation is sent', async () => {
-    atesList = [ATE_A, ticked(ATE_B)];
     render(<Step6Adjudicacion licitacion={lic()} isAdmin onRefresh={vi.fn()} />);
     await selectB();
     fireEvent.click(screen.getByRole('button', { name: /Proveedor FNE/ }));

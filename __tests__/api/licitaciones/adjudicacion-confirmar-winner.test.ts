@@ -13,7 +13,6 @@ const { h } = vi.hoisted(() => ({
     updates: [] as Array<{ table: string; payload: unknown }>,
     inserts: [] as string[],
     winnerAtUpdate: null as string | null, // set: the stored winner when the award update runs
-    esFne: false as boolean, // F24b: the stored winner's Fundación tick, matching what each call confirms
   },
 }));
 
@@ -29,7 +28,7 @@ vi.mock('@/lib/api-auth', async () => {
     }
     if (has(req, 'insert')) { h.inserts.push(req.target); return { data: null, error: null }; }
     if (req.target === 'licitaciones') return { data: h.licitacion, error: null };
-    if (req.target === 'licitacion_ates') return { data: { nombre_ate: 'ATE Sintética', es_fne: h.esFne }, error: null };
+    if (req.target === 'licitacion_ates') return { data: { nombre_ate: 'ATE Sintética' }, error: null };
     if (req.target === 'schools') return { data: { name: 'Escuela Inventada' }, error: null };
     return { data: null, error: null };
   };
@@ -63,7 +62,6 @@ beforeEach(() => {
 });
 
 async function call(body: unknown) {
-  h.esFne = (body as { es_fne?: boolean }).es_fne === true;
   const { req, res } = createMocks({ method: 'POST', query: { id: LIC }, body: body as never });
   await confirmar(req, res);
   return { status: res._getStatusCode(), json: res._getJSONData() };

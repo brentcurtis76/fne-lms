@@ -64,8 +64,6 @@ export default function Step6Adjudicacion({
   const [uploadingCarta, setUploadingCarta] = useState(false);
   const [cartaSigned, setCartaSigned] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  // F24b, LIC-D3: the provider whose Fundación tick is being stored
-  const [markingAteId, setMarkingAteId] = useState<string | null>(null);
   // Set when a save answered that the generated Carta no longer matches the
   // award; cleared by a new generation. Covers the moment before the refresh.
   const [cartaInvalidated, setCartaInvalidated] = useState(false);
@@ -240,30 +238,6 @@ export default function Step6Adjudicacion({
   };
 
   // ============================================================
-  // Mark a provider as the Fundación (F24b, LIC-D3)
-  // ============================================================
-
-  const handleMarcarFundacion = async (ateId: string, esFne: boolean) => {
-    setMarkingAteId(ateId);
-    try {
-      const res = await fetch(`/api/licitaciones/${licitacionId}/ates`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ate_id: ateId, es_fne: esFne }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        toast.error(json.error || 'Error al marcar la ATE');
-      }
-    } catch {
-      toast.error('Error al marcar la ATE');
-    } finally {
-      setMarkingAteId(null);
-      await loadAtes();
-    }
-  };
-
-  // ============================================================
   // Confirm adjudicacion (FNE / External)
   // ============================================================
 
@@ -359,9 +333,6 @@ export default function Step6Adjudicacion({
     (a, b) => (Number(b.puntaje_total) || 0) - (Number(a.puntaje_total) || 0)
   );
 
-  // F24b, LIC-D3: only the confirmation that matches the selected provider's tick is offered.
-  const seleccionadaEsFne = ates.find(a => a.id === selectedAteId)?.es_fne === true;
-
   return (
     <div className="space-y-6">
       {/* 1. Winner Selection */}
@@ -371,9 +342,9 @@ export default function Step6Adjudicacion({
         </h3>
         <div className="space-y-2">
           {sortedAtes.map((ate, idx) => (
-            <div key={ate.id} className="flex flex-wrap items-center gap-3">
             <label
-              className={`flex flex-1 items-center gap-3 p-3 rounded-lg border cursor-pointer ${
+              key={ate.id}
+              className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer ${
                 selectedAteId === ate.id
                   ? 'border-yellow-400 bg-yellow-50'
                   : 'border-gray-200 hover:border-gray-300'
@@ -403,18 +374,6 @@ export default function Step6Adjudicacion({
                 )}
               </div>
             </label>
-            <label className="flex items-center gap-2 text-xs text-gray-700 cursor-pointer">
-              <input
-                type="checkbox"
-                data-testid={`es-fundacion-${ate.id}`}
-                checked={ate.es_fne === true}
-                disabled={markingAteId !== null}
-                onChange={e => handleMarcarFundacion(ate.id, e.target.checked)}
-                className="text-yellow-400"
-              />
-              Es la Fundación (FNE)
-            </label>
-            </div>
           ))}
           {ates.length === 0 && (
             <p className="text-sm text-gray-800 bg-yellow-50 rounded-lg px-3 py-2">
@@ -592,28 +551,23 @@ export default function Step6Adjudicacion({
           4. Confirmacion FNE
         </h3>
         <p className="text-sm text-gray-600 mb-4">
-          {seleccionadaEsFne
-            ? 'La ATE seleccionada es la Fundación: la adjudicación continúa con el contrato.'
-            : 'La ATE seleccionada es un proveedor externo: la adjudicación cierra el proceso.'}
+          ¿El ATE adjudicado es proveedor registrado en FNE?
         </p>
         <div className="flex flex-wrap gap-3">
-          {seleccionadaEsFne ? (
-            <button
-              onClick={() => handleConfirm(true)}
-              disabled={confirming || !selectedAteId || !cartaReady}
-              className="px-5 py-3 bg-green-500 text-white rounded-lg font-medium hover:bg-green-600 transition-colors text-sm disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {confirming ? 'Procesando...' : 'Si — Proveedor FNE (genera Contrato)'}
-            </button>
-          ) : (
-            <button
-              onClick={() => handleConfirm(false)}
-              disabled={confirming || !selectedAteId}
-              className="px-5 py-3 bg-brand_primary text-white rounded-lg font-medium hover:bg-brand_gray_dark transition-colors text-sm disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {confirming ? 'Procesando...' : 'No — Proveedor Externo (cerrar proceso)'}
-            </button>
-          )}
+          <button
+            onClick={() => handleConfirm(true)}
+            disabled={confirming || !selectedAteId || !cartaReady}
+            className="px-5 py-3 bg-green-500 text-white rounded-lg font-medium hover:bg-green-600 transition-colors text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            {confirming ? 'Procesando...' : 'Si — Proveedor FNE (genera Contrato)'}
+          </button>
+          <button
+            onClick={() => handleConfirm(false)}
+            disabled={confirming || !selectedAteId}
+            className="px-5 py-3 bg-brand_primary text-white rounded-lg font-medium hover:bg-brand_gray_dark transition-colors text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            {confirming ? 'Procesando...' : 'No — Proveedor Externo (cerrar proceso)'}
+          </button>
         </div>
         {!cartaReady && (
           <p className="text-xs text-gray-500 mt-2">

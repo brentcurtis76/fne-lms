@@ -157,6 +157,13 @@ export const MANDATORY_SPECS = [
   // one-click unsubscribe by a plain POST (U2); choosing lists, leaving everything, joining again (P2-P4);
   // the footer link (W1).
   'tests/e2e/correos-boletin.spec.ts',
+  // CORREOS r3 — the campaign screens as an admin with invented people: a campaign with text, picture and
+  // button blocks moved up and down, saved and reopened the same (W1); the preview in a sandboxed frame at
+  // desktop and phone width (W2); a test to the admin's own address from the outbox (W3); a list of three, the
+  // route's number, «Enviar ahora» asked once (W4); the timer route with CRON_SECRET; progress and report equal
+  // the outbox (S12, R6); both unsubscribe headers on every message (S10); 390 px; a docente and a visitor kept
+  // out (W5).
+  'tests/e2e/correos-campanas.spec.ts',
 ];
 
 /** The JSON report nests suites; flatten to one entry per spec. */

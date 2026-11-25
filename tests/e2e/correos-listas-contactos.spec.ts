@@ -150,9 +150,12 @@ test.describe('Correos lists and contacts — admin', () => {
     await expect(page.getByTestId('correos-contactos-aviso')).toContainText('bloqueada', { timeout: 30_000 });
   });
 
-  test('no sidebar or menu entry names Correos', async ({ page }) => {
+  // Since release 3 the admin sidebar has ONE «Correos» entry, and it leads to the campaigns list
+  // (tests/e2e/correos-campanas.spec.ts follows it). No other menu entry leads to a Correos screen.
+  test('the only sidebar entry to Correos leads to the campaigns list', async ({ page }) => {
     await page.goto('/dashboard');
-    await expect(page.locator('nav, aside').getByText('Correos', { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('global-sidebar').first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('nav a[href^="/admin/correos"], aside a[href^="/admin/correos"]').and(page.locator(':not([href="/admin/correos/campanas"])'))).toHaveCount(0);
   });
 });
 

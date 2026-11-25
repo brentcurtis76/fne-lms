@@ -205,3 +205,105 @@ describe('evaluation screen — a tie at the top (LIC-D16)', () => {
     expect(uploadButton()).toBeEnabled();
   });
 });
+
+// ---------------------------------------------------------------------------
+// F24c send-back 1, item 2: uploading the signed Acta after the commission resolved a saved tie on the
+// screen. The edited evaluation is saved first (and the server's answer about a tie respected); when the
+// advance is refused the screen does not claim success and the upload control stays for another try.
+// ---------------------------------------------------------------------------
+describe('evaluation screen — uploading the signed Acta after resolving a tie (LIC-D16)', () => {
+  const MENSAJE = 'Hay un empate en el primer lugar de la evaluación: la comisión debe resolverlo antes de generar el Acta.';
+  // A saved 80/80 tie with equal amounts.
+  const savedTie = () => evaluation({
+    committee: [
+      { nombre: 'Persona Inventada Uno', rut: null, cargo: null, orden: 1 },
+      { nombre: 'Persona Inventada Dos', rut: null, cargo: null, orden: 2 },
+      { nombre: 'Persona Inventada Tres', rut: null, cargo: null, orden: 3 },
+    ],
+    scores: [
+      { ate_id: 'ate-a', criterio_id: 'crit-1', puntaje: 80, comentario: null },
+      { ate_id: 'ate-b', criterio_id: 'crit-1', puntaje: 80, comentario: null },
+    ],
+    ates: [
+      { id: 'ate-a', nombre_ate: 'ATE Inventada A', monto_propuesto: 400 },
+      { id: 'ate-b', nombre_ate: 'ATE Inventada B', monto_propuesto: 400 },
+    ],
+  });
+  const type = (id: string, value: string) =>
+    fireEvent.change(document.getElementById(id) as HTMLInputElement, { target: { value } });
+  const uploadButton = () => screen.getByRole('button', { name: /Subir Acta Firmada/ });
+  const posts = () => fetchMock.mock.calls
+    .filter(([, opts]) => (opts as { method?: string } | undefined)?.method === 'POST')
+    .map(([u]) => String(u));
+
+  let saveAnswer: { ok: boolean; json: Record<string, unknown> };
+  let advanceAnswer: { ok: boolean; json: Record<string, unknown> };
+
+  beforeEach(() => {
+    vi.stubGlobal('confirm', vi.fn(() => true));
+    saveAnswer = { ok: true, json: { data: { saved: true, empate: [] } } };
+    advanceAnswer = { ok: true, json: { data: {} } };
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: string, opts?: { method?: string }) => {
+      if (url === '/api/licitaciones/lic-1/evaluacion' && opts?.method === 'POST') {
+        return { ok: saveAnswer.ok, json: async () => saveAnswer.json };
+      }
+      if (url === '/api/licitaciones/lic-1/upload') return { ok: true, json: async () => ({ data: { id: 'doc-1' } }) };
+      if (url === '/api/licitaciones/lic-1/advance') return { ok: advanceAnswer.ok, json: async () => advanceAnswer.json };
+      return base(url, opts);
+    });
+  });
+
+  async function resolveTieAndUpload() {
+    h.evalData = savedTie();
+    await renderPage();
+    await waitFor(() => expect(screen.getByText(MENSAJE)).toBeInTheDocument());
+    type('score-ate-b-crit-1', '70');
+    await waitFor(() => expect(screen.queryByText(MENSAJE)).not.toBeInTheDocument());
+    await waitFor(() => expect(uploadButton()).toBeEnabled());
+    const file = new File(['acta'], 'acta-firmada.pdf', { type: 'application/pdf' });
+    fireEvent.change(document.getElementById('acta-upload') as HTMLInputElement, { target: { files: [file] } });
+  }
+
+  it('saves the edited evaluation before the upload and the advance', async () => {
+    await resolveTieAndUpload();
+    await waitFor(() => expect(posts()).toContain('/api/licitaciones/lic-1/advance'));
+    expect(posts()).toEqual([
+      '/api/licitaciones/lic-1/evaluacion',
+      '/api/licitaciones/lic-1/upload',
+      '/api/licitaciones/lic-1/advance',
+    ]);
+    const saveCall = fetchMock.mock.calls.find(([u, o]) =>
+      u === '/api/licitaciones/lic-1/evaluacion' && (o as { method?: string })?.method === 'POST')!;
+    const sent = JSON.parse((saveCall[1] as { body: string }).body);
+    expect(sent.scores).toContainEqual(expect.objectContaining({ ate_id: 'ate-b', criterio_id: 'crit-1', puntaje: 70 }));
+  });
+
+  it('a refused advance: the error is shown, no success is claimed and the upload control stays for another try', async () => {
+    const { toast } = await import('react-hot-toast');
+    advanceAnswer = { ok: false, json: { error: MENSAJE } };
+    await resolveTieAndUpload();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(MENSAJE));
+    await waitFor(() => expect(uploadButton()).toBeEnabled());
+    expect(screen.queryByText('Acta firmada subida correctamente')).not.toBeInTheDocument();
+    expect(document.getElementById('acta-upload')).not.toBeNull();
+  });
+
+  it('the save answers a tie: no upload, no advance, the sentence is shown and the control stays', async () => {
+    const { toast } = await import('react-hot-toast');
+    saveAnswer = { ok: true, json: { data: { saved: true, empate: ['ate-a', 'ate-b'] } } };
+    await resolveTieAndUpload();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(MENSAJE));
+    expect(posts()).toEqual(['/api/licitaciones/lic-1/evaluacion']);
+    await waitFor(() => expect(uploadButton()).toBeEnabled());
+  });
+
+  it('a failed save: no upload, no advance', async () => {
+    const { toast } = await import('react-hot-toast');
+    saveAnswer = { ok: false, json: { error: 'Fallo inventado al guardar' } };
+    await resolveTieAndUpload();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Fallo inventado al guardar'));
+    expect(posts()).toEqual(['/api/licitaciones/lic-1/evaluacion']);
+    await waitFor(() => expect(uploadButton()).toBeEnabled());
+  });
+});

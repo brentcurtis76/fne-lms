@@ -483,8 +483,13 @@ export default function EvaluacionPage() {
   // ============================================================
 
   // Returns true only when the evaluation was saved (LIC-B5: «Generar Acta» stops otherwise)
-  const handleSave = async (): Promise<boolean> => {
-    if (!id || typeof id !== 'string') return false;
+  const handleSave = async (): Promise<boolean> => (await saveEvaluation()).saved;
+
+  // Saves what is on the screen; `empate` is the server's answer about a tie at the top of the saved
+  // totals (LIC-D16), [] when there is none or the save failed.
+  const saveEvaluation = async (): Promise<{ saved: boolean; empate: string[] }> => {
+    const notSaved = { saved: false, empate: [] as string[] };
+    if (!id || typeof id !== 'string') return notSaved;
 
     setSaving(true);
     try {
@@ -538,14 +543,15 @@ export default function EvaluacionPage() {
       const json = await res.json();
       if (!res.ok) {
         toast.error(json.error || 'Error al guardar evaluacion');
-        return false;
+        return notSaved;
       }
 
       toast.success('Evaluacion guardada exitosamente');
-      return true;
+      const empate: unknown = json?.data?.empate;
+      return { saved: true, empate: Array.isArray(empate) ? empate.map(String) : [] };
     } catch {
       toast.error('Error al guardar evaluacion');
-      return false;
+      return notSaved;
     } finally {
       setSaving(false);
     }
@@ -605,8 +611,20 @@ export default function EvaluacionPage() {
       return;
     }
 
+    // The same file may be chosen again after a refusal below (the control stays for another try).
+    if (fileInputRef.current) fileInputRef.current.value = '';
+
     setUploadingActa(true);
     try {
+      // LIC-D16: the advance reads the STORED totals, so what is on the screen (for example a score the
+      // commission changed to break a tie) is saved first; a failed save or a tie in the saved totals stops here.
+      const savedEval = await saveEvaluation();
+      if (!savedEval.saved) return;
+      if (savedEval.empate.length > 0) {
+        toast.error(MENSAJE_EMPATE);
+        return;
+      }
+
       // Upload the file
       const formData = new FormData();
       formData.append('file', file);
@@ -624,7 +642,6 @@ export default function EvaluacionPage() {
         return;
       }
 
-      setActaSigned(true);
       toast.success('Acta firmada subida. Avanzando estado...');
 
       // Advance state
@@ -637,10 +654,12 @@ export default function EvaluacionPage() {
 
       const advanceJson = await advanceRes.json();
       if (!advanceRes.ok) {
+        // Not marked as done: the upload control stays so the person can try again.
         toast.error(advanceJson.error || 'Error al avanzar estado');
         return;
       }
 
+      setActaSigned(true);
       toast.success('Estado avanzado a Adjudicacion Pendiente');
       router.push(`/licitaciones/${id}`);
     } catch {

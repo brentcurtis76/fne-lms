@@ -443,7 +443,7 @@ export default function Step7Contrato({
           )}
         </div>
 
-        {undoSection}
+        {!contrato_id && undoSection}
       </div>
     );
   }

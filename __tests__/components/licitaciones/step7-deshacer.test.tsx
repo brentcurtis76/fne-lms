@@ -53,6 +53,11 @@ describe('Step 7 — where «Deshacer confirmación» is offered', () => {
     expect(screen.getByRole('button', { name: 'Seleccionar Archivo' })).toBeInTheDocument();
   });
 
+  it('adjudicada_externo with contrato_id: not shown', () => {
+    render(<Step7Contrato licitacion={lic({ estado: 'adjudicada_externo', ganador_es_fne: false, contrato_id: 'contrato-1' })} isAdmin onRefresh={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Deshacer confirmación' })).not.toBeInTheDocument();
+  });
+
   it('contrato_pendiente with contrato_id: not shown', () => {
     render(<Step7Contrato licitacion={lic({ contrato_id: 'contrato-1' })} isAdmin onRefresh={vi.fn()} />);
     expect(screen.queryByRole('button', { name: 'Deshacer confirmación' })).not.toBeInTheDocument();

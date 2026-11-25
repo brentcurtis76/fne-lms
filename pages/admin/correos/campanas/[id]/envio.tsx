@@ -50,6 +50,9 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
   const [time, setTime] = useState('');
   const [timeError, setTimeError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Set the moment a send or a schedule request goes out; cleared only when it failed. After a success the screen
+  // stays locked until it is left, so a slow navigation cannot let a second request out.
+  const sending = useRef(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const counter = useRef(0);
   const { confirm, confirmDialog } = useConfirm('correos-envio-confirmar');
@@ -144,19 +147,21 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
     setStored(null);
     setPeople(null);
     setStep('lists');
+    sending.current = false;
     setBusy(false);
     fail(title, text, 'warning');
   };
 
   const sendNow = async () => {
-    if (stored === null || people === null || people <= 0) return;
+    if (busy || sending.current || stored === null || people === null || people <= 0) return;
     const confirmed = stored;
     const yes = await confirm({
       title: `¿Enviar ahora a ${countPeople(people)}?`,
       message: 'El envío empieza de inmediato, por partes y dentro del límite diario. Una vez que empieza, el contenido ya no se puede cambiar.',
       confirmLabel: 'Enviar ahora',
     });
-    if (!yes) return;
+    if (!yes || sending.current) return;
+    sending.current = true;
     setBusy(true);
     const answer = await callApi<{ ok?: boolean; people?: number; code?: string }>(campaignApi(campaign.id, 'enviar'), {
       method: 'POST',
@@ -166,17 +171,19 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
       await listsChanged('No se envió.', failureText(answer));
       return;
     }
-    setBusy(false);
     if (answer.status === 200 && answer.body?.ok) {
+      // Stays locked (busy) until the progress screen replaces this one.
       router.push(`/admin/correos/campanas/${campaign.id}/progreso`);
       return;
     }
+    sending.current = false;
+    setBusy(false);
     fail('No se envió.', failureText(answer));
     reload();
   };
 
   const schedule = async () => {
-    if (stored === null || people === null || people <= 0) return;
+    if (busy || sending.current || stored === null || people === null || people <= 0) return;
     const confirmed = stored;
     setTimeError(null);
     const at = chileTimeToInstant(date, time);
@@ -194,7 +201,8 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
       message: `Hoy serían ${countPeople(people)}. Quién lo recibe se fija a esa hora. Puedes cancelar la programación hasta que empiece.`,
       confirmLabel: 'Programar',
     });
-    if (!yes) return;
+    if (!yes || sending.current) return;
+    sending.current = true;
     setBusy(true);
     const answer = await callApi<{ ok?: boolean; code?: string }>(campaignApi(campaign.id, 'programar'), {
       method: 'POST',
@@ -204,11 +212,13 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
       await listsChanged('No se programó.', failureText(answer));
       return;
     }
-    setBusy(false);
     if (answer.status === 200 && answer.body?.ok) {
+      // Stays locked (busy) until the progress screen replaces this one.
       router.push(`/admin/correos/campanas/${campaign.id}/progreso`);
       return;
     }
+    sending.current = false;
+    setBusy(false);
     if (answer.status === 422 && /fecha|hora/i.test(failureText(answer))) setTimeError(failureText(answer));
     else fail('No se programó.', failureText(answer));
     reload();
@@ -275,7 +285,7 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
               <Button
                 variant="primary"
                 loading={busy}
-                disabled={blocked !== null}
+                disabled={blocked !== null || busy}
                 aria-describedby={blocked ? 'correos-envio-bloqueado' : undefined}
                 onClick={mode === 'now' ? sendNow : schedule}
                 data-testid="correos-envio-enviar"

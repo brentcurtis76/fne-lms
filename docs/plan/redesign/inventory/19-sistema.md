@@ -1,9 +1,9 @@
 # Sistema (configuration, support, roadmap, test and debug pages, scheduled jobs)
 
 Area `19-sistema`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `7da0f054b` (2026-12-01).
+Read from commit `1162b4483` (2026-12-01).
 
-4 screen files, 27 API files, 8 pieces.
+4 screen files, 28 API files, 8 pieces.
 
 ## Screens
 
@@ -929,6 +929,7 @@ Used by: `/admin/feedback`, `/admin/roadmap`
 | `/api/cron/assessment-delivery` | `pages/api/cron/assessment-delivery.ts` |  | **no screen** | `__tests__/api/cron/assessment-delivery.test.ts`, `__tests__/api/cron/session-reminders.test.ts`, `__tests__/lib/notificationService.dispatch.test.ts`, `tests/e2e/assessment-delivery.spec.ts`, `tests/e2e/due-reminders.spec.ts` +3 |
 | `/api/cron/auth-retention` | `pages/api/cron/auth-retention.ts` |  | **no screen** | `__tests__/api/cron/auth-retention.test.ts`, `__tests__/api/cron/session-reminders.test.ts`, `__tests__/lib/notificationService.dispatch.test.ts`, `vercel.json` |
 | `/api/cron/cleanup-learning-path-sessions` | `pages/api/cron/cleanup-learning-path-sessions.ts` | GET, POST | **no screen** | `__tests__/api/cron/cleanup-learning-path-sessions.test.ts`, `__tests__/api/cron/session-reminders.test.ts`, `__tests__/api/cron/update-learning-path-summaries.test.ts`, `__tests__/lib/notificationService.dispatch.test.ts`, `pages/api/cron/update-learning-path-summaries.ts` +2 |
+| `/api/cron/correos-envios` | `pages/api/cron/correos-envios.ts` |  | **no screen** | `__tests__/api/cron/correos-envios.test.ts`, `__tests__/api/cron/session-reminders.test.ts`, `__tests__/lib/notificationService.dispatch.test.ts`, `vercel.json` |
 | `/api/cron/due-reminders` | `pages/api/cron/due-reminders.ts` |  | **no screen** | `__tests__/api/cron/due-reminders.test.ts`, `__tests__/api/cron/session-reminders.test.ts`, `__tests__/lib/notificationService.dispatch.test.ts`, `vercel.json` |
 | `/api/cron/email-digest` | `pages/api/cron/email-digest.ts` |  | **no screen** | `__tests__/api/cron/email-digest.test.ts`, `__tests__/api/cron/session-reminders.test.ts`, `__tests__/lib/notificationService.dispatch.test.ts`, `tests/e2e/notification-dispatch.spec.ts`, `vercel.json` |
 | `/api/cron/monitor-enrollments` | `pages/api/cron/monitor-enrollments.ts` |  | **no screen** | `__tests__/lib/notificationService.dispatch.test.ts`, `__tests__/lib/notificationService.source-context.test.ts` |

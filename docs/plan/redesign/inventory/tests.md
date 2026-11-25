@@ -1,6 +1,6 @@
 # Screens and their tests
 
-Written by `scripts/redesign/inventory.mjs` from commit `7da0f054b`. For phase 3 (the safety net). A browser test is counted for a screen when the test file names the screen's address; that is weaker than "the test checks the screen". CI runs 35 of 76 browser test files (`scripts/ci/e2e-mandatory.mjs`).
+Written by `scripts/redesign/inventory.mjs` from commit `1162b4483`. For phase 3 (the safety net). A browser test is counted for a screen when the test file names the screen's address; that is weaker than "the test checks the screen". CI runs 35 of 76 browser test files (`scripts/ci/e2e-mandatory.mjs`).
 
 - 162 screens with an address.
 - 48 are named by a browser test that CI runs.

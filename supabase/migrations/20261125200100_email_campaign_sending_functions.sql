@@ -61,7 +61,9 @@
 -- Nothing here deletes a row. No parameter has a default. Errors in the
 -- arguments raise SQLSTATE 22023 with the message '<function>: <code>';
 -- ordinary refusals are returned as { "ok": false, "code": "<code>" } and
--- change nothing. Addresses never enter a log, an error or a stored detail.
+-- change nothing, with one exception: email_campaign_start on a scheduled
+-- campaign that has come due with nobody to mail or no list left cancels it
+-- (cancelled = true in the answer, cancel_reason nobody). Addresses never enter a log, an error or a stored detail.
 -- =============================================================================
 
 
@@ -395,8 +397,10 @@ COMMENT ON FUNCTION public.email_campaign_schedule(uuid, timestamp with time zon
 
 -- =============================================================================
 -- 3. Cancel a scheduled campaign that has not started
+-- Sets cancelled_at = p_now and cancel_reason = 'by_admin'.
 -- Returns {ok:true, state:'cancelled', already:bool} or {ok:false, code}:
--- campaign_not_found, not_scheduled.
+-- campaign_not_found, not_scheduled. A campaign cancelled earlier (by the
+-- admin or by email_campaign_start) answers already = true; its reason stays.
 -- =============================================================================
 CREATE OR REPLACE FUNCTION public.email_campaign_cancel(
   p_campaign_id uuid,
@@ -423,7 +427,7 @@ BEGIN
   IF v_c.state <> 'scheduled' THEN
     RETURN jsonb_build_object('ok', false, 'code', 'not_scheduled', 'state', v_c.state);
   END IF;
-  UPDATE public.email_campaigns SET cancelled_at = p_now WHERE id = p_campaign_id;
+  UPDATE public.email_campaigns SET cancelled_at = p_now, cancel_reason = 'by_admin' WHERE id = p_campaign_id;
   RETURN jsonb_build_object('ok', true, 'state', 'cancelled', 'already', false);
 END;
 $$;
@@ -434,7 +438,7 @@ GRANT EXECUTE ON FUNCTION public.email_campaign_cancel(uuid, timestamp with time
   TO service_role;
 
 COMMENT ON FUNCTION public.email_campaign_cancel(uuid, timestamp with time zone) IS
-  'Correos: cancels a scheduled campaign that has not started (cancelled_at = p_now; final, it never sends). A second call answers already = true. Anything but scheduled is refused. Service role only.';
+  'Correos: cancels a scheduled campaign that has not started (cancelled_at = p_now, cancel_reason by_admin; final, it never sends). A second call, or a call on a campaign cancelled by email_campaign_start, answers already = true and changes nothing. Anything but scheduled is refused. Service role only.';
 
 
 -- =============================================================================
@@ -446,6 +450,14 @@ COMMENT ON FUNCTION public.email_campaign_cancel(uuid, timestamp with time zone)
 -- Returns {ok:true, started:true, people} | {ok:true, started:false,
 -- already_started:true, state, people} | {ok:false, code}: campaign_not_found,
 -- not_startable (cancelled), not_due, no_subject, no_lists, nobody.
+-- A DUE SCHEDULED CAMPAIGN WITH NOBODY DOES NOT WAIT: when the campaign is
+-- scheduled, scheduled_at <= p_now, and it has no list left or nobody would
+-- be mailed, it is cancelled (cancelled_at = p_now, cancel_reason 'nobody';
+-- final) and the answer is {ok:false, code:'no_lists'|'nobody',
+-- cancelled:true}; no send row is made. Otherwise a person joining a list
+-- later would start it at a time nobody chose. A later call answers
+-- not_startable (state cancelled), as for any cancelled campaign. A draft
+-- ("send now") with no list or nobody is only refused and stays a draft.
 -- =============================================================================
 CREATE OR REPLACE FUNCTION public.email_campaign_start(
   p_campaign_id uuid,
@@ -481,6 +493,10 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'code', 'no_subject');
   END IF;
   IF cardinality(v_c.target_list_ids) = 0 THEN
+    IF v_c.state = 'scheduled' THEN
+      UPDATE public.email_campaigns SET cancelled_at = p_now, cancel_reason = 'nobody' WHERE id = p_campaign_id;
+      RETURN jsonb_build_object('ok', false, 'code', 'no_lists', 'cancelled', true);
+    END IF;
     RETURN jsonb_build_object('ok', false, 'code', 'no_lists');
   END IF;
 
@@ -493,6 +509,10 @@ BEGIN
   GET DIAGNOSTICS v_people = ROW_COUNT;
 
   IF v_people = 0 THEN
+    IF v_c.state = 'scheduled' THEN
+      UPDATE public.email_campaigns SET cancelled_at = p_now, cancel_reason = 'nobody' WHERE id = p_campaign_id;
+      RETURN jsonb_build_object('ok', false, 'code', 'nobody', 'cancelled', true);
+    END IF;
     RETURN jsonb_build_object('ok', false, 'code', 'nobody');
   END IF;
 
@@ -509,7 +529,7 @@ GRANT EXECUTE ON FUNCTION public.email_campaign_start(uuid, timestamp with time 
   TO service_role;
 
 COMMENT ON FUNCTION public.email_campaign_start(uuid, timestamp with time zone) IS
-  'Correos: starts a draft now, or a scheduled campaign once scheduled_at <= p_now: one pending send row per person who would be mailed through target_list_ids (view email_mailable_members, each person once), state sending, send_started_at = p_now; all or nothing. A started campaign answers already_started and changes nothing. Refused (ok false) when cancelled, not due, without subject, without lists, or with nobody. Service role only.';
+  'Correos: starts a draft now, or a scheduled campaign once scheduled_at <= p_now: one pending send row per person who would be mailed through target_list_ids (view email_mailable_members, each person once), state sending, send_started_at = p_now; all or nothing. A started campaign answers already_started and changes nothing. Refused (ok false) when cancelled, not due, without subject, without lists, or with nobody; a scheduled campaign that has come due without lists or with nobody is also cancelled (cancelled_at = p_now, cancel_reason nobody, cancelled true in the answer), a draft stays a draft. Service role only.';
 
 
 -- =============================================================================
@@ -1164,6 +1184,7 @@ BEGIN
     'send_started_at', v_c.send_started_at,
     'stopped_at', v_c.stopped_at,
     'cancelled_at', v_c.cancelled_at,
+    'cancel_reason', v_c.cancel_reason,
     'completed_at', v_c.completed_at,
     'counts', v_counts,
     'went_today', public.email_campaign_day_count(p_now),
@@ -1177,7 +1198,7 @@ GRANT EXECUTE ON FUNCTION public.email_campaign_report(uuid, timestamp with time
   TO service_role;
 
 COMMENT ON FUNCTION public.email_campaign_report(uuid, timestamp with time zone) IS
-  'Correos: the report and progress of one campaign, every number a count over its send rows (people, sent, delivered, opened, clicked, bounced, bounced_permanent, complained, unsubscribed, skipped and skipped_by_reason, failed, unknown, cancelled, waiting, in_flight, went_today_campaign), plus went_today (all campaigns, Chile day of p_now) and daily_limit. Service role only.';
+  'Correos: the report and progress of one campaign, every number a count over its send rows (people, sent, delivered, opened, clicked, bounced, bounced_permanent, complained, unsubscribed, skipped and skipped_by_reason, failed, unknown, cancelled, waiting, in_flight, went_today_campaign), plus went_today (all campaigns, Chile day of p_now) and daily_limit; with the campaign''s state, stamps and cancel_reason (by_admin, nobody, or null). Service role only.';
 
 
 -- =============================================================================

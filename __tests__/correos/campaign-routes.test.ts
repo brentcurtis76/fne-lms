@@ -10,6 +10,7 @@
  *   W3  the test send: one message through the single-message path, to the admin's own address only; no send
  *       row, no state change, no database function.
  *   W4  the number: the database's count; no list refused; sending with no list or nobody refused plainly.
+ *       Send and schedule carry the confirmed lists and go only if the stored lists are that same set.
  *   R6  the report is passed through unchanged.
  */
 import { PassThrough } from 'node:stream';
@@ -349,25 +350,134 @@ describe('W4: lists and the number; sending refused with no list or nobody', () 
     ['nobody', 'Con las listas elegidas no hay nadie a quien escribir ahora. No se envió nada.'],
     ['no_lists', 'Elige al menos una lista antes de enviar.'],
   ])('send now refused (%s): 422 with a plain message', async (code, message) => {
-    auth.db = campaignDb('draft', (name) => (name === 'email_campaign_start' ? { data: { ok: false, code } } : { error: { message: 'x' } }));
-    const result = await call(enviar, 'POST', { query: Q });
+    auth.db = campaignDb('draft', (name) => (name === 'email_campaign_start_confirmed' ? { data: { ok: false, code } } : { error: { message: 'x' } }));
+    const result = await call(enviar, 'POST', { query: Q, body: { listIds: [LIST_ID] } });
     expect(result.status).toBe(422);
     expect(result.json.error).toBe(message);
   });
 
-  it('send now: the start function, and its number', async () => {
-    auth.db = campaignDb('draft', (name) => (name === 'email_campaign_start' ? { data: { ok: true, started: true, people: 12 } } : { error: { message: 'x' } }));
-    const result = await call(enviar, 'POST', { query: Q });
+  it('send now: the start function with the confirmed lists, and its number', async () => {
+    auth.db = campaignDb('draft', (name) => (name === 'email_campaign_start_confirmed' ? { data: { ok: true, started: true, people: 12 } } : { error: { message: 'x' } }));
+    const result = await call(enviar, 'POST', { query: Q, body: { listIds: [LIST_ID.toUpperCase(), LIST_ID] } });
     expect(result.status).toBe(200);
     expect(result.json).toEqual({ ok: true, people: 12, already: false });
-    expect(auth.db.rpcs.map((r) => r.name)).toEqual(['email_campaign_start']);
+    expect(auth.db.rpcs.map((r) => r.name)).toEqual(['email_campaign_start_confirmed']);
+    expect(auth.db.rpcs[0].args.p_expected_list_ids).toEqual([LIST_ID]);
+  });
+
+  it('send now on a campaign that had started before: already, as before', async () => {
+    auth.db = campaignDb('sending', (name) =>
+      name === 'email_campaign_start_confirmed' ? { data: { ok: true, started: false, already_started: true, people: 12 } } : { error: { message: 'x' } }
+    );
+    const result = await call(enviar, 'POST', { query: Q, body: { listIds: [LIST_ID] } });
+    expect(result.status).toBe(200);
+    expect(result.json).toEqual({ ok: true, people: 12, already: true });
   });
 
   it('stored content that cannot be drawn is never started', async () => {
     auth.db = campaignDb('draft', () => ({ error: { message: 'no rpc expected' } }), { content: { blocks: [{ kind: 'button', label: 'Ver', link: '' }] } as any });
-    const result = await call(enviar, 'POST', { query: Q });
+    const result = await call(enviar, 'POST', { query: Q, body: { listIds: [LIST_ID] } });
     expect(result.status).toBe(422);
     expect(auth.db.rpcs).toEqual([]);
+  });
+});
+
+describe('send and schedule go only for the lists the admin confirmed', () => {
+  beforeEach(asAdmin);
+
+  const LIST_B = '22222222-2222-4222-8222-222222222223';
+  const LIST_C = '22222222-2222-4222-8222-222222222224';
+
+  // A campaign row the database functions read and change, as the database does: the comparison and the change
+  // happen in the one call, and a set that differs changes nothing.
+  function confirmedDb(storedLists: string[]) {
+    const row = { state: 'draft', target_list_ids: [...storedLists], scheduled_at: null as string | null, send_started_at: null as string | null };
+    const sameSet = (a: string[], b: string[]) => a.every((id) => b.includes(id)) && b.every((id) => a.includes(id));
+    const db = campaignDb(
+      'draft',
+      (name, args) => {
+        if (name !== 'email_campaign_start_confirmed' && name !== 'email_campaign_schedule_confirmed') return { error: { message: 'no rpc expected' } };
+        if (!sameSet(row.target_list_ids, args.p_expected_list_ids)) return { data: { ok: false, code: 'lists_changed' } };
+        if (name === 'email_campaign_start_confirmed') {
+          row.state = 'sending';
+          row.send_started_at = args.p_now;
+          return { data: { ok: true, started: true, people: 5 } };
+        }
+        row.state = 'scheduled';
+        row.scheduled_at = args.p_at;
+        return { data: { ok: true, state: 'scheduled', scheduled_at: args.p_at, people: 5 } };
+      },
+      { target_list_ids: row.target_list_ids }
+    );
+    return { db, row };
+  }
+
+  const SEND = { name: 'send now', handler: enviar, body: (listIds: unknown) => ({ listIds }) };
+  const PLAN = { name: 'schedule', handler: programar, body: (listIds: unknown) => ({ at: '2099-01-01T09:00:00-03:00', listIds }) };
+
+  for (const route of [SEND, PLAN]) {
+    it(`${route.name}: the stored lists are the confirmed ones, so it goes`, async () => {
+      const { db, row } = confirmedDb([LIST_ID, LIST_B]);
+      auth.db = db;
+      const result = await call(route.handler, 'POST', { query: Q, body: route.body([LIST_ID, LIST_B]) });
+      expect(result.status).toBe(200);
+      expect(row.state).toBe(route === SEND ? 'sending' : 'scheduled');
+    });
+
+    it(`${route.name}: the same set in another order is accepted`, async () => {
+      const { db, row } = confirmedDb([LIST_ID, LIST_B]);
+      auth.db = db;
+      const result = await call(route.handler, 'POST', { query: Q, body: route.body([LIST_B, LIST_ID]) });
+      expect(result.status).toBe(200);
+      expect(row.state).toBe(route === SEND ? 'sending' : 'scheduled');
+    });
+
+    it(`${route.name}: the stored lists changed: 409 with a plain message, nothing changed`, async () => {
+      const { db, row } = confirmedDb([LIST_ID, LIST_C]);
+      const before = structuredClone(row);
+      auth.db = db;
+      const result = await call(route.handler, 'POST', { query: Q, body: route.body([LIST_ID, LIST_B]) });
+      expect(result.status).toBe(409);
+      expect(result.json).toEqual({ error: 'Las listas de esta campaña cambiaron. Revísalas y vuelve a confirmar.', code: 'lists_changed' });
+      expect(row).toEqual(before);
+      expect(db.writes()).toEqual([]);
+    });
+
+    it(`${route.name}: a subset or a superset of the stored lists is refused too`, async () => {
+      for (const sent of [[LIST_ID], [LIST_ID, LIST_B, LIST_C]]) {
+        const { db, row } = confirmedDb([LIST_ID, LIST_B]);
+        const before = structuredClone(row);
+        auth.db = db;
+        const result = await call(route.handler, 'POST', { query: Q, body: route.body(sent) });
+        expect(result.status).toBe(409);
+        expect(row).toEqual(before);
+      }
+    });
+
+    it.each([
+      ['missing', undefined],
+      ['empty', []],
+      ['not a list', LIST_ID],
+      ['not ids', ['lista-a']],
+    ])(`${route.name}: a request without the confirmed selection (%s) is refused (400), nothing read or changed`, async (_label, listIds) => {
+      const { db, row } = confirmedDb([LIST_ID]);
+      const before = structuredClone(row);
+      auth.db = db;
+      const result = await call(route.handler, 'POST', { query: Q, body: listIds === undefined ? (route === SEND ? {} : { at: '2099-01-01T09:00:00-03:00' }) : route.body(listIds) });
+      expect(result.status).toBe(400);
+      expect(result.json.error).toBe('Falta la selección de listas que confirmaste. Vuelve a cargar la página y confirma las listas otra vez.');
+      expect(db.rpcs).toEqual([]);
+      expect(db.writes()).toEqual([]);
+      expect(row).toEqual(before);
+    });
+  }
+
+  it('send now with no body at all is refused (400), never started without the check', async () => {
+    const { db } = confirmedDb([LIST_ID]);
+    auth.db = db;
+    const result = await call(enviar, 'POST', { query: Q });
+    expect(result.status).toBe(400);
+    expect(db.rpcs).toEqual([]);
   });
 });
 
@@ -376,19 +486,20 @@ describe('scheduling, cancelling, stopping, the report, the daily limit', () => 
 
   it('schedule: an unreadable time is refused before anything else', async () => {
     auth.db = campaignDb();
-    const result = await call(programar, 'POST', { query: Q, body: { at: 'mañana' } });
+    const result = await call(programar, 'POST', { query: Q, body: { at: 'mañana', listIds: [LIST_ID] } });
     expect(result.status).toBe(422);
     expect(auth.db.rpcs).toEqual([]);
   });
 
   it('schedule: the function with the time; a past time refused plainly', async () => {
     auth.db = campaignDb('draft', (name, args) =>
-      name === 'email_campaign_schedule' ? { data: args.p_at < args.p_now ? { ok: false, code: 'time_not_in_future' } : { ok: true, scheduled_at: args.p_at, people: 3 } } : { error: {} }
+      name === 'email_campaign_schedule_confirmed' ? { data: args.p_at < args.p_now ? { ok: false, code: 'time_not_in_future' } : { ok: true, scheduled_at: args.p_at, people: 3 } } : { error: {} }
     );
-    const later = await call(programar, 'POST', { query: Q, body: { at: '2099-01-01T09:00:00-03:00' } });
+    const later = await call(programar, 'POST', { query: Q, body: { at: '2099-01-01T09:00:00-03:00', listIds: [LIST_ID] } });
     expect(later.status).toBe(200);
     expect(later.json).toEqual({ ok: true, scheduled_at: '2099-01-01T12:00:00.000Z', people: 3 });
-    const past = await call(programar, 'POST', { query: Q, body: { at: '2020-01-01T09:00:00Z' } });
+    expect(auth.db.rpcs[0].args.p_expected_list_ids).toEqual([LIST_ID]);
+    const past = await call(programar, 'POST', { query: Q, body: { at: '2020-01-01T09:00:00Z', listIds: [LIST_ID] } });
     expect(past.status).toBe(422);
     expect(past.json.error).toBe('Elige una fecha y hora que todavía no hayan pasado.');
   });

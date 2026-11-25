@@ -27,7 +27,10 @@ import { correosAdminPage } from '../../../../../lib/correos-host/page-guard';
  *
  * The number confirmed is always that of the selection the server STORED: the picker is locked while «Continuar»
  * saves, the confirmation step counts the lists the campaign holds after the save (read back from the route), and
- * going back to the lists closes the confirmation, so any new choice needs «Continuar» again.
+ * going back to the lists closes the confirmation, so any new choice needs «Continuar» again. «Enviar ahora» and
+ * «Programar» carry that stored selection; the route starts or schedules only if the campaign still holds exactly
+ * those lists. If they changed meanwhile (another tab, another admin), nothing is sent: the screen reads the
+ * campaign again, shows the lists it holds now and goes back to the lists step.
  */
 
 export const getServerSideProps: GetServerSideProps = (context) => correosAdminPage(context);
@@ -132,8 +135,22 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
     setStep('confirm');
   };
 
+  // The stored lists are no longer the confirmed ones: read the campaign again, show the lists it holds now and
+  // go back to the lists step, so only «Continuar» opens the confirmation again. The picker stays locked until
+  // the campaign has been read.
+  const listsChanged = async (title: string, text: string) => {
+    const fresh = await reload();
+    if (fresh) setListIds(fresh.target_list_ids);
+    setStored(null);
+    setPeople(null);
+    setStep('lists');
+    setBusy(false);
+    fail(title, text, 'warning');
+  };
+
   const sendNow = async () => {
-    if (people === null || people <= 0) return;
+    if (stored === null || people === null || people <= 0) return;
+    const confirmed = stored;
     const yes = await confirm({
       title: `¿Enviar ahora a ${countPeople(people)}?`,
       message: 'El envío empieza de inmediato, por partes y dentro del límite diario. Una vez que empieza, el contenido ya no se puede cambiar.',
@@ -141,7 +158,14 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
     });
     if (!yes) return;
     setBusy(true);
-    const answer = await callApi<{ ok?: boolean; people?: number }>(campaignApi(campaign.id, 'enviar'), { method: 'POST' });
+    const answer = await callApi<{ ok?: boolean; people?: number; code?: string }>(campaignApi(campaign.id, 'enviar'), {
+      method: 'POST',
+      body: { listIds: confirmed },
+    });
+    if (answer.status === 409 && answer.body?.code === 'lists_changed') {
+      await listsChanged('No se envió.', failureText(answer));
+      return;
+    }
     setBusy(false);
     if (answer.status === 200 && answer.body?.ok) {
       router.push(`/admin/correos/campanas/${campaign.id}/progreso`);
@@ -152,7 +176,8 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
   };
 
   const schedule = async () => {
-    if (people === null || people <= 0) return;
+    if (stored === null || people === null || people <= 0) return;
+    const confirmed = stored;
     setTimeError(null);
     const at = chileTimeToInstant(date, time);
     if (at.ok === false) {
@@ -171,7 +196,14 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
     });
     if (!yes) return;
     setBusy(true);
-    const answer = await callApi<{ ok?: boolean }>(campaignApi(campaign.id, 'programar'), { method: 'POST', body: { at: at.iso } });
+    const answer = await callApi<{ ok?: boolean; code?: string }>(campaignApi(campaign.id, 'programar'), {
+      method: 'POST',
+      body: { at: at.iso, listIds: confirmed },
+    });
+    if (answer.status === 409 && answer.body?.code === 'lists_changed') {
+      await listsChanged('No se programó.', failureText(answer));
+      return;
+    }
     setBusy(false);
     if (answer.status === 200 && answer.body?.ok) {
       router.push(`/admin/correos/campanas/${campaign.id}/progreso`);

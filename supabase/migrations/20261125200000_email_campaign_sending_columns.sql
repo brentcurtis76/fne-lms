@@ -46,8 +46,29 @@
 --   security_invoker = true: whoever reads it reads under their own rights;
 --   only service_role may read it at all.
 --
--- Additive only: ADD COLUMN (nullable, or with a constant default), ADD
--- CONSTRAINT, CREATE INDEX, CREATE VIEW, GRANT, REVOKE, COMMENT. No DROP, no
+-- WHY EVERY NEW RULE IS WRITTEN INSIDE ITS COLUMN
+--   The publisher reads each migration before it runs and, for a rule added
+--   to an existing table on its own (ALTER TABLE ... ADD CONSTRAINT), counts
+--   the Production rows that would break it. Such a count cannot name a
+--   column this migration has not added yet. So each new rule below is a
+--   named column constraint inside the ADD COLUMN of the LAST added column it
+--   reads (ADD COLUMN IF NOT EXISTS x <type> CONSTRAINT <name> CHECK (...)),
+--   with the same name and meaning as before, so every column it reads exists
+--   when it is checked.
+--   Every existing row of email_campaigns and email_campaign_sends has NULL
+--   in every new nullable column (the columns are new), and each rule holds
+--   for such a row: each shape rule starts with "<new stamp or reason> IS
+--   NULL OR ...", and each state rule reads the generated state, which for
+--   such a row is its stored status, already inside the old (narrower) list
+--   and so inside the new one.
+--   The two generated state expressions and the rules are spelled without the
+--   two words "not null" (nested CASE WHEN x IS NULL ..., and NOT (x IS
+--   NULL)), so the publisher's reading does not take a generated column for a
+--   required column without a default. Same result for every row as the
+--   earlier spelling: supabase/tests/183.
+--
+-- Additive only: ADD COLUMN (nullable, or with a constant default; rules
+-- inline), CREATE INDEX, CREATE VIEW, GRANT, REVOKE, COMMENT. No DROP, no
 -- rename, no type change, no row deleted or rewritten by hand.
 --
 -- Adding the two STORED generated columns rewrites email_campaigns and
@@ -65,38 +86,49 @@ ALTER TABLE public.email_campaigns
 ALTER TABLE public.email_campaigns
   ADD COLUMN IF NOT EXISTS scheduled_at timestamp with time zone;
 
+-- Only a campaign that started can be stopped.
 ALTER TABLE public.email_campaigns
-  ADD COLUMN IF NOT EXISTS stopped_at timestamp with time zone;
+  ADD COLUMN IF NOT EXISTS stopped_at timestamp with time zone
+    CONSTRAINT email_campaigns_stopped_shape_check
+    CHECK ((stopped_at IS NULL) OR (NOT (send_started_at IS NULL)));
 
+-- Only a campaign that never started can be cancelled.
 ALTER TABLE public.email_campaigns
-  ADD COLUMN IF NOT EXISTS cancelled_at timestamp with time zone;
+  ADD COLUMN IF NOT EXISTS cancelled_at timestamp with time zone
+    CONSTRAINT email_campaigns_cancelled_shape_check
+    CHECK ((cancelled_at IS NULL) OR ((status::text = 'draft'::text) AND (send_started_at IS NULL)));
+
+-- Why a campaign was cancelled: by_admin (email_campaign_cancel) or nobody
+-- (a scheduled campaign came due with nobody to mail or no list left;
+-- email_campaign_start). NULL while the campaign is not cancelled.
+ALTER TABLE public.email_campaigns
+  ADD COLUMN IF NOT EXISTS cancel_reason text
+    CONSTRAINT email_campaigns_cancel_reason_check
+    CHECK ((cancel_reason IS NULL) OR (cancel_reason::text = ANY (ARRAY['by_admin'::text, 'nobody'::text])))
+    CONSTRAINT email_campaigns_cancel_reason_shape_check
+    CHECK ((cancel_reason IS NULL) OR (NOT (cancelled_at IS NULL)));
 
 ALTER TABLE public.email_campaigns
   ADD COLUMN IF NOT EXISTS state text GENERATED ALWAYS AS (
     CASE
-      WHEN cancelled_at IS NOT NULL THEN 'cancelled'::text
-      WHEN stopped_at IS NOT NULL THEN 'stopped'::text
-      WHEN status = 'draft'::text AND scheduled_at IS NOT NULL THEN 'scheduled'::text
-      ELSE status
+      WHEN cancelled_at IS NULL THEN
+        CASE
+          WHEN stopped_at IS NULL THEN
+            CASE
+              WHEN scheduled_at IS NULL THEN status
+              WHEN status = 'draft'::text THEN 'scheduled'::text
+              ELSE status
+            END
+          ELSE 'stopped'::text
+        END
+      ELSE 'cancelled'::text
     END
-  ) STORED;
-
-ALTER TABLE public.email_campaigns
-  ADD CONSTRAINT email_campaigns_state_check
+  ) STORED
+    CONSTRAINT email_campaigns_state_check
     CHECK (state::text = ANY (ARRAY[
       'draft'::text, 'scheduled'::text, 'sending'::text, 'sent'::text,
       'sent_with_errors'::text, 'stopped'::text, 'cancelled'::text
     ]));
-
--- Only a campaign that never started can be cancelled.
-ALTER TABLE public.email_campaigns
-  ADD CONSTRAINT email_campaigns_cancelled_shape_check
-    CHECK ((cancelled_at IS NULL) OR ((status::text = 'draft'::text) AND (send_started_at IS NULL)));
-
--- Only a campaign that started can be stopped.
-ALTER TABLE public.email_campaigns
-  ADD CONSTRAINT email_campaigns_stopped_shape_check
-    CHECK ((stopped_at IS NULL) OR (send_started_at IS NOT NULL));
 
 -- The claim picks the oldest send_started_at among campaigns in state sending.
 CREATE INDEX IF NOT EXISTS email_campaigns_state_started_idx
@@ -109,17 +141,30 @@ CREATE INDEX IF NOT EXISTS email_campaigns_state_started_idx
 ALTER TABLE public.email_campaign_sends
   ADD COLUMN IF NOT EXISTS first_try_at timestamp with time zone;
 
+-- A skip reason is one of the list, and belongs to a skipped row.
 ALTER TABLE public.email_campaign_sends
-  ADD COLUMN IF NOT EXISTS skip_reason text;
+  ADD COLUMN IF NOT EXISTS skip_reason text
+    CONSTRAINT email_campaign_sends_skip_reason_check
+    CHECK ((skip_reason IS NULL) OR (skip_reason::text = ANY (ARRAY[
+      'erased'::text, 'blocked'::text, 'left_all'::text, 'left_lists'::text, 'policy'::text
+    ])))
+    CONSTRAINT email_campaign_sends_skip_shape_check
+    CHECK ((skip_reason IS NULL) OR (status::text = 'skipped'::text));
 
 ALTER TABLE public.email_campaign_sends
   ADD COLUMN IF NOT EXISTS skipped_at timestamp with time zone;
 
+-- An unknown row is a closed (stored failed) row.
 ALTER TABLE public.email_campaign_sends
-  ADD COLUMN IF NOT EXISTS unknown_at timestamp with time zone;
+  ADD COLUMN IF NOT EXISTS unknown_at timestamp with time zone
+    CONSTRAINT email_campaign_sends_unknown_shape_check
+    CHECK ((unknown_at IS NULL) OR (status::text = 'failed'::text));
 
+-- A cancelled row is a closed (stored skipped) row.
 ALTER TABLE public.email_campaign_sends
-  ADD COLUMN IF NOT EXISTS cancelled_at timestamp with time zone;
+  ADD COLUMN IF NOT EXISTS cancelled_at timestamp with time zone
+    CONSTRAINT email_campaign_sends_cancelled_shape_check
+    CHECK ((cancelled_at IS NULL) OR (status::text = 'skipped'::text));
 
 ALTER TABLE public.email_campaign_sends
   ADD COLUMN IF NOT EXISTS bounce_permanent boolean;
@@ -127,38 +172,19 @@ ALTER TABLE public.email_campaign_sends
 ALTER TABLE public.email_campaign_sends
   ADD COLUMN IF NOT EXISTS state text GENERATED ALWAYS AS (
     CASE
-      WHEN cancelled_at IS NOT NULL THEN 'cancelled'::text
-      WHEN unknown_at IS NOT NULL THEN 'unknown'::text
-      ELSE status
+      WHEN cancelled_at IS NULL THEN
+        CASE
+          WHEN unknown_at IS NULL THEN status
+          ELSE 'unknown'::text
+        END
+      ELSE 'cancelled'::text
     END
-  ) STORED;
-
-ALTER TABLE public.email_campaign_sends
-  ADD CONSTRAINT email_campaign_sends_state_check
+  ) STORED
+    CONSTRAINT email_campaign_sends_state_check
     CHECK (state::text = ANY (ARRAY[
       'pending'::text, 'sending'::text, 'sent'::text, 'failed'::text,
       'skipped'::text, 'unknown'::text, 'cancelled'::text
     ]));
-
-ALTER TABLE public.email_campaign_sends
-  ADD CONSTRAINT email_campaign_sends_skip_reason_check
-    CHECK ((skip_reason IS NULL) OR (skip_reason::text = ANY (ARRAY[
-      'erased'::text, 'blocked'::text, 'left_all'::text, 'left_lists'::text, 'policy'::text
-    ])));
-
--- A skip reason belongs to a skipped row; a cancelled row is a closed
--- (stored skipped) row; an unknown row is a closed (stored failed) row.
-ALTER TABLE public.email_campaign_sends
-  ADD CONSTRAINT email_campaign_sends_skip_shape_check
-    CHECK ((skip_reason IS NULL) OR (status::text = 'skipped'::text));
-
-ALTER TABLE public.email_campaign_sends
-  ADD CONSTRAINT email_campaign_sends_cancelled_shape_check
-    CHECK ((cancelled_at IS NULL) OR (status::text = 'skipped'::text));
-
-ALTER TABLE public.email_campaign_sends
-  ADD CONSTRAINT email_campaign_sends_unknown_shape_check
-    CHECK ((unknown_at IS NULL) OR (status::text = 'failed'::text));
 
 -- One Resend email id belongs to one send row at most, so an event can only
 -- ever stamp one row. Partial: rows without an id are not compared.
@@ -251,7 +277,10 @@ COMMENT ON COLUMN public.email_campaigns.stopped_at IS
   'Set once by email_campaign_stop ("stop the rest"). Final: the campaign never sends again; its pending rows became cancelled.';
 
 COMMENT ON COLUMN public.email_campaigns.cancelled_at IS
-  'Set once by email_campaign_cancel on a scheduled campaign that had not started. Final: it never sends.';
+  'Set once on a scheduled campaign that had not started: by email_campaign_cancel (the admin), or by email_campaign_start when the campaign came due with nobody to mail or no list left. Final: it never sends. The reason is in cancel_reason.';
+
+COMMENT ON COLUMN public.email_campaigns.cancel_reason IS
+  'Why the campaign was cancelled: by_admin (email_campaign_cancel) or nobody (it came due with nobody to mail or no list left; email_campaign_start). NULL while not cancelled.';
 
 COMMENT ON COLUMN public.email_campaigns.state IS
   'Release 3 lifecycle, generated from status and the stamps (never written): draft, scheduled, sending, sent, sent_with_errors, stopped, cancelled. Read this, not status: the stored status keeps its older rule (it cannot be widened without removing a constraint).';

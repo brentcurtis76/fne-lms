@@ -18,6 +18,8 @@ import { identify } from './host';
 
 export interface CorreosAdminContext {
   adminId: string;
+  /** The signed-in admin's own address (release 3's test send goes there and nowhere else). */
+  adminEmail: string;
   db: SupabaseClient;
 }
 
@@ -55,7 +57,7 @@ export function correosAdminRoute(name: string, handlers: Partial<Record<'GET' |
     res.setHeader('Cache-Control', 'no-store');
     try {
       const db = createServiceRoleClient();
-      await run(req, res, { adminId: identity.adminId, db });
+      await run(req, res, { adminId: identity.adminId, adminEmail: identity.email, db });
     } catch (error) {
       console.error(`[correos/${name}] failed:`, error instanceof Error ? error.message : 'unknown error');
       if (!res.headersSent) res.status(500).json({ error: GENERIC_FAILURE });

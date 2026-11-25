@@ -1,0 +1,349 @@
+/**
+ * The sending engine: one bounded run, called by the host's per-minute timer.
+ *
+ *   1. The host's sender is not ready (no key, no valid sender): nothing at all is done, nothing is claimed.
+ *   2. Every scheduled campaign that is due is started (`email_campaign_start`; one that came due with nobody to
+ *      mail is cancelled by that function). One campaign failing does not stop the others.
+ *   3. Then, group by group (`email_campaign_claim`, at most 100 rows, stale after 5 minutes):
+ *        - the host's outbound rule is asked; the rows it refuses are noted `policy` BEFORE the call and are not sent;
+ *        - every other person's message is drawn (the same renderer as the preview) and the group is sent ONCE,
+ *          under the group's key;
+ *        - accepted with exactly one id per message: noted `accepted` with each row's id; any other accepted answer
+ *          is noted `unknown`. Definitely refused: `refused` with the short code. 409 on the key: `unknown` (those
+ *          rows are never tried under another key). Try later: no note, the group is left (a later claim hands
+ *          back the very same group and key); the run ends unless the wait asked for fits in what is left of it.
+ *        - a note that fails ends the run: the group comes back later as a retry with the same key.
+ *   4. Bounds: claiming stops after `maxMillis` (40 s) or `maxGroups` (30) groups, whichever first; at least
+ *      `minGapMs` (150 ms) between the starts of two calls to the mail service; a claim that answers nothing
+ *      pending or the daily limit ends the run.
+ *   5. The result holds counts only: no address, no token, no key.
+ *
+ * The time comes from the host's clock (or `options.now`), and waits go through `options.sleep`, so a test
+ * waits for nothing. Server only (it is handed the service-role client).
+ */
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { campaignContent, campaignMessage, type GroupRow } from './campaign-message';
+import type { CampaignGroupResult, CampaignHost, CampaignMessage, EmailContent } from './types';
+import { validateContent } from './validate';
+
+export const ENGINE_DEFAULTS = Object.freeze({
+  groupSize: 100,
+  staleAfter: '5 minutes',
+  maxMillis: 40_000,
+  maxGroups: 30,
+  minGapMs: 150,
+  /** How often one group may be sent again inside one run after a "try later" whose wait fits. */
+  maxAttemptsPerGroup: 3,
+  /** The most due scheduled campaigns started in one run. */
+  maxStarts: 20,
+});
+
+export interface EngineOptions {
+  groupSize?: number;
+  staleAfter?: string;
+  maxMillis?: number;
+  maxGroups?: number;
+  minGapMs?: number;
+  maxAttemptsPerGroup?: number;
+  maxStarts?: number;
+  /** The clock; defaults to the host's. */
+  now?: () => Date;
+  /** How the run waits (pace, a short Retry-After). Defaults to a timer. */
+  sleep?: (ms: number) => Promise<void>;
+}
+
+export type EngineEnd =
+  | 'not_configured'
+  | 'nothing_pending'
+  | 'daily_limit_reached'
+  | 'time'
+  | 'groups'
+  | 'try_later'
+  | 'note_failed'
+  | 'claim_failed'
+  | 'content_failed'
+  | 'render_failed';
+
+/** What one run did, in counts only. */
+export interface EngineSummary {
+  configured: boolean;
+  ended: EngineEnd;
+  /** Due scheduled campaigns started, cancelled because nobody was left, and refused or failed. */
+  started: number;
+  cancelledDue: number;
+  startFailures: number;
+  /** Groups handed out by the claim, and how many of those were retries of an earlier try. */
+  groups: number;
+  retries: number;
+  /** Calls to the mail service. */
+  calls: number;
+  /** Rows noted, by outcome. */
+  accepted: number;
+  refused: number;
+  unknown: number;
+  policy: number;
+  /** Rows the claim itself skipped (checked again) or closed as unknown (12 hours, or no longer mailable). */
+  skippedAtClaim: number;
+  closedUnknown: number;
+  /** "Try later" answers. */
+  tryLater: number;
+}
+
+type Rpc = Pick<SupabaseClient, 'rpc' | 'from'>;
+
+const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** A short code with nothing but letters, digits and `_` (the mail service's own code, never its message). */
+export function shortCode(value: unknown): string {
+  const raw = typeof value === 'string' ? value : '';
+  const cleaned = raw.replace(/[^A-Za-z0-9_]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '').slice(0, 60);
+  return cleaned || 'refused';
+}
+
+/** One database call whose throw is a failure like any other (each call names its function literally). */
+async function safely(run: () => PromiseLike<{ data: unknown; error: unknown }>): Promise<{ data: any; error: unknown }> {
+  try {
+    const { data, error } = await run();
+    return { data, error };
+  } catch (error) {
+    return { data: null, error: error ?? new Error('rpc failed') };
+  }
+}
+
+function readRows(value: unknown): GroupRow[] | null {
+  if (!Array.isArray(value)) return null;
+  const rows: GroupRow[] = [];
+  for (const raw of value) {
+    const row = raw as Partial<GroupRow> | null;
+    if (!row || typeof row.send_id !== 'string' || typeof row.address !== 'string' || typeof row.unsubscribe_token !== 'string') return null;
+    rows.push({ send_id: row.send_id, contact_id: String(row.contact_id ?? ''), address: row.address, unsubscribe_token: row.unsubscribe_token });
+  }
+  return rows;
+}
+
+function idsHold(result: Extract<CampaignGroupResult, { status: 'accepted' }>, count: number): boolean {
+  const ids = result.ids;
+  if (!Array.isArray(ids) || ids.length !== count) return false;
+  if (!ids.every((id) => typeof id === 'string' && id.trim().length > 0)) return false;
+  return new Set(ids).size === ids.length;
+}
+
+export async function runCampaignEngine(db: Rpc, host: CampaignHost, options: EngineOptions = {}): Promise<EngineSummary> {
+  const settings = { ...ENGINE_DEFAULTS, ...Object.fromEntries(Object.entries(options).filter(([, v]) => v !== undefined)) } as typeof ENGINE_DEFAULTS &
+    EngineOptions;
+  const clock = options.now ?? (() => host.now());
+  const sleep = options.sleep ?? defaultSleep;
+  const iso = () => clock().toISOString();
+  const startedAt = clock().getTime();
+  const elapsed = () => clock().getTime() - startedAt;
+
+  const summary: EngineSummary = {
+    configured: false,
+    ended: 'not_configured',
+    started: 0,
+    cancelledDue: 0,
+    startFailures: 0,
+    groups: 0,
+    retries: 0,
+    calls: 0,
+    accepted: 0,
+    refused: 0,
+    unknown: 0,
+    policy: 0,
+    skippedAtClaim: 0,
+    closedUnknown: 0,
+    tryLater: 0,
+  };
+
+  // 1. Not configured: nothing at all.
+  let ready = false;
+  try {
+    ready = host.campaignSender.ready();
+  } catch {
+    ready = false;
+  }
+  if (!ready) return summary;
+  summary.configured = true;
+
+  // 2. Due scheduled campaigns.
+  try {
+    const { data, error } = await db
+      .from('email_campaigns')
+      .select('id')
+      .eq('state', 'scheduled')
+      .lte('scheduled_at', iso())
+      .order('scheduled_at', { ascending: true })
+      .limit(settings.maxStarts);
+    if (error) summary.startFailures += 1;
+    for (const row of (data ?? []) as { id: string }[]) {
+      const started = await safely(() => db.rpc('email_campaign_start', { p_campaign_id: row.id, p_now: iso() }));
+      if (started.error || !started.data) summary.startFailures += 1;
+      else if (started.data.ok === true && started.data.started === true) summary.started += 1;
+      else if (started.data.cancelled === true) summary.cancelledDue += 1;
+      else if (started.data.ok !== true) summary.startFailures += 1;
+    }
+  } catch {
+    summary.startFailures += 1;
+  }
+
+  // 3. Group by group.
+  const contents = new Map<string, EmailContent>();
+  let lastCallAt: number | null = null;
+
+  const note = async (key: string, outcome: 'accepted' | 'refused' | 'policy' | 'unknown', rows: unknown, error: string | null) => {
+    const result = await safely(() => db.rpc('email_campaign_note', { p_batch_key: key, p_outcome: outcome, p_rows: rows, p_error: error, p_now: iso() }));
+    return !result.error && result.data && result.data.ok === true ? (result.data as { changed?: number }) : null;
+  };
+
+  const send = async (messages: CampaignMessage[], key: string): Promise<CampaignGroupResult> => {
+    if (lastCallAt !== null) {
+      const wait = settings.minGapMs - (clock().getTime() - lastCallAt);
+      if (wait > 0) await sleep(wait);
+    }
+    lastCallAt = clock().getTime();
+    summary.calls += 1;
+    try {
+      return await host.campaignSender.sendGroup(messages, key);
+    } catch {
+      return { status: 'try_later' };
+    }
+  };
+
+  for (;;) {
+    if (summary.groups >= settings.maxGroups) {
+      summary.ended = 'groups';
+      break;
+    }
+    if (elapsed() >= settings.maxMillis) {
+      summary.ended = 'time';
+      break;
+    }
+
+    const claimed = await safely(() => db.rpc('email_campaign_claim', { p_now: iso(), p_group_size: settings.groupSize, p_stale_after: settings.staleAfter }));
+    const claim = claimed.data as Record<string, any> | null;
+    if (claimed.error || !claim || typeof claim !== 'object') {
+      summary.ended = 'claim_failed';
+      break;
+    }
+    summary.skippedAtClaim += Number(claim.skipped) || 0;
+    summary.closedUnknown += Number(claim.closed_unknown) || 0;
+    if (claim.outcome === 'nothing_pending' || claim.outcome === 'daily_limit_reached') {
+      summary.ended = claim.outcome;
+      break;
+    }
+    const rows = readRows(claim.rows);
+    const key = typeof claim.batch_key === 'string' ? claim.batch_key : '';
+    const campaignId = typeof claim.campaign_id === 'string' ? claim.campaign_id : '';
+    if (claim.outcome !== 'group' || !rows || !key || !campaignId) {
+      summary.ended = 'claim_failed';
+      break;
+    }
+    summary.groups += 1;
+    if (claim.retry === true) summary.retries += 1;
+    if (rows.length === 0) continue;
+
+    // The campaign's content (it cannot change once the campaign has started).
+    let content = contents.get(campaignId);
+    if (!content) {
+      try {
+        const { data, error } = await db.from('email_campaigns').select('id, subject, preheader, content').eq('id', campaignId).maybeSingle();
+        if (error || !data) {
+          summary.ended = 'content_failed';
+          break;
+        }
+        content = campaignContent(data as { subject: string | null; preheader: string | null; content: unknown });
+      } catch {
+        summary.ended = 'content_failed';
+        break;
+      }
+      contents.set(campaignId, content);
+    }
+    if (validateContent(content).length > 0) {
+      // Content that cannot be drawn is never sent: the group is definitely refused here.
+      const noted = await note(key, 'refused', null, 'content_invalid');
+      if (!noted) {
+        summary.ended = 'note_failed';
+        break;
+      }
+      summary.refused += Number(noted.changed) || 0;
+      continue;
+    }
+
+    // The host's outbound rule, before anything is sent (S4). A rule that throws refuses the whole group.
+    let refused: Set<string>;
+    try {
+      const answer = await host.refusedAddresses(rows.map((row) => row.address));
+      if (!Array.isArray(answer)) throw new Error('no answer');
+      refused = new Set(answer.map((address) => String(address).trim().toLowerCase()));
+    } catch {
+      refused = new Set(rows.map((row) => row.address.trim().toLowerCase()));
+    }
+    const policyRows = rows.filter((row) => refused.has(row.address.trim().toLowerCase()));
+    const toSend = rows.filter((row) => !refused.has(row.address.trim().toLowerCase()));
+    if (policyRows.length > 0) {
+      const noted = await note(key, 'policy', policyRows.map((row) => ({ send_id: row.send_id })), null);
+      if (!noted) {
+        summary.ended = 'note_failed';
+        break;
+      }
+      summary.policy += Number(noted.changed) || 0;
+    }
+    if (toSend.length === 0) continue;
+
+    // Every person's message, in the order the claim returned the rows.
+    let messages: CampaignMessage[];
+    try {
+      messages = [];
+      for (const row of toSend) messages.push(await campaignMessage(host, campaignId, content, row));
+    } catch {
+      summary.ended = 'render_failed';
+      break;
+    }
+
+    let stop: EngineEnd | null = null;
+    for (let attempt = 1; ; attempt += 1) {
+      const result = await send(messages, key);
+      if (result.status === 'accepted') {
+        const noted = idsHold(result, toSend.length)
+          ? await note(key, 'accepted', toSend.map((row, index) => ({ send_id: row.send_id, resend_email_id: result.ids[index].trim() })), null)
+          : await note(key, 'unknown', null, null);
+        if (!noted) stop = 'note_failed';
+        else if (idsHold(result, toSend.length)) summary.accepted += Number(noted.changed) || 0;
+        else summary.unknown += Number(noted.changed) || 0;
+        break;
+      }
+      if (result.status === 'refused') {
+        const noted = await note(key, 'refused', null, shortCode(result.code));
+        if (!noted) stop = 'note_failed';
+        else summary.refused += Number(noted.changed) || 0;
+        break;
+      }
+      if (result.status === 'conflict') {
+        const noted = await note(key, 'unknown', null, null);
+        if (!noted) stop = 'note_failed';
+        else summary.unknown += Number(noted.changed) || 0;
+        break;
+      }
+      if (result.status === 'not_configured') {
+        // The group is left as it is: a later run hands it back under the same key.
+        stop = 'not_configured';
+        break;
+      }
+      // Try later: no note. Wait only when the mail service said how long and it fits in this run.
+      summary.tryLater += 1;
+      const waitMs = typeof result.retryAfterSeconds === 'number' && result.retryAfterSeconds >= 0 ? result.retryAfterSeconds * 1000 : null;
+      const fits = waitMs !== null && attempt < settings.maxAttemptsPerGroup && elapsed() + waitMs + settings.minGapMs < settings.maxMillis;
+      if (!fits) {
+        stop = 'try_later';
+        break;
+      }
+      if (waitMs > 0) await sleep(waitMs);
+    }
+    if (stop) {
+      summary.ended = stop;
+      break;
+    }
+  }
+
+  return summary;
+}

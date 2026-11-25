@@ -1,15 +1,15 @@
 {
  "readFrom": {
-  "commit": "1162b44834fafff04a9deaa156e0e0a791968c18",
-  "date": "2026-12-01T18:56:01-03:00"
+  "commit": "6588593758a9c4e8d59cdfe3e47b2fad6a6055bc",
+  "date": "2026-12-01T18:56:26-03:00"
  },
  "counts": {
-  "screens": 165,
+  "screens": 173,
   "api": 400
  },
  "menu": {
   "top": 18,
-  "children": 61
+  "children": 62
  },
  "routes": [
   {
@@ -5228,6 +5228,328 @@
    }
   },
   {
+   "route": "/admin/correos/campanas/[id]/envio",
+   "file": "pages/admin/correos/campanas/[id]/envio.tsx",
+   "area": "15-comunicacion",
+   "dynamic": true,
+   "frame": "none",
+   "marks": [],
+   "roles": {
+    "admin": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "consultor": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "equipo_directivo": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "lider_generacion": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "lider_comunidad": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "supervisor_de_red": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "community_manager": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "docente": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "encargado_licitacion": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    }
+   }
+  },
+  {
+   "route": "/admin/correos/campanas/[id]",
+   "file": "pages/admin/correos/campanas/[id]/index.tsx",
+   "area": "15-comunicacion",
+   "dynamic": true,
+   "frame": "none",
+   "marks": [],
+   "roles": {
+    "admin": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "consultor": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "equipo_directivo": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "lider_generacion": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "lider_comunidad": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "supervisor_de_red": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "community_manager": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "docente": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "encargado_licitacion": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    }
+   }
+  },
+  {
+   "route": "/admin/correos/campanas/[id]/informe",
+   "file": "pages/admin/correos/campanas/[id]/informe.tsx",
+   "area": "15-comunicacion",
+   "dynamic": true,
+   "frame": "none",
+   "marks": [],
+   "roles": {
+    "admin": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "consultor": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "equipo_directivo": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "lider_generacion": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "lider_comunidad": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "supervisor_de_red": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "community_manager": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "docente": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "encargado_licitacion": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    }
+   }
+  },
+  {
+   "route": "/admin/correos/campanas/[id]/progreso",
+   "file": "pages/admin/correos/campanas/[id]/progreso.tsx",
+   "area": "15-comunicacion",
+   "dynamic": true,
+   "frame": "none",
+   "marks": [],
+   "roles": {
+    "admin": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "consultor": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "equipo_directivo": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "lider_generacion": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "lider_comunidad": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "supervisor_de_red": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "community_manager": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "docente": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "encargado_licitacion": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    }
+   }
+  },
+  {
+   "route": "/admin/correos/campanas/[id]/vista-previa",
+   "file": "pages/admin/correos/campanas/[id]/vista-previa.tsx",
+   "area": "15-comunicacion",
+   "dynamic": true,
+   "frame": "none",
+   "marks": [],
+   "roles": {
+    "admin": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "consultor": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "equipo_directivo": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "lider_generacion": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "lider_comunidad": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "supervisor_de_red": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "community_manager": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "docente": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "encargado_licitacion": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    }
+   }
+  },
+  {
+   "route": "/admin/correos/campanas",
+   "file": "pages/admin/correos/campanas/index.tsx",
+   "area": "15-comunicacion",
+   "dynamic": false,
+   "frame": "MainLayout",
+   "marks": [],
+   "roles": {
+    "admin": {
+     "menu": "yes",
+     "middleware": "pass"
+    },
+    "consultor": {
+     "menu": "no",
+     "middleware": "sent to /dashboard"
+    },
+    "equipo_directivo": {
+     "menu": "no",
+     "middleware": "sent to /dashboard"
+    },
+    "lider_generacion": {
+     "menu": "no",
+     "middleware": "sent to /dashboard"
+    },
+    "lider_comunidad": {
+     "menu": "no",
+     "middleware": "sent to /dashboard"
+    },
+    "supervisor_de_red": {
+     "menu": "no",
+     "middleware": "sent to /dashboard"
+    },
+    "community_manager": {
+     "menu": "no",
+     "middleware": "sent to /dashboard"
+    },
+    "docente": {
+     "menu": "no",
+     "middleware": "sent to /dashboard"
+    },
+    "encargado_licitacion": {
+     "menu": "no",
+     "middleware": "sent to /dashboard"
+    }
+   }
+  },
+  {
+   "route": "/admin/correos/campanas/nueva",
+   "file": "pages/admin/correos/campanas/nueva.tsx",
+   "area": "15-comunicacion",
+   "dynamic": false,
+   "frame": "MainLayout",
+   "marks": [],
+   "roles": {
+    "admin": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "consultor": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "equipo_directivo": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "lider_generacion": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "lider_comunidad": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "supervisor_de_red": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "community_manager": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "docente": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "encargado_licitacion": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    }
+   }
+  },
+  {
    "route": "/admin/correos/contactos/[id]",
    "file": "pages/admin/correos/contactos/[id].tsx",
    "area": "15-comunicacion",
@@ -5322,6 +5644,52 @@
   {
    "route": "/admin/correos/importar",
    "file": "pages/admin/correos/importar.tsx",
+   "area": "15-comunicacion",
+   "dynamic": false,
+   "frame": "MainLayout",
+   "marks": [],
+   "roles": {
+    "admin": {
+     "menu": "—",
+     "middleware": "pass"
+    },
+    "consultor": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "equipo_directivo": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "lider_generacion": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "lider_comunidad": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "supervisor_de_red": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "community_manager": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "docente": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    },
+    "encargado_licitacion": {
+     "menu": "—",
+     "middleware": "sent to /dashboard"
+    }
+   }
+  },
+  {
+   "route": "/admin/correos/limite-diario",
+   "file": "pages/admin/correos/limite-diario.tsx",
    "area": "15-comunicacion",
    "dynamic": false,
    "frame": "MainLayout",

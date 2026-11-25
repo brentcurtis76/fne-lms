@@ -1,7 +1,7 @@
 # Gestión (clients, contracts, quotes)
 
 Area `11-gestion`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `1162b4483` (2026-12-01).
+Read from commit `658859375` (2026-12-01).
 
 7 screen files, 16 API files, 23 pieces.
 
@@ -23,7 +23,7 @@ File `pages/admin/clients.tsx` · 852 lines · frame: MainLayout
 
 ### Who reaches it
 
-- Menu: Gestión › «Clientes» → `/admin/clients` — permission: view_contracts_all or view_contracts_school; the group: roles: admin, community_manager, encargado_licitacion (`Sidebar.tsx` l.549)
+- Menu: Gestión › «Clientes» → `/admin/clients` — permission: view_contracts_all or view_contracts_school; the group: roles: admin, community_manager, encargado_licitacion (`Sidebar.tsx` l.558)
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
   - l.99 `router.push → /login  (when !user)`
@@ -31,7 +31,7 @@ File `pages/admin/clients.tsx` · 852 lines · frame: MainLayout
   - l.115 `userRole = await getUserPrimaryRole(user.id)`
   - l.118 `router.push → /dashboard  (when userRole !== 'admin')`
   - l.126 `router.push → /login`
-- Linked from: `components/layout/Sidebar.tsx:551`
+- Linked from: `components/layout/Sidebar.tsx:560`
 - Tests: no browser test that CI runs; unit tests of the page: `__tests__/pages/admin/clients.filler-rut.test.tsx`.
 - QA scenarios that name this address: admin 1.
 
@@ -327,10 +327,10 @@ File `pages/admin/quotes/index.tsx` · 438 lines · frame: MainLayout
 
 ### Who reaches it
 
-- Menu: Gestión › «Propuestas Pasantías» → `/admin/quotes` — permission: view_internship_proposals_all or view_internship_proposals_school or view_internship_proposals_own; the group: roles: admin, community_manager, encargado_licitacion (`Sidebar.tsx` l.565)
+- Menu: Gestión › «Propuestas Pasantías» → `/admin/quotes` — permission: view_internship_proposals_all or view_internship_proposals_school or view_internship_proposals_own; the group: roles: admin, community_manager, encargado_licitacion (`Sidebar.tsx` l.574)
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
-- Linked from: `components/layout/Sidebar.tsx:567`, `pages/admin/quotes/[id]/edit.tsx:134`, `pages/admin/quotes/[id]/edit.tsx:135`, `pages/admin/quotes/[id]/edit.tsx:156`, `pages/admin/quotes/[id]/edit.tsx:157`, `pages/admin/quotes/[id]/edit.tsx:32`, `pages/admin/quotes/[id]/edit.tsx:37`, `pages/admin/quotes/[id]/edit.tsx:96`, `pages/admin/quotes/new.tsx:68`, `pages/admin/quotes/new.tsx:91`, `pages/admin/quotes/new.tsx:92`
+- Linked from: `components/layout/Sidebar.tsx:576`, `pages/admin/quotes/[id]/edit.tsx:134`, `pages/admin/quotes/[id]/edit.tsx:135`, `pages/admin/quotes/[id]/edit.tsx:156`, `pages/admin/quotes/[id]/edit.tsx:157`, `pages/admin/quotes/[id]/edit.tsx:32`, `pages/admin/quotes/[id]/edit.tsx:37`, `pages/admin/quotes/[id]/edit.tsx:96`, `pages/admin/quotes/new.tsx:68`, `pages/admin/quotes/new.tsx:91`, `pages/admin/quotes/new.tsx:92`
 - Tests: no browser test that CI runs; unit tests of the page: `__tests__/components/permissions/PermissionGuard.fullLoad.test.tsx`.
 - QA scenarios that name this address: admin 1.
 
@@ -691,7 +691,7 @@ File `pages/contracts.tsx` · 1137 lines · frame: MainLayout
 
 ### Who reaches it
 
-- Menu: Gestión › «Contratos» → `/contracts` — permission: view_contracts_all or view_contracts_school or view_contracts_own; the group: roles: admin, community_manager, encargado_licitacion (`Sidebar.tsx` l.557)
+- Menu: Gestión › «Contratos» → `/contracts` — permission: view_contracts_all or view_contracts_school or view_contracts_own; the group: roles: admin, community_manager, encargado_licitacion (`Sidebar.tsx` l.566)
 - Middleware: no role rule. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: yes.
 - In the page:
   - l.162 `router.push → /login  (when !session?.user)`
@@ -699,7 +699,7 @@ File `pages/contracts.tsx` · 1137 lines · frame: MainLayout
   - l.177 `router.push → /dashboard  (when !profile \|\| userRole !== 'admin')`
   - l.252 `router.push → /login`
   - l.327 `router.push → /login`
-- Linked from: `components/DynamicFavicon.tsx:39`, `components/layout/Sidebar.tsx:559`, `components/licitaciones/Step7Contrato.tsx:207`, `components/licitaciones/Step7Contrato.tsx:262`, `components/licitaciones/Step7Contrato.tsx:263`, `components/licitaciones/Step7Contrato.tsx:419`, `components/licitaciones/Step7Contrato.tsx:420`, `lib/auth/forced-password-change.ts:138`, `middleware.ts:339`, `pages/admin/schools.tsx:591`
+- Linked from: `components/DynamicFavicon.tsx:39`, `components/layout/Sidebar.tsx:568`, `components/licitaciones/Step7Contrato.tsx:207`, `components/licitaciones/Step7Contrato.tsx:262`, `components/licitaciones/Step7Contrato.tsx:263`, `components/licitaciones/Step7Contrato.tsx:419`, `components/licitaciones/Step7Contrato.tsx:420`, `lib/auth/forced-password-change.ts:138`, `middleware.ts:339`, `pages/admin/schools.tsx:591`
 - Tests: no browser test that CI runs; browser tests CI skips: `tests/e2e/urgent-anonymous-boundaries.spec.ts`, `tests/e2e/urgent-anonymous-current.spec.ts`; unit tests of the page: `__tests__/pages/contracts-activation.test.tsx`, `__tests__/pages/contracts-cashflow-refresh.test.tsx`, `__tests__/pages/contracts-edit-annex.test.tsx`, `__tests__/pages/contracts-invoice-storage.test.tsx`, `__tests__/pages/contracts-licitacion-once.test.tsx`.
 - QA scenarios that name this address: admin 3, consultor 1, equipo_directivo 1, lider_comunidad 1.
 

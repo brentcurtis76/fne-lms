@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "1162b44834fafff04a9deaa156e0e0a791968c18",
-  "date": "2026-12-01T18:56:01-03:00"
+  "commit": "6588593758a9c4e8d59cdfe3e47b2fad6a6055bc",
+  "date": "2026-12-01T18:56:26-03:00"
  },
  "screens": [
   {
@@ -24,7 +24,7 @@
       "href": "/admin/configuration",
       "gates": "permission: manage_system_settings",
       "groupGates": "everyone signed in",
-      "line": 724
+      "line": 733
      }
     ],
     "middleware": {
@@ -97,7 +97,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:726",
+     "components/layout/Sidebar.tsx:735",
      "pages/admin/context-questions/index.tsx:341"
     ],
     "qaScenarios": {
@@ -601,7 +601,7 @@
       "href": "/admin/feedback",
       "gates": "permission: manage_system_settings",
       "groupGates": "roles: admin, community_manager, encargado_licitacion",
-      "line": 589
+      "line": 598
      }
     ],
     "middleware": {
@@ -668,7 +668,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:591",
+     "components/layout/Sidebar.tsx:600",
      "components/notifications/ModernNotificationCenter.tsx:307",
      "components/notifications/ModernNotificationCenter.tsx:325",
      "components/notifications/NotificationDropdown.tsx:136",
@@ -1054,7 +1054,7 @@
       "href": "/admin/roadmap",
       "gates": "admin only",
       "groupGates": "everyone signed in",
-      "line": 732
+      "line": 741
      }
     ],
     "middleware": {
@@ -1119,7 +1119,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:734"
+     "components/layout/Sidebar.tsx:743"
     ],
     "qaScenarios": {},
     "tests": {

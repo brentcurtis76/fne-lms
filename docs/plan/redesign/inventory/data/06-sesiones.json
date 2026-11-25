@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "1162b44834fafff04a9deaa156e0e0a791968c18",
-  "date": "2026-12-01T18:56:01-03:00"
+  "commit": "6588593758a9c4e8d59cdfe3e47b2fad6a6055bc",
+  "date": "2026-12-01T18:56:26-03:00"
  },
  "screens": [
   {
@@ -24,7 +24,7 @@
       "href": "/admin/bulk-tag-sessions",
       "gates": "admin only",
       "groupGates": "admin or consultor",
-      "line": 532
+      "line": 541
      }
     ],
     "middleware": {
@@ -93,7 +93,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:534"
+     "components/layout/Sidebar.tsx:543"
     ],
     "qaScenarios": {
      "admin": [
@@ -577,7 +577,7 @@
       "href": "/admin/consultant-assignments",
       "gates": "admin only; permission: assign_consultants_all",
       "groupGates": "admin or consultor",
-      "line": 477
+      "line": 486
      }
     ],
     "middleware": {
@@ -646,7 +646,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:479",
+     "components/layout/Sidebar.tsx:488",
      "middleware.ts:224"
     ],
     "qaScenarios": {
@@ -2651,7 +2651,7 @@
       "href": "/admin/sessions/approvals",
       "gates": "admin only",
       "groupGates": "admin or consultor",
-      "line": 500
+      "line": 509
      }
     ],
     "middleware": {
@@ -2720,7 +2720,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:502",
+     "components/layout/Sidebar.tsx:511",
      "lib/notificationEvents.ts:560",
      "lib/notifications/catalog.ts:356"
     ],
@@ -3479,7 +3479,7 @@
       "href": "/admin/sessions",
       "gates": "admin only",
       "groupGates": "admin or consultor",
-      "line": 492
+      "line": 501
      }
     ],
     "middleware": {
@@ -3548,7 +3548,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:494",
+     "components/layout/Sidebar.tsx:503",
      "components/sessions/SessionCreateNuevo.tsx:534",
      "components/sessions/admin-nuevo/adminNuevoStyles.ts:10",
      "hooks/useSessionCreate.ts:582",
@@ -5044,7 +5044,7 @@
       "href": "/consultor/sessions",
       "gates": "admin or consultor",
       "groupGates": "admin or consultor",
-      "line": 178
+      "line": 179
      }
     ],
     "middleware": {
@@ -5093,7 +5093,7 @@
     "inPage": [],
     "linkedFrom": [
      "components/dashboard/unified/UpcomingSessionsCard.tsx:81",
-     "components/layout/Sidebar.tsx:180",
+     "components/layout/Sidebar.tsx:181",
      "lib/notificationEvents.ts:488",
      "lib/notificationEvents.ts:525",
      "lib/notificationEvents.ts:543",
@@ -5253,7 +5253,7 @@
       "href": "/consultor/sessions/reports",
       "gates": "admin or consultor",
       "groupGates": "admin or consultor",
-      "line": 186
+      "line": 187
      },
      {
       "id": "session-reports",
@@ -5262,7 +5262,7 @@
       "href": "/consultor/sessions/reports",
       "gates": "admin only",
       "groupGates": "admin or consultor",
-      "line": 508
+      "line": 517
      }
     ],
     "middleware": {
@@ -5335,8 +5335,8 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:188",
-     "components/layout/Sidebar.tsx:510",
+     "components/layout/Sidebar.tsx:189",
+     "components/layout/Sidebar.tsx:519",
      "lib/notifications/catalog.ts:184"
     ],
     "qaScenarios": {

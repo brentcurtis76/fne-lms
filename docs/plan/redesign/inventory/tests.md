@@ -1,11 +1,11 @@
 # Screens and their tests
 
-Written by `scripts/redesign/inventory.mjs` from commit `1162b4483`. For phase 3 (the safety net). A browser test is counted for a screen when the test file names the screen's address; that is weaker than "the test checks the screen". CI runs 35 of 76 browser test files (`scripts/ci/e2e-mandatory.mjs`).
+Written by `scripts/redesign/inventory.mjs` from commit `658859375`. For phase 3 (the safety net). A browser test is counted for a screen when the test file names the screen's address; that is weaker than "the test checks the screen". CI runs 35 of 76 browser test files (`scripts/ci/e2e-mandatory.mjs`).
 
-- 162 screens with an address.
+- 170 screens with an address.
 - 48 are named by a browser test that CI runs.
-- 55 are named only by tests CI skips, or have only unit tests.
-- 59 have no test at all.
+- 59 are named only by tests CI skips, or have only unit tests.
+- 63 have no test at all.
 
 ## No test at all
 
@@ -53,7 +53,11 @@ Written by `scripts/redesign/inventory.mjs` from commit `1162b4483`. For phase 3
 | 13-reportes | `/detailed-reports` | `pages/detailed-reports.tsx` |
 | 13-reportes | `/reporte-horas` | `pages/reporte-horas.tsx` |
 | 14-personas | `/admin/role-management` | `pages/admin/role-management.tsx` |
+| 15-comunicacion | `/admin/correos/campanas/[id]` | `pages/admin/correos/campanas/[id]/index.tsx` |
+| 15-comunicacion | `/admin/correos/campanas/[id]/vista-previa` | `pages/admin/correos/campanas/[id]/vista-previa.tsx` |
+| 15-comunicacion | `/admin/correos/campanas/nueva` | `pages/admin/correos/campanas/nueva.tsx` |
 | 15-comunicacion | `/admin/correos/contactos/[id]` | `pages/admin/correos/contactos/[id].tsx` |
+| 15-comunicacion | `/admin/correos/limite-diario` | `pages/admin/correos/limite-diario.tsx` |
 | 15-comunicacion | `/admin/correos/vista-previa` | `pages/admin/correos/vista-previa.tsx` |
 | 15-comunicacion | `/admin/events` | `pages/admin/events.tsx` |
 | 17-horas-gastos | `/admin/consultant-earnings` | `pages/admin/consultant-earnings.tsx` |
@@ -118,6 +122,10 @@ Written by `scripts/redesign/inventory.mjs` from commit `1162b4483`. For phase 3
 | 11-gestion | `/contract-print/[id]` | — | 3 |
 | 11-gestion | `/contracts` | `e2e/urgent-anonymous-boundaries.spec.ts`, `e2e/urgent-anonymous-current.spec.ts` | 5 |
 | 14-personas | `/admin/school-users` | — | 1 |
+| 15-comunicacion | `/admin/correos/campanas/[id]/envio` | — | 1 |
+| 15-comunicacion | `/admin/correos/campanas/[id]/informe` | — | 1 |
+| 15-comunicacion | `/admin/correos/campanas/[id]/progreso` | — | 1 |
+| 15-comunicacion | `/admin/correos/campanas` | — | 1 |
 | 15-comunicacion | `/admin/news` | `e2e/urgent-anonymous-boundaries.spec.ts`, `e2e/urgent-anonymous-current.spec.ts` | — |
 | 16-notificaciones | `/notificaciones/baja` | `e2e/notification-unsubscribe.spec.ts` | — |
 | 17-horas-gastos | `/expense-reports` | — | 3 |

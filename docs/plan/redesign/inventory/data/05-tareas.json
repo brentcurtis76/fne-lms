@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "1162b44834fafff04a9deaa156e0e0a791968c18",
-  "date": "2026-12-01T18:56:01-03:00"
+  "commit": "6588593758a9c4e8d59cdfe3e47b2fad6a6055bc",
+  "date": "2026-12-01T18:56:26-03:00"
  },
  "screens": [
   {
@@ -24,7 +24,7 @@
       "href": "/admin/assignment-overview",
       "gates": "everyone signed in",
       "groupGates": "admin or consultor",
-      "line": 485
+      "line": 494
      }
     ],
     "middleware": {
@@ -93,7 +93,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:487",
+     "components/layout/Sidebar.tsx:496",
      "lib/notifications/catalog.ts:306",
      "middleware.ts:224",
      "pages/admin/assignment-review/[id].tsx:348"
@@ -3083,7 +3083,7 @@
       "href": "/quiz-reviews",
       "gates": "admin or consultor",
       "groupGates": "admin or consultor",
-      "line": 202
+      "line": 203
      }
     ],
     "middleware": {
@@ -3157,7 +3157,7 @@
     ],
     "linkedFrom": [
      "components/DynamicFavicon.tsx:34",
-     "components/layout/Sidebar.tsx:204",
+     "components/layout/Sidebar.tsx:205",
      "lib/auth/forced-password-change.ts:158",
      "lib/auth/forced-password-change.ts:183",
      "lib/notifications/catalog.ts:312",

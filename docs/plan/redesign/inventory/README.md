@@ -2,7 +2,7 @@
 
 What every screen of the platform offers today, so the redesign can prove that nothing is lost (PLAN.md, "The no-loss rules": the inventory is the contract).
 
-Read from commit `1162b44834fafff04a9deaa156e0e0a791968c18` (2026-12-01).
+Read from commit `6588593758a9c4e8d59cdfe3e47b2fad6a6055bc` (2026-12-01).
 
 ## How to use it
 
@@ -29,7 +29,7 @@ What reading the code cannot see is added by the walk by sight and kept in `anno
 
 | Area | Screens | API files | Pieces | Rows |
 |---|---|---|---|---|
-| [Marco (the frame around every screen)](00-marco.md) | 2 | 2 | 32 | 538 |
+| [Marco (the frame around every screen)](00-marco.md) | 2 | 2 | 32 | 540 |
 | [Acceso (sign-in, sign-up, passwords)](01-acceso.md) | 7 | 13 | 7 | 318 |
 | [Panel (Mi Panel)](02-panel.md) | 1 | 6 | 56 | 711 |
 | [Mi Aprendizaje (the learner's courses, lessons and routes)](03-aprendizaje.md) | 7 | 1 | 25 | 634 |
@@ -44,15 +44,15 @@ What reading the code cannot see is added by the walk by sight and kept in `anno
 | [Pasantías (leads, travellers, panel, my trip)](12-pasantias.md) | 5 | 21 | 25 | 889 |
 | [Reportes](13-reportes.md) | 3 | 10 | 21 | 739 |
 | [Personas (users, schools, networks, roles, profile)](14-personas.md) | 7 | 33 | 24 | 1239 |
-| [Comunicación (news and events)](15-comunicacion.md) | 9 | 25 | 31 | 620 |
+| [Comunicación (news and events)](15-comunicacion.md) | 17 | 25 | 34 | 937 |
 | [Notificaciones](16-notificaciones.md) | 6 | 10 | 20 | 569 |
 | [Horas, tarifas y gastos](17-horas-gastos.md) | 4 | 10 | 16 | 474 |
 | [QA (the platform's own test tool)](18-qa.md) | 16 | 21 | 13 | 1237 |
 | [Sistema (configuration, support, roadmap, test and debug pages, scheduled jobs)](19-sistema.md) | 4 | 28 | 8 | 308 |
 | [Sitio público (nuevaeducacion.org pages; not part of the platform redesign)](20-sitio-publico.md) | 11 | 5 | 36 | 936 |
-| **Total** | **165** | **400** | | **20264** |
+| **Total** | **173** | **400** | | **20583** |
 
-The menu has 18 entries at the top level and 61 children (`NAVIGATION_ITEMS` in `components/layout/Sidebar.tsx`).
+The menu has 18 entries at the top level and 62 children (`NAVIGATION_ITEMS` in `components/layout/Sidebar.tsx`).
 
 ## Other pages
 

@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "1162b44834fafff04a9deaa156e0e0a791968c18",
-  "date": "2026-12-01T18:56:01-03:00"
+  "commit": "6588593758a9c4e8d59cdfe3e47b2fad6a6055bc",
+  "date": "2026-12-01T18:56:26-03:00"
  },
  "screens": [
   {
@@ -5300,7 +5300,7 @@
       "href": "/admin/assessment-builder",
       "gates": "admin or consultor",
       "groupGates": "everyone signed in",
-      "line": 276
+      "line": 277
      }
     ],
     "middleware": {
@@ -5361,7 +5361,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:278",
+     "components/layout/Sidebar.tsx:279",
      "middleware.ts:224",
      "pages/admin/assessment-builder/[templateId]/expectations.tsx:1027",
      "pages/admin/assessment-builder/[templateId]/expectations.tsx:469",
@@ -6253,7 +6253,7 @@
       "href": "/admin/context-questions",
       "gates": "admin only",
       "groupGates": "everyone signed in",
-      "line": 292
+      "line": 293
      }
     ],
     "middleware": {
@@ -6318,7 +6318,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:294",
+     "components/layout/Sidebar.tsx:295",
      "pages/admin/context-questions/overview.tsx:340",
      "pages/admin/context-questions/overview.tsx:341"
     ],
@@ -6912,7 +6912,7 @@
       "href": "/admin/context-questions/overview",
       "gates": "admin only",
       "groupGates": "everyone signed in",
-      "line": 300
+      "line": 301
      }
     ],
     "middleware": {
@@ -6981,7 +6981,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:302"
+     "components/layout/Sidebar.tsx:303"
     ],
     "qaScenarios": {},
     "tests": {
@@ -8213,7 +8213,7 @@
       "href": "/directivo/assessments/dashboard",
       "gates": "roles: admin, equipo_directivo",
       "groupGates": "everyone signed in",
-      "line": 649
+      "line": 658
      }
     ],
     "middleware": {
@@ -8274,7 +8274,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:651"
+     "components/layout/Sidebar.tsx:660"
     ],
     "qaScenarios": {
      "admin": [
@@ -10142,7 +10142,7 @@
       "href": "/docente/assessments",
       "gates": "roles: admin, consultor",
       "groupGates": "everyone signed in",
-      "line": 161
+      "line": 162
      },
      {
       "id": "docente-mis-evaluaciones",
@@ -10151,7 +10151,7 @@
       "href": "/docente/assessments",
       "gates": "only with a registro assigned",
       "groupGates": "everyone signed in",
-      "line": 316
+      "line": 317
      }
     ],
     "middleware": {
@@ -10208,8 +10208,8 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:163",
-     "components/layout/Sidebar.tsx:318",
+     "components/layout/Sidebar.tsx:164",
+     "components/layout/Sidebar.tsx:319",
      "pages/docente/assessments/[instanceId]/index.tsx:43",
      "pages/docente/assessments/[instanceId]/results.tsx:146",
      "pages/docente/assessments/[instanceId]/results.tsx:78"
@@ -10561,7 +10561,7 @@
       "href": "/school/migration-plan",
       "gates": "roles: admin, consultor, equipo_directivo",
       "groupGates": "everyone signed in",
-      "line": 308
+      "line": 309
      }
     ],
     "middleware": {
@@ -10622,7 +10622,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:310",
+     "components/layout/Sidebar.tsx:311",
      "pages/school/transversal-context/index.tsx:983",
      "pages/school/transversal-context/index.tsx:984"
     ],
@@ -12226,7 +12226,7 @@
       "href": "/school/transversal-context",
       "gates": "roles: admin, consultor, equipo_directivo",
       "groupGates": "everyone signed in",
-      "line": 284
+      "line": 285
      },
      {
       "id": "vias-contexto-transversal",
@@ -12235,7 +12235,7 @@
       "href": "/school/transversal-context",
       "gates": "everyone signed in",
       "groupGates": "admin only",
-      "line": 341
+      "line": 342
      }
     ],
     "middleware": {
@@ -12300,8 +12300,8 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:286",
-     "components/layout/Sidebar.tsx:343",
+     "components/layout/Sidebar.tsx:287",
+     "components/layout/Sidebar.tsx:344",
      "middleware.ts:278",
      "pages/admin/context-questions/overview.tsx:414",
      "pages/admin/context-questions/overview.tsx:415",

@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "1162b44834fafff04a9deaa156e0e0a791968c18",
-  "date": "2026-12-01T18:56:01-03:00"
+  "commit": "6588593758a9c4e8d59cdfe3e47b2fad6a6055bc",
+  "date": "2026-12-01T18:56:26-03:00"
  },
  "screens": [
   {
@@ -24,7 +24,7 @@
       "href": "/admin/consultant-earnings",
       "gates": "admin only",
       "groupGates": "admin or consultor",
-      "line": 524
+      "line": 533
      }
     ],
     "middleware": {
@@ -89,7 +89,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:526"
+     "components/layout/Sidebar.tsx:535"
     ],
     "qaScenarios": {
      "admin": [
@@ -273,7 +273,7 @@
       "href": "/admin/consultant-rates",
       "gates": "admin only",
       "groupGates": "admin or consultor",
-      "line": 516
+      "line": 525
      }
     ],
     "middleware": {
@@ -338,7 +338,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:518"
+     "components/layout/Sidebar.tsx:527"
     ],
     "qaScenarios": {
      "admin": [
@@ -520,7 +520,7 @@
       "href": "/expense-reports",
       "gates": "permission: view_expense_reports_all or view_expense_reports_school or view_expense_reports_own",
       "groupGates": "roles: admin, community_manager, encargado_licitacion",
-      "line": 577
+      "line": 586
      }
     ],
     "middleware": {
@@ -594,7 +594,7 @@
     ],
     "linkedFrom": [
      "components/DynamicFavicon.tsx:40",
-     "components/layout/Sidebar.tsx:579",
+     "components/layout/Sidebar.tsx:588",
      "lib/auth/forced-password-change.ts:149",
      "middleware.ts:350"
     ],
@@ -1396,7 +1396,7 @@
       "href": "/mis-horas",
       "gates": "admin or consultor",
       "groupGates": "admin or consultor",
-      "line": 194
+      "line": 195
      }
     ],
     "middleware": {
@@ -1461,7 +1461,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:196",
+     "components/layout/Sidebar.tsx:197",
      "lib/auth/forced-password-change.ts:153",
      "middleware.ts:354"
     ],

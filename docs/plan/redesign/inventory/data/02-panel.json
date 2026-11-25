@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "1162b44834fafff04a9deaa156e0e0a791968c18",
-  "date": "2026-12-01T18:56:01-03:00"
+  "commit": "6588593758a9c4e8d59cdfe3e47b2fad6a6055bc",
+  "date": "2026-12-01T18:56:26-03:00"
  },
  "screens": [
   {
@@ -23,7 +23,7 @@
       "group": null,
       "href": "/dashboard",
       "gates": "everyone signed in",
-      "line": 117
+      "line": 118
      }
     ],
     "middleware": {
@@ -76,7 +76,7 @@
      "components/auth/AuthWrapper.tsx:54",
      "components/auth/AuthWrapper.tsx:67",
      "components/auth/ProtectedRoute.tsx:43",
-     "components/layout/Sidebar.tsx:120",
+     "components/layout/Sidebar.tsx:121",
      "components/notifications/ModernNotificationCenter.tsx:303",
      "components/notifications/ModernNotificationCenter.tsx:328",
      "components/notifications/NotificationDropdown.tsx:132",

@@ -582,6 +582,36 @@ describe('the state words and the list', () => {
     expect(within(row).getByRole('link', { name: 'Enviada inventada' })).toHaveAttribute('href', `/admin/correos/campanas/${ID}/informe`);
   });
 
+  it('the list: a started campaign whose report fails says the number could not be loaded, unlike a draft’s «—»', async () => {
+    const DRAFT = '33333333-3333-4333-8333-333333333334';
+    fakeFetch((url) => {
+      if (url.startsWith('/api/admin/correos/campanas?')) {
+        return {
+          status: 200,
+          body: {
+            campaigns: [
+              { ...campaignOf({ state: 'sent', editable: false }), subject: 'Enviada inventada' },
+              { ...campaignOf(), id: DRAFT, subject: 'Borrador inventado' },
+            ],
+            page: 1,
+            pageSize: 50,
+            total: 2,
+          },
+        };
+      }
+      if (url.endsWith('/informe')) return { status: 500, body: { error: 'Algo falló.' } };
+      return undefined;
+    });
+    render(<CorreosCampanas />);
+    const [sent, draft] = await screen.findAllByTestId('correos-campana-fila');
+    await waitFor(() => expect(within(sent).getByTestId('correos-campana-fila-personas')).toHaveTextContent('No se pudo cargar el número de personas'));
+    expect(within(sent).getByTestId('correos-campana-fila-personas-error')).toBeVisible();
+    expect(within(sent).getByTestId('correos-campana-fila-personas')).not.toHaveTextContent('—');
+    expect(within(draft).getByTestId('correos-campana-fila-personas')).toHaveTextContent('—');
+    expect(within(draft).getByTestId('correos-campana-fila-personas')).toHaveTextContent('Todavía no se fija');
+    expect(within(draft).queryByTestId('correos-campana-fila-personas-error')).toBeNull();
+  });
+
   it('S7: the daily limit field takes a positive whole number only', () => {
     expect(readLimitInput('500')).toBe(500);
     expect(readLimitInput('1.500')).toBe(1500);

@@ -61,7 +61,7 @@ async function expectNoSidewaysScroll(page: Page) {
 
 /** The sidebar's «Correos» links, after opening the admin group that holds it when it is closed. */
 async function sidebarCorreosLinks(page: Page) {
-  const links = page.locator('aside a[href="/admin/correos/campanas"], nav a[href="/admin/correos/campanas"]');
+  const links = page.locator('[data-testid="global-sidebar"] a[href="/admin/correos/campanas"]');
   if ((await links.count()) === 0) {
     const group = page.getByTestId('sidebar-item-personas').first();
     if ((await group.count()) > 0) await group.click();
@@ -148,10 +148,14 @@ test.describe('Correos campaigns — admin', () => {
     await expect(page.getByTestId('correos-bloque-imagen-descripcion')).toHaveValue('Un punto inventado');
     await expect(page.getByTestId('correos-bloque-boton-enlace')).toHaveValue('https://example.test/mas');
 
-    // 390 wide: the editor.
+    // 390 wide: the editor, loaded at that width as a phone would.
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await expect(blocks).toHaveCount(3, { timeout: 30_000 });
     await expectNoSidewaysScroll(page);
     await page.setViewportSize({ width: 1280, height: 900 });
+    await page.reload();
+    await expect(blocks).toHaveCount(3, { timeout: 30_000 });
 
     // W2: the preview, in a frame that cannot run scripts, at desktop and phone width.
     await page.getByTestId('correos-campana-tab-vista-previa').click();
@@ -167,7 +171,9 @@ test.describe('Correos campaigns — admin', () => {
     // W3: a test to the admin's own address only.
     const before = messagesTo(ADMIN_EMAIL, subject).length;
     await page.getByTestId('correos-campana-prueba').click();
-    await expect(page.getByTestId('correos-campana-prueba-resultado')).toContainText('Prueba enviada', { timeout: 30_000 });
+    // The stand has no mail key: release 1's single-message path records the message in the outbox and then
+    // answers «not configured», which the screen says plainly. With a key it says «Prueba enviada».
+    await expect(page.getByTestId('correos-campana-prueba-resultado')).toContainText(/Prueba enviada|no está configurado/, { timeout: 30_000 });
     const testMessage = await waitFor('the test message', () => {
       const all = messagesTo(ADMIN_EMAIL, subject);
       return all.length > before ? all[all.length - 1] : null;
@@ -226,6 +232,8 @@ test.describe('Correos campaigns — admin', () => {
 
     // 390 wide: the report and the list.
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await expect(sentRow.getByTestId('correos-informe-cantidad')).toHaveText(String(outboxCount), { timeout: 30_000 });
     await expectNoSidewaysScroll(page);
     await page.goto('/admin/correos/campanas');
     const row = page.locator(`[data-testid="correos-campana-fila"][data-subject="${subject}"]`);

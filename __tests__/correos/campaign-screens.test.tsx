@@ -112,14 +112,15 @@ function reportOf(overrides: Partial<CampaignReport> = {}, counts: Partial<Repor
   };
 }
 
-type Handler = (url: string, init: RequestInit | undefined) => { status: number; body: unknown } | undefined;
+type Answer = { status: number; body: unknown } | undefined;
+type Handler = (url: string, init: RequestInit | undefined) => Answer | Promise<Answer>;
 
 function fakeFetch(handler: Handler) {
   const calls: { url: string; method: string; body: unknown }[] = [];
   const fn = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     calls.push({ url: String(url), method, body: typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body });
-    const answer = handler(String(url), init) ?? { status: 404, body: { error: 'No encontrada' } };
+    const answer = (await handler(String(url), init)) ?? { status: 404, body: { error: 'No encontrada' } };
     return new Response(JSON.stringify(answer.body), { status: answer.status });
   });
   vi.stubGlobal('fetch', fn);
@@ -244,18 +245,115 @@ describe('W4: the send button is off without a list or with nobody, and shows th
     expect(sendBlockedReason([LIST_A], 3)).toBeNull();
   });
 
-  function envioRoutes(people: () => number, campaign: () => CampaignDetail) {
-    return fakeFetch((url, init) => {
-      if (url === `/api/admin/correos/campanas/${ID}` && (init?.method ?? 'GET') === 'GET') return { status: 200, body: { campaign: campaign() } };
-      if (url === `/api/admin/correos/campanas/${ID}` && init?.method === 'PATCH') return { status: 200, body: { ok: true } };
+  // A fake of the routes that keeps what a PATCH stored, as the server does; `saveGate`, when given, holds the
+  // answer of each save until the test lets it go (a save that answers late).
+  function envioRoutes(
+    people: (listIds: string[]) => number,
+    campaign: () => CampaignDetail,
+    saveGate?: () => Promise<void>,
+  ) {
+    let saved: string[] | null = null;
+    const current = () => ({ ...campaign(), target_list_ids: saved ?? campaign().target_list_ids });
+    return fakeFetch(async (url, init) => {
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
+      if (url === `/api/admin/correos/campanas/${ID}` && (init?.method ?? 'GET') === 'GET') return { status: 200, body: { campaign: current() } };
+      if (url === `/api/admin/correos/campanas/${ID}` && init?.method === 'PATCH') {
+        saved = body.listIds;
+        if (saveGate) await saveGate();
+        return { status: 200, body: { ok: true } };
+      }
       if (url === '/api/admin/correos/listas') {
         return { status: 200, body: { lists: [{ id: LIST_A, name: 'Lista inventada A', archived_at: null }, { id: LIST_B, name: 'Lista inventada B', archived_at: null }] } };
       }
-      if (url === '/api/admin/correos/campanas/destinatarios') return { status: 200, body: { people: people() } };
-      if (url === `/api/admin/correos/campanas/${ID}/enviar`) return { status: 200, body: { ok: true, people: people(), already: false } };
+      if (url === '/api/admin/correos/campanas/destinatarios') return { status: 200, body: { people: people(body.listIds) } };
+      if (url === `/api/admin/correos/campanas/${ID}/enviar`) return { status: 200, body: { ok: true, people: people(current().target_list_ids), already: false } };
+      if (url === `/api/admin/correos/campanas/${ID}/programar`) return { status: 200, body: { ok: true } };
       return undefined;
     });
   }
+
+  // A held answer: the test decides when the save answers.
+  function heldSave() {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return { gate: () => gate, release: () => release() };
+  }
+
+  const PEOPLE_BY_LISTS = (listIds: string[]) => (listIds.includes(LIST_A) ? 5 : 0) + (listIds.includes(LIST_B) ? 4 : 0);
+  const countBodies = (calls: { url: string; body: unknown }[]) =>
+    calls.filter((call) => call.url === '/api/admin/correos/campanas/destinatarios').map((call) => (call.body as { listIds: string[] }).listIds);
+
+  it('a save that answers late: the lists are locked, and the number sent for is the stored selection’s', async () => {
+    const save = heldSave();
+    const calls = envioRoutes(PEOPLE_BY_LISTS, () => campaignOf(), save.gate);
+    render(<CorreosCampanaEnvio />);
+    await screen.findByText('Lista inventada A');
+    fireEvent.click(screen.getByLabelText('Lista inventada A'));
+    fireEvent.click(screen.getByTestId('correos-envio-continuar'));
+
+    // While the save runs, the picker is locked: B cannot join the choice.
+    await waitFor(() => expect(screen.getByLabelText('Lista inventada B')).toBeDisabled());
+    expect(screen.getByLabelText('Lista inventada A')).toBeDisabled();
+    fireEvent.click(screen.getByLabelText('Lista inventada B'));
+    expect(screen.getByLabelText('Lista inventada B')).not.toBeChecked();
+
+    await act(async () => save.release());
+    expect(await screen.findByText('Se enviará a 5 personas.')).toBeInTheDocument();
+    expect(countBodies(calls)).toEqual([[LIST_A]]);
+
+    fireEvent.click(screen.getByTestId('correos-envio-enviar'));
+    expect(await screen.findByText('¿Enviar ahora a 5 personas?')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('correos-envio-confirmar-confirm'));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/admin/correos/campanas/${ID}/progreso`));
+    const patches = calls.filter((call) => call.method === 'PATCH');
+    expect(patches.map((call) => (call.body as { listIds: string[] }).listIds)).toEqual([[LIST_A]]);
+  });
+
+  it('a change after the save closes the confirmation; only «Continuar» counts the new stored choice', async () => {
+    const calls = envioRoutes(PEOPLE_BY_LISTS, () => campaignOf());
+    render(<CorreosCampanaEnvio />);
+    await screen.findByText('Lista inventada A');
+    fireEvent.click(screen.getByLabelText('Lista inventada A'));
+    fireEvent.click(screen.getByTestId('correos-envio-continuar'));
+    expect(await screen.findByText('Se enviará a 5 personas.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('correos-envio-volver'));
+    fireEvent.click(await screen.findByLabelText('Lista inventada B'));
+    expect(screen.queryByTestId('correos-envio-enviar')).toBeNull();
+    expect(screen.queryByTestId('correos-envio-numero')).toBeNull();
+    expect(countBodies(calls)).toEqual([[LIST_A]]);
+
+    fireEvent.click(screen.getByTestId('correos-envio-continuar'));
+    expect(await screen.findByText('Se enviará a 9 personas.')).toBeInTheDocument();
+    expect(countBodies(calls)).toEqual([[LIST_A], [LIST_A, LIST_B]]);
+  });
+
+  it('a save that answers late before scheduling: the number in the question is the stored selection’s', async () => {
+    const save = heldSave();
+    const calls = envioRoutes(PEOPLE_BY_LISTS, () => campaignOf(), save.gate);
+    render(<CorreosCampanaEnvio />);
+    await screen.findByText('Lista inventada B');
+    fireEvent.click(screen.getByLabelText('Lista inventada B'));
+    fireEvent.click(screen.getByTestId('correos-envio-continuar'));
+    await waitFor(() => expect(screen.getByLabelText('Lista inventada A')).toBeDisabled());
+    fireEvent.click(screen.getByLabelText('Lista inventada A'));
+    expect(screen.getByLabelText('Lista inventada A')).not.toBeChecked();
+
+    await act(async () => save.release());
+    expect(await screen.findByText('Se enviará a 4 personas.')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('correos-envio-modo-programar'));
+    fireEvent.change(screen.getByTestId('correos-envio-fecha'), { target: { value: '2031-03-14' } });
+    fireEvent.change(screen.getByTestId('correos-envio-hora'), { target: { value: '10:30' } });
+    fireEvent.click(screen.getByTestId('correos-envio-enviar'));
+    expect(await screen.findByText(/Hoy serían 4 personas\./)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('correos-envio-confirmar-confirm'));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/admin/correos/campanas/${ID}/progreso`));
+    expect(countBodies(calls)).toEqual([[LIST_B]]);
+    expect(calls.filter((call) => call.url.endsWith('/programar'))).toHaveLength(1);
+    expect(calls.filter((call) => call.method === 'PATCH').map((call) => (call.body as { listIds: string[] }).listIds)).toEqual([[LIST_B]]);
+  });
 
   it('no list: «Continuar» is off and the screen says why', async () => {
     envioRoutes(() => 3, () => campaignOf());

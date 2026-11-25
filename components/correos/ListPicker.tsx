@@ -10,18 +10,21 @@ export interface PickableList {
 
 /**
  * Tick one or more lists that are not archived. Nothing is ticked at first. `help` replaces the line under the
- * label (the default speaks of adding a person).
+ * label (the default speaks of adding a person). `disabled` locks every box (for example while the choice is being
+ * saved), so the choice on screen cannot drift from the one being stored.
  */
 export function ListPicker({
   value,
   onChange,
   idPrefix,
   help = 'Elige una o más. La persona queda suscrita a cada una.',
+  disabled = false,
 }: {
   value: string[];
   onChange: (ids: string[]) => void;
   idPrefix: string;
   help?: string;
+  disabled?: boolean;
 }) {
   const [lists, setLists] = useState<PickableList[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,6 +48,7 @@ export function ListPicker({
   }
 
   const toggle = (id: string, checked: boolean) => {
+    if (disabled) return;
     onChange(checked ? [...value, id] : value.filter((item) => item !== id));
   };
 
@@ -56,6 +60,7 @@ export function ListPicker({
           id={`${idPrefix}-lista-${list.id}`}
           label={list.name}
           checked={value.includes(list.id)}
+          disabled={disabled}
           onChange={(event) => toggle(list.id, event.currentTarget.checked)}
           data-testid={`${idPrefix}-lista`}
           data-list-name={list.name}

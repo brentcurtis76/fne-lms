@@ -259,11 +259,14 @@ describe('W4: the send button is off without a list or with nobody, and shows th
   // A fake of the routes that keeps what a PATCH stored, as the server does. `saveGate`, when given, holds the
   // answer of each save until the test lets it go (a save that answers late). «Enviar ahora» and «Programar» go
   // only if the lists they carry are the stored set (any order), as the server does; `saveFromElsewhere` stores
-  // other lists as another tab or another admin would.
+  // other lists as another tab or another admin would. `options`: `stores` gives what the server keeps for a
+  // submitted choice (when it differs from what was sent); `saveFails` / `readBackFails` make the save, or the
+  // read-back after it, fail; `readBackGate` holds the read-back after a save until the test lets it go.
   function envioRoutes(
     people: (listIds: string[]) => number,
     campaign: () => CampaignDetail,
     saveGate?: () => Promise<void>,
+    options: { stores?: (submitted: string[]) => string[]; saveFails?: boolean; readBackFails?: boolean; readBackGate?: () => Promise<void> } = {},
   ) {
     let saved: string[] | null = null;
     const current = () => ({ ...campaign(), target_list_ids: saved ?? campaign().target_list_ids });
@@ -271,9 +274,14 @@ describe('W4: the send button is off without a list or with nobody, and shows th
     const changed = { status: 409, body: { error: 'Las listas de esta campaña cambiaron. Revísalas y vuelve a confirmar.', code: 'lists_changed' } };
     const calls = fakeFetch(async (url, init) => {
       const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
-      if (url === `/api/admin/correos/campanas/${ID}` && (init?.method ?? 'GET') === 'GET') return { status: 200, body: { campaign: current() } };
+      if (url === `/api/admin/correos/campanas/${ID}` && (init?.method ?? 'GET') === 'GET') {
+        if (saved !== null && options.readBackGate) await options.readBackGate();
+        if (saved !== null && options.readBackFails) return { status: 500, body: { error: 'Algo falló al leer (inventado).' } };
+        return { status: 200, body: { campaign: current() } };
+      }
       if (url === `/api/admin/correos/campanas/${ID}` && init?.method === 'PATCH') {
-        saved = body.listIds;
+        if (options.saveFails) return { status: 500, body: { error: 'No se pudo guardar (inventado).' } };
+        saved = options.stores ? options.stores(body.listIds) : body.listIds;
         if (saveGate) await saveGate();
         return { status: 200, body: { ok: true } };
       }
@@ -334,23 +342,85 @@ describe('W4: the send button is off without a list or with nobody, and shows th
     expect(patches.map((call) => (call.body as { listIds: string[] }).listIds)).toEqual([[LIST_A]]);
   });
 
-  it('a change after the save closes the confirmation; only «Continuar» counts the new stored choice', async () => {
-    const calls = envioRoutes(PEOPLE_BY_LISTS, () => campaignOf());
+  it('a change tried after the save, while the read-back runs, cannot happen: the confirmation counts the stored choice only', async () => {
+    const read = heldSave();
+    const calls = envioRoutes(PEOPLE_BY_LISTS, () => campaignOf(), undefined, { readBackGate: read.gate });
     render(<CorreosCampanaEnvio />);
     await screen.findByText('Lista inventada A');
     fireEvent.click(screen.getByLabelText('Lista inventada A'));
     fireEvent.click(screen.getByTestId('correos-envio-continuar'));
-    expect(await screen.findByText('Se enviará a 5 personas.')).toBeInTheDocument();
 
+    // The save has answered; the campaign is being read back. B cannot join the choice now.
+    await waitFor(() => expect(calls.filter((call) => call.method === 'PATCH')).toHaveLength(1));
+    await waitFor(() => expect(calls.filter((call) => call.method === 'GET' && call.url === `/api/admin/correos/campanas/${ID}`)).toHaveLength(2));
+    expect(screen.getByLabelText('Lista inventada B')).toBeDisabled();
+    fireEvent.click(screen.getByLabelText('Lista inventada B'));
+    expect(screen.getByLabelText('Lista inventada B')).not.toBeChecked();
+
+    await act(async () => read.release());
+    expect(await screen.findByText('Se enviará a 5 personas.')).toBeInTheDocument();
+    expect(countBodies(calls)).toEqual([[LIST_A]]);
+
+    // Going back closes the confirmation; a new choice is counted only after «Continuar» saves it.
     fireEvent.click(screen.getByTestId('correos-envio-volver'));
     fireEvent.click(await screen.findByLabelText('Lista inventada B'));
     expect(screen.queryByTestId('correos-envio-enviar')).toBeNull();
     expect(screen.queryByTestId('correos-envio-numero')).toBeNull();
-    expect(countBodies(calls)).toEqual([[LIST_A]]);
-
     fireEvent.click(screen.getByTestId('correos-envio-continuar'));
     expect(await screen.findByText('Se enviará a 9 personas.')).toBeInTheDocument();
     expect(countBodies(calls)).toEqual([[LIST_A], [LIST_A, LIST_B]]);
+  });
+
+  it('the confirmation is built from the read-back, not from what was submitted', async () => {
+    // The server keeps B although A was sent (for example another save landed first).
+    const calls = envioRoutes(PEOPLE_BY_LISTS, () => campaignOf(), undefined, { stores: () => [LIST_B] });
+    render(<CorreosCampanaEnvio />);
+    await screen.findByText('Lista inventada A');
+    fireEvent.click(screen.getByLabelText('Lista inventada A'));
+    fireEvent.click(screen.getByTestId('correos-envio-continuar'));
+    expect(await screen.findByText('Se enviará a 4 personas.')).toBeInTheDocument();
+    expect(countBodies(calls)).toEqual([[LIST_B]]);
+
+    // The lists shown are the read-back ones.
+    fireEvent.click(screen.getByTestId('correos-envio-volver'));
+    expect(await screen.findByLabelText('Lista inventada B')).toBeChecked();
+    expect(screen.getByLabelText('Lista inventada A')).not.toBeChecked();
+    fireEvent.click(screen.getByTestId('correos-envio-continuar'));
+    expect(await screen.findByText('Se enviará a 4 personas.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('correos-envio-enviar'));
+    expect(await screen.findByText('¿Enviar ahora a 4 personas?')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('correos-envio-confirmar-confirm'));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/admin/correos/campanas/${ID}/progreso`));
+    expect(calls.filter((call) => call.url.endsWith('/enviar')).map((call) => call.body)).toEqual([{ listIds: [LIST_B] }]);
+  });
+
+  it('a save that fails opens no confirmation', async () => {
+    const calls = envioRoutes(PEOPLE_BY_LISTS, () => campaignOf(), undefined, { saveFails: true });
+    render(<CorreosCampanaEnvio />);
+    await screen.findByText('Lista inventada A');
+    fireEvent.click(screen.getByLabelText('Lista inventada A'));
+    fireEvent.click(screen.getByTestId('correos-envio-continuar'));
+    expect(await screen.findByText('No se guardaron las listas.')).toBeInTheDocument();
+    expect(screen.queryByTestId('correos-envio-numero')).toBeNull();
+    expect(screen.queryByTestId('correos-envio-enviar')).toBeNull();
+    expect(screen.getByTestId('correos-envio-continuar')).toBeEnabled();
+    expect(countBodies(calls)).toEqual([]);
+  });
+
+  it('a read-back that fails opens no confirmation', async () => {
+    const calls = envioRoutes(PEOPLE_BY_LISTS, () => campaignOf(), undefined, { readBackFails: true });
+    render(<CorreosCampanaEnvio />);
+    await screen.findByText('Lista inventada A');
+    fireEvent.click(screen.getByLabelText('Lista inventada A'));
+    fireEvent.click(screen.getByTestId('correos-envio-continuar'));
+    await waitFor(() => expect(calls.filter((call) => call.method === 'GET' && call.url === `/api/admin/correos/campanas/${ID}`)).toHaveLength(2));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(screen.queryByTestId('correos-envio-numero')).toBeNull();
+    expect(screen.queryByTestId('correos-envio-enviar')).toBeNull();
+    expect(countBodies(calls)).toEqual([]);
   });
 
   it('a save that answers late before scheduling: the number in the question is the stored selection’s', async () => {

@@ -1,6 +1,6 @@
 {
-  "B10a. the page component's hooks, in order (a hook added, removed or moved changes this)": "a7131cd11d8207fe7a6749a64a1595983467c99abdf341459d5d29050d7e00a7",
-  "B10b. the chooser's hooks and one mount: one getSession, one role read, one avatar read": "342feffe5b5301c52f8b8d34af1dfb46b00683bc656d9ffc1dbdf55a90857e5e",
+  "B10a. the page component's hooks, in order (a hook added, removed or moved changes this)": "5652fc834f5f094b6ef8b0ce4d869a9c1df0819bebbfa25e609b19341aee92d8",
+  "B10b. the chooser's hooks and one mount: one getSession, one role read, one avatar read": "8a6b02f64d034a9f09f6cbbfae8d56c2dbccc2158fede5ba1d598b6dde027590",
   "B1a. no session: sent to /login, nothing else asked": "f76562cf79800a08ec35884697add52c938ad59aa65f45af1c530099bd04b5c6",
   "B1b. getSession pending: «Cargando...» only": "ea6e44ef4470d76ffb28fd4a9daa8ec75dcfc08006b1a399c9a4f456c3284a0e",
   "B2a. role docente: toast and sent to /": "f97090f632a49f2086c5599ce97b2ef4e186b5dc997690c17bb37fcfd9e47254",

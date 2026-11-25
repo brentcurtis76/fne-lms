@@ -357,7 +357,7 @@ describe('U5: «Cumplen Expectativa»', () => {
   });
 });
 
-describe('U6: a refused account (as built here: C9 is not wired, see the report)', () => {
+describe('U6: a refused account (C9)', () => {
   it('today’s look: toast and push to /, no results request', async () => {
     await draw({ roles: ['docente'] }, 'clasico');
     expect(toasts()).toEqual([{ 'toast.error': 'No tienes permiso para acceder a esta página' }]);
@@ -365,12 +365,25 @@ describe('U6: a refused account (as built here: C9 is not wired, see the report)
     expect(requests().filter((r: any) => 'fetch' in r)).toHaveLength(0);
   });
 
-  it('the new look: the same as today, the loading inside the frame', async () => {
+  it('the new look: the message in the frame, no toast, no push, no results request', async () => {
     await draw({ roles: ['docente'] }, 'nuevo');
+    expect(screen.getByTestId('results-nuevo-denied')).toHaveTextContent('No tienes permiso para acceder a esta página');
+    expect(document.querySelector('[data-marker="MainLayout"]')).not.toBeNull();
+    expect(toasts()).toEqual([]);
+    expect(pushes()).toEqual([]);
+    expect(requests().filter((r: any) => 'fetch' in r)).toHaveLength(0);
+  });
+
+  it('the look leaves the new one while refused: today’s toast and push, once', async () => {
+    const view = await draw({ roles: ['docente'] }, 'nuevo');
+    fakes.look = 'clasico';
+    view.rerender(<Dashboard />);
+    await settle();
+    view.rerender(<Dashboard />);
+    await settle();
     expect(toasts()).toEqual([{ 'toast.error': 'No tienes permiso para acceder a esta página' }]);
     expect(pushes()).toEqual([{ 'router.push': '/' }]);
-    expect(requests().filter((r: any) => 'fetch' in r)).toHaveLength(0);
-    expect(screen.getByTestId('results-nuevo-loading')).toBeInTheDocument();
+    expect(screen.queryByTestId('results-nuevo-denied')).toBeNull();
   });
 });
 

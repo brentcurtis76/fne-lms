@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "7da0f054b40bcd953e210612b01a0f4cd73c01b9",
-  "date": "2026-12-01T18:03:29-03:00"
+  "commit": "1162b44834fafff04a9deaa156e0e0a791968c18",
+  "date": "2026-12-01T18:56:01-03:00"
  },
  "screens": [
   {
@@ -6407,6 +6407,128 @@
  },
  "api": [
   {
+   "file": "pages/api/admin/correos/ajustes.ts",
+   "route": "/api/admin/correos/ajustes",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts",
+    "__tests__/correos/routes-access.test.ts"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/[id]/cancelar.ts",
+   "route": "/api/admin/correos/campanas/[id]/cancelar",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/[id]/detener.ts",
+   "route": "/api/admin/correos/campanas/[id]/detener",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/[id]/enviar.ts",
+   "route": "/api/admin/correos/campanas/[id]/enviar",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/[id]/imagen.ts",
+   "route": "/api/admin/correos/campanas/[id]/imagen",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/[id]/index.ts",
+   "route": "/api/admin/correos/campanas/[id]",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/[id]/informe.ts",
+   "route": "/api/admin/correos/campanas/[id]/informe",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/[id]/programar.ts",
+   "route": "/api/admin/correos/campanas/[id]/programar",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/[id]/prueba.ts",
+   "route": "/api/admin/correos/campanas/[id]/prueba",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/[id]/vista-previa.ts",
+   "route": "/api/admin/correos/campanas/[id]/vista-previa",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/destinatarios.ts",
+   "route": "/api/admin/correos/campanas/destinatarios",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/index.ts",
+   "route": "/api/admin/correos/campanas",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts",
+    "__tests__/correos/campaign-unsubscribe.test.ts"
+   ]
+  },
+  {
    "file": "pages/api/admin/correos/contactos/[id].ts",
    "route": "/api/admin/correos/contactos/[id]",
    "methods": [],
@@ -6444,7 +6566,6 @@
     "/admin/correos/contactos"
    ],
    "referencedIn": [
-    "__tests__/correos/routes-access.test.ts",
     "pages/admin/correos/contactos/index.tsx",
     "tests/e2e/correos-listas-contactos.spec.ts"
    ]

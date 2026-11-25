@@ -1,9 +1,9 @@
 # Comunicación (news and events)
 
 Area `15-comunicacion`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `7da0f054b` (2026-12-01).
+Read from commit `1162b4483` (2026-12-01).
 
-9 screen files, 13 API files, 31 pieces.
+9 screen files, 25 API files, 31 pieces.
 
 ## Screens
 
@@ -2077,9 +2077,21 @@ Used by: `/admin/news`
 
 | Address | File | Methods | Screens that call it | Also named in |
 |---|---|---|---|---|
+| `/api/admin/correos/ajustes` | `pages/api/admin/correos/ajustes.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/routes-access.test.ts` |
+| `/api/admin/correos/campanas/[id]/cancelar` | `pages/api/admin/correos/campanas/[id]/cancelar.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts` |
+| `/api/admin/correos/campanas/[id]/detener` | `pages/api/admin/correos/campanas/[id]/detener.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts` |
+| `/api/admin/correos/campanas/[id]/enviar` | `pages/api/admin/correos/campanas/[id]/enviar.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts` |
+| `/api/admin/correos/campanas/[id]/imagen` | `pages/api/admin/correos/campanas/[id]/imagen.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts` |
+| `/api/admin/correos/campanas/[id]` | `pages/api/admin/correos/campanas/[id]/index.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts` |
+| `/api/admin/correos/campanas/[id]/informe` | `pages/api/admin/correos/campanas/[id]/informe.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts` |
+| `/api/admin/correos/campanas/[id]/programar` | `pages/api/admin/correos/campanas/[id]/programar.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts` |
+| `/api/admin/correos/campanas/[id]/prueba` | `pages/api/admin/correos/campanas/[id]/prueba.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts` |
+| `/api/admin/correos/campanas/[id]/vista-previa` | `pages/api/admin/correos/campanas/[id]/vista-previa.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts` |
+| `/api/admin/correos/campanas/destinatarios` | `pages/api/admin/correos/campanas/destinatarios.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts` |
+| `/api/admin/correos/campanas` | `pages/api/admin/correos/campanas/index.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-unsubscribe.test.ts` |
 | `/api/admin/correos/contactos/[id]` | `pages/api/admin/correos/contactos/[id].ts` |  | `/admin/correos/contactos/[id]` | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts`, `pages/admin/correos/contactos/[id].tsx` |
 | `/api/admin/correos/contactos/borrar` | `pages/api/admin/correos/contactos/borrar.ts` |  | `/admin/correos/contactos/[id]` | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts`, `pages/admin/correos/contactos/[id].tsx`, `tests/e2e/correos-listas-contactos.spec.ts` |
-| `/api/admin/correos/contactos` | `pages/api/admin/correos/contactos/index.ts` |  | `/admin/correos/contactos` | `__tests__/correos/routes-access.test.ts`, `pages/admin/correos/contactos/index.tsx`, `tests/e2e/correos-listas-contactos.spec.ts` |
+| `/api/admin/correos/contactos` | `pages/api/admin/correos/contactos/index.ts` |  | `/admin/correos/contactos` | `pages/admin/correos/contactos/index.tsx`, `tests/e2e/correos-listas-contactos.spec.ts` |
 | `/api/admin/correos/importar` | `pages/api/admin/correos/importar.ts` |  | `/admin/correos/importar` | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts`, `pages/admin/correos/importar.tsx`, `tests/e2e/correos-importar.spec.ts` |
 | `/api/admin/correos/listas/[id]` | `pages/api/admin/correos/listas/[id].ts` |  | **no screen** | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts` |
 | `/api/admin/correos/listas` | `pages/api/admin/correos/listas/index.ts` |  | `/admin/correos/contactos`, `/admin/correos/importar`, `/admin/correos/listas`, `/admin/correos/pasantias`, `/admin/correos/usuarios` | `__tests__/correos/parked-x.test.tsx`, `components/correos/ListPicker.tsx`, `pages/admin/correos/listas.tsx`, `tests/e2e/correos-importar.spec.ts`, `tests/e2e/correos-listas-contactos.spec.ts` |

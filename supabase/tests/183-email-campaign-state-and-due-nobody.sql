@@ -279,7 +279,12 @@ SELECT is(public.email_campaign_report('18300000-0000-4000-8000-0000000003e1', '
 -- No list left when the time comes.
 SELECT is(public.email_campaign_schedule('18300000-0000-4000-8000-0000000003e2', '2026-11-13 12:00+00', '2026-11-12 12:00+00')->>'ok',
   'true', 'fixture: second campaign scheduled');
+-- Since 20261125200300 a write that empties the lists of a scheduled campaign
+-- also takes it off the schedule (supabase/tests/184), so the stored row is
+-- brought to "scheduled, no list" in two writes: the lists are emptied (the
+-- campaign becomes a draft), then the time is written back directly.
 UPDATE public.email_campaigns SET target_list_ids = '{}' WHERE id = '18300000-0000-4000-8000-0000000003e2';
+UPDATE public.email_campaigns SET scheduled_at = '2026-11-13 12:00+00' WHERE id = '18300000-0000-4000-8000-0000000003e2';
 SELECT is(public.email_campaign_start('18300000-0000-4000-8000-0000000003e2', '2026-11-13 12:00:30+00'),
   '{"ok": false, "code": "no_lists", "cancelled": true}'::jsonb,
   'due with no list left: answer no_lists, cancelled true');

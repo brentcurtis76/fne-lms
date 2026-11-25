@@ -155,7 +155,11 @@ test.describe('Correos lists and contacts — admin', () => {
   test('the only sidebar entry to Correos leads to the campaigns list', async ({ page }) => {
     await page.goto('/dashboard');
     await expect(page.getByTestId('global-sidebar').first()).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator('nav a[href^="/admin/correos"], aside a[href^="/admin/correos"]').and(page.locator(':not([href="/admin/correos/campanas"])'))).toHaveCount(0);
+    await expect(page.locator('a[href^="/admin/correos"]:not([href="/admin/correos/campanas"])')).toHaveCount(0);
+    const personas = page.getByTestId('sidebar-item-personas').first();
+    if ((await page.locator('[data-testid="global-sidebar"] a[href="/admin/correos/campanas"]').count()) === 0) await personas.click();
+    await expect(page.locator('[data-testid="global-sidebar"] a[href="/admin/correos/campanas"]')).toHaveCount(1);
+    await expect(page.locator('a[href^="/admin/correos"]:not([href="/admin/correos/campanas"])')).toHaveCount(0);
   });
 });
 

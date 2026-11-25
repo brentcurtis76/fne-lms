@@ -2,7 +2,7 @@
  * A small in-memory stand-in for the service-role Supabase client, used by the
  * evaluation and Acta route tests (GENERA fixes F20b). It keeps rows per table
  * and understands the few query shapes those routes use: select / eq /
- * not(col,'is',null) / not(col,'in','(a,b)') / order / single, update, upsert,
+ * not(col,'is',null) / not(col,'in','(a,b)') / is(col,null) / order / single, update, upsert,
  * delete and insert; a select asked for { count: 'exact', head: true } answers the count
  * (F24c, for the advance route). Every write is recorded, so a test can say "nothing was
  * written". A table can be told to fail its next reads, and a chosen write can
@@ -129,6 +129,13 @@ export function createMemoryTenderDb() {
           throw new Error(`memoryTenderDb: unsupported not(${col}, ${operator})`);
         }
         filterText.push(`${col} not ${operator} ${String(val)}`);
+        return chain;
+      },
+      // F24b: is(col, null), for the undo route's guarded update
+      is: (col: string, val: unknown) => {
+        if (val !== null) throw new Error(`memoryTenderDb: unsupported is(${col}, ${String(val)})`);
+        filters.push(r => r[col] === null || r[col] === undefined);
+        filterText.push(`${col} is null`);
         return chain;
       },
       in: (col: string, list: unknown[]) => {

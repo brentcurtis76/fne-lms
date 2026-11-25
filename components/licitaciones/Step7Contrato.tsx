@@ -48,6 +48,9 @@ export default function Step7Contrato({
   const [closing, setClosing] = useState(false);
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
   const [generatingCarta, setGeneratingCarta] = useState(false);
+  // F24b, LIC-D3: undo of the award confirmation (inline confirmation)
+  const [showUndoConfirm, setShowUndoConfirm] = useState(false);
+  const [undoing, setUndoing] = useState(false);
 
   const { estado, ganador_es_fne, contrato_id, carta_adjudicacion_url } = licitacion;
 
@@ -148,6 +151,71 @@ export default function Step7Contrato({
   };
 
   // ============================================================
+  // Undo the award confirmation (F24b, LIC-D3); the route decides
+  // ============================================================
+
+  const handleUndo = async () => {
+    setUndoing(true);
+    try {
+      const res = await fetch(`/api/licitaciones/${licitacion.id}/adjudicacion-deshacer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'Error al deshacer la confirmación');
+      }
+
+      toast.success('Confirmación de adjudicación deshecha');
+      setShowUndoConfirm(false);
+      onRefresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Error al deshacer la confirmación');
+    } finally {
+      setUndoing(false);
+    }
+  };
+
+  const undoSection = (
+    <div className="border-t border-gray-200 pt-4">
+      {!showUndoConfirm ? (
+        <button
+          onClick={() => setShowUndoConfirm(true)}
+          data-testid="deshacer-confirmacion"
+          className={BTN_SECONDARY}
+        >
+          Deshacer confirmación
+        </button>
+      ) : (
+        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 space-y-3">
+          <p className="text-yellow-800 text-sm">
+            ¿Deshacer la confirmación? La licitación vuelve a «Adjudicación pendiente»; los datos de la adjudicación y la Carta se mantienen.
+          </p>
+          <div className="flex gap-2">
+            <button
+              onClick={handleUndo}
+              disabled={undoing}
+              data-testid="deshacer-confirmacion-confirmar"
+              className={BTN_PRIMARY}
+            >
+              {undoing ? 'Procesando...' : 'Confirmar'}
+            </button>
+            <button
+              onClick={() => setShowUndoConfirm(false)}
+              disabled={undoing}
+              data-testid="deshacer-confirmacion-cancelar"
+              className={BTN_SECONDARY}
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  // ============================================================
   // Render: contrato_pendiente + ganador FNE
   // ============================================================
 
@@ -225,6 +293,8 @@ export default function Step7Contrato({
             Solo los administradores pueden generar contratos desde esta vista.
           </p>
         )}
+
+        {!contrato_id && undoSection}
       </div>
     );
   }
@@ -372,6 +442,8 @@ export default function Step7Contrato({
             </div>
           )}
         </div>
+
+        {undoSection}
       </div>
     );
   }

@@ -46,6 +46,7 @@ const PAGES_RENDERING_FOOTER = [
   '/equipo',
   '/programas',
   '/pasantias',
+  '/boletin',
 ] as const;
 
 async function expectFooterHeadingOrder(page: Page, path: string, settled?: (page: Page) => Promise<void>) {

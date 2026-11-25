@@ -151,6 +151,12 @@ export const MANDATORY_SPECS = [
   // also keeps a docente (to /dashboard, routes 403) and a visitor (to /login, routes 401) out.
   'tests/e2e/correos-listas-contactos.spec.ts',
   'tests/e2e/correos-importar.spec.ts',
+  // CORREOS r2 (B1) — the three public newsletter pages as a visitor, at 1280 and 390 px: the form, the email
+  // in the outbox and its confirmation link with one button (S1, C1-C3); the box never ticked for the person
+  // and nothing stored without it (S2); the trap field (S5); one neutral page for every bad link (C4, P6);
+  // one-click unsubscribe by a plain POST (U2); choosing lists, leaving everything, joining again (P2-P4);
+  // the footer link (W1).
+  'tests/e2e/correos-boletin.spec.ts',
 ];
 
 /** The JSON report nests suites; flatten to one entry per spec. */

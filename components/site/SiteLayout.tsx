@@ -8,8 +8,8 @@ import { useSiteEffects } from './useSiteEffects';
 export type SiteSection = 'inicio' | 'pasantias' | 'programas' | 'noticias' | 'nosotros';
 
 interface SiteLayoutProps {
-  /** Which nav entry is the current page. */
-  active: SiteSection;
+  /** Which nav entry is the current page (none for a page outside the nav, such as /boletin). */
+  active?: SiteSection;
   title: string;
   description: string;
   /** Optional social-preview image (absolute URL). */
@@ -174,6 +174,7 @@ export default function SiteLayout({ active, title, description, image, head, ch
                 <li><Link href="/noticias">Noticias y Eventos</Link></li>
                 <li><Link href="/nosotros">Nosotros</Link></li>
                 <li><Link href="/equipo">Equipo</Link></li>
+                <li><Link href="/boletin" data-testid="site-footer-boletin">Boletín</Link></li>
                 <li><Link href={contactHref}>Contacto</Link></li>
               </ul>
             </div>

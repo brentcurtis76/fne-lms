@@ -107,9 +107,8 @@ interface ResendEvent {
 
 /**
  * Whether a verified event is campaign mail: the campaign tag, or (without it) a campaign send row that holds
- * its Resend id. A database answer that is an error is 'failed' (500, Resend tries again). A lookup that throws
- * instead of answering (a client that cannot read tables) leaves the event to the existing branches, as before
- * release 3.
+ * its Resend id. A lookup that cannot answer, whether it answers an error or throws, is 'failed' (500, Resend
+ * tries again): an event that may be campaign mail is never acknowledged down the older branches unread.
  */
 async function isCampaignMail(admin: SupabaseClient, event: ResendEvent): Promise<boolean | 'failed'> {
   if (hasCampaignTag(event?.data?.tags)) return true;
@@ -119,7 +118,8 @@ async function isCampaignMail(admin: SupabaseClient, event: ResendEvent): Promis
   try {
     lookup = await admin.from('email_campaign_sends').select('id').eq('resend_email_id', emailId).limit(1);
   } catch {
-    return false;
+    console.error('[resend-webhook] campaign lookup threw');
+    return 'failed';
   }
   if (lookup.error) return 'failed';
   return Array.isArray(lookup.data) && lookup.data.length > 0;

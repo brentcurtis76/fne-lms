@@ -1,0 +1,15 @@
+{
+  "P-D1. no session: sent to /login, «Cargando...», no demo request": "a6b0de4ccc11c34fd0ae77334ac8a8ccb50bf4969a77a818f587b652c16bdd68",
+  "P-D10. plain modules, an objective with no modules, and no template": "cbe21b3b926430b14e8cdc131337f68d9ceb93d0f857e3c92ec732be5f0eb2b6",
+  "P-D11. module toggles, and the layout marker: sign-out": "5ed133ffc02d58ce12a3814933c0c0f3593d096067f3e47ec89b88090482cf57",
+  "P-D12. mount count and the page component’s hooks, in order": "c339b42971e5ff37de334bf662273b606da148256a5f15226cad5e8c19365d04",
+  "P-D1b. session pending, and a router without templateId": "88137ae0c8fa62123e6c4d49ef9a0281fca9c581f8128b9ee64d89d0c21cc32d",
+  "P-D2. opening: getSession, storage read, avatar, one GET for year 1 and GT; the first module expanded": "483562d576c7144453314e3fafaa8fa88067c8d4c29113f100fd4f7d9f1f3b33",
+  "P-D3. load error with an error text, without one, and rejected: toast, the frame with no template": "a6c1410c29699623a2fdc58fab13a16d24639f629ab6b040a1139ec8c9ede7d3",
+  "P-D4. loading held: GET pending": "be0168d09e0fcb5cb6b802feb5b94f9a15094c74fe553ae98f7a57e44ace5cc0",
+  "P-D5. answers restored from session storage; an unreadable entry ignored": "4828f761a603522f64923c94c4eac9bfffe7c21642b0bc19e3eba32f1b5ce73f",
+  "P-D6. year and generation: one GET per change, «Cargando...» while it loads": "1fbc312e8d2d97681f5b92b1b83d515ffb34465a1f1c9668c3f21dab15c79b7a",
+  "P-D7. answering: progress, the gate, 100 % «Todos los indicadores respondidos», «Ver Resultados»": "d292dbafbbd2ba324df2e6dc1fa471febc948d0c3d7e63a0f5307d08d464d2ef",
+  "P-D8. «Ver Resultados» with the storage refusing: the error toast, no push": "1c49881de4c1ac4e4fed3a86fc7996b89a4785d0ab061356200a5f1fa25d75bb",
+  "P-D9. «Reiniciar»: answers cleared, the toast, the storage untouched": "3b5d877e1899675ee081a1c47dbd4f648279f8f9ba1ef01a8ecb9a4c9c039a5a"
+}

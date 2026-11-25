@@ -141,9 +141,13 @@ describe('sendCampaignGroup (S10, S11)', () => {
 });
 
 /** A database stand-in for the outbound policy: accounts by address, each user's schools, each school's kind. */
-function policyDb(options: { accounts?: { id: string; email: string; school?: number }[]; schools?: any[]; failIn?: boolean; failIlike?: string[] } = {}) {
-  const { accounts = [], schools = [], failIn = false, failIlike = [] } = options;
+function policyDb(
+  options: { accounts?: { id: string; email: string; school?: number }[]; schools?: any[]; failIn?: boolean; failIlike?: string[]; throwFor?: string[]; slow?: boolean } = {}
+) {
+  const { accounts = [], schools = [], failIn = false, failIlike = [], throwFor = [], slow = false } = options;
   const asked: string[] = [];
+  /** Account checks running at the same moment (each takes a few milliseconds when `slow`), and the most seen. */
+  const load = { now: 0, most: 0 };
   const client = {
     from(table: string) {
       if (table === 'profiles') {
@@ -162,7 +166,17 @@ function policyDb(options: { accounts?: { id: string; email: string; school?: nu
               },
             }),
             eq: (_column: string, id: string) => ({
-              maybeSingle: async () => ({ data: { school_id: accounts.find((a) => a.id === id)?.school ?? null }, error: null }),
+              maybeSingle: async () => {
+                load.now += 1;
+                load.most = Math.max(load.most, load.now);
+                try {
+                  if (slow) await new Promise((resolve) => setTimeout(resolve, 3));
+                  if (throwFor.includes(id)) throw new Error('connection lost');
+                  return { data: { school_id: accounts.find((a) => a.id === id)?.school ?? null }, error: null };
+                } finally {
+                  load.now -= 1;
+                }
+              },
             }),
           }),
         };
@@ -177,7 +191,7 @@ function policyDb(options: { accounts?: { id: string; email: string; school?: nu
       throw new Error(`unexpected table ${table}`);
     },
   };
-  return { client: client as any, asked };
+  return { client: client as any, asked, load };
 }
 
 describe('generaRefusedAddresses (S4)', () => {
@@ -215,6 +229,16 @@ describe('generaRefusedAddresses (S4)', () => {
   it('an account whose school cannot be judged is refused', async () => {
     const { client } = policyDb({ accounts: [{ id: 'u-x', email: 'x@example.test', school: 99 }], schools: [] });
     expect(await generaRefusedAddresses(client, ['x@example.test'])).toEqual(['x@example.test']);
+  });
+
+  it('a group of 100 accounts is judged at most 10 at a time, with the same answer: a refusal or a check that throws skips that person', async () => {
+    const accounts = Array.from({ length: 100 }, (_, n) => ({ id: `u-${n}`, email: `docente.${n}@example.test`, school: n % 7 === 0 ? 257 : 12 }));
+    const { client, load } = policyDb({ accounts, schools: [QA, CLIENT], throwFor: ['u-5', 'u-50'], slow: true });
+    const refused = await generaRefusedAddresses(client, accounts.map((a) => a.email));
+    const expected = accounts.filter((a, n) => n % 7 === 0 || n === 5 || n === 50).map((a) => a.email);
+    expect(refused).toEqual(expected);
+    expect(load.most).toBeGreaterThan(1);
+    expect(load.most).toBeLessThanOrEqual(10);
   });
 
   it('wildcards in an address are matched literally', async () => {

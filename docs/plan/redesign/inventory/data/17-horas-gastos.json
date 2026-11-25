@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "297c129d4f0aa5bf7f86a7123572e2c25eb01257",
-  "date": "2026-11-25T14:08:36-03:00"
+  "commit": "52300351f00b9ea01290946ad214733018bbc26f",
+  "date": "2026-11-26T18:52:45-03:00"
  },
  "screens": [
   {
@@ -3975,11 +3975,11 @@
    "usedBy": [
     "/expense-reports"
    ],
-   "lines": 629,
+   "lines": 681,
    "rows": [
     {
      "kind": "list",
-     "line": 325,
+     "line": 364,
      "in": "exportToPDF",
      "text": "filename",
      "items": [
@@ -3988,14 +3988,14 @@
     },
     {
      "kind": "download",
-     "line": 326,
+     "line": 365,
      "in": "exportToPDF",
      "text": "doc.save()",
      "how": "save"
     },
     {
      "kind": "list",
-     "line": 334,
+     "line": 373,
      "in": "exportToExcel",
      "text": "summaryData",
      "items": [
@@ -4017,7 +4017,7 @@
     },
     {
      "kind": "list",
-     "line": 368,
+     "line": 407,
      "in": "exportToExcel",
      "when": "report.expense_items && report.expense_items.length > 0",
      "text": "itemsData",
@@ -4037,7 +4037,7 @@
     },
     {
      "kind": "list",
-     "line": 434,
+     "line": 473,
      "in": "exportToExcel",
      "when": "report.expense_items && report.expense_items.length > 0",
      "text": "categoryData",
@@ -4050,7 +4050,7 @@
     },
     {
      "kind": "list",
-     "line": 472,
+     "line": 511,
      "in": "exportToExcel",
      "text": "filename",
      "items": [
@@ -4059,14 +4059,14 @@
     },
     {
      "kind": "download",
-     "line": 473,
+     "line": 512,
      "in": "exportToExcel",
      "text": "XLSX.writeFile()",
      "how": "writeFile"
     },
     {
      "kind": "list",
-     "line": 567,
+     "line": 614,
      "in": "exportMultipleReportsToPDF",
      "text": "filename",
      "items": [
@@ -4075,20 +4075,20 @@
     },
     {
      "kind": "download",
-     "line": 568,
+     "line": 615,
      "in": "exportMultipleReportsToPDF",
      "text": "doc.save()",
      "how": "save"
     },
     {
      "kind": "list",
-     "line": 576,
+     "line": 623,
      "in": "exportMultipleReportsToExcel",
      "text": "summaryData",
      "items": [
       "RESUMEN DE REPORTES DE GASTOS",
       "Total de reportes:",
-      "Monto total:",
+      "Monto aprobado:",
       "Fecha de generación:",
       "Nombre del Reporte",
       "Período",
@@ -4100,7 +4100,7 @@
     },
     {
      "kind": "list",
-     "line": 626,
+     "line": 678,
      "in": "exportMultipleReportsToExcel",
      "text": "filename",
      "items": [
@@ -4109,7 +4109,7 @@
     },
     {
      "kind": "download",
-     "line": 627,
+     "line": 679,
      "in": "exportMultipleReportsToExcel",
      "text": "XLSX.writeFile()",
      "how": "writeFile"
@@ -4134,55 +4134,55 @@
     },
     {
      "kind": "string",
-     "line": 172,
+     "line": 211,
      "in": "ExpenseReportExporter",
      "text": "Información del Reporte"
     },
     {
      "kind": "string",
-     "line": 189,
+     "line": 228,
      "in": "ExpenseReportExporter",
      "text": "Enviado por: {report.profiles?.first_name} {report.profiles?.last_name}"
     },
     {
      "kind": "string",
-     "line": 193,
+     "line": 232,
      "in": "ExpenseReportExporter",
      "text": "Fecha de creación: {this.formatDate(report.crea…}"
     },
     {
      "kind": "string",
-     "line": 196,
+     "line": 235,
      "in": "ExpenseReportExporter",
      "text": "Fecha de envío: {this.formatDate(report.subm…}"
     },
     {
      "kind": "string",
-     "line": 207,
+     "line": 246,
      "in": "ExpenseReportExporter",
      "text": "Detalle de Gastos"
     },
     {
      "kind": "string",
-     "line": 212,
+     "line": 251,
      "in": "ExpenseReportExporter",
      "text": "Sin categoría"
     },
     {
      "kind": "string",
-     "line": 317,
+     "line": 356,
      "in": "ExpenseReportExporter",
      "text": "Página {i} de {pageCount} - Generado el {new Date().toLocaleString('…}"
     },
     {
      "kind": "string",
-     "line": 421,
+     "line": 460,
      "in": "ExpenseReportExporter",
      "text": "Gastos Detallados"
     },
     {
      "kind": "string",
-     "line": 468,
+     "line": 507,
      "in": "ExpenseReportExporter",
      "text": "Resumen Categorías"
     },

@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "297c129d4f0aa5bf7f86a7123572e2c25eb01257",
-  "date": "2026-11-25T14:08:36-03:00"
+  "commit": "52300351f00b9ea01290946ad214733018bbc26f",
+  "date": "2026-11-26T18:52:45-03:00"
  },
  "screens": [
   {
@@ -7722,7 +7722,7 @@
      "items": [
       "La reunión ya no está en borrador",
       "La reunión ya fue finalizada por otro usuario",
-      "La asistencia aún no se registra en la plataforma. Elige «Las personas con acceso a la reunión»."
+      "Nadie está marcado en «Asistentes» en esta reunión. Elige «Las personas con acceso a la reunión»."
      ]
     },
     {
@@ -7858,13 +7858,13 @@
      "kind": "label",
      "line": 216,
      "in": "FinalizeMeetingDialog",
-     "text": "{AUDIENCE_PICKER_LABELS.attended} [La asistencia aún no se registra en la plataforma.]"
+     "text": "{AUDIENCE_PICKER_LABELS.attended} [Nadie está marcado en «Asistentes» en esta reunión.]"
     },
     {
      "kind": "field",
      "line": 217,
      "in": "FinalizeMeetingDialog",
-     "text": "{AUDIENCE_PICKER_LABELS.attended} [La asistencia aún no se registra en la plataforma.]",
+     "text": "{AUDIENCE_PICKER_LABELS.attended} [Nadie está marcado en «Asistentes» en esta reunión.]",
      "type": "radio",
      "name": "audience",
      "disabled": "{submitting || nobodyAttended}",
@@ -8692,7 +8692,7 @@
    "usedBy": [
     "/community/workspace"
    ],
-   "lines": 597,
+   "lines": 617,
    "rows": [
     {
      "kind": "toast",
@@ -8821,15 +8821,39 @@
     },
     {
      "kind": "text",
-     "line": 223,
+     "line": 227,
      "in": "MeetingDetailsModal",
-     "when": "!(loading) && meeting && meeting.status === 'completada' && meeting.finalized_at && meeting.finalize_audience",
+     "when": "meeting && meeting.status === 'completada' && meeting.finalized_at && meeting.summary_outcome && meeting.summary_outcome.sent_to.length > 0",
      "screen": "sm:block",
-     "text": "Resumen enviado a {audienceProseLabel(meeting.finalize…} ."
+     "text": "Resumen enviado por correo a: {meeting.summary_outcome.sent_to.map…} ."
+    },
+    {
+     "kind": "text",
+     "line": 232,
+     "in": "MeetingDetailsModal",
+     "when": "meeting && meeting.status === 'completada' && meeting.finalized_at && meeting.summary_outcome && meeting.summary_outcome.not_sent_to.length > 0",
+     "screen": "sm:block",
+     "text": "No se pudo enviar a: {meeting.summary_outcome.not_sent_to…} ."
+    },
+    {
+     "kind": "text",
+     "line": 237,
+     "in": "MeetingDetailsModal",
+     "when": "meeting && meeting.status === 'completada' && meeting.finalized_at && meeting.summary_outcome && meeting.summary_outcome.sent_to.length === 0 && meeting.summary_outcome.not_sent_to.length === 0",
+     "screen": "sm:block",
+     "text": "El resumen no se envió por correo a nadie."
+    },
+    {
+     "kind": "text",
+     "line": 242,
+     "in": "MeetingDetailsModal",
+     "when": "meeting && meeting.status === 'completada' && meeting.finalized_at && !(meeting.summary_outcome) && meeting.finalize_audience",
+     "screen": "sm:block",
+     "text": "Resumen dirigido a {audienceProseLabel(meeting.finalize…} ."
     },
     {
      "kind": "button",
-     "line": 229,
+     "line": 249,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && meeting.status === 'completada' && meeting.finalized_at",
      "screen": "sm:block",
@@ -8839,7 +8863,7 @@
     },
     {
      "kind": "value",
-     "line": 247,
+     "line": 267,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && meeting.location",
      "screen": "sm:block",
@@ -8847,7 +8871,7 @@
     },
     {
      "kind": "text",
-     "line": 253,
+     "line": 273,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && meeting.facilitator",
      "screen": "sm:block",
@@ -8855,7 +8879,7 @@
     },
     {
      "kind": "text",
-     "line": 261,
+     "line": 281,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && meeting.created_by_profile",
      "screen": "sm:block",
@@ -8863,7 +8887,7 @@
     },
     {
      "kind": "text",
-     "line": 269,
+     "line": 289,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && meeting.attendees && meeting.attendees.length > 0",
      "screen": "sm:block",
@@ -8871,7 +8895,7 @@
     },
     {
      "kind": "button",
-     "line": 336,
+     "line": 356,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && each ([ { id: 'summary', label: 'Resumen y Notas', ico…",
      "screen": "sm:block",
@@ -8880,7 +8904,7 @@
     },
     {
      "kind": "hook",
-     "line": 357,
+     "line": 377,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && !canReadContent",
      "screen": "sm:block",
@@ -8890,7 +8914,7 @@
     },
     {
      "kind": "value",
-     "line": 357,
+     "line": 377,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && !canReadContent",
      "screen": "sm:block",
@@ -8898,7 +8922,7 @@
     },
     {
      "kind": "heading",
-     "line": 369,
+     "line": 389,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && activeTab === 'summary' && hasSummary",
      "screen": "sm:block",
@@ -8907,7 +8931,7 @@
     },
     {
      "kind": "piece",
-     "line": 370,
+     "line": 390,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && activeTab === 'summary' && hasSummary",
      "screen": "sm:block",
@@ -8916,7 +8940,7 @@
     },
     {
      "kind": "heading",
-     "line": 375,
+     "line": 395,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && activeTab === 'summary' && hasNotes",
      "screen": "sm:block",
@@ -8925,7 +8949,7 @@
     },
     {
      "kind": "piece",
-     "line": 376,
+     "line": 396,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && activeTab === 'summary' && hasNotes",
      "screen": "sm:block",
@@ -8934,7 +8958,7 @@
     },
     {
      "kind": "text",
-     "line": 381,
+     "line": 401,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && activeTab === 'summary' && !hasSummary && !hasNotes",
      "screen": "sm:block",
@@ -8942,7 +8966,7 @@
     },
     {
      "kind": "media",
-     "line": 396,
+     "line": 416,
      "in": "MeetingDetailsModal",
      "when": "activeTab === 'attendees' && meeting.attendees && meeting.attendees.length > 0 && each meeting.attendees && attendee.user_profile && attendee.user_profile.avatar_url",
      "screen": "sm:block",
@@ -8950,7 +8974,7 @@
     },
     {
      "kind": "text",
-     "line": 407,
+     "line": 427,
      "in": "MeetingDetailsModal",
      "when": "meeting && activeTab === 'attendees' && meeting.attendees && meeting.attendees.length > 0 && each meeting.attendees",
      "screen": "sm:block",
@@ -8958,7 +8982,7 @@
     },
     {
      "kind": "text",
-     "line": 413,
+     "line": 433,
      "in": "MeetingDetailsModal",
      "when": "activeTab === 'attendees' && meeting.attendees && meeting.attendees.length > 0 && each meeting.attendees && attendee.role && attendee.role !== 'participant'",
      "screen": "sm:block",
@@ -8966,7 +8990,7 @@
     },
     {
      "kind": "text",
-     "line": 423,
+     "line": 443,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && activeTab === 'attendees' && !(meeting.attendees && meeting.attendees.length > 0)",
      "screen": "sm:block",
@@ -8974,7 +8998,7 @@
     },
     {
      "kind": "value",
-     "line": 436,
+     "line": 456,
      "in": "MeetingDetailsModal",
      "when": "meeting && canReadContent && activeTab === 'agreements' && meeting.agreements && meeting.agreements.length > 0 && each meeting.agreements",
      "screen": "sm:block",
@@ -8982,7 +9006,7 @@
     },
     {
      "kind": "piece",
-     "line": 440,
+     "line": 460,
      "in": "MeetingDetailsModal",
      "when": "meeting && canReadContent && activeTab === 'agreements' && meeting.agreements && meeting.agreements.length > 0 && each meeting.agreements",
      "screen": "sm:block",
@@ -8991,7 +9015,7 @@
     },
     {
      "kind": "value",
-     "line": 446,
+     "line": 466,
      "in": "MeetingDetailsModal",
      "when": "canReadContent && activeTab === 'agreements' && meeting.agreements && meeting.agreements.length > 0 && each meeting.agreements && agreement.category",
      "screen": "sm:block",
@@ -8999,7 +9023,7 @@
     },
     {
      "kind": "text",
-     "line": 456,
+     "line": 476,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && canReadContent && activeTab === 'agreements' && !(meeting.agreements && meeting.agreements.length > 0)",
      "screen": "sm:block",
@@ -9007,7 +9031,7 @@
     },
     {
      "kind": "piece",
-     "line": 469,
+     "line": 489,
      "in": "MeetingDetailsModal",
      "when": "meeting && canReadContent && activeTab === 'commitments' && meeting.commitments.length > 0 && each meeting.commitments",
      "screen": "sm:block",
@@ -9016,7 +9040,7 @@
     },
     {
      "kind": "piece",
-     "line": 491,
+     "line": 511,
      "in": "MeetingDetailsModal",
      "when": "meeting && canReadContent && activeTab === 'tasks' && meeting.tasks.length > 0 && each meeting.tasks",
      "screen": "sm:block",
@@ -9025,7 +9049,7 @@
     },
     {
      "kind": "value",
-     "line": 521,
+     "line": 541,
      "in": "MeetingDetailsModal",
      "when": "canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments",
      "screen": "sm:block",
@@ -9033,7 +9057,7 @@
     },
     {
      "kind": "value",
-     "line": 523,
+     "line": 543,
      "in": "MeetingDetailsModal",
      "when": "canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments",
      "screen": "sm:block",
@@ -9041,7 +9065,7 @@
     },
     {
      "kind": "value",
-     "line": 524,
+     "line": 544,
      "in": "MeetingDetailsModal",
      "when": "canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments",
      "screen": "sm:block",
@@ -9049,7 +9073,7 @@
     },
     {
      "kind": "button",
-     "line": 527,
+     "line": 547,
      "in": "MeetingDetailsModal",
      "when": "canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments",
      "screen": "sm:block",
@@ -9059,7 +9083,7 @@
     },
     {
      "kind": "text",
-     "line": 539,
+     "line": 559,
      "in": "MeetingDetailsModal",
      "when": "meeting && canReadContent && activeTab === 'documents' && !(loadingAttachments) && !(attachments.length > 0)",
      "screen": "sm:block",
@@ -9067,7 +9091,7 @@
     },
     {
      "kind": "button",
-     "line": 549,
+     "line": 569,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting",
      "screen": "sm:block",
@@ -9076,7 +9100,7 @@
     },
     {
      "kind": "button",
-     "line": 556,
+     "line": 576,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && canDelete && onDelete",
      "screen": "sm:block",
@@ -9085,7 +9109,7 @@
     },
     {
      "kind": "hook",
-     "line": 561,
+     "line": 581,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && canDelete && onDelete",
      "screen": "sm:block",
@@ -9094,7 +9118,7 @@
     },
     {
      "kind": "button",
-     "line": 573,
+     "line": 593,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && canEdit && onEdit",
      "screen": "sm:block",
@@ -9103,7 +9127,7 @@
     },
     {
      "kind": "text",
-     "line": 587,
+     "line": 607,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && !(meeting)",
      "screen": "sm:block",
@@ -9117,43 +9141,43 @@
     },
     {
      "kind": "string",
-     "line": 287,
+     "line": 307,
      "in": "MeetingDetailsModal",
      "text": "Resumen y Notas"
     },
     {
      "kind": "string",
-     "line": 294,
+     "line": 314,
      "in": "MeetingDetailsModal",
      "text": "Participantes"
     },
     {
      "kind": "string",
-     "line": 301,
+     "line": 321,
      "in": "MeetingDetailsModal",
      "text": "Acuerdos"
     },
     {
      "kind": "string",
-     "line": 310,
+     "line": 330,
      "in": "MeetingDetailsModal",
      "text": "Compromisos"
     },
     {
      "kind": "string",
-     "line": 317,
+     "line": 337,
      "in": "MeetingDetailsModal",
      "text": "Tareas"
     },
     {
      "kind": "string",
-     "line": 324,
+     "line": 344,
      "in": "MeetingDetailsModal",
      "text": "Documentos"
     },
     {
      "kind": "string",
-     "line": 409,
+     "line": 429,
      "in": "MeetingDetailsModal",
      "text": "Usuario sin nombre"
     }
@@ -14650,11 +14674,11 @@
    "usedBy": [
     "/community/workspace"
    ],
-   "lines": 452,
+   "lines": 459,
    "rows": [
     {
      "kind": "list",
-     "line": 403,
+     "line": 410,
      "text": "statusLabels",
      "items": [
       "Pendiente",
@@ -14666,7 +14690,7 @@
     },
     {
      "kind": "list",
-     "line": 411,
+     "line": 418,
      "text": "priorityLabels",
      "items": [
       "Baja",
@@ -14677,7 +14701,7 @@
     },
     {
      "kind": "list",
-     "line": 418,
+     "line": 425,
      "text": "meetingStatusLabels",
      "items": [
       "Borrador",
@@ -15086,11 +15110,11 @@
    "usedBy": [
     "/community/workspace"
    ],
-   "lines": 808,
+   "lines": 839,
    "rows": [
     {
      "kind": "list",
-     "line": 338,
+     "line": 369,
      "in": "updateMeeting",
      "when": "expectedVersion !== undefined",
      "text": "refusal",
@@ -15100,13 +15124,19 @@
     },
     {
      "kind": "string",
-     "line": 586,
+     "line": 270,
+     "in": "getMeetingDetails",
+     "text": "Usuario"
+    },
+    {
+     "kind": "string",
+     "line": 617,
      "in": "updateTaskStatus",
      "text": "Error al actualizar {itemType === 'task' ? 'tare…}"
     },
     {
      "kind": "string",
-     "line": 593,
+     "line": 624,
      "in": "updateTaskStatus",
      "text": "Error inesperado al actualizar estado"
     }
@@ -15147,6 +15177,12 @@
     },
     {
      "what": "table:meeting_commitments",
+     "ops": [
+      "select"
+     ]
+    },
+    {
+     "what": "table:meeting_summary_outcomes",
      "ops": [
       "select"
      ]

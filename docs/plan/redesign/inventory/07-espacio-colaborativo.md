@@ -1,7 +1,7 @@
 # Espacio Colaborativo y comunidades
 
 Area `07-espacio-colaborativo`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `297c129d4` (2026-11-25).
+Read from commit `52300351f` (2026-11-26).
 
 4 screen files, 19 API files, 73 pieces.
 
@@ -2096,7 +2096,7 @@ Used by: `/community/workspace`
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
 | «{AUDIENCE_PICKER_LABELS.with_access}» | radio | `audience` · disabled: `{submitting}` |  |  |  | FinalizeMeetingDialog · l.205 |
-| «{AUDIENCE_PICKER_LABELS.attended} [La asistencia aún no se registra en la plataforma.]» | radio | `audience` · disabled: `{submitting \|\| nobodyAttended}` |  |  |  | FinalizeMeetingDialog · l.217 |
+| «{AUDIENCE_PICKER_LABELS.attended} [Nadie está marcado en «Asistentes» en esta reunión.]» | radio | `audience` · disabled: `{submitting \|\| nobodyAttended}` |  |  |  | FinalizeMeetingDialog · l.217 |
 
 **Pop-ups** (1)
 
@@ -2142,7 +2142,7 @@ Used by: `/community/workspace`
 
 | Name | Texts | Where |
 |---|---|---|
-| `CONFLICT_MESSAGES` | «La reunión ya no está en borrador», «La reunión ya fue finalizada por otro usuario», «La asistencia aún no se registra en la plataforma. Elige «Las personas con acceso a la reunión».» | l.22 |
+| `CONFLICT_MESSAGES` | «La reunión ya no está en borrador», «La reunión ya fue finalizada por otro usuario», «Nadie está marcado en «Asistentes» en esta reunión. Elige «Las personas con acceso a la reunión».» | l.22 |
 | `emailWarning()` | «Reunión finalizada, pero el resumen no se envió por correo: los envíos están desactivados en este entorno de pruebas.», «Reunión finalizada, pero el resumen no se envió por correo: el envío no está autorizado para esta comunidad.», «Reunión finalizada, pero el resumen no se envió por correo: no hay destinatarios.», «Reunión finalizada, pero el servicio de correo rechazó todos los envíos: nadie recibió el resumen.», «Reunión finalizada, pero no se pudo preparar el envío del resumen: nadie lo recibió.», «Reunión finalizada, pero el resumen solo se envió a {sent} de {recipientLabel(sent + faile…}.», «Reunión finalizada, pero no se pudo enviar el resumen por correo.» | emailWarning · l.45 |
 
 **Other texts written in the code (safety net: not tied to an element by the script)** (7)
@@ -2163,7 +2163,7 @@ Used by: `/community/workspace`
 - «Al finalizar “ {meetingTitle} ”, se enviará un resumen por correo y la reunión pasará a completada. Esta acción no se puede deshacer.» — FinalizeMeetingDialog · l.196
 - «Destinatarios» (label) — FinalizeMeetingDialog · l.203
 - «{AUDIENCE_PICKER_LABELS.with_access}» (label) — FinalizeMeetingDialog · l.204
-- «{AUDIENCE_PICKER_LABELS.attended} [La asistencia aún no se registra en la plataforma.]» (label) — FinalizeMeetingDialog · l.216
+- «{AUDIENCE_PICKER_LABELS.attended} [Nadie está marcado en «Asistentes» en esta reunión.]» (label) — FinalizeMeetingDialog · l.216
 - «Calculando…» — FinalizeMeetingDialog · l.235, when `recipients.kind === 'loading'`
 - «Se enviará a {recipients.count} destinatarios» — FinalizeMeetingDialog · l.237, when `recipients.kind === 'ready'`
 - «Mensaje del facilitador (opcional)» (label) — FinalizeMeetingDialog · l.243
@@ -2360,20 +2360,20 @@ Used by: `/community/workspace`
 | Text | Level | Shown when | Where |
 |---|---|---|---|
 | «{meeting.title}» | h2 | `!(loading) && meeting` · screen size: `sm:block` | MeetingDetailsModal · l.183 |
-| «Resumen» | h3 | `!(loading) && meeting && activeTab === 'summary' && hasSummary` · screen size: `sm:block` | MeetingDetailsModal · l.369 |
-| «Notas» | h3 | `!(loading) && meeting && activeTab === 'summary' && hasNotes` · screen size: `sm:block` | MeetingDetailsModal · l.375 |
+| «Resumen» | h3 | `!(loading) && meeting && activeTab === 'summary' && hasSummary` · screen size: `sm:block` | MeetingDetailsModal · l.389 |
+| «Notas» | h3 | `!(loading) && meeting && activeTab === 'summary' && hasNotes` · screen size: `sm:block` | MeetingDetailsModal · l.395 |
 
 **Buttons** (7)
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
 | «[icon XIcon]» | `{onClose}` | `!(loading) && meeting` · screen size: `sm:block` |  |  | MeetingDetailsModal · l.200 |
-| «Enviar correo de actualización» · tooltip «Disponible próximamente» |  | `!(loading) && meeting && meeting.status === 'completada' && meeting.finalized_at` · screen size: `sm:block` | `true` |  | MeetingDetailsModal · l.229 |
-| «{tab.label} ({tab.count})» | `{() => setActiveTab(tab.id)}` | `!(loading) && meeting && each ([ { id: 'summary', label: 'Resumen y Notas', ico…` · screen size: `sm:block` |  |  | MeetingDetailsModal · l.336 |
-| «[icon DownloadIcon]» · tooltip «Descargar documento» | `{() => handleDownload(attachment)}` | `canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments` · screen size: `sm:block` |  |  | MeetingDetailsModal · l.527 |
-| «Cerrar» | `{onClose}` | `!(loading) && meeting` · screen size: `sm:block` |  |  | MeetingDetailsModal · l.549 |
-| «Eliminar Reunión» | `{() => { onClose(); // Small delay so the modal's close transition finishes // b…}` | `!(loading) && meeting && canDelete && onDelete` · screen size: `sm:block` |  |  | MeetingDetailsModal · l.556 |
-| «Editar Reunión» | `{() => { onEdit(meeting.id); onClose(); }}` | `!(loading) && meeting && canEdit && onEdit` · screen size: `sm:block` |  |  | MeetingDetailsModal · l.573 |
+| «Enviar correo de actualización» · tooltip «Disponible próximamente» |  | `!(loading) && meeting && meeting.status === 'completada' && meeting.finalized_at` · screen size: `sm:block` | `true` |  | MeetingDetailsModal · l.249 |
+| «{tab.label} ({tab.count})» | `{() => setActiveTab(tab.id)}` | `!(loading) && meeting && each ([ { id: 'summary', label: 'Resumen y Notas', ico…` · screen size: `sm:block` |  |  | MeetingDetailsModal · l.356 |
+| «[icon DownloadIcon]» · tooltip «Descargar documento» | `{() => handleDownload(attachment)}` | `canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments` · screen size: `sm:block` |  |  | MeetingDetailsModal · l.547 |
+| «Cerrar» | `{onClose}` | `!(loading) && meeting` · screen size: `sm:block` |  |  | MeetingDetailsModal · l.569 |
+| «Eliminar Reunión» | `{() => { onClose(); // Small delay so the modal's close transition finishes // b…}` | `!(loading) && meeting && canDelete && onDelete` · screen size: `sm:block` |  |  | MeetingDetailsModal · l.576 |
+| «Editar Reunión» | `{() => { onEdit(meeting.id); onClose(); }}` | `!(loading) && meeting && canEdit && onEdit` · screen size: `sm:block` |  |  | MeetingDetailsModal · l.593 |
 
 **Other things that react to a click** (1)
 
@@ -2385,7 +2385,7 @@ Used by: `/community/workspace`
 
 | What | Shown when | Hook | Where |
 |---|---|---|---|
-| img · alt {profileName(attendee.user_profile, 'Asistente')} · {attendee.user_profile.avatar_url} | `activeTab === 'attendees' && meeting.attendees && meeting.attendees.length > 0 && each meeting.attendees && attendee.user_profile && attendee.user_profile.avatar_url` · screen size: `sm:block` |  | MeetingDetailsModal · l.396 |
+| img · alt {profileName(attendee.user_profile, 'Asistente')} · {attendee.user_profile.avatar_url} | `activeTab === 'attendees' && meeting.attendees && meeting.attendees.length > 0 && each meeting.attendees && attendee.user_profile && attendee.user_profile.avatar_url` · screen size: `sm:block` |  | MeetingDetailsModal · l.416 |
 
 **Pop-ups** (2)
 
@@ -2419,60 +2419,63 @@ Used by: `/community/workspace`
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `RichTextView` |  | `!(loading) && meeting && activeTab === 'summary' && hasSummary` · screen size: `sm:block` |  | MeetingDetailsModal · l.370 |
-| `RichTextView` |  | `!(loading) && meeting && activeTab === 'summary' && hasNotes` · screen size: `sm:block` |  | MeetingDetailsModal · l.376 |
-| `RichTextView` |  | `meeting && canReadContent && activeTab === 'agreements' && meeting.agreements && meeting.agreements.length > 0 && each meeting.agreements` · screen size: `sm:block` |  | MeetingDetailsModal · l.440 |
-| `TaskTracker` | itemType: commitment | `meeting && canReadContent && activeTab === 'commitments' && meeting.commitments.length > 0 && each meeting.commitments` · screen size: `sm:block` |  | MeetingDetailsModal · l.469 |
-| `TaskTracker` | itemType: task | `meeting && canReadContent && activeTab === 'tasks' && meeting.tasks.length > 0 && each meeting.tasks` · screen size: `sm:block` |  | MeetingDetailsModal · l.491 |
+| `RichTextView` |  | `!(loading) && meeting && activeTab === 'summary' && hasSummary` · screen size: `sm:block` |  | MeetingDetailsModal · l.390 |
+| `RichTextView` |  | `!(loading) && meeting && activeTab === 'summary' && hasNotes` · screen size: `sm:block` |  | MeetingDetailsModal · l.396 |
+| `RichTextView` |  | `meeting && canReadContent && activeTab === 'agreements' && meeting.agreements && meeting.agreements.length > 0 && each meeting.agreements` · screen size: `sm:block` |  | MeetingDetailsModal · l.460 |
+| `TaskTracker` | itemType: commitment | `meeting && canReadContent && activeTab === 'commitments' && meeting.commitments.length > 0 && each meeting.commitments` · screen size: `sm:block` |  | MeetingDetailsModal · l.489 |
+| `TaskTracker` | itemType: task | `meeting && canReadContent && activeTab === 'tasks' && meeting.tasks.length > 0 && each meeting.tasks` · screen size: `sm:block` |  | MeetingDetailsModal · l.511 |
 
 **Other texts written in the code (safety net: not tied to an element by the script)** (8)
 
 | Text | Where |
 |---|---|
 | «Usuario» | MeetingDetailsModal · l.219 |
-| «Resumen y Notas» | MeetingDetailsModal · l.287 |
-| «Participantes» | MeetingDetailsModal · l.294 |
-| «Acuerdos» | MeetingDetailsModal · l.301 |
-| «Compromisos» | MeetingDetailsModal · l.310 |
-| «Tareas» | MeetingDetailsModal · l.317 |
-| «Documentos» | MeetingDetailsModal · l.324 |
-| «Usuario sin nombre» | MeetingDetailsModal · l.409 |
+| «Resumen y Notas» | MeetingDetailsModal · l.307 |
+| «Participantes» | MeetingDetailsModal · l.314 |
+| «Acuerdos» | MeetingDetailsModal · l.321 |
+| «Compromisos» | MeetingDetailsModal · l.330 |
+| «Tareas» | MeetingDetailsModal · l.337 |
+| «Documentos» | MeetingDetailsModal · l.344 |
+| «Usuario sin nombre» | MeetingDetailsModal · l.429 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (2)
 
 | Kind | What | Where |
 |---|---|---|
-| mark | `testid=meeting-content-hidden` | MeetingDetailsModal · l.357 |
-| timer | `setTimeout(…, CLOSE_BEFORE_DELETE_MS)` | MeetingDetailsModal · l.561 |
+| mark | `testid=meeting-content-hidden` | MeetingDetailsModal · l.377 |
+| timer | `setTimeout(…, CLOSE_BEFORE_DELETE_MS)` | MeetingDetailsModal · l.581 |
 
 **Values shown from data** (9)
 
 - `{meetingStatusLabels[meeting.status]} / {meeting.status}` — MeetingDetailsModal · l.187, when `!(loading) && meeting`, screen size: `sm:block`
 - `{formatDate(meeting.meeting_date)}` — MeetingDetailsModal · l.192, when `!(loading) && meeting`, screen size: `sm:block`
-- `{meeting.location}` — MeetingDetailsModal · l.247, when `!(loading) && meeting && meeting.location`, screen size: `sm:block`
-- `{MEETING_CONTENT_HIDDEN_TEXT}` — MeetingDetailsModal · l.357, when `!(loading) && meeting && !canReadContent`, screen size: `sm:block`
-- `{index + 1}` — MeetingDetailsModal · l.436, when `meeting && canReadContent && activeTab === 'agreements' && meeting.agreements && meeting.agreements.length > 0 && each meeting.agreements`, screen size: `sm:block`
-- `{agreement.category}` — MeetingDetailsModal · l.446, when `canReadContent && activeTab === 'agreements' && meeting.agreements && meeting.agreements.length > 0 && each meeting.agreements && agreement.category`, screen size: `sm:block`
-- `{getFileIcon(attachment.file_type)}` — MeetingDetailsModal · l.521, when `canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments`, screen size: `sm:block`
-- `{attachment.filename}` — MeetingDetailsModal · l.523, when `canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments`, screen size: `sm:block`
-- `{formatFileSize(attachment.file_size)}` — MeetingDetailsModal · l.524, when `canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments`, screen size: `sm:block`
+- `{meeting.location}` — MeetingDetailsModal · l.267, when `!(loading) && meeting && meeting.location`, screen size: `sm:block`
+- `{MEETING_CONTENT_HIDDEN_TEXT}` — MeetingDetailsModal · l.377, when `!(loading) && meeting && !canReadContent`, screen size: `sm:block`
+- `{index + 1}` — MeetingDetailsModal · l.456, when `meeting && canReadContent && activeTab === 'agreements' && meeting.agreements && meeting.agreements.length > 0 && each meeting.agreements`, screen size: `sm:block`
+- `{agreement.category}` — MeetingDetailsModal · l.466, when `canReadContent && activeTab === 'agreements' && meeting.agreements && meeting.agreements.length > 0 && each meeting.agreements && agreement.category`, screen size: `sm:block`
+- `{getFileIcon(attachment.file_type)}` — MeetingDetailsModal · l.541, when `canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments`, screen size: `sm:block`
+- `{attachment.filename}` — MeetingDetailsModal · l.543, when `canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments`, screen size: `sm:block`
+- `{formatFileSize(attachment.file_size)}` — MeetingDetailsModal · l.544, when `canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments`, screen size: `sm:block`
 
-**Other texts on screen** (14)
+**Other texts on screen** (17)
 
 - «{meeting.duration_minutes} min» — MeetingDetailsModal · l.196, when `!(loading) && meeting`, screen size: `sm:block`
 - «Finalizada el» — MeetingDetailsModal · l.217, when `!(loading) && meeting && meeting.status === 'completada' && meeting.finalized_at`, screen size: `sm:block`
 - «por» — MeetingDetailsModal · l.219, when `!(loading) && meeting && meeting.status === 'completada' && meeting.finalized_at && meeting.finalized_by_profile`, screen size: `sm:block`
-- «Resumen enviado a {audienceProseLabel(meeting.finalize…} .» — MeetingDetailsModal · l.223, when `!(loading) && meeting && meeting.status === 'completada' && meeting.finalized_at && meeting.finalize_audience`, screen size: `sm:block`
-- «Facilitador: {profileName(nameOnly(meeting.facili…}» — MeetingDetailsModal · l.253, when `!(loading) && meeting && meeting.facilitator`, screen size: `sm:block`
-- «Creado por: {profileName(nameOnly(meeting.create…}» — MeetingDetailsModal · l.261, when `!(loading) && meeting && meeting.created_by_profile`, screen size: `sm:block`
-- «{meeting.attendees.length} participante s» — MeetingDetailsModal · l.269, when `!(loading) && meeting && meeting.attendees && meeting.attendees.length > 0`, screen size: `sm:block`
-- «No hay resumen o notas para esta reunión.» — MeetingDetailsModal · l.381, when `!(loading) && meeting && activeTab === 'summary' && !hasSummary && !hasNotes`, screen size: `sm:block`
-- «{profileName(attendee.user_profile, …} / Participante» — MeetingDetailsModal · l.407, when `meeting && activeTab === 'attendees' && meeting.attendees && meeting.attendees.length > 0 && each meeting.attendees`, screen size: `sm:block`
-- «Facilitador / Secretario / {attendee.role}» — MeetingDetailsModal · l.413, when `activeTab === 'attendees' && meeting.attendees && meeting.attendees.length > 0 && each meeting.attendees && attendee.role && attendee.role !== 'participant'`, screen size: `sm:block`
-- «No se registraron participantes para esta reunión.» — MeetingDetailsModal · l.423, when `!(loading) && meeting && activeTab === 'attendees' && !(meeting.attendees && meeting.attendees.length > 0)`, screen size: `sm:block`
-- «No hay acuerdos registrados para esta reunión.» — MeetingDetailsModal · l.456, when `!(loading) && meeting && canReadContent && activeTab === 'agreements' && !(meeting.agreements && meeting.agreements.length > 0)`, screen size: `sm:block`
-- «No hay documentos adjuntos a esta reunión.» — MeetingDetailsModal · l.539, when `meeting && canReadContent && activeTab === 'documents' && !(loadingAttachments) && !(attachments.length > 0)`, screen size: `sm:block`
-- «No se pudo cargar la información de la reunión.» — MeetingDetailsModal · l.587, when `!(loading) && !(meeting)`, screen size: `sm:block`
+- «Resumen enviado por correo a: {meeting.summary_outcome.sent_to.map…} .» — MeetingDetailsModal · l.227, when `meeting && meeting.status === 'completada' && meeting.finalized_at && meeting.summary_outcome && meeting.summary_outcome.sent_to.length > 0`, screen size: `sm:block`
+- «No se pudo enviar a: {meeting.summary_outcome.not_sent_to…} .» — MeetingDetailsModal · l.232, when `meeting && meeting.status === 'completada' && meeting.finalized_at && meeting.summary_outcome && meeting.summary_outcome.not_sent_to.length > 0`, screen size: `sm:block`
+- «El resumen no se envió por correo a nadie.» — MeetingDetailsModal · l.237, when `meeting && meeting.status === 'completada' && meeting.finalized_at && meeting.summary_outcome && meeting.summary_outcome.sent_to.length === 0 && meeting.summary_outcome.not_sent_to.length === 0`, screen size: `sm:block`
+- «Resumen dirigido a {audienceProseLabel(meeting.finalize…} .» — MeetingDetailsModal · l.242, when `meeting && meeting.status === 'completada' && meeting.finalized_at && !(meeting.summary_outcome) && meeting.finalize_audience`, screen size: `sm:block`
+- «Facilitador: {profileName(nameOnly(meeting.facili…}» — MeetingDetailsModal · l.273, when `!(loading) && meeting && meeting.facilitator`, screen size: `sm:block`
+- «Creado por: {profileName(nameOnly(meeting.create…}» — MeetingDetailsModal · l.281, when `!(loading) && meeting && meeting.created_by_profile`, screen size: `sm:block`
+- «{meeting.attendees.length} participante s» — MeetingDetailsModal · l.289, when `!(loading) && meeting && meeting.attendees && meeting.attendees.length > 0`, screen size: `sm:block`
+- «No hay resumen o notas para esta reunión.» — MeetingDetailsModal · l.401, when `!(loading) && meeting && activeTab === 'summary' && !hasSummary && !hasNotes`, screen size: `sm:block`
+- «{profileName(attendee.user_profile, …} / Participante» — MeetingDetailsModal · l.427, when `meeting && activeTab === 'attendees' && meeting.attendees && meeting.attendees.length > 0 && each meeting.attendees`, screen size: `sm:block`
+- «Facilitador / Secretario / {attendee.role}» — MeetingDetailsModal · l.433, when `activeTab === 'attendees' && meeting.attendees && meeting.attendees.length > 0 && each meeting.attendees && attendee.role && attendee.role !== 'participant'`, screen size: `sm:block`
+- «No se registraron participantes para esta reunión.» — MeetingDetailsModal · l.443, when `!(loading) && meeting && activeTab === 'attendees' && !(meeting.attendees && meeting.attendees.length > 0)`, screen size: `sm:block`
+- «No hay acuerdos registrados para esta reunión.» — MeetingDetailsModal · l.476, when `!(loading) && meeting && canReadContent && activeTab === 'agreements' && !(meeting.agreements && meeting.agreements.length > 0)`, screen size: `sm:block`
+- «No hay documentos adjuntos a esta reunión.» — MeetingDetailsModal · l.559, when `meeting && canReadContent && activeTab === 'documents' && !(loadingAttachments) && !(attachments.length > 0)`, screen size: `sm:block`
+- «No se pudo cargar la información de la reunión.» — MeetingDetailsModal · l.607, when `!(loading) && !(meeting)`, screen size: `sm:block`
 
 **Reads and writes the database directly:** `table:meeting_attachments` (select)
 
@@ -3980,9 +3983,9 @@ Used by: `/community/workspace`
 
 | Name | Texts | Where |
 |---|---|---|
-| `statusLabels` | «Pendiente», «En Progreso», «Completado», «Vencido», «Cancelado» | l.403 |
-| `priorityLabels` | «Baja», «Media», «Alta», «Crítica» | l.411 |
-| `meetingStatusLabels` | «Borrador», «Programada», «En Progreso», «Completada», «Cancelada», «Pospuesta» | l.418 |
+| `statusLabels` | «Pendiente», «En Progreso», «Completado», «Vencido», «Cancelado» | l.410 |
+| `priorityLabels` | «Baja», «Media», «Alta», «Crítica» | l.418 |
+| `meetingStatusLabels` | «Borrador», «Programada», «En Progreso», «Completada», «Cancelada», «Pospuesta» | l.425 |
 
 ### types/messaging.ts
 
@@ -4079,16 +4082,17 @@ Used by: `/community/workspace`
 
 | Name | Texts | Where |
 |---|---|---|
-| `refusal` | «The meeting update reached no row (refused)» | updateMeeting · l.338 |
+| `refusal` | «The meeting update reached no row (refused)» | updateMeeting · l.369 |
 
-**Other texts written in the code (safety net: not tied to an element by the script)** (2)
+**Other texts written in the code (safety net: not tied to an element by the script)** (3)
 
 | Text | Where |
 |---|---|
-| «Error al actualizar {itemType === 'task' ? 'tare…}» | updateTaskStatus · l.586 |
-| «Error inesperado al actualizar estado» | updateTaskStatus · l.593 |
+| «Usuario» | getMeetingDetails · l.270 |
+| «Error al actualizar {itemType === 'task' ? 'tare…}» | updateTaskStatus · l.617 |
+| «Error inesperado al actualizar estado» | updateTaskStatus · l.624 |
 
-**Reads and writes the database directly:** `rpc:get_my_meeting_rights`, `rpc:update_meeting_item_progress`, `table:community_meetings` (select, update), `table:community_workspaces` (select), `table:meeting_agreements` (select), `table:meeting_attendees` (select), `table:meeting_commitments` (select), `table:meeting_tasks` (select), `table:user_roles` (select)
+**Reads and writes the database directly:** `rpc:get_my_meeting_rights`, `rpc:update_meeting_item_progress`, `table:community_meetings` (select, update), `table:community_workspaces` (select), `table:meeting_agreements` (select), `table:meeting_attendees` (select), `table:meeting_commitments` (select), `table:meeting_summary_outcomes` (select), `table:meeting_tasks` (select), `table:user_roles` (select)
 
 ### utils/messagingUtils-simple.ts
 

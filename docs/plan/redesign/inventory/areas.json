@@ -379,7 +379,8 @@
         "pages/equipo.tsx"
       ],
       "api": [
-        "pages/api/contact.ts"
+        "pages/api/contact.ts",
+        "pages/api/boletin/**"
       ]
     }
   ],

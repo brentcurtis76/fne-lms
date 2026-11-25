@@ -1,11 +1,11 @@
 # Sitio público (nuevaeducacion.org pages; not part of the platform redesign)
 
 Area `20-sitio-publico`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `297c129d4` (2026-11-25).
+Read from commit `52300351f` (2026-11-26).
 
 Redesigned separately and live since 12 Nov 2026. Listed so that every file under pages/ has a place.
 
-8 screen files, 1 API files, 29 pieces.
+8 screen files, 5 API files, 29 pieces.
 
 ## Screens
 
@@ -929,7 +929,7 @@ File `pages/privacidad.tsx` · 46 lines · frame: none
 - Menu: no entry.
 - Middleware: not covered. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: no.
 - In the page: no access check found by the script.
-- Linked from: `lib/look.ts:106`, `lib/pasantias/consent.ts:28`, `pages/registro-tractor.tsx:400`, `pages/registro-tractor.tsx:401`, `pages/registro.tsx:485`, `pages/registro.tsx:486`
+- Linked from: `lib/correos-host/boletin-wording.ts:33`, `lib/look.ts:106`, `lib/pasantias/consent.ts:28`, `pages/registro-tractor.tsx:400`, `pages/registro-tractor.tsx:401`, `pages/registro.tsx:485`, `pages/registro.tsx:486`
 - Tests: no browser test that CI runs.
 
 | Role | Sees it in the menu | Middleware |
@@ -2194,5 +2194,9 @@ Used by: `/noticias`
 
 | Address | File | Methods | Screens that call it | Also named in |
 |---|---|---|---|---|
+| `/api/boletin/baja` | `pages/api/boletin/baja.ts` |  | **no screen** | `__tests__/correos/boletin-routes.test.ts`, `lib/correos-host/host.ts` |
+| `/api/boletin/confirmar` | `pages/api/boletin/confirmar.ts` |  | **no screen** | `__tests__/correos/boletin-routes.test.ts` |
+| `/api/boletin/preferencias` | `pages/api/boletin/preferencias.ts` |  | **no screen** | `__tests__/correos/boletin-routes.test.ts` |
+| `/api/boletin/suscribir` | `pages/api/boletin/suscribir.ts` |  | **no screen** | `__tests__/correos/boletin-routes.test.ts` |
 | `/api/contact` | `pages/api/contact.ts` | POST | `/` | `__tests__/api/contact.test.ts`, `__tests__/pages/home-contact-form.test.tsx`, `pages/index.tsx` |
 

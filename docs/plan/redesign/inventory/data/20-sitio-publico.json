@@ -4,8 +4,8 @@
  "note": "Redesigned separately and live since 12 Nov 2026. Listed so that every file under pages/ has a place.",
  "routesOnly": false,
  "readFrom": {
-  "commit": "297c129d4f0aa5bf7f86a7123572e2c25eb01257",
-  "date": "2026-11-25T14:08:36-03:00"
+  "commit": "52300351f00b9ea01290946ad214733018bbc26f",
+  "date": "2026-11-26T18:52:45-03:00"
  },
  "screens": [
   {
@@ -3524,6 +3524,7 @@
     },
     "inPage": [],
     "linkedFrom": [
+     "lib/correos-host/boletin-wording.ts:33",
      "lib/look.ts:106",
      "lib/pasantias/consent.ts:28",
      "pages/registro-tractor.tsx:400",
@@ -7668,6 +7669,47 @@
   }
  },
  "api": [
+  {
+   "file": "pages/api/boletin/baja.ts",
+   "route": "/api/boletin/baja",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/boletin-routes.test.ts",
+    "lib/correos-host/host.ts"
+   ]
+  },
+  {
+   "file": "pages/api/boletin/confirmar.ts",
+   "route": "/api/boletin/confirmar",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/boletin-routes.test.ts"
+   ]
+  },
+  {
+   "file": "pages/api/boletin/preferencias.ts",
+   "route": "/api/boletin/preferencias",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/boletin-routes.test.ts"
+   ]
+  },
+  {
+   "file": "pages/api/boletin/suscribir.ts",
+   "route": "/api/boletin/suscribir",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/boletin-routes.test.ts"
+   ]
+  },
   {
    "file": "pages/api/contact.ts",
    "route": "/api/contact",

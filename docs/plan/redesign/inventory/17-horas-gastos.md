@@ -1,7 +1,7 @@
 # Horas, tarifas y gastos
 
 Area `17-horas-gastos`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `297c129d4` (2026-11-25).
+Read from commit `52300351f` (2026-11-26).
 
 4 screen files, 10 API files, 16 pieces.
 
@@ -1171,23 +1171,23 @@ Used by: `/expense-reports`
 
 | How | When | Where |
 |---|---|---|
-| `doc.save()` |  | exportToPDF · l.326 |
-| `XLSX.writeFile()` |  | exportToExcel · l.473 |
-| `doc.save()` |  | exportMultipleReportsToPDF · l.568 |
-| `XLSX.writeFile()` |  | exportMultipleReportsToExcel · l.627 |
+| `doc.save()` |  | exportToPDF · l.365 |
+| `XLSX.writeFile()` |  | exportToExcel · l.512 |
+| `doc.save()` |  | exportMultipleReportsToPDF · l.615 |
+| `XLSX.writeFile()` |  | exportMultipleReportsToExcel · l.679 |
 
 **Texts kept in lists and helpers in the code (labels, options, status names)** (9)
 
 | Name | Texts | Where |
 |---|---|---|
-| `filename` | «Reporte_Gastos_{report.report_name.replace(…}_{new Date().toISOString().sl…}.pdf» | exportToPDF · l.325 |
-| `summaryData` | «REPORTE DE GASTOS», «Información General», «Nombre del Reporte:», «Estado:», «Período:», «{this.formatDay(report.start…} - {this.formatDay(report.end_d…}», «Total:», «Descripción:», «Información del Solicitante», «Nombre:», «{report.profiles?.first_name} {report.profiles?.last_name}», «Email:», «Fecha de Creación:», «Fecha de Envío:» | exportToExcel · l.334 |
-| `itemsData` | «Fecha», «Categoría», «Descripción», «Proveedor», «N° Factura/Boleta», «Monto (CLP)», «Moneda», «Monto Original», «Tasa de Cambio», «Tiene Boleta», «Notas» | exportToExcel · l.368 |
-| `categoryData` | «Resumen por Categoría», «Categoría», «Cantidad de Gastos», «Total (CLP)» | exportToExcel · l.434 |
-| `filename` | «Reporte_Gastos_{report.report_name.replace(…}_{new Date().toISOString().sl…}.xlsx» | exportToExcel · l.472 |
-| `filename` | «Resumen_Reportes_Gastos_{new Date().toISOString().sl…}.pdf» | exportMultipleReportsToPDF · l.567 |
-| `summaryData` | «RESUMEN DE REPORTES DE GASTOS», «Total de reportes:», «Monto total:», «Fecha de generación:», «Nombre del Reporte», «Período», «Estado», «Enviado por», «Email», «Total (CLP)» | exportMultipleReportsToExcel · l.576 |
-| `filename` | «Resumen_Reportes_Gastos_{new Date().toISOString().sl…}.xlsx» | exportMultipleReportsToExcel · l.626 |
+| `filename` | «Reporte_Gastos_{report.report_name.replace(…}_{new Date().toISOString().sl…}.pdf» | exportToPDF · l.364 |
+| `summaryData` | «REPORTE DE GASTOS», «Información General», «Nombre del Reporte:», «Estado:», «Período:», «{this.formatDay(report.start…} - {this.formatDay(report.end_d…}», «Total:», «Descripción:», «Información del Solicitante», «Nombre:», «{report.profiles?.first_name} {report.profiles?.last_name}», «Email:», «Fecha de Creación:», «Fecha de Envío:» | exportToExcel · l.373 |
+| `itemsData` | «Fecha», «Categoría», «Descripción», «Proveedor», «N° Factura/Boleta», «Monto (CLP)», «Moneda», «Monto Original», «Tasa de Cambio», «Tiene Boleta», «Notas» | exportToExcel · l.407 |
+| `categoryData` | «Resumen por Categoría», «Categoría», «Cantidad de Gastos», «Total (CLP)» | exportToExcel · l.473 |
+| `filename` | «Reporte_Gastos_{report.report_name.replace(…}_{new Date().toISOString().sl…}.xlsx» | exportToExcel · l.511 |
+| `filename` | «Resumen_Reportes_Gastos_{new Date().toISOString().sl…}.pdf» | exportMultipleReportsToPDF · l.614 |
+| `summaryData` | «RESUMEN DE REPORTES DE GASTOS», «Total de reportes:», «Monto aprobado:», «Fecha de generación:», «Nombre del Reporte», «Período», «Estado», «Enviado por», «Email», «Total (CLP)» | exportMultipleReportsToExcel · l.623 |
+| `filename` | «Resumen_Reportes_Gastos_{new Date().toISOString().sl…}.xlsx» | exportMultipleReportsToExcel · l.678 |
 | `getStatusText()` | «Borrador», «Enviado», «Aprobado», «Rechazado» | getStatusText · l.130 |
 
 **Other texts written in the code (safety net: not tied to an element by the script)** (12)
@@ -1197,15 +1197,15 @@ Used by: `/expense-reports`
 | «Borrador» | ExpenseReportExporter · l.130 |
 | «Aprobado» | ExpenseReportExporter · l.132 |
 | «Rechazado» | ExpenseReportExporter · l.133 |
-| «Información del Reporte» | ExpenseReportExporter · l.172 |
-| «Enviado por: {report.profiles?.first_name} {report.profiles?.last_name}» | ExpenseReportExporter · l.189 |
-| «Fecha de creación: {this.formatDate(report.crea…}» | ExpenseReportExporter · l.193 |
-| «Fecha de envío: {this.formatDate(report.subm…}» | ExpenseReportExporter · l.196 |
-| «Detalle de Gastos» | ExpenseReportExporter · l.207 |
-| «Sin categoría» | ExpenseReportExporter · l.212 |
-| «Página {i} de {pageCount} - Generado el {new Date().toLocaleString('…}» | ExpenseReportExporter · l.317 |
-| «Gastos Detallados» | ExpenseReportExporter · l.421 |
-| «Resumen Categorías» | ExpenseReportExporter · l.468 |
+| «Información del Reporte» | ExpenseReportExporter · l.211 |
+| «Enviado por: {report.profiles?.first_name} {report.profiles?.last_name}» | ExpenseReportExporter · l.228 |
+| «Fecha de creación: {this.formatDate(report.crea…}» | ExpenseReportExporter · l.232 |
+| «Fecha de envío: {this.formatDate(report.subm…}» | ExpenseReportExporter · l.235 |
+| «Detalle de Gastos» | ExpenseReportExporter · l.246 |
+| «Sin categoría» | ExpenseReportExporter · l.251 |
+| «Página {i} de {pageCount} - Generado el {new Date().toLocaleString('…}» | ExpenseReportExporter · l.356 |
+| «Gastos Detallados» | ExpenseReportExporter · l.460 |
+| «Resumen Categorías» | ExpenseReportExporter · l.507 |
 
 ### lib/exportUtils.ts
 

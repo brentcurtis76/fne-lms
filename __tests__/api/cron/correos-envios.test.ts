@@ -173,11 +173,11 @@ describe('/api/cron/correos-envios', () => {
 
   it('a failure answers 500 and logs no error text', async () => {
     mockCreateServiceRoleClient.mockImplementation(() => {
-      throw new Error('key sb_secret_inventada leaked');
+      throw new Error('detalle-interno-que-no-debe-salir');
     });
     vi.stubEnv('E2E_MAIL_OUTBOX', '/tmp/no-se-usa.jsonl');
     const res = await invoke('GET', BEARER);
     expect(res._getStatusCode()).toBe(500);
-    expect(JSON.stringify((console.error as any).mock.calls)).not.toContain('sb_secret');
+    expect(JSON.stringify((console.error as any).mock.calls)).not.toContain('detalle-interno');
   });
 });

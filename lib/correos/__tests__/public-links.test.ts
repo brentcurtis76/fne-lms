@@ -389,11 +389,25 @@ describe('P: the preferences page', () => {
 });
 
 describe('who would be mailed', () => {
-  it('each person once, subscribed AND confirmed, minus blocked, erased and stamped people; fails closed', async () => {
+  it('S1, C5: an admin-added subscribed person IS in the result (no confirmation for admin adds, answer 12)', async () => {
+    const env = setup();
+    const imported = seedContact(env.db, 'importada@example.test');
+    seedMember(env.db, env.lists.general.id, imported.id, 'subscribed', { joined_via: 'csv_import' });
+    expect(await mailed(env.db, [env.lists.general.id])).toEqual(['importada@example.test']);
+  });
+
+  it('C5: a signup_form row in state subscribed with no confirmed_at is NOT in the result', async () => {
+    const env = setup();
+    const unconfirmed = seedContact(env.db, 'sin-confirmar@example.test');
+    seedMember(env.db, env.lists.general.id, unconfirmed.id, 'subscribed', { joined_via: 'signup_form', legal_basis: 'consent_form', consent_notice_version: VERSION });
+    expect(await mailed(env.db, [env.lists.general.id])).toEqual([]);
+  });
+
+  it('each person once, minus blocked, erased and stamped people and archived lists; fails closed', async () => {
     const env = setup();
     const both = subscriber(env, 'dos.listas@example.test');
-    const imported = seedContact(env.db, 'importada@example.test');
-    seedMember(env.db, env.lists.general.id, imported.id, 'subscribed'); // an admin's, never confirmed
+    const unconfirmed = seedContact(env.db, 'sin-confirmar@example.test');
+    seedMember(env.db, env.lists.general.id, unconfirmed.id, 'subscribed', { joined_via: 'signup_form', legal_basis: 'consent_form', consent_notice_version: VERSION });
     const bounced = subscriber(env, 'rebota@example.test');
     seedBlock(env.db, 'rebota@example.test', 'bounce');
     const stamped = subscriber(env, 'marcada@example.test');

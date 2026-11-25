@@ -1,11 +1,13 @@
 /**
- * "Who would be mailed" for a set of lists: each person once who is subscribed AND confirmed (`confirmed_at` set)
- * on at least one of the lists that is not archived, minus everyone blocked for good or erased (their address's
- * fingerprint in `email_suppression`, or the contact suppressed or anonymized) and everyone stamped as having left
- * (the contact's own `unsubscribed_at`). Release 3 sends with it; in release 2 the tests ask it.
+ * "Who would be mailed" for a set of lists: each person once who has, on at least one of the lists that is not
+ * archived, a membership in state `subscribed` that either did not join through the public form, or did and was
+ * confirmed (`confirmed_at` set); minus everyone blocked for good or erased (their address's fingerprint in
+ * `email_suppression`, or the contact suppressed or anonymized) and everyone stamped as having left (the contact's
+ * own `unsubscribed_at`). Release 3 sends with it; in release 2 the tests ask it.
  *
- * Strict on purpose: a person a release-1 admin added (subscribed, never confirmed through a link) is NOT in it.
- * It fails closed: any database error is a failure, never a partial list.
+ * Only the public form uses a confirmation email (answer 12 of the plan): a person an admin brought in is
+ * subscribed at once and IS in it; a `signup_form` membership without `confirmed_at` never is, whatever its state
+ * says. It fails closed: any database error is a failure, never a partial list.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isUuid } from './address';
@@ -40,20 +42,22 @@ export async function whoWouldBeMailed(db: SupabaseClient, listIds: readonly str
   const liveLists = ((listRows ?? []) as { id: string; archived_at: string | null }[]).filter((list) => !list.archived_at).map((list) => list.id);
   if (liveLists.length === 0) return { ok: true, recipients: [] };
 
-  // Every subscribed and confirmed membership on those lists, page by page.
+  // Every subscribed membership on those lists, page by page; a public-form one only when it was confirmed.
   const contactIds = new Set<string>();
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await db
       .from('email_list_members')
-      .select('id, contact_id')
+      .select('id, contact_id, joined_via, confirmed_at')
       .in('list_id', liveLists)
       .eq('state', 'subscribed')
-      .not('confirmed_at', 'is', null)
       .order('id', { ascending: true })
       .range(from, from + PAGE - 1);
     if (error) return failed();
-    const rows = (data ?? []) as { contact_id: string }[];
-    for (const row of rows) contactIds.add(row.contact_id);
+    const rows = (data ?? []) as { contact_id: string; joined_via: string | null; confirmed_at: string | null }[];
+    for (const row of rows) {
+      if (row.joined_via === 'signup_form' && !row.confirmed_at) continue;
+      contactIds.add(row.contact_id);
+    }
     if (rows.length < PAGE) break;
   }
 

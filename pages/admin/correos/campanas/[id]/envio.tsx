@@ -16,6 +16,7 @@ import {
   TIME_MESSAGES,
   toEditorBlocks,
   toStoredBlocks,
+  UNSCHEDULED_NOTICE,
 } from '../../../../../components/correos/campaign-screens';
 import { correosAdminPage } from '../../../../../lib/correos-host/page-guard';
 
@@ -113,6 +114,11 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
     setBusy(true);
     setOutcome(null);
     setStored(null);
+    // The state the server holds just before the save (the campaign may have been scheduled meanwhile, in another
+    // tab or by another admin). A save that gives a scheduled campaign other lists takes it off the schedule
+    // (database rule); comparing this state with the one read back after the save tells the screen it happened.
+    const before = await callApi<{ campaign?: { state?: string } }>(campaignApi(campaign.id));
+    const wasScheduled = before.status === 200 && before.body?.campaign?.state === 'scheduled';
     // The chosen lists are saved on the draft (the whole draft, as the route wants it).
     const body = {
       subject: campaign.subject,
@@ -133,6 +139,7 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
       fail('No se pudo leer la campaña guardada.', 'Vuelve a intentarlo con «Continuar».');
       return;
     }
+    if (wasScheduled && fresh.state === 'draft') fail(UNSCHEDULED_NOTICE.title, UNSCHEDULED_NOTICE.text, 'warning');
     setListIds(fresh.target_list_ids);
     setStored(fresh.target_list_ids);
     setStep('confirm');

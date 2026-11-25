@@ -32,6 +32,7 @@ import {
   stateWord,
   toEditorBlocks,
   toStoredBlocks,
+  UNSCHEDULED_NOTICE,
   type CampaignReport,
   type ReportCounts,
 } from '../../components/correos/campaign-screens';
@@ -352,7 +353,8 @@ describe('W4: the send button is off without a list or with nobody, and shows th
 
     // The save has answered; the campaign is being read back. B cannot join the choice now.
     await waitFor(() => expect(calls.filter((call) => call.method === 'PATCH')).toHaveLength(1));
-    await waitFor(() => expect(calls.filter((call) => call.method === 'GET' && call.url === `/api/admin/correos/campanas/${ID}`)).toHaveLength(2));
+    // Three reads of the campaign: the page's own, the state just before the save, and the read-back.
+    await waitFor(() => expect(calls.filter((call) => call.method === 'GET' && call.url === `/api/admin/correos/campanas/${ID}`)).toHaveLength(3));
     expect(screen.getByLabelText('Lista inventada B')).toBeDisabled();
     fireEvent.click(screen.getByLabelText('Lista inventada B'));
     expect(screen.getByLabelText('Lista inventada B')).not.toBeChecked();
@@ -414,7 +416,8 @@ describe('W4: the send button is off without a list or with nobody, and shows th
     await screen.findByText('Lista inventada A');
     fireEvent.click(screen.getByLabelText('Lista inventada A'));
     fireEvent.click(screen.getByTestId('correos-envio-continuar'));
-    await waitFor(() => expect(calls.filter((call) => call.method === 'GET' && call.url === `/api/admin/correos/campanas/${ID}`)).toHaveLength(2));
+    // Three reads of the campaign: the page's own, the state just before the save, and the read-back.
+    await waitFor(() => expect(calls.filter((call) => call.method === 'GET' && call.url === `/api/admin/correos/campanas/${ID}`)).toHaveLength(3));
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
@@ -545,6 +548,72 @@ describe('W4: the send button is off without a list or with nobody, and shows th
     });
     expect(screen.queryByTestId('correos-envio-confirmar-confirm')).toBeNull();
     expect(calls.filter((call) => call.url.endsWith('/programar'))).toHaveLength(1);
+  });
+
+  // A fake of the routes for a campaign that another tab schedules after this screen opened (as a draft). The
+  // save keeps the database's rule: a scheduled campaign given a different set of lists is a draft again, with no
+  // scheduled time; the same set keeps it scheduled.
+  function scheduledElsewhereRoutes() {
+    let server = campaignOf({ target_list_ids: [LIST_A] });
+    const sameSet = (a: string[], b: string[]) => a.every((id) => b.includes(id)) && b.every((id) => a.includes(id));
+    const calls = fakeFetch(async (url, init) => {
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
+      if (url === `/api/admin/correos/campanas/${ID}` && (init?.method ?? 'GET') === 'GET') return { status: 200, body: { campaign: server } };
+      if (url === `/api/admin/correos/campanas/${ID}` && init?.method === 'PATCH') {
+        const unschedule = server.state === 'scheduled' && !sameSet(body.listIds, server.target_list_ids);
+        server = { ...server, target_list_ids: body.listIds, ...(unschedule ? { state: 'draft', scheduled_at: null } : {}) };
+        return { status: 200, body: { ok: true } };
+      }
+      if (url === '/api/admin/correos/listas') {
+        return { status: 200, body: { lists: [{ id: LIST_A, name: 'Lista inventada A', archived_at: null }, { id: LIST_B, name: 'Lista inventada B', archived_at: null }] } };
+      }
+      if (url === '/api/admin/correos/campanas/destinatarios') return { status: 200, body: { people: PEOPLE_BY_LISTS(body.listIds) } };
+      return undefined;
+    });
+    return Object.assign(calls, {
+      scheduleElsewhere: () => {
+        server = { ...server, state: 'scheduled', scheduled_at: '2031-03-14T13:30:00.000Z' };
+      },
+    });
+  }
+
+  it('a campaign scheduled meanwhile whose lists change: the read-back is a draft and the screen says the schedule was removed', async () => {
+    const calls = scheduledElsewhereRoutes();
+    render(<CorreosCampanaEnvio />);
+    expect(await screen.findByLabelText('Lista inventada A')).toBeChecked();
+    calls.scheduleElsewhere();
+    fireEvent.click(screen.getByLabelText('Lista inventada B'));
+    fireEvent.click(screen.getByTestId('correos-envio-continuar'));
+
+    const notice = await screen.findByTestId('correos-envio-resultado');
+    expect(notice).toHaveTextContent(UNSCHEDULED_NOTICE.title);
+    expect(notice).toHaveTextContent('volvió a ser un borrador');
+    expect(notice).toHaveTextContent('vuelve a programarla o envíala ahora');
+    // The draft's confirmation opens on the stored lists, so it can be scheduled or sent again.
+    expect(await screen.findByText('Se enviará a 9 personas.')).toBeInTheDocument();
+    expect(screen.getByTestId('correos-envio-enviar')).toBeInTheDocument();
+    expect(calls.filter((call) => call.method === 'PATCH').map((call) => (call.body as { listIds: string[] }).listIds)).toEqual([[LIST_A, LIST_B]]);
+  });
+
+  it('a campaign scheduled meanwhile whose lists stay the same set: still scheduled, no notice of a removed schedule', async () => {
+    const calls = scheduledElsewhereRoutes();
+    render(<CorreosCampanaEnvio />);
+    expect(await screen.findByLabelText('Lista inventada A')).toBeChecked();
+    calls.scheduleElsewhere();
+    fireEvent.click(screen.getByTestId('correos-envio-continuar'));
+    expect(await screen.findByTestId('correos-envio-no-borrador')).toBeInTheDocument();
+    expect(screen.queryByText(UNSCHEDULED_NOTICE.title)).toBeNull();
+  });
+
+  it('a draft that was never scheduled: new lists open the confirmation with no notice of a removed schedule', async () => {
+    scheduledElsewhereRoutes();
+    render(<CorreosCampanaEnvio />);
+    expect(await screen.findByLabelText('Lista inventada A')).toBeChecked();
+    fireEvent.click(screen.getByLabelText('Lista inventada B'));
+    fireEvent.click(screen.getByTestId('correos-envio-continuar'));
+    expect(await screen.findByText('Se enviará a 9 personas.')).toBeInTheDocument();
+    expect(screen.queryByText(UNSCHEDULED_NOTICE.title)).toBeNull();
+    expect(screen.queryByTestId('correos-envio-resultado')).toBeNull();
   });
 
   it('no list: «Continuar» is off and the screen says why', async () => {

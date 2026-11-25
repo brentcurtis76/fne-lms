@@ -28,6 +28,7 @@ import {
   calculateWeightedScores,
   rankATEs,
 } from '@/lib/evaluacionService';
+import { empateEnPrimerLugar, MENSAJE_EMPATE } from '@/lib/licitaciones/empate';
 import { todayInChile } from '@/lib/uf-service';
 
 // ============================================================
@@ -102,10 +103,13 @@ function RankingPanel({
   rows,
   pesoTecnico,
   pesoEconomico,
+  empate,
 }: {
   rows: LiveRankRow[];
   pesoTecnico: number;
   pesoEconomico: number;
+  /** LIC-D16: the ids tied at the top; each reads «Empate» in the star's place */
+  empate: string[];
 }) {
   if (rows.length === 0) {
     return (
@@ -141,7 +145,9 @@ function RankingPanel({
                 className={`border-b border-gray-100 ${row.es_ganador ? 'bg-yellow-50' : ''}`}
               >
                 <td className="px-2 py-2 max-w-24 truncate">
-                  {row.es_ganador && (
+                  {empate.includes(row.id) ? (
+                    <span className="mr-1 text-yellow-700 font-semibold">Empate</span>
+                  ) : row.es_ganador && (
                     <span className="mr-1 text-yellow-500">★</span>
                   )}
                   <span className={row.es_ganador ? 'font-semibold' : ''}>{row.nombre_ate}</span>
@@ -424,6 +430,11 @@ export default function EvaluacionPage() {
   }, [ates, scores, montos, criterios, licitacion]);
 
   const liveRanking = computeLiveRanking();
+
+  // LIC-D16 (Brent, 20 Nov 2026: "Commission breaks it"): while the live totals tie at the top there is
+  // no winner, and the Acta is neither generated nor uploaded until a changed score breaks the tie.
+  const empateEnVivo = empateEnPrimerLugar(liveRanking);
+  const hayEmpate = empateEnVivo.length > 0;
 
   // ============================================================
   // Validation
@@ -1037,10 +1048,12 @@ export default function EvaluacionPage() {
                   {hasCriterios && (
                   <button
                     onClick={handleGenerateActa}
-                    disabled={generatingActa || !canGenerateActa()}
+                    disabled={generatingActa || !canGenerateActa() || hayEmpate}
                     className={BTN_SECONDARY}
                     title={
-                      !canGenerateActa()
+                      hayEmpate
+                        ? MENSAJE_EMPATE
+                        : !canGenerateActa()
                         ? 'Complete la comision y los puntajes de al menos 1 ATE para generar el Acta'
                         : undefined
                     }
@@ -1099,7 +1112,7 @@ export default function EvaluacionPage() {
                       />
                       <button
                         onClick={() => fileInputRef.current?.click()}
-                        disabled={uploadingActa || advancing}
+                        disabled={uploadingActa || advancing || hayEmpate}
                         className={BTN_PRIMARY}
                       >
                         <span className="flex items-center gap-2">
@@ -1126,7 +1139,14 @@ export default function EvaluacionPage() {
                 rows={liveRanking}
                 pesoTecnico={licitacion.peso_evaluacion_tecnica}
                 pesoEconomico={licitacion.peso_evaluacion_economica}
+                empate={empateEnVivo}
               />
+              {hayEmpate && (
+                <p className="mt-3 text-sm text-gray-700 flex items-start gap-1">
+                  <AlertTriangle size={14} className="flex-shrink-0 mt-0.5" />
+                  {MENSAJE_EMPATE}
+                </p>
+              )}
             </div>
           </div>
         </div>

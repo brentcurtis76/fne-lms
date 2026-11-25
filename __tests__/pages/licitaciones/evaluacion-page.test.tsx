@@ -140,3 +140,68 @@ describe('evaluation screen — «Generar Acta» (LIC-B5)', () => {
     expect(fetchMock.mock.calls.some(([u]) => String(u).includes('generate-acta'))).toBe(false);
   });
 });
+
+// ---------------------------------------------------------------------------
+// F24c, LIC-D16 (Brent, 20 Nov 2026: "Commission breaks it"): a tie at the top shows «Empate»
+// and holds the Acta until the commission changes its scores.
+// ---------------------------------------------------------------------------
+describe('evaluation screen — a tie at the top (LIC-D16)', () => {
+  const MENSAJE = 'Hay un empate en el primer lugar de la evaluación: la comisión debe resolverlo antes de generar el Acta.';
+  const twoProviders = () => evaluation({
+    committee: [
+      { nombre: 'Persona Inventada Uno', rut: null, cargo: null, orden: 1 },
+      { nombre: 'Persona Inventada Dos', rut: null, cargo: null, orden: 2 },
+      { nombre: 'Persona Inventada Tres', rut: null, cargo: null, orden: 3 },
+    ],
+    ates: [
+      { id: 'ate-a', nombre_ate: 'ATE Inventada A', monto_propuesto: null },
+      { id: 'ate-b', nombre_ate: 'ATE Inventada B', monto_propuesto: null },
+    ],
+  });
+  const type = (id: string, value: string) =>
+    fireEvent.change(document.getElementById(id) as HTMLInputElement, { target: { value } });
+  const rankingRow = (name: string) => {
+    const rows = Array.from(document.querySelectorAll('tbody tr')) as HTMLElement[];
+    return rows.find(r => r.textContent?.includes(name))!;
+  };
+  const uploadButton = () => screen.getByRole('button', { name: /Subir Acta Firmada/ });
+
+  async function typeTie() {
+    h.evalData = twoProviders();
+    await renderPage();
+    await waitFor(() => expect(document.getElementById('score-ate-a-crit-1')).not.toBeNull());
+    type('score-ate-a-crit-1', '80');
+    type('monto-ate-a', '400');
+    type('score-ate-b-crit-1', '80');
+    type('monto-ate-b', '400');
+  }
+
+  it('two providers with the same scores and amount: «Empate» on each, no star, the sentence, both buttons held', async () => {
+    await typeTie();
+    await waitFor(() => expect(rankingRow('ATE Inventada B')).toBeTruthy());
+    for (const name of ['ATE Inventada A', 'ATE Inventada B']) {
+      const row = rankingRow(name);
+      expect(row.textContent).toContain('Empate');
+      expect(row.textContent).not.toContain('★');
+    }
+    expect(screen.getByText(MENSAJE)).toBeInTheDocument();
+    const acta = screen.getByRole('button', { name: /Generar Acta/ });
+    expect(acta).toBeDisabled();
+    expect(acta.getAttribute('title')).toBe(MENSAJE);
+    expect(uploadButton()).toBeDisabled();
+  });
+
+  it('changing one score breaks the tie: one star, no sentence, both buttons enabled', async () => {
+    await typeTie();
+    await waitFor(() => expect(screen.getByText(MENSAJE)).toBeInTheDocument());
+    type('score-ate-b-crit-1', '70');
+    await waitFor(() => expect(screen.queryByText(MENSAJE)).not.toBeInTheDocument());
+    expect(rankingRow('ATE Inventada A').textContent).toContain('★');
+    expect(rankingRow('ATE Inventada B').textContent).not.toContain('★');
+    expect(document.querySelector('tbody')!.textContent).not.toContain('Empate');
+    const acta = screen.getByRole('button', { name: /Generar Acta/ });
+    expect(acta).toBeEnabled();
+    expect(acta.getAttribute('title')).not.toBe(MENSAJE);
+    expect(uploadButton()).toBeEnabled();
+  });
+});

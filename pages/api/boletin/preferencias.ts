@@ -4,7 +4,8 @@
  *
  *   GET  ?t=<token>                                            the page's content; changes nothing
  *   POST { token, action: 'save', choices: [{ listId, subscribed }] }   leave or join lists (public lists only)
- *   POST { token, action: 'leave_all' }                         leave every list (as the one-click POST)
+ *   POST { token, action: 'leave_all', sendId? }                leave every list (as the one-click POST; the send
+ *                                                               id of a campaign email is stamped as it does)
  * Answers: 200 { ok: true, state: 'ok', address (masked), blocked, left, lists: [{ id, name, description, public,
  * state, canJoin, canLeave }] } (after a POST also `saved: true`); for every token that does not work the one
  * neutral 200 { ok: false, state: 'invalid' }; an unknown action or unreadable choices 400 { ok: false,
@@ -19,7 +20,7 @@ export default correosPublicRoute('preferencias', {
   POST: async (req, _res, { db, host }) => {
     const body = bodyObject(req);
     if (body.action === 'save') return savePreferences(db, host, body.token, body.choices);
-    if (body.action === 'leave_all') return leaveAllPreferences(db, host, body.token);
+    if (body.action === 'leave_all') return leaveAllPreferences(db, host, body.token, body.sendId);
     return PUBLIC_ANSWERS.badRequest();
   },
 });

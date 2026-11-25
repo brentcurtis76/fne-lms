@@ -24,7 +24,7 @@ interface PracticaNuevoProps {
 export const idDePractica = (moduleId: string) => `registro-practica-${moduleId}`;
 
 const PracticaNuevo: React.FC<PracticaNuevoProps> = ({ module, responses, expanded, onToggle, onResponseChange, canEdit }) => {
-  // R12: Filter out indicators that are inactive for this year (ModuleCard's gate, unchanged).
+  // R12: the indicators inactive this year are left out (ModuleCard's gate, unchanged).
   const { activeIndicators, gate } = compuertaDePractica(module, responses);
   const hasCoberturaGate = gate.hasGate;
   const coberturaValue = gate.state === 'yes' ? true : gate.state === 'no' ? false : undefined;

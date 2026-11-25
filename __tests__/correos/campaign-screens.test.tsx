@@ -433,6 +433,50 @@ describe('W4: the send button is off without a list or with nobody, and shows th
     expect(router.push).not.toHaveBeenCalled();
   });
 
+  it('after a successful send whose navigation has not finished, the screen stays locked: no second request', async () => {
+    router.push.mockImplementation(() => new Promise(() => {}));
+    const calls = envioRoutes(PEOPLE_BY_LISTS, () => campaignOf({ target_list_ids: [LIST_A] }));
+    render(<CorreosCampanaEnvio />);
+    fireEvent.click(await screen.findByTestId('correos-envio-continuar'));
+    expect(await screen.findByText('Se enviará a 5 personas.')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('correos-envio-enviar'));
+    fireEvent.click(await screen.findByTestId('correos-envio-confirmar-confirm'));
+    await waitFor(() => expect(router.push).toHaveBeenCalledTimes(1));
+
+    expect(screen.getByTestId('correos-envio-enviar')).toBeDisabled();
+    expect(screen.getByTestId('correos-envio-volver')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('correos-envio-enviar'));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(screen.queryByTestId('correos-envio-confirmar-confirm')).toBeNull();
+    expect(calls.filter((call) => call.url.endsWith('/enviar'))).toHaveLength(1);
+    expect(router.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('after a successful schedule whose navigation has not finished, the screen stays locked: no second request', async () => {
+    router.push.mockImplementation(() => new Promise(() => {}));
+    const calls = envioRoutes(PEOPLE_BY_LISTS, () => campaignOf({ target_list_ids: [LIST_B] }));
+    render(<CorreosCampanaEnvio />);
+    fireEvent.click(await screen.findByTestId('correos-envio-continuar'));
+    expect(await screen.findByText('Se enviará a 4 personas.')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('correos-envio-modo-programar'));
+    fireEvent.change(screen.getByTestId('correos-envio-fecha'), { target: { value: '2031-03-14' } });
+    fireEvent.change(screen.getByTestId('correos-envio-hora'), { target: { value: '10:30' } });
+    fireEvent.click(screen.getByTestId('correos-envio-enviar'));
+    fireEvent.click(await screen.findByTestId('correos-envio-confirmar-confirm'));
+    await waitFor(() => expect(router.push).toHaveBeenCalledTimes(1));
+
+    expect(screen.getByTestId('correos-envio-enviar')).toBeDisabled();
+    expect(screen.getByTestId('correos-envio-volver')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('correos-envio-enviar'));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(screen.queryByTestId('correos-envio-confirmar-confirm')).toBeNull();
+    expect(calls.filter((call) => call.url.endsWith('/programar'))).toHaveLength(1);
+  });
+
   it('no list: «Continuar» is off and the screen says why', async () => {
     envioRoutes(() => 3, () => campaignOf());
     render(<CorreosCampanaEnvio />);

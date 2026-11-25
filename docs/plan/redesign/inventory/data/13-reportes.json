@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "1162b44834fafff04a9deaa156e0e0a791968c18",
-  "date": "2026-12-01T18:56:01-03:00"
+  "commit": "6588593758a9c4e8d59cdfe3e47b2fad6a6055bc",
+  "date": "2026-12-01T18:56:26-03:00"
  },
  "screens": [
   {
@@ -24,7 +24,7 @@
       "href": "/detailed-reports",
       "gates": "roles: admin, consultor, equipo_directivo, lider_generacion, lider_comunidad, supervisor_de_red",
       "groupGates": "everyone signed in",
-      "line": 629
+      "line": 638
      }
     ],
     "middleware": {
@@ -102,7 +102,7 @@
     ],
     "linkedFrom": [
      "components/DynamicFavicon.tsx:37",
-     "components/layout/Sidebar.tsx:631",
+     "components/layout/Sidebar.tsx:640",
      "lib/auth/forced-password-change.ts:145",
      "middleware.ts:346",
      "pages/api/qa/seed-codebase-index.ts:299"
@@ -874,7 +874,7 @@
       "href": "/reporte-horas",
       "gates": "roles: admin, equipo_directivo",
       "groupGates": "everyone signed in",
-      "line": 657
+      "line": 666
      }
     ],
     "middleware": {
@@ -943,7 +943,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:659",
+     "components/layout/Sidebar.tsx:668",
      "lib/auth/forced-password-change.ts:159",
      "middleware.ts:360"
     ],
@@ -1148,7 +1148,7 @@
       "href": "/reports?tab=learning-paths",
       "gates": "roles: admin, consultor, equipo_directivo",
       "groupGates": "everyone signed in",
-      "line": 640
+      "line": 649
      }
     ],
     "middleware": {
@@ -1218,7 +1218,7 @@
     ],
     "linkedFrom": [
      "components/DynamicFavicon.tsx:36",
-     "components/layout/Sidebar.tsx:642",
+     "components/layout/Sidebar.tsx:651",
      "lib/auth/forced-password-change.ts:160",
      "middleware.ts:361",
      "pages/api/qa/seed-codebase-index.ts:335"

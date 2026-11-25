@@ -4,8 +4,8 @@
  "note": "Redesigned separately and live since 12 Nov 2026. Listed so that every file under pages/ has a place.",
  "routesOnly": false,
  "readFrom": {
-  "commit": "1162b44834fafff04a9deaa156e0e0a791968c18",
-  "date": "2026-12-01T18:56:01-03:00"
+  "commit": "6588593758a9c4e8d59cdfe3e47b2fad6a6055bc",
+  "date": "2026-12-01T18:56:26-03:00"
  },
  "screens": [
   {
@@ -62,7 +62,7 @@
     },
     "inPage": [],
     "linkedFrom": [
-     "lib/correos-host/host.ts:337"
+     "lib/correos-host/host.ts:344"
     ],
     "qaScenarios": {},
     "tests": {
@@ -530,7 +530,7 @@
   {
    "file": "pages/boletin/preferencias.tsx",
    "route": "/boletin/preferencias",
-   "lines": 201,
+   "lines": 204,
    "marks": {},
    "frame": "none",
    "server": "getServerSideProps",
@@ -581,7 +581,7 @@
     },
     "inPage": [],
     "linkedFrom": [
-     "lib/correos-host/host.ts:338"
+     "lib/correos-host/host.ts:345"
     ],
     "qaScenarios": {},
     "tests": {
@@ -590,20 +590,22 @@
      ],
      "e2e": [],
      "unit": [
-      "__tests__/correos/boletin-pages.test.tsx"
+      "__tests__/correos/boletin-pages.test.tsx",
+      "__tests__/correos/campaign-unsubscribe-page.test.tsx",
+      "__tests__/correos/campaign-unsubscribe.test.ts"
      ]
     }
    },
    "rows": [
     {
      "kind": "gate",
-     "line": 75,
+     "line": 78,
      "in": "BoletinPreferencias",
      "text": "!current"
     },
     {
      "kind": "hook",
-     "line": 86,
+     "line": 89,
      "in": "BoletinPreferencias",
      "when": "answer === 'invalid'",
      "text": "document.querySelector<HTMLElement>('[data-testid….focus()",
@@ -611,7 +613,7 @@
     },
     {
      "kind": "hook",
-     "line": 86,
+     "line": 89,
      "in": "BoletinPreferencias",
      "when": "answer === 'invalid'",
      "text": "querySelector([data-testid=\"boletin-preferencias-titulo\"])",
@@ -619,20 +621,20 @@
     },
     {
      "kind": "piece",
-     "line": 90,
+     "line": 93,
      "in": "shell",
      "text": "",
      "tag": "BoletinShell"
     },
     {
      "kind": "value",
-     "line": 90,
+     "line": 93,
      "in": "shell",
      "text": "{children}"
     },
     {
      "kind": "piece",
-     "line": 95,
+     "line": 98,
      "in": "BoletinPreferencias",
      "when": "answer === 'loading'",
      "text": "",
@@ -640,7 +642,7 @@
     },
     {
      "kind": "piece",
-     "line": 96,
+     "line": 99,
      "in": "BoletinPreferencias",
      "when": "answer === 'invalid'",
      "text": "",
@@ -648,7 +650,7 @@
     },
     {
      "kind": "piece",
-     "line": 101,
+     "line": 104,
      "in": "BoletinPreferencias",
      "when": "answer === 'failed'",
      "text": "tone: error",
@@ -659,14 +661,14 @@
     },
     {
      "kind": "value",
-     "line": 101,
+     "line": 104,
      "in": "BoletinPreferencias",
      "when": "answer === 'failed'",
      "text": "{W.pages.failed}"
     },
     {
      "kind": "form",
-     "line": 132,
+     "line": 135,
      "in": "BoletinPreferencias",
      "text": "{(event) => { event.preventDefault(); act('save'); }}",
      "hook": {
@@ -675,7 +677,7 @@
     },
     {
      "kind": "hook",
-     "line": 142,
+     "line": 145,
      "in": "BoletinPreferencias",
      "when": "view.address",
      "text": "testid=boletin-preferencias-correo",
@@ -684,14 +686,14 @@
     },
     {
      "kind": "value",
-     "line": 143,
+     "line": 146,
      "in": "BoletinPreferencias",
      "when": "view.address",
      "text": "{view.address}"
     },
     {
      "kind": "label",
-     "line": 149,
+     "line": 152,
      "in": "BoletinPreferencias",
      "when": "lists.length > 0",
      "screen": "sr-only",
@@ -699,7 +701,7 @@
     },
     {
      "kind": "hook",
-     "line": 151,
+     "line": 154,
      "in": "BoletinPreferencias",
      "when": "lists.length > 0 && each lists",
      "text": "testid=boletin-preferencias-lista",
@@ -708,7 +710,7 @@
     },
     {
      "kind": "field",
-     "line": 152,
+     "line": 155,
      "in": "BoletinPreferencias",
      "when": "lists.length > 0 && each lists",
      "text": "",
@@ -721,14 +723,14 @@
     },
     {
      "kind": "value",
-     "line": 154,
+     "line": 157,
      "in": "BoletinPreferencias",
      "when": "lists.length > 0 && each lists",
      "text": "{list.name}"
     },
     {
      "kind": "hook",
-     "line": 165,
+     "line": 168,
      "in": "BoletinPreferencias",
      "when": "lists.length > 0 && each lists && showsJoinNote(list, view, ticks)",
      "text": "testid=boletin-preferencias-aceptas",
@@ -737,14 +739,14 @@
     },
     {
      "kind": "value",
-     "line": 165,
+     "line": 168,
      "in": "BoletinPreferencias",
      "when": "lists.length > 0 && each lists && showsJoinNote(list, view, ticks)",
      "text": "{W.preferencesPage.joinNote}"
     },
     {
      "kind": "piece",
-     "line": 175,
+     "line": 178,
      "in": "BoletinPreferencias",
      "when": "notice === 'saved'",
      "text": "tone: success",
@@ -755,14 +757,14 @@
     },
     {
      "kind": "value",
-     "line": 175,
+     "line": 178,
      "in": "BoletinPreferencias",
      "when": "notice === 'saved'",
      "text": "{W.preferencesPage.saved}"
     },
     {
      "kind": "piece",
-     "line": 179,
+     "line": 182,
      "in": "BoletinPreferencias",
      "when": "!(notice === 'saved') && notice === 'left'",
      "text": "tone: success",
@@ -773,14 +775,14 @@
     },
     {
      "kind": "value",
-     "line": 179,
+     "line": 182,
      "in": "BoletinPreferencias",
      "when": "!(notice === 'saved') && notice === 'left'",
      "text": "{W.preferencesPage.leftAll}"
     },
     {
      "kind": "piece",
-     "line": 183,
+     "line": 186,
      "in": "BoletinPreferencias",
      "when": "!(notice === 'saved') && !(notice === 'left') && notice === 'failed'",
      "text": "tone: error",
@@ -791,14 +793,14 @@
     },
     {
      "kind": "value",
-     "line": 183,
+     "line": 186,
      "in": "BoletinPreferencias",
      "when": "!(notice === 'saved') && !(notice === 'left') && notice === 'failed'",
      "text": "{W.pages.failed}"
     },
     {
      "kind": "button",
-     "line": 190,
+     "line": 193,
      "in": "BoletinPreferencias",
      "when": "lists.length > 0",
      "text": "{W.preferencesPage.save}",
@@ -810,7 +812,7 @@
     },
     {
      "kind": "button",
-     "line": 194,
+     "line": 197,
      "in": "BoletinPreferencias",
      "text": "{W.preferencesPage.leaveAll}",
      "action": "{() => act('leave')}",
@@ -845,8 +847,8 @@
       "POST"
      ],
      "from": [
-      "pages/boletin/preferencias.tsx:46",
-      "pages/boletin/preferencias.tsx:52"
+      "pages/boletin/preferencias.tsx:49",
+      "pages/boletin/preferencias.tsx:55"
      ]
     }
    ]
@@ -8977,6 +8979,7 @@
     "__tests__/correos/campaign-routes.test.ts",
     "__tests__/correos/campaign-unsubscribe.test.ts",
     "lib/correos-host/host.ts",
+    "scripts/correos/prueba-envio.ts",
     "tests/e2e/correos-boletin.spec.ts"
    ]
   },
@@ -9005,6 +9008,7 @@
    "referencedIn": [
     "__tests__/correos/boletin-pages.test.tsx",
     "__tests__/correos/boletin-routes.test.ts",
+    "__tests__/correos/campaign-unsubscribe.test.ts",
     "pages/boletin/preferencias.tsx"
    ]
   },

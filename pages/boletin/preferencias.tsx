@@ -29,13 +29,16 @@ const W = BOLETIN_WORDING;
 
 interface Props {
   token: string;
+  /** The send id of the campaign email the page was opened from (as given; the route decides whether it counts). */
+  sendId?: string;
 }
 
 export const getServerSideProps: GetServerSideProps<Props> = async ({ query, res }) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-  return { props: { token: tokenFromQuery(query.t) } };
+  const sendId = tokenFromQuery(query.s);
+  return { props: { token: tokenFromQuery(query.t), ...(sendId ? { sendId } : {}) } };
 };
 
 type Loaded = PreferencesAnswer | 'invalid' | null;
@@ -56,7 +59,7 @@ async function ask(init: { token: string; body?: Record<string, unknown> }): Pro
   }
 }
 
-export default function BoletinPreferencias({ token }: Props) {
+export default function BoletinPreferencias({ token, sendId }: Props) {
   const [answer, setAnswer] = useState<PreferencesAnswer | 'invalid' | 'loading' | 'failed'>('loading');
   const [ticks, setTicks] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState<'save' | 'leave' | null>(null);
@@ -120,7 +123,7 @@ export default function BoletinPreferencias({ token }: Props) {
       return setNotice(next === 'invalid' ? null : 'saved');
     }
     setBusy('leave');
-    const next = await ask({ token, body: { action: 'leave_all' } });
+    const next = await ask({ token, body: { action: 'leave_all', ...(sendId ? { sendId } : {}) } });
     setBusy(null);
     if (!show(next)) return setNotice('failed');
     setNotice(next === 'invalid' ? null : 'left');

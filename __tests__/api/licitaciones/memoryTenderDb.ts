@@ -6,13 +6,19 @@
  * delete and insert; a select asked for { count: 'exact', head: true } answers the count
  * (F24c, for the advance route). Every write is recorded, so a test can say "nothing was
  * written". A table can be told to fail its next reads, and a chosen write can
- * be told to fail. Synthetic data only.
+ * be told to fail. A test can also declare foreign keys (F24c send-back 2): an insert or
+ * upsert naming a row that does not exist in the referenced table is then refused, as
+ * Postgres refuses it, and nothing of that write is stored. None are declared by default.
+ * Synthetic data only.
  */
 
 export type Row = Record<string, any>;
 export type Write = { table: string; op: 'update' | 'upsert' | 'delete' | 'insert'; values?: any; filters: string[]; failed?: boolean };
 
 type Filter = (row: Row) => boolean;
+
+/** A foreign key the stand-in enforces on insert and upsert: `table.column` must name an `id` of `refTable`. */
+export type ForeignKey = { table: string; column: string; refTable: string };
 
 export function createMemoryTenderDb() {
   const tables: Record<string, Row[]> = {};
@@ -29,6 +35,8 @@ export function createMemoryTenderDb() {
     return false;
   };
   const uploads: string[] = [];
+  /** F24c send-back 2: foreign keys a test declares; empty by default, so no existing test changes. */
+  const foreignKeys: ForeignKey[] = [];
   let nextId = 1;
 
   const rows = (table: string) => (tables[table] ??= []);
@@ -79,6 +87,13 @@ export function createMemoryTenderDb() {
         writes.push(w);
         if (failed(w)) return { data: null, error: { message: 'synthetic write failure' } };
         const list = Array.isArray(values) ? values : [values];
+        for (const fk of foreignKeys.filter(k => k.table === table)) {
+          const known = new Set(rows(fk.refTable).map(r => r.id));
+          if (list.some(v => v[fk.column] != null && !known.has(v[fk.column]))) {
+            w.failed = true;
+            return { data: null, error: { message: `insert or update on table "${table}" violates foreign key constraint on ${fk.column}` } };
+          }
+        }
         const inserted = list.map(v => {
           if (op === 'upsert' && conflictKeys.length > 0) {
             const existing = rows(table).find(r => conflictKeys.every(k => r[k] === v[k]));
@@ -157,5 +172,5 @@ export function createMemoryTenderDb() {
     lastUpload: null as Buffer | null,
   };
 
-  return { client, tables, rows, writes, failSelect, failWrite, uploads };
+  return { client, tables, rows, writes, failSelect, failWrite, foreignKeys, uploads };
 }

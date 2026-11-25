@@ -186,6 +186,24 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return sendAuthError(res, 'Datos invalidos: hay un monto para una ATE que no pertenece a esta licitación.', 400);
     }
 
+    // F24c send-back 2: every provider and criterion named in the sent and the cleared scores must belong
+    // to this tender (its providers with a proposal, its program's criteria), checked before anything is
+    // written, so a score the database would refuse never follows a removal that already happened.
+    const { data: criteriosData, error: criteriosError } = await serviceClient
+      .from('programa_evaluacion_criterios')
+      .select('id')
+      .eq('programa_id', licitacion.programa_id);
+
+    if (criteriosError) {
+      throw new Error(`Error al leer los criterios de la licitacion: ${criteriosError.message}`);
+    }
+
+    const tenderCriterioIds = new Set((criteriosData || []).map(c => String(c.id)));
+    const scoreRefs = [...scores, ...clearedScores];
+    if (scoreRefs.some(s => !tenderAteIds.has(s.ate_id) || !tenderCriterioIds.has(s.criterio_id))) {
+      return sendAuthError(res, 'Datos invalidos: hay un puntaje para una ATE o un criterio que no pertenece a esta licitación.', 400);
+    }
+
     // LIC-D16: the providers tied at the top after this save ([] without a tie), named in the answer
     let empate: string[] = [];
 
@@ -215,10 +233,24 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         }
       }
 
-      // F24c send-back 1: remove the scores the screen cleared, before the sent scores are written (a score
-      // that is both cleared and sent is kept). Only this tender's rows can match.
+      // Save evaluation scores — map Zod output to EvaluationScore[]
+      if (scores.length > 0) {
+        const scoresMapped = scores.map(s => ({
+          ate_id: s.ate_id,
+          criterio_id: s.criterio_id,
+          puntaje: s.puntaje,
+          comentario: s.comentario ?? null,
+        }));
+        await saveEvaluationScores(serviceClient, licitacionId, scoresMapped, user.id);
+      }
+
+      // F24c send-back 2: the scores the screen cleared are removed only now, after the sent scores were
+      // written, so a refused write loses nothing stored. A score both cleared and sent is kept. Only this
+      // tender's rows can match. A failed removal answers 500 and leaves the cleared rows stored.
+      const sentPairs = new Set(scores.map(s => `${s.ate_id}|${s.criterio_id}`));
       const clearedByAte = new Map<string, string[]>();
       for (const c of clearedScores) {
+        if (sentPairs.has(`${c.ate_id}|${c.criterio_id}`)) continue;
         clearedByAte.set(c.ate_id, [...(clearedByAte.get(c.ate_id) ?? []), c.criterio_id]);
       }
       for (const [ateId, criterioIds] of clearedByAte) {
@@ -231,17 +263,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         if (clearError) {
           throw new Error(`Error al quitar puntajes borrados: ${clearError.message}`);
         }
-      }
-
-      // Save evaluation scores — map Zod output to EvaluationScore[]
-      if (scores.length > 0) {
-        const scoresMapped = scores.map(s => ({
-          ate_id: s.ate_id,
-          criterio_id: s.criterio_id,
-          puntaje: s.puntaje,
-          comentario: s.comentario ?? null,
-        }));
-        await saveEvaluationScores(serviceClient, licitacionId, scoresMapped, user.id);
       }
 
       const atesWithMontos = montos.filter(m => m.monto_propuesto > 0);

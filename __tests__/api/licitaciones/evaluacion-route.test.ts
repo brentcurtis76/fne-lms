@@ -367,3 +367,109 @@ describe('evaluation route — a cleared score is removed (F24c send-back 1)', (
     expect(failedAt).toBe(h.db.writes.length - 1);
   });
 });
+
+// ---------------------------------------------------------------------------
+// F24c send-back 2, change 1: a failed save loses nothing. Every provider and criterion named in the sent
+// scores and in cleared_scores must belong to this tender before anything is written, and the cleared rows
+// are removed only after the sent scores were written.
+// ---------------------------------------------------------------------------
+describe('evaluation route — a failed save loses nothing (F24c send-back 2)', () => {
+  const UNKNOWN_CRIT = 'c9c9c9c9-c9c9-4c9c-8c9c-c9c9c9c9c9c9';
+  const OTHER_PROG_CRIT = 'c2c2c2c2-c2c2-4c2c-8c2c-c2c2c2c2c2c2';
+  const both = [{ ate_id: ATE_A, monto_propuesto: 400 }, { ate_id: ATE_B, monto_propuesto: 400 }];
+  const snapshot = () => JSON.parse(JSON.stringify({
+    evaluaciones: h.db.tables.licitacion_evaluaciones,
+    ates: h.db.tables.licitacion_ates,
+    ganador: tender().ganador_ate_id,
+  }));
+
+  beforeEach(async () => {
+    // Postgres refuses a score naming a provider or a criterion that does not exist.
+    h.db.foreignKeys.push(
+      { table: 'licitacion_evaluaciones', column: 'criterio_id', refTable: 'programa_evaluacion_criterios' },
+      { table: 'licitacion_evaluaciones', column: 'ate_id', refTable: 'licitacion_ates' },
+    );
+    h.db.tables.programa_evaluacion_criterios.push(
+      { id: OTHER_PROG_CRIT, programa_id: 'prog-2', nombre_criterio: 'Criterio de otro programa', puntaje_maximo: 100, orden: 1, is_active: true },
+    );
+    await post({
+      scores: [
+        { ate_id: ATE_A, criterio_id: CRIT_1, puntaje: 80, comentario: 'Comentario inventado A' },
+        { ate_id: ATE_B, criterio_id: CRIT_1, puntaje: 70, comentario: 'Comentario inventado B' },
+      ],
+      montos: both,
+    });
+    h.db.writes.length = 0;
+  });
+
+  it('a score naming a nonexistent criterion while B is cleared → 400, nothing written, every stored row as it was', async () => {
+    const before = snapshot();
+    const r = await post({
+      scores: [{ ate_id: ATE_A, criterio_id: UNKNOWN_CRIT, puntaje: 90 }],
+      cleared_scores: [{ ate_id: ATE_B, criterio_id: CRIT_1 }],
+      montos: both,
+    });
+    expect(r.status).toBe(400);
+    expect(h.db.writes).toEqual([]);
+    expect(snapshot()).toEqual(before);
+  });
+
+  it.each([
+    ['a sent score for another tender\'s provider', { scores: [score(ATE_FOREIGN, 90)], cleared_scores: [{ ate_id: ATE_B, criterio_id: CRIT_1 }] }],
+    ['a sent score on a criterion of another program', { scores: [{ ate_id: ATE_A, criterio_id: OTHER_PROG_CRIT, puntaje: 90 }], cleared_scores: [{ ate_id: ATE_B, criterio_id: CRIT_1 }] }],
+    ['a cleared score of another tender\'s provider', { scores: [score(ATE_A, 90)], cleared_scores: [{ ate_id: ATE_FOREIGN, criterio_id: CRIT_1 }] }],
+    ['a cleared score on a nonexistent criterion', { scores: [score(ATE_A, 90)], cleared_scores: [{ ate_id: ATE_B, criterio_id: UNKNOWN_CRIT }] }],
+  ])('%s → 400 and nothing written', async (_name, body) => {
+    const before = snapshot();
+    const r = await post({ ...body, montos: both });
+    expect(r.status).toBe(400);
+    expect(h.db.writes).toEqual([]);
+    expect(snapshot()).toEqual(before);
+  });
+
+  it('the score write refused after the checks → 500, the cleared score and its comment still stored, the totals as they were', async () => {
+    const before = snapshot();
+    h.db.failWrite.match = (w: any) => w.table === 'licitacion_evaluaciones' && w.op === 'upsert';
+    const r = await post({
+      scores: [score(ATE_A, 90)],
+      cleared_scores: [{ ate_id: ATE_B, criterio_id: CRIT_1 }],
+      montos: both,
+    });
+    expect(r.status).toBe(500);
+    expect(r.json.error).toBe(INCOMPLETE);
+    expect(h.db.writes.some((w: any) => w.table === 'licitacion_evaluaciones' && w.op === 'delete')).toBe(false);
+    expect(snapshot()).toEqual(before);
+  });
+
+  it('the cleared rows are removed after the sent scores were written', async () => {
+    const r = await post({ scores: [score(ATE_A, 90)], cleared_scores: [{ ate_id: ATE_B, criterio_id: CRIT_1 }], montos: both });
+    expect(r.status).toBe(200);
+    const upsertAt = h.db.writes.findIndex((w: any) => w.table === 'licitacion_evaluaciones' && w.op === 'upsert');
+    const deleteAt = h.db.writes.findIndex((w: any) => w.table === 'licitacion_evaluaciones' && w.op === 'delete');
+    expect(upsertAt).toBeGreaterThanOrEqual(0);
+    expect(deleteAt).toBeGreaterThan(upsertAt);
+    expect(h.db.tables.licitacion_evaluaciones.map((e: any) => e.ate_id)).toEqual([ATE_A]);
+    // Totals from the final stored state: A 90 technical → 93, B never scored → 30.
+    expect(ate(ATE_A).puntaje_total).toBe(93);
+    expect(ate(ATE_B).puntaje_total).toBe(30);
+  });
+
+  it('the removal refused after the scores were written → 500, the cleared row still stored, no later write', async () => {
+    h.db.failWrite.match = (w: any) => w.table === 'licitacion_evaluaciones' && w.op === 'delete';
+    const r = await post({ scores: [score(ATE_A, 90)], cleared_scores: [{ ate_id: ATE_B, criterio_id: CRIT_1 }], montos: both });
+    expect(r.status).toBe(500);
+    expect(r.json.error).toBe(INCOMPLETE);
+    const failedAt = h.db.writes.findIndex((w: any) => w.failed);
+    expect(failedAt).toBe(h.db.writes.length - 1);
+    const b = h.db.tables.licitacion_evaluaciones.find((e: any) => e.ate_id === ATE_B);
+    expect(b).toMatchObject({ puntaje: 70, comentario: 'Comentario inventado B' });
+  });
+
+  it('a score both cleared and sent is kept with the sent value', async () => {
+    const r = await post({ scores: [score(ATE_B, 60)], cleared_scores: [{ ate_id: ATE_B, criterio_id: CRIT_1 }], montos: both });
+    expect(r.status).toBe(200);
+    const b = h.db.tables.licitacion_evaluaciones.filter((e: any) => e.ate_id === ATE_B);
+    expect(b).toHaveLength(1);
+    expect(b[0].puntaje).toBe(60);
+  });
+});

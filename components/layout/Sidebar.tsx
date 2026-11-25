@@ -36,7 +36,8 @@ import {
   ViewGridIcon,
   PencilAltIcon,
   AcademicCapIcon,
-  BriefcaseIcon
+  BriefcaseIcon,
+  MailIcon
 } from '@heroicons/react/outline';
 import { CalendarIcon } from '@heroicons/react/solid';
 import ModernNotificationCenter from '../notifications/ModernNotificationCenter';
@@ -438,6 +439,14 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
         href: '/admin/pasantias-panel',
         icon: ClipboardDocumentListIcon,
         description: 'Seguimiento, documentos y cartas de la cohorte',
+        adminOnly: true
+      },
+      {
+        id: 'correos',
+        label: 'Correos',
+        href: '/admin/correos/campanas',
+        icon: MailIcon,
+        description: 'Campañas, listas y contactos de correo',
         adminOnly: true
       },
       {

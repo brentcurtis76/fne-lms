@@ -82,14 +82,44 @@ export interface SignupResult {
 
 const received = (outcome: SignupOutcome): SignupResult => ({ answer: PUBLIC_ANSWERS.signupReceived(), outcome });
 
-async function countSignupsSince(db: SupabaseClient, since: string): Promise<number> {
-  const { count, error } = await db
+const HOUR_MS = 60 * 60 * 1000;
+/** How far the database's own `created_at` may sit after the server's clock for the same insert. */
+const CLOCK_SLACK_MS = 5 * 60 * 1000;
+
+/**
+ * S6, layer 3: how many confirmation emails the form may have sent since `hours` ago, counted from what was
+ * claimed (`confirmation_sent_at` of signup-form memberships), so a fresh signup, a resend and a return after
+ * leaving all use the same quota.
+ *
+ * A membership keeps only its latest stamp: a resend or a return overwrites the one before (never sooner than
+ * `gapHours` later, the per-address window). Nothing else clears or moves the stamp. So each membership counts 1
+ * plus the earlier claims that could fit, `gapHours` apart, between the window's start (or the membership's
+ * creation, if later) and its latest stamp: an upper bound, never fewer than were sent. Reading stops at `cap`
+ * rows, since each row counts at least 1 and `cap` is the ceiling itself.
+ */
+async function confirmationsSince(db: SupabaseClient, now: Date, hours: number, gapHours: number, cap: number): Promise<number> {
+  const since = hoursBefore(now, hours);
+  const { data, error } = await db
     .from('email_list_members')
-    .select('id', { count: 'exact', head: true })
+    .select('confirmation_sent_at, created_at')
     .eq('joined_via', 'signup_form')
-    .gte('created_at', since);
+    .gte('confirmation_sent_at', since)
+    .limit(Math.max(cap, 1));
   if (error) throw new PublicDatabaseError('ceiling count');
-  return count ?? 0;
+  const rows = (data ?? []) as { confirmation_sent_at: string | null; created_at: string | null }[];
+  const windowStart = Date.parse(since);
+  const gap = gapHours * HOUR_MS;
+  let total = 0;
+  for (const row of rows) {
+    total += 1;
+    const sent = Date.parse(String(row.confirmation_sent_at));
+    const created = Date.parse(String(row.created_at));
+    // An unreadable creation time: assume the membership is older than the window (the stricter reading).
+    const start = Number.isFinite(created) ? Math.max(windowStart, created - CLOCK_SLACK_MS) : windowStart;
+    // Claims on one membership lie more than `gap` apart, so k earlier ones need k * gap < sent - start.
+    if (Number.isFinite(sent) && gap > 0 && sent > start) total += Math.ceil((sent - start) / gap) - 1;
+  }
+  return total;
 }
 
 interface SignupList {
@@ -128,13 +158,18 @@ async function findContact(db: SupabaseClient, normalized: string): Promise<Cont
   return (data as ContactRow | null) ?? null;
 }
 
-/** Whether any membership of the contact had a confirmation email sent within the per-address window (S6). */
-async function recentlySent(db: SupabaseClient, contactId: string, now: Date, hours: number): Promise<boolean> {
-  const { count, error } = await db
+/**
+ * Whether any membership of the contact (other than `exceptId`) had a confirmation email claimed within the
+ * per-address window (S6).
+ */
+async function recentlySent(db: SupabaseClient, contactId: string, now: Date, hours: number, exceptId?: string): Promise<boolean> {
+  let query = db
     .from('email_list_members')
     .select('id', { count: 'exact', head: true })
     .eq('contact_id', contactId)
     .gte('confirmation_sent_at', hoursBefore(now, hours));
+  if (exceptId) query = query.neq('id', exceptId);
+  const { count, error } = await query;
   if (error) throw new PublicDatabaseError('per-address count');
   return (count ?? 0) > 0;
 }
@@ -191,11 +226,12 @@ export async function signup(db: SupabaseClient, host: PublicCorreosHost, input:
   const at = now.toISOString();
 
   // S6, layer 3: the ceiling for everybody together (durable, in the database).
-  const lastHour = await countSignupsSince(db, hoursBefore(now, 1));
+  const gapHours = host.limits.hoursBetweenConfirmations;
+  const lastHour = await confirmationsSince(db, now, 1, gapHours, host.limits.signupsPerHour);
   if (lastHour >= host.limits.signupsPerHour) {
     return { answer: PUBLIC_ANSWERS.tooMany(host.wording.tooManyAttempts), outcome: 'too_many' };
   }
-  const lastDay = await countSignupsSince(db, hoursBefore(now, 24));
+  const lastDay = await confirmationsSince(db, now, 24, gapHours, host.limits.signupsPerDay);
   if (lastDay >= host.limits.signupsPerDay) {
     return { answer: PUBLIC_ANSWERS.tooMany(host.wording.tooManyAttempts), outcome: 'too_many' };
   }
@@ -233,17 +269,18 @@ export async function signup(db: SupabaseClient, host: PublicCorreosHost, input:
 
   const { data: memberData, error: memberError } = await db
     .from('email_list_members')
-    .select('id, state')
+    .select('id, state, confirmation_sent_at')
     .eq('list_id', list.id)
     .eq('contact_id', contact.id)
     .maybeSingle();
   if (memberError) throw new PublicDatabaseError('membership');
-  const member = memberData as { id: string; state: 'pending' | 'subscribed' | 'unsubscribed' } | null;
+  const member = memberData as { id: string; state: 'pending' | 'subscribed' | 'unsubscribed'; confirmation_sent_at: string | null } | null;
 
   if (member?.state === 'subscribed') return received('already_subscribed');
 
   // S6, layer 2: no new email to this address within the window, whoever asks. Nothing changes either.
-  if (await recentlySent(db, contact.id, now, host.limits.hoursBetweenConfirmations)) return received('limited');
+  const windowStart = hoursBefore(now, gapHours);
+  if (await recentlySent(db, contact.id, now, gapHours)) return received('limited');
 
   const token = randomUUID();
   const consent = {
@@ -253,26 +290,39 @@ export async function signup(db: SupabaseClient, host: PublicCorreosHost, input:
     consent_notice_version: host.wording.versionId,
   };
 
+  // The claim. Stamping `confirmation_sent_at` is the one write that decides whether this request may send: only
+  // the request whose write stored a row sends the email. Every other request changes nothing more and gets the
+  // same answer.
   let outcome: SignupOutcome;
+  let claimedId: string;
   if (!member) {
-    const { error } = await db.from('email_list_members').insert({
-      list_id: list.id,
-      contact_id: contact.id,
-      state: 'pending',
-      joined_via: 'signup_form',
-      ...consent,
-      confirmation_token: token,
-      confirmation_sent_at: at,
-    });
+    // A new membership: the unique key (list, contact) lets exactly one of several requests store it.
+    const { data: inserted, error } = await db
+      .from('email_list_members')
+      .insert({
+        list_id: list.id,
+        contact_id: contact.id,
+        state: 'pending',
+        joined_via: 'signup_form',
+        ...consent,
+        confirmation_token: token,
+        confirmation_sent_at: at,
+      })
+      .select('id');
     if (error) {
-      // A second request for the same address and list won the unique key: it sends its own email.
+      // Another request for the same address and list stored it first: that one sends, this one does not.
       if (isUniqueViolation(error)) return received('raced');
       throw new PublicDatabaseError('insert membership');
     }
+    const row = Array.isArray(inserted) ? (inserted[0] as { id?: string } | undefined) : undefined;
+    if (!row?.id) throw new PublicDatabaseError('membership after insert');
+    claimedId = row.id;
     outcome = 'created';
   } else {
     // Pending: a fresh token and time (only the latest link works). Left: pending again, with this consent.
-    const { data: updated, error } = await db
+    // Compare-and-set: the row changes only while it is still in the state read above AND its stamp is still
+    // empty or older than the per-address window, so of several requests at most one stores its stamp.
+    let claim = db
       .from('email_list_members')
       .update({
         state: 'pending',
@@ -283,12 +333,19 @@ export async function signup(db: SupabaseClient, host: PublicCorreosHost, input:
         confirmed_at: null,
       })
       .eq('id', member.id)
-      .eq('state', member.state)
-      .select('id');
+      .eq('state', member.state);
+    claim = member.confirmation_sent_at == null ? claim.is('confirmation_sent_at', null) : claim.lt('confirmation_sent_at', windowStart);
+    const { data: updated, error } = await claim.select('id');
     if (error) throw new PublicDatabaseError('update membership');
     if (!Array.isArray(updated) || updated.length === 0) return received('raced');
+    claimedId = member.id;
     outcome = member.state === 'pending' ? 'resent' : 'rejoined';
   }
+
+  // The per-address window covers every list of the person. A claim on another of their lists made at the same
+  // moment is visible here once it is stored, so of two such claims at most one sends (perhaps neither). The
+  // claim stays stamped: no email to this address for the window either way.
+  if (await recentlySent(db, contact.id, now, gapHours, claimedId)) return received('raced');
 
   await sendConfirmation(host, email, token, contact.unsubscribe_token);
   return received(outcome);

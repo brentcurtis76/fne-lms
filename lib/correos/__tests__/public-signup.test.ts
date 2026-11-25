@@ -236,7 +236,8 @@ describe('S6: the rate limit (durable layers)', () => {
     const { db, lists, host, sent } = setup();
     for (let index = 0; index < 60; index += 1) {
       const contact = seedContact(db, `relleno${index}@example.test`);
-      seedMember(db, lists.general.id, contact.id, 'pending', { joined_via: 'signup_form', created_at: new Date(db.clock.now.getTime() - 50 * 60 * 1000).toISOString() });
+      const at = new Date(db.clock.now.getTime() - 50 * 60 * 1000).toISOString();
+      seedMember(db, lists.general.id, contact.id, 'pending', { joined_via: 'signup_form', created_at: at, confirmation_sent_at: at });
     }
     const before = db.snapshot();
     const result = await signup(db.client, host, ok(ADDRESS));
@@ -253,7 +254,8 @@ describe('S6: the rate limit (durable layers)', () => {
     const { db, lists, host, sent } = setup();
     for (let index = 0; index < 300; index += 1) {
       const contact = seedContact(db, `dia${index}@example.test`);
-      seedMember(db, lists.general.id, contact.id, 'pending', { joined_via: 'signup_form', created_at: new Date(db.clock.now.getTime() - (2 + (index % 20)) * 60 * 60 * 1000).toISOString() });
+      const at = new Date(db.clock.now.getTime() - (2 + (index % 20)) * 60 * 60 * 1000).toISOString();
+      seedMember(db, lists.general.id, contact.id, 'pending', { joined_via: 'signup_form', created_at: at, confirmation_sent_at: at });
     }
     const result = await signup(db.client, host, ok(ADDRESS));
     expect(result.outcome).toBe('too_many');
@@ -265,6 +267,109 @@ describe('S6: the rate limit (durable layers)', () => {
     for (let index = 0; index < 80; index += 1) {
       const contact = seedContact(db, `admin${index}@example.test`);
       seedMember(db, lists.general.id, contact.id, 'subscribed', { created_at: db.clock.now.toISOString() });
+    }
+    expect((await signup(db.client, host, ok(ADDRESS))).outcome).toBe('created');
+  });
+});
+
+describe('S6: one claim per email (overlapping requests and the ceiling)', () => {
+  const RECEIVED = '200 {"ok":true,"state":"received"}';
+  const hoursAgo = (db: MemoryDb, hours: number) => new Date(db.clock.now.getTime() - hours * 60 * 60 * 1000).toISOString();
+  const answersOf = (results: { answer: { status: number; body: unknown } }[]) =>
+    [...new Set(results.map(({ answer }) => `${answer.status} ${JSON.stringify(answer.body)}`))];
+
+  it('S6: five overlapping requests for one pending address send one email, with the same answer for each', async () => {
+    const { db, lists, host, sent } = setup();
+    const contact = seedContact(db, ADDRESS);
+    seedMember(db, lists.general.id, contact.id, 'pending', {
+      joined_via: 'signup_form',
+      created_at: hoursAgo(db, 72),
+      confirmation_sent_at: hoursAgo(db, 9),
+      confirmation_token: '22222222-2222-4222-8222-222222222222',
+    });
+    const results = await Promise.all(Array.from({ length: 5 }, () => signup(db.client, host, ok(ADDRESS))));
+    expect(answersOf(results)).toEqual([RECEIVED]);
+    expect(sent).toHaveLength(1);
+    expect(results.filter((r) => r.outcome === 'resent')).toHaveLength(1);
+    const member = db.tables.email_list_members[0];
+    expect(member.state).toBe('pending');
+    expect(member.confirmation_token).toBe(tokenIn(sent[0]));
+  });
+
+  it('S6: five overlapping requests for one address that left send one email, with the same answer for each', async () => {
+    const { db, lists, host, sent } = setup();
+    const contact = seedContact(db, ADDRESS, { unsubscribed_at: '2026-11-03T00:00:00.000Z' });
+    seedMember(db, lists.general.id, contact.id, 'unsubscribed', { confirmation_sent_at: hoursAgo(db, 48) });
+    const results = await Promise.all(Array.from({ length: 5 }, () => signup(db.client, host, ok(ADDRESS))));
+    expect(answersOf(results)).toEqual([RECEIVED]);
+    expect(sent).toHaveLength(1);
+    expect(db.tables.email_list_members[0].state).toBe('pending');
+  });
+
+  it('S6: overlapping first signups for one new address send one email, with the same answer for each', async () => {
+    const { db, host, sent } = setup();
+    const results = await Promise.all(Array.from({ length: 5 }, () => signup(db.client, host, ok(ADDRESS))));
+    expect(answersOf(results)).toEqual([RECEIVED]);
+    expect(sent).toHaveLength(1);
+    expect(db.tables.email_contacts).toHaveLength(1);
+    expect(db.tables.email_list_members).toHaveLength(1);
+  });
+
+  it('S6: overlapping first signups for one new address on two public lists send at most one email', async () => {
+    const { db, lists, host, sent } = setup();
+    const results = await Promise.all([
+      signup(db.client, host, ok(ADDRESS)),
+      signup(db.client, host, ok(ADDRESS, { listId: lists.talleres.id })),
+    ]);
+    expect(answersOf(results)).toEqual([RECEIVED]);
+    expect(sent.length).toBeLessThanOrEqual(1);
+    // No further email to the address within the window, on either list.
+    await signup(db.client, host, ok(ADDRESS));
+    await signup(db.client, host, ok(ADDRESS, { listId: lists.talleres.id }));
+    expect(sent.length).toBeLessThanOrEqual(1);
+  });
+
+  it('S6: a resend uses the ceiling: from 60 resends in the last hour on, the form refuses', async () => {
+    const { db, lists, host, sent } = setup();
+    for (let index = 0; index < 60; index += 1) {
+      const contact = seedContact(db, `reenvio${index}@example.test`);
+      seedMember(db, lists.general.id, contact.id, 'pending', { joined_via: 'signup_form', created_at: hoursAgo(db, 72), confirmation_sent_at: hoursAgo(db, 0.5) });
+    }
+    const result = await signup(db.client, host, ok(ADDRESS));
+    expect(result.outcome).toBe('too_many');
+    expect(sent).toHaveLength(0);
+  });
+
+  it('S6: re-requests for 61 old pending addresses send 60 emails; the 61st is refused', async () => {
+    const { db, lists, host, sent } = setup();
+    for (let index = 0; index < 61; index += 1) {
+      const contact = seedContact(db, `antigua${index}@example.test`);
+      seedMember(db, lists.general.id, contact.id, 'pending', { joined_via: 'signup_form', created_at: hoursAgo(db, 72), confirmation_sent_at: hoursAgo(db, 9) });
+    }
+    const outcomes: string[] = [];
+    for (let index = 0; index < 61; index += 1) outcomes.push((await signup(db.client, host, ok(`antigua${index}@example.test`))).outcome);
+    expect(outcomes.slice(0, 60).every((outcome) => outcome === 'resent')).toBe(true);
+    expect(outcomes[60]).toBe('too_many');
+    expect(sent).toHaveLength(60);
+  });
+
+  it('S6: the day counts the earlier resends a later one overwrote (an upper bound, never fewer)', async () => {
+    // 100 old memberships resent two hours ago: each may have had two earlier resends in the last 24 hours.
+    const { db, lists, host, sent } = setup();
+    for (let index = 0; index < 100; index += 1) {
+      const contact = seedContact(db, `vieja${index}@example.test`);
+      seedMember(db, lists.general.id, contact.id, 'pending', { joined_via: 'signup_form', created_at: hoursAgo(db, 72), confirmation_sent_at: hoursAgo(db, 2) });
+    }
+    expect((await signup(db.client, host, ok(ADDRESS))).outcome).toBe('too_many');
+    expect(sent).toHaveLength(0);
+  });
+
+  it('S6: 100 new signups two hours ago count as 100, not more', async () => {
+    const { db, lists, host } = setup();
+    for (let index = 0; index < 100; index += 1) {
+      const contact = seedContact(db, `nueva${index}@example.test`);
+      const at = hoursAgo(db, 2);
+      seedMember(db, lists.general.id, contact.id, 'pending', { joined_via: 'signup_form', created_at: at, confirmation_sent_at: at });
     }
     expect((await signup(db.client, host, ok(ADDRESS))).outcome).toBe('created');
   });

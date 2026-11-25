@@ -173,6 +173,11 @@ export interface CampaignSender {
   /** False when `sendGroup` would answer `not_configured`: the engine then claims nothing. */
   ready(): boolean;
   sendGroup(messages: CampaignMessage[], idempotencyKey: string): Promise<CampaignGroupResult>;
+  /**
+   * The longest one `sendGroup` call may take. The engine calls only when that, plus a margin for the note, still
+   * fits in what is left of the run; without it the engine assumes its own default (15 s).
+   */
+  timeoutMs?: number;
 }
 
 /**

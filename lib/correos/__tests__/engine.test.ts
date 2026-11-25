@@ -290,6 +290,78 @@ describe('S11: bounded work and pace', () => {
   });
 });
 
+describe('a slow preparation: no call to the mail service that, with its note, could end past the route\'s 60 s', () => {
+  it('the policy check takes 41 s: the mail service is not called, nothing is noted; the group comes back stale under its key and is sent once', async () => {
+    const db = new FakeCampaignDb();
+    const campaign = db.addSending(people(150));
+    let slowMs = 41_000;
+    const fake = fakeHost({
+      refused: () => {
+        fake.clock.now += slowMs;
+        slowMs = 0;
+        return [];
+      },
+    });
+    const { host, calls, clock, sleep } = fake;
+
+    const first = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(first).toMatchObject({ ended: 'no_time_to_send', groups: 1, calls: 0, accepted: 0 });
+    expect(calls).toEqual([]);
+    expect(db.rpcs.filter((r) => r.name === 'email_campaign_note')).toEqual([]);
+    const held = db.rowsOf(campaign.id).filter((s) => s.state === 'sending');
+    expect(held).toHaveLength(100);
+    const heldKey = held[0].key;
+    expect(held.every((s) => s.key === heldKey)).toBe(true);
+
+    // Within the five minutes the held group is not touched: the next run takes the other 50.
+    clock.now += 60_000;
+    const second = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(second).toMatchObject({ accepted: 50, retries: 0 });
+
+    // Once stale, the same group under the same key, sent once.
+    clock.now += 5 * 60_000;
+    const third = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(third).toMatchObject({ retries: 1, accepted: 100, calls: 1 });
+    expect(calls.map((c) => c.key)).toEqual([calls[0].key, heldKey]);
+    const seen = addressesSeen(calls);
+    expect(seen).toHaveLength(150);
+    expect(new Set(seen).size).toBe(150);
+    expect(db.rowsOf(campaign.id).every((s) => s.state === 'sent')).toBe(true);
+    expect(campaign.state).toBe('sent');
+  });
+
+  it('a preparation that still leaves room for the call (15 s) and the note (5 s) is sent in the same run', async () => {
+    const db = new FakeCampaignDb();
+    db.addSending(people(10));
+    const fake = fakeHost({
+      refused: () => {
+        fake.clock.now += 39_000;
+        return [];
+      },
+    });
+    const summary = await runCampaignEngine(db.client as any, fake.host, OPTIONS(fake.sleep));
+    expect(summary).toMatchObject({ calls: 1, accepted: 10 });
+  });
+
+  it('the sender\'s own longer timeout counts, and a slow second group is not sent while the first is kept', async () => {
+    const db = new FakeCampaignDb();
+    const campaign = db.addSending(people(150));
+    let group = 0;
+    const fake = fakeHost({
+      refused: () => {
+        group += 1;
+        if (group === 2) fake.clock.now += 25_000;
+        return [];
+      },
+    });
+    fake.host.campaignSender.timeoutMs = 30_000;
+    const summary = await runCampaignEngine(db.client as any, fake.host, OPTIONS(fake.sleep));
+    // 25 s + 30 s + 5 s > 60 s: the second group is not sent (with the default 15 s it would have been).
+    expect(summary).toMatchObject({ ended: 'no_time_to_send', groups: 2, calls: 1, accepted: 100 });
+    expect(db.rowsOf(campaign.id).filter((s) => s.state === 'sending')).toHaveLength(50);
+  });
+});
+
 describe('S10: headers, sender, links, tag', () => {
   it('every message carries both unsubscribe headers, the person\'s own links with the send id, and the campaign tag', async () => {
     const db = new FakeCampaignDb();

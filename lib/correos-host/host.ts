@@ -285,14 +285,15 @@ export async function generaRefusedAddresses(db: SupabaseClient, addresses: stri
     );
   }
 
-  // Every account found is judged as that user; one refusal refuses the address.
+  // Every account found is judged as that user, at most POLICY_LOOKUPS_AT_ONCE at a time; one refusal (or a
+  // check that fails) refuses the address.
+  const toJudge = [
+    ...new Set(given.filter((address) => !refused.has(address)).flatMap((address) => [...(usersOf.get(lower(address)) ?? [])])),
+  ];
   const verdicts = new Map<string, boolean>();
-  for (const address of given) {
-    if (refused.has(address)) continue;
-    const users = usersOf.get(lower(address));
-    if (!users) continue;
-    for (const userId of users) {
-      if (!verdicts.has(userId)) {
+  for (let index = 0; index < toJudge.length; index += POLICY_LOOKUPS_AT_ONCE) {
+    await Promise.all(
+      toJudge.slice(index, index + POLICY_LOOKUPS_AT_ONCE).map(async (userId) => {
         let allowed = false;
         try {
           allowed = (await authorizeUserEmail(db, userId)).kind === 'allow';
@@ -300,8 +301,13 @@ export async function generaRefusedAddresses(db: SupabaseClient, addresses: stri
           allowed = false;
         }
         verdicts.set(userId, allowed);
-      }
-      if (!verdicts.get(userId)) refused.add(address);
+      })
+    );
+  }
+  for (const address of given) {
+    if (refused.has(address)) continue;
+    for (const userId of usersOf.get(lower(address)) ?? []) {
+      if (verdicts.get(userId) !== true) refused.add(address);
     }
   }
   return given.filter((address) => refused.has(address));
@@ -322,6 +328,7 @@ export function buildCampaignHost(req: NextApiRequest, options: GeneraHostOption
     campaignSender: {
       ready: () => campaignSenderReady(brand),
       sendGroup: (messages, key) => sendCampaignGroup(brand, messages, key, options),
+      timeoutMs: CAMPAIGN_SEND_TIMEOUT_MS,
     },
     refusedAddresses: (addresses) => generaRefusedAddresses(options.policyDb ?? (createServiceRoleClient() as SupabaseClient), addresses),
     now: options.now ?? (() => new Date()),

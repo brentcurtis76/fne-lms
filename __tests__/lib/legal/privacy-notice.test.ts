@@ -13,8 +13,9 @@ describe('privacy notice versioning', () => {
     expect(PRIVACY_NOTICE_VERSION).toMatch(/^\d{4}-\d{2}-v\d+$/);
   });
 
-  it('keeps the ratified version string (Appendix A-13)', () => {
-    expect(PRIVACY_NOTICE_VERSION).toBe('2026-07-v1');
+  it('keeps the current version string (2026-11-v1: the newsletter section, approved 26 Nov 2026; before it 2026-07-v1, Appendix A-13)', () => {
+    expect(PRIVACY_NOTICE_VERSION).toBe('2026-11-v1');
+    expect(PRIVACY_NOTICE_UPDATED_AT).toBe('2026-11-26');
   });
 
   it('publishes an ISO date-only publication date', () => {

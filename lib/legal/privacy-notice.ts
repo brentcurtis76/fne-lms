@@ -15,17 +15,17 @@
  */
 
 /** Version stamped into `consent_notice_version` / `marketing_notice_version`. */
-export const PRIVACY_NOTICE_VERSION = '2026-07-v1';
+export const PRIVACY_NOTICE_VERSION = '2026-11-v1';
 
 /** Publication date of {@link PRIVACY_NOTICE_VERSION}, ISO 8601 date-only (UTC). */
-export const PRIVACY_NOTICE_UPDATED_AT = '2026-07-30';
+export const PRIVACY_NOTICE_UPDATED_AT = '2026-11-26';
 
 /**
  * es-CL rendering of {@link PRIVACY_NOTICE_UPDATED_AT} (dd-mm-yyyy).
  * Written out rather than formatted at runtime: a `Date` built from a date-only
  * string is UTC midnight and renders as the previous day in America/Santiago.
  */
-export const PRIVACY_NOTICE_UPDATED_LABEL = '30-07-2026';
+export const PRIVACY_NOTICE_UPDATED_LABEL = '26-11-2026';
 
 export interface LegalIdentity {
   /** Nombre de fantasía — the name the audience recognises. Never shown alone. */

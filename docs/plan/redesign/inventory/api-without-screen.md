@@ -1,6 +1,6 @@
 # API files that no screen calls
 
-Written by `scripts/redesign/inventory.mjs` from commit `658859375`. An API file is listed here when no screen, and no piece a screen draws, names its address. "Named in" shows where else the address appears (scheduled jobs in `vercel.json`, server code, tests). Nothing here is a verdict: an address can be called from outside the platform (a webhook, a link in an email).
+Written by `scripts/redesign/inventory.mjs` from commit `c52637c58`. An API file is listed here when no screen, and no piece a screen draws, names its address. "Named in" shows where else the address appears (scheduled jobs in `vercel.json`, server code, tests). Nothing here is a verdict: an address can be called from outside the platform (a webhook, a link in an email).
 
 ## Marco (the frame around every screen)
 
@@ -128,8 +128,8 @@ Written by `scripts/redesign/inventory.mjs` from commit `658859375`. An API file
 | `/api/admin/correos/campanas/[id]/detener` | `pages/api/admin/correos/campanas/[id]/detener.ts` |  | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx` |
 | `/api/admin/correos/campanas/[id]/enviar` | `pages/api/admin/correos/campanas/[id]/enviar.ts` |  | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx` |
 | `/api/admin/correos/campanas/[id]/imagen` | `pages/api/admin/correos/campanas/[id]/imagen.ts` |  | `__tests__/correos/campaign-routes.test.ts` |
-| `/api/admin/correos/campanas/[id]/informe` | `pages/api/admin/correos/campanas/[id]/informe.ts` |  | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx` |
-| `/api/admin/correos/campanas/[id]/programar` | `pages/api/admin/correos/campanas/[id]/programar.ts` |  | `__tests__/correos/campaign-routes.test.ts` |
+| `/api/admin/correos/campanas/[id]/informe` | `pages/api/admin/correos/campanas/[id]/informe.ts` |  | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `tests/e2e/correos-campanas.spec.ts` |
+| `/api/admin/correos/campanas/[id]/programar` | `pages/api/admin/correos/campanas/[id]/programar.ts` |  | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx` |
 | `/api/admin/correos/campanas/[id]/prueba` | `pages/api/admin/correos/campanas/[id]/prueba.ts` |  | `__tests__/correos/campaign-routes.test.ts` |
 | `/api/admin/correos/campanas/[id]/vista-previa` | `pages/api/admin/correos/campanas/[id]/vista-previa.ts` |  | `__tests__/correos/campaign-routes.test.ts` |
 | `/api/admin/correos/listas/[id]` | `pages/api/admin/correos/listas/[id].ts` |  | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts` |
@@ -170,7 +170,7 @@ Written by `scripts/redesign/inventory.mjs` from commit `658859375`. An API file
 | `/api/cron/assessment-delivery` | `pages/api/cron/assessment-delivery.ts` |  | `__tests__/api/cron/assessment-delivery.test.ts`, `__tests__/api/cron/session-reminders.test.ts`, `__tests__/lib/notificationService.dispatch.test.ts`, `tests/e2e/assessment-delivery.spec.ts`, `tests/e2e/due-reminders.spec.ts`, `tests/e2e/notification-dispatch.spec.ts` +2 |
 | `/api/cron/auth-retention` | `pages/api/cron/auth-retention.ts` |  | `__tests__/api/cron/auth-retention.test.ts`, `__tests__/api/cron/session-reminders.test.ts`, `__tests__/lib/notificationService.dispatch.test.ts`, `vercel.json` |
 | `/api/cron/cleanup-learning-path-sessions` | `pages/api/cron/cleanup-learning-path-sessions.ts` | GET, POST | `__tests__/api/cron/cleanup-learning-path-sessions.test.ts`, `__tests__/api/cron/session-reminders.test.ts`, `__tests__/api/cron/update-learning-path-summaries.test.ts`, `__tests__/lib/notificationService.dispatch.test.ts`, `pages/api/cron/update-learning-path-summaries.ts`, `tests/e2e/learning-path-governance.spec.ts` +1 |
-| `/api/cron/correos-envios` | `pages/api/cron/correos-envios.ts` |  | `__tests__/api/cron/correos-envios.test.ts`, `__tests__/api/cron/session-reminders.test.ts`, `__tests__/lib/notificationService.dispatch.test.ts`, `vercel.json` |
+| `/api/cron/correos-envios` | `pages/api/cron/correos-envios.ts` |  | `__tests__/api/cron/correos-envios.test.ts`, `__tests__/api/cron/session-reminders.test.ts`, `__tests__/lib/notificationService.dispatch.test.ts`, `tests/e2e/correos-campanas.spec.ts`, `vercel.json` |
 | `/api/cron/due-reminders` | `pages/api/cron/due-reminders.ts` |  | `__tests__/api/cron/due-reminders.test.ts`, `__tests__/api/cron/session-reminders.test.ts`, `__tests__/lib/notificationService.dispatch.test.ts`, `vercel.json` |
 | `/api/cron/email-digest` | `pages/api/cron/email-digest.ts` |  | `__tests__/api/cron/email-digest.test.ts`, `__tests__/api/cron/session-reminders.test.ts`, `__tests__/lib/notificationService.dispatch.test.ts`, `tests/e2e/notification-dispatch.spec.ts`, `vercel.json` |
 | `/api/cron/monitor-enrollments` | `pages/api/cron/monitor-enrollments.ts` |  | `__tests__/lib/notificationService.dispatch.test.ts`, `__tests__/lib/notificationService.source-context.test.ts` |

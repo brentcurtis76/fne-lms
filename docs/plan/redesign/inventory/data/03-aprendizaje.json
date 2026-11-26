@@ -4,8 +4,8 @@
  "note": "Course system: the Course Review session owns this area's structure and its own checklist (docs/planning/courses/inventory.md, not yet on main). This file is the redesign's list of what is on screen today.",
  "routesOnly": false,
  "readFrom": {
-  "commit": "6588593758a9c4e8d59cdfe3e47b2fad6a6055bc",
-  "date": "2026-12-01T18:56:26-03:00"
+  "commit": "c52637c5894959ab36839a449dc8a2f796455b5b",
+  "date": "2026-12-01T18:56:40-03:00"
  },
  "screens": [
   {

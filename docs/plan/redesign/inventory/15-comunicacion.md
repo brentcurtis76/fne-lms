@@ -1,7 +1,7 @@
 # Comunicación (news and events)
 
 Area `15-comunicacion`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `658859375` (2026-12-01).
+Read from commit `c52637c58` (2026-12-01).
 
 17 screen files, 25 API files, 34 pieces.
 
@@ -9,12 +9,12 @@ Read from commit `658859375` (2026-12-01).
 
 | Address | File | Lines | Menu | Marks |
 |---|---|---|---|---|
-| `/admin/correos/campanas/[id]/envio` | `pages/admin/correos/campanas/[id]/envio.tsx` | 246 | — |  |
+| `/admin/correos/campanas/[id]/envio` | `pages/admin/correos/campanas/[id]/envio.tsx` | 329 | — |  |
 | `/admin/correos/campanas/[id]` | `pages/admin/correos/campanas/[id]/index.tsx` | 22 | — |  |
 | `/admin/correos/campanas/[id]/informe` | `pages/admin/correos/campanas/[id]/informe.tsx` | 122 | — |  |
 | `/admin/correos/campanas/[id]/progreso` | `pages/admin/correos/campanas/[id]/progreso.tsx` | 203 | — |  |
 | `/admin/correos/campanas/[id]/vista-previa` | `pages/admin/correos/campanas/[id]/vista-previa.tsx` | 145 | — |  |
-| `/admin/correos/campanas` | `pages/admin/correos/campanas/index.tsx` | 196 | Personas › Correos |  |
+| `/admin/correos/campanas` | `pages/admin/correos/campanas/index.tsx` | 203 | Personas › Correos |  |
 | `/admin/correos/campanas/nueva` | `pages/admin/correos/campanas/nueva.tsx` | 34 | — |  |
 | `/admin/correos/contactos/[id]` | `pages/admin/correos/contactos/[id].tsx` | 105 | — |  |
 | `/admin/correos/contactos` | `pages/admin/correos/contactos/index.tsx` | 352 | — |  |
@@ -29,7 +29,7 @@ Read from commit `658859375` (2026-12-01).
 
 ## /admin/correos/campanas/[id]/envio
 
-File `pages/admin/correos/campanas/[id]/envio.tsx` · 246 lines · frame: none · getServerSideProps
+File `pages/admin/correos/campanas/[id]/envio.tsx` · 329 lines · frame: none · getServerSideProps
 
 ### Who reaches it
 
@@ -57,89 +57,91 @@ File `pages/admin/correos/campanas/[id]/envio.tsx` · 246 lines · frame: none �
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «Continuar» | `{toConfirm}` | `step === 'lists'` | `{listIds.length === 0}` | `testid=correos-envio-continuar` | SendStep · l.164 |
-| «Enviar ahora / Programar» | `{mode === 'now' ? sendNow : schedule}` | `!(step === 'lists')` | `{blocked !== null}` | `testid=correos-envio-enviar` | SendStep · l.209 |
-| «Cambiar las listas» | `{() => setStep('lists')}` | `!(step === 'lists')` |  | `testid=correos-envio-volver` | SendStep · l.219 |
+| «Continuar» | `{toConfirm}` | `step === 'lists'` | `{listIds.length === 0 \|\| busy}` | `testid=correos-envio-continuar` | SendStep · l.247 |
+| «Enviar ahora / Programar» | `{mode === 'now' ? sendNow : schedule}` | `!(step === 'lists')` | `{blocked !== null \|\| busy}` | `testid=correos-envio-enviar` | SendStep · l.292 |
+| «Cambiar las listas» | `{backToLists}` | `!(step === 'lists')` | `{busy}` | `testid=correos-envio-volver` | SendStep · l.302 |
 
 **Links** (1)
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
-| «Ver su progreso» | `/admin/correos/campanas/[*]/progreso` | `campaign.state !== 'draft'` |  | SendStep · l.74 |
+| «Ver su progreso» | `/admin/correos/campanas/[*]/progreso` | `campaign.state !== 'draft'` |  | SendStep · l.87 |
 
 **Fields** (2)
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
-|  | date | `min={chileToday()}` |  | `!(step === 'lists') && mode === 'later'` | `testid=correos-envio-fecha` | SendStep · l.200 |
-|  | time |  |  | `!(step === 'lists') && mode === 'later'` | `testid=correos-envio-hora` | SendStep · l.203 |
+|  | date | `min={chileToday()}` |  | `!(step === 'lists') && mode === 'later'` | `testid=correos-envio-fecha` | SendStep · l.283 |
+|  | time |  |  | `!(step === 'lists') && mode === 'later'` | `testid=correos-envio-hora` | SendStep · l.286 |
 
 **Browser confirm()** (2)
 
 | Question | When | Where |
 |---|---|---|
-| «¿Enviar ahora a {countPeople(people)}? / El envío empieza de inmediato, por partes y dentro del límite diario. Una vez que empieza, el contenido ya no se puede cambiar. / Enviar ahora» |  | sendNow · l.103 |
-| «¿Programar el envío para el {when} (hora de Chile)? / Hoy serían {countPeople(people)}. Quién lo recibe se fija a esa hora. Puedes cancelar la programación hasta que empiece. / Programar» |  | schedule · l.133 |
+| «¿Enviar ahora a {countPeople(people)}? / El envío empieza de inmediato, por partes y dentro del límite diario. Una vez que empieza, el contenido ya no se puede cambiar. / Enviar ahora» |  | sendNow · l.165 |
+| «¿Programar el envío para el {when} (hora de Chile)? / Hoy serían {countPeople(people)}. Quién lo recibe se fija a esa hora. Puedes cancelar la programación hasta que empiece. / Programar» |  | schedule · l.206 |
 
 **Moves to another page from code** (2)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/admin/correos/campanas/[*]/progreso` | `router.push` | `answer.status === 200 && answer.body?.ok` | sendNow · l.113 |
-| `/admin/correos/campanas/[*]/progreso` | `router.push` | `answer.status === 200 && answer.body?.ok` | schedule · l.143 |
+| `/admin/correos/campanas/[*]/progreso` | `router.push` | `answer.status === 200 && answer.body?.ok` | sendNow · l.183 |
+| `/admin/correos/campanas/[*]/progreso` | `router.push` | `answer.status === 200 && answer.body?.ok` | schedule · l.224 |
 
 **Draws nothing when** (2)
 
 | Condition | Where |
 |---|---|
-| `step !== 'confirm'` | SendStep · l.55 |
-| `!alive` | SendStep · l.59 |
+| `step !== 'confirm' \|\| stored === null` | SendStep · l.68 |
+| `!alive` | SendStep · l.72 |
 
 **Pieces placed here, with the texts and settings handed to them** (13)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `Notice` | tone: neutral · title: Esta campaña ya no es un borrador. | `campaign.state !== 'draft'` | `testid=correos-envio-no-borrador` | SendStep · l.73 |
-| `ResultNotice` |  | `outcome` |  | SendStep · l.154 |
-| `Card` |  | `step === 'lists'` |  | SendStep · l.160 |
-| `CardBody` |  | `step === 'lists'` |  | SendStep · l.161 |
-| `ListPicker` | idPrefix: correos-envio · help: Elige una o más. Cada persona recibe el correo una sola vez, aunque esté en varias. | `step === 'lists'` |  | SendStep · l.162 |
-| `Card` |  | `!(step === 'lists')` |  | SendStep · l.183 |
-| `CardBody` |  | `!(step === 'lists')` |  | SendStep · l.184 |
-| `Field` | label: Cuándo | `!(step === 'lists')` |  | SendStep · l.192 |
-| `Radio` | label: Enviar ahora | `!(step === 'lists')` | `testid=correos-envio-modo-ahora` | SendStep · l.193 |
-| `Radio` | label: Programar | `!(step === 'lists')` | `testid=correos-envio-modo-programar` | SendStep · l.194 |
-| `Field` | label: Fecha · help: En hora de Chile. | `!(step === 'lists') && mode === 'later'` |  | SendStep · l.199 |
-| `Field` | label: Hora · help: En hora de Chile (24 horas). | `!(step === 'lists') && mode === 'later'` |  | SendStep · l.202 |
-| `CampaignFrame` | current: envio · title: Listas y envío |  |  | CorreosCampanaEnvio · l.241 |
+| `Notice` | tone: neutral · title: Esta campaña ya no es un borrador. | `campaign.state !== 'draft'` | `testid=correos-envio-no-borrador` | SendStep · l.86 |
+| `ResultNotice` |  | `outcome` |  | SendStep · l.237 |
+| `Card` |  | `step === 'lists'` |  | SendStep · l.243 |
+| `CardBody` |  | `step === 'lists'` |  | SendStep · l.244 |
+| `ListPicker` | idPrefix: correos-envio · help: Elige una o más. Cada persona recibe el correo una sola vez, aunque esté en varias. | `step === 'lists'` |  | SendStep · l.245 |
+| `Card` |  | `!(step === 'lists')` |  | SendStep · l.266 |
+| `CardBody` |  | `!(step === 'lists')` |  | SendStep · l.267 |
+| `Field` | label: Cuándo | `!(step === 'lists')` |  | SendStep · l.275 |
+| `Radio` | label: Enviar ahora | `!(step === 'lists')` | `testid=correos-envio-modo-ahora` | SendStep · l.276 |
+| `Radio` | label: Programar | `!(step === 'lists')` | `testid=correos-envio-modo-programar` | SendStep · l.277 |
+| `Field` | label: Fecha · help: En hora de Chile. | `!(step === 'lists') && mode === 'later'` |  | SendStep · l.282 |
+| `Field` | label: Hora · help: En hora de Chile (24 horas). | `!(step === 'lists') && mode === 'later'` |  | SendStep · l.285 |
+| `CampaignFrame` | current: envio · title: Listas y envío |  |  | CorreosCampanaEnvio · l.324 |
 
-**Other texts written in the code (safety net: not tied to an element by the script)** (2)
+**Other texts written in the code (safety net: not tied to an element by the script)** (4)
 
 | Text | Where |
 |---|---|
-| «No se envió.» | SendStep · l.116 |
-| «No se programó.» | SendStep · l.147 |
+| «No se pudo leer la campaña guardada.» | SendStep · l.139 |
+| «Vuelve a intentarlo con «Continuar».» | SendStep · l.139 |
+| «No se envió.» | SendStep · l.178 |
+| «No se programó.» | SendStep · l.219 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (4)
 
 | Kind | What | Where |
 |---|---|---|
-| mark | `testid=correos-envio-por-que id=correos-envio-por-que` | SendStep · l.175 |
-| mark | `testid=correos-envio-numero` | SendStep · l.185 |
-| mark | `testid=correos-envio-bloqueado id=correos-envio-bloqueado` | SendStep · l.223 |
+| mark | `testid=correos-envio-por-que id=correos-envio-por-que` | SendStep · l.258 |
+| mark | `testid=correos-envio-numero` | SendStep · l.268 |
+| mark | `testid=correos-envio-bloqueado id=correos-envio-bloqueado` | SendStep · l.306 |
 | address value | `[id] (part of the address)` | l.1 |
 
 **Values shown from data** (3)
 
-- `{outcome.text}` — SendStep · l.154, when `outcome`
-- `{noListReason}` — SendStep · l.175, when `step === 'lists' && noListReason`
-- `{blocked}` — SendStep · l.223, when `!(step === 'lists') && blocked`
+- `{outcome.text}` — SendStep · l.237, when `outcome`
+- `{noListReason}` — SendStep · l.258, when `step === 'lists' && noListReason`
+- `{blocked}` — SendStep · l.306, when `!(step === 'lists') && blocked`
 
 **Other texts on screen** (3)
 
-- «Solo un borrador se envía o se programa.» — SendStep · l.74, when `campaign.state !== 'draft'`
-- «Contando a las personas… / {peopleSentence(people)}.» — SendStep · l.185, when `!(step === 'lists')`
-- «Es el número de ahora: personas suscritas y confirmadas en las listas elegidas, cada una una sola vez, sin las bloqueadas.» — SendStep · l.189, when `!(step === 'lists')`
+- «Solo un borrador se envía o se programa.» — SendStep · l.87, when `campaign.state !== 'draft'`
+- «Contando a las personas… / {peopleSentence(people)}.» — SendStep · l.268, when `!(step === 'lists')`
+- «Es el número de ahora: personas suscritas y confirmadas en las listas elegidas, cada una una sola vez, sin las bloqueadas.» — SendStep · l.272, when `!(step === 'lists')`
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
@@ -168,8 +170,8 @@ File `pages/admin/correos/campanas/[id]/envio.tsx` · 246 lines · frame: none �
 | Address | Method | Called from |
 |---|---|---|
 | `/api/admin/correos/campanas/[id]` | ? | `components/correos/CampaignFrame.tsx:29` |
-| `/api/admin/correos/campanas/destinatarios` | POST | `pages/admin/correos/campanas/[id]/envio.tsx:58` |
-| `/api/admin/correos/listas` | ? | `components/correos/ListPicker.tsx:31` |
+| `/api/admin/correos/campanas/destinatarios` | POST | `pages/admin/correos/campanas/[id]/envio.tsx:71` |
+| `/api/admin/correos/listas` | ? | `components/correos/ListPicker.tsx:34` |
 
 ## /admin/correos/campanas/[id]
 
@@ -180,8 +182,8 @@ File `pages/admin/correos/campanas/[id]/index.tsx` · 22 lines · frame: none ·
 - Menu: no entry.
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
-- Linked from: `components/correos/CampaignEditor.tsx:67`, `components/correos/campaign-screens.ts:55`, `components/correos/campaign-screens.ts:80`
-- Tests: no browser test that CI runs.
+- Linked from: `components/correos/CampaignEditor.tsx:68`, `components/correos/campaign-screens.ts:55`, `components/correos/campaign-screens.ts:80`
+- Tests: browser tests that CI runs: `tests/e2e/correos-campanas.spec.ts`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -234,7 +236,7 @@ File `pages/admin/correos/campanas/[id]/index.tsx` · 22 lines · frame: none ·
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/admin/correos/campanas` | POST | `components/correos/CampaignEditor.tsx:64` |
+| `/api/admin/correos/campanas` | POST | `components/correos/CampaignEditor.tsx:65` |
 | `/api/admin/correos/campanas/[id]` | ? | `components/correos/CampaignFrame.tsx:29` |
 
 ## /admin/correos/campanas/[id]/informe
@@ -363,7 +365,7 @@ File `pages/admin/correos/campanas/[id]/progreso.tsx` · 203 lines · frame: non
 - Menu: no entry.
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
-- Linked from: `pages/admin/correos/campanas/[id]/envio.tsx:113`, `pages/admin/correos/campanas/[id]/envio.tsx:143`, `pages/admin/correos/campanas/[id]/envio.tsx:74`
+- Linked from: `pages/admin/correos/campanas/[id]/envio.tsx:183`, `pages/admin/correos/campanas/[id]/envio.tsx:224`, `pages/admin/correos/campanas/[id]/envio.tsx:87`
 - Tests: no browser test that CI runs; unit tests of the page: `__tests__/correos/campaign-screens.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
@@ -599,7 +601,7 @@ File `pages/admin/correos/campanas/[id]/vista-previa.tsx` · 145 lines · frame:
 
 ## /admin/correos/campanas
 
-File `pages/admin/correos/campanas/index.tsx` · 196 lines · frame: MainLayout · getServerSideProps
+File `pages/admin/correos/campanas/index.tsx` · 203 lines · frame: MainLayout · getServerSideProps
 
 ### Who reaches it
 
@@ -607,7 +609,7 @@ File `pages/admin/correos/campanas/index.tsx` · 196 lines · frame: MainLayout 
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
 - Linked from: `components/correos/CampaignFrame.tsx:84`, `components/correos/CorreosNav.tsx:11`, `components/layout/Sidebar.tsx:447`, `pages/admin/correos/campanas/nueva.tsx:18`, `pages/admin/correos/limite-diario.tsx:64`
-- Tests: no browser test that CI runs; unit tests of the page: `__tests__/correos/campaign-screens.test.tsx`.
+- Tests: browser tests that CI runs: `tests/e2e/correos-campanas.spec.ts`, `tests/e2e/correos-listas-contactos.spec.ts`; unit tests of the page: `__tests__/correos/campaign-screens.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -627,66 +629,69 @@ File `pages/admin/correos/campanas/index.tsx` · 196 lines · frame: MainLayout 
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
-| «{row.subject} / Campaña sin asunto» | `{campaignHref(row.id, row.state)}` | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` |  | CorreosCampanas · l.162 |
+| «{row.subject} / Campaña sin asunto» | `{campaignHref(row.id, row.state)}` | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` |  | CorreosCampanas · l.165 |
 
 **Moves to another page from code** (1)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/admin/correos/campanas/nueva` | `router.push` |  | CorreosCampanas · l.128 |
+| `/admin/correos/campanas/nueva` | `router.push` |  | CorreosCampanas · l.131 |
 
 **Draws nothing when** (1)
 
 | Condition | Where |
 |---|---|
-| `!isCurrent()` | CorreosCampanas · l.100 |
+| `!isCurrent()` | CorreosCampanas · l.103 |
 
 **Pieces placed here, with the texts and settings handed to them** (21)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` | pageTitle: Campañas de correo · breadcrumbs: Administración / Correos / Campañas |  |  | CorreosCampanas · l.116 |
-| `PageHeader` | eyebrow: Correos · title: Campañas · description: Los correos a las listas: escríbelos, revísalos y envíalos. Las campañas no se borran. · primaryAction: Nueva campaña |  |  | CorreosCampanas · l.122 |
-| `CorreosNav` | current: campanas |  |  | CorreosCampanas · l.132 |
-| `Notice` | tone: error · title: No se pudieron cargar las campañas. | `error` |  | CorreosCampanas · l.136 |
-| `LoadingBlock` | label: Cargando las campañas | `!(error) && !data` |  | CorreosCampanas · l.140 |
-| `EmptyState` | title: Todavía no hay campañas · description: Escribe la primera con «Nueva campaña». Nada se envía hasta que lo confirmes. | `!(error) && !(!data) && data.total === 0` | `testid=correos-campanas-vacio` | CorreosCampanas · l.142 |
-| `Table` | aria-label: Campañas de correo | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.149 |
-| `TableHead` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.150 |
-| `TableRow` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.151 |
-| `TableHeaderCell` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.152 |
-| `TableHeaderCell` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.153 |
-| `TableHeaderCell` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.154 |
+| `MainLayout` | pageTitle: Campañas de correo · breadcrumbs: Administración / Correos / Campañas |  |  | CorreosCampanas · l.119 |
+| `PageHeader` | eyebrow: Correos · title: Campañas · description: Los correos a las listas: escríbelos, revísalos y envíalos. Las campañas no se borran. · primaryAction: Nueva campaña |  |  | CorreosCampanas · l.125 |
+| `CorreosNav` | current: campanas |  |  | CorreosCampanas · l.135 |
+| `Notice` | tone: error · title: No se pudieron cargar las campañas. | `error` |  | CorreosCampanas · l.139 |
+| `LoadingBlock` | label: Cargando las campañas | `!(error) && !data` |  | CorreosCampanas · l.143 |
+| `EmptyState` | title: Todavía no hay campañas · description: Escribe la primera con «Nueva campaña». Nada se envía hasta que lo confirmes. | `!(error) && !(!data) && data.total === 0` | `testid=correos-campanas-vacio` | CorreosCampanas · l.145 |
+| `Table` | aria-label: Campañas de correo | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.152 |
+| `TableHead` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.153 |
+| `TableRow` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.154 |
 | `TableHeaderCell` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.155 |
-| `TableBody` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.158 |
-| `TableRow` |  | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` | `testid=correos-campana-fila` | CorreosCampanas · l.160 |
-| `TableCell` | label: Asunto | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` |  | CorreosCampanas · l.161 |
-| `TableCell` | label: Estado | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` |  | CorreosCampanas · l.166 |
-| `Badge` |  | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` | `testid=correos-campana-fila-estado` | CorreosCampanas · l.167 |
-| `TableCell` | label: Cuándo | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` |  | CorreosCampanas · l.171 |
-| `TableCell` | label: Personas | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` |  | CorreosCampanas · l.172 |
-| `Pager` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.188 |
+| `TableHeaderCell` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.156 |
+| `TableHeaderCell` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.157 |
+| `TableHeaderCell` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.158 |
+| `TableBody` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.161 |
+| `TableRow` |  | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` | `testid=correos-campana-fila` | CorreosCampanas · l.163 |
+| `TableCell` | label: Asunto | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` |  | CorreosCampanas · l.164 |
+| `TableCell` | label: Estado | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` |  | CorreosCampanas · l.169 |
+| `Badge` |  | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` | `testid=correos-campana-fila-estado` | CorreosCampanas · l.170 |
+| `TableCell` | label: Cuándo | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` |  | CorreosCampanas · l.174 |
+| `TableCell` | label: Personas | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` |  | CorreosCampanas · l.175 |
+| `Pager` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.195 |
 
-**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (2)
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
 
 | Kind | What | Where |
 |---|---|---|
-| mark | `testid=correos-campanas` | CorreosCampanas · l.121 |
-| mark | `testid=correos-campana-fila-personas` | CorreosCampanas · l.173 |
+| mark | `testid=correos-campanas` | CorreosCampanas · l.124 |
+| mark | `testid=correos-campana-fila-personas` | CorreosCampanas · l.176 |
+| mark | `testid=correos-campana-fila-personas-error` | CorreosCampanas · l.180 |
 
 **Values shown from data** (3)
 
-- `{error}` — CorreosCampanas · l.136, when `error`
-- `{stateWord(row.state, row.cancel_rea…}` — CorreosCampanas · l.167, when `!(error) && !(!data) && !(data.total === 0) && each data.campaigns`
-- `{campaignWhen(row)}` — CorreosCampanas · l.171, when `!(error) && !(!data) && !(data.total === 0) && each data.campaigns`
+- `{error}` — CorreosCampanas · l.139, when `error`
+- `{stateWord(row.state, row.cancel_rea…}` — CorreosCampanas · l.170, when `!(error) && !(!data) && !(data.total === 0) && each data.campaigns`
+- `{campaignWhen(row)}` — CorreosCampanas · l.174, when `!(error) && !(!data) && !(data.total === 0) && each data.campaigns`
 
-**Other texts on screen** (5)
+**Other texts on screen** (7)
 
-- «Asunto» — CorreosCampanas · l.152, when `!(error) && !(!data) && !(data.total === 0)`
-- «Estado» — CorreosCampanas · l.153, when `!(error) && !(!data) && !(data.total === 0)`
-- «Cuándo» — CorreosCampanas · l.154, when `!(error) && !(!data) && !(data.total === 0)`
-- «Personas» — CorreosCampanas · l.155, when `!(error) && !(!data) && !(data.total === 0)`
-- «Todavía no se fija: se cuenta al enviar» — CorreosCampanas · l.179, when `!(!data) && !(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number')`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
+- «Asunto» — CorreosCampanas · l.155, when `!(error) && !(!data) && !(data.total === 0)`
+- «Estado» — CorreosCampanas · l.156, when `!(error) && !(!data) && !(data.total === 0)`
+- «Cuándo» — CorreosCampanas · l.157, when `!(error) && !(!data) && !(data.total === 0)`
+- «Personas» — CorreosCampanas · l.158, when `!(error) && !(!data) && !(data.total === 0)`
+- «No se pudo cargar» — CorreosCampanas · l.181, when `!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && people[row.id] === 'failed'`
+- «el número de personas» — CorreosCampanas · l.181, when `!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && people[row.id] === 'failed'`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
+- «Todavía no se fija: se cuenta al enviar» — CorreosCampanas · l.186, when `!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && !(people[row.id] === 'failed')`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
@@ -723,8 +728,8 @@ File `pages/admin/correos/campanas/nueva.tsx` · 34 lines · frame: MainLayout �
 - Menu: no entry.
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
-- Linked from: `pages/admin/correos/campanas/index.tsx:128`
-- Tests: no browser test that CI runs.
+- Linked from: `pages/admin/correos/campanas/index.tsx:131`
+- Tests: browser tests that CI runs: `tests/e2e/correos-campanas.spec.ts`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -778,7 +783,7 @@ File `pages/admin/correos/campanas/nueva.tsx` · 34 lines · frame: MainLayout �
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/admin/correos/campanas` | POST | `components/correos/CampaignEditor.tsx:64` |
+| `/api/admin/correos/campanas` | POST | `components/correos/CampaignEditor.tsx:65` |
 | `/api/admin/correos/campanas/[id]` | ? | `components/correos/CampaignFrame.tsx:29` |
 
 ## /admin/correos/contactos/[id]
@@ -1054,7 +1059,7 @@ File `pages/admin/correos/contactos/index.tsx` · 352 lines · frame: MainLayout
 | Address | Method | Called from |
 |---|---|---|
 | `/api/admin/correos/contactos` | POST | `pages/admin/correos/contactos/index.tsx:120`, `pages/admin/correos/contactos/index.tsx:154` |
-| `/api/admin/correos/listas` | ? | `components/correos/ListPicker.tsx:31` |
+| `/api/admin/correos/listas` | ? | `components/correos/ListPicker.tsx:34` |
 
 ## /admin/correos/importar
 
@@ -1176,7 +1181,7 @@ File `pages/admin/correos/importar.tsx` · 152 lines · frame: MainLayout · get
 | Address | Method | Called from |
 |---|---|---|
 | `/api/admin/correos/importar` | POST | `pages/admin/correos/importar.tsx:74` |
-| `/api/admin/correos/listas` | ? | `components/correos/ListPicker.tsx:31` |
+| `/api/admin/correos/listas` | ? | `components/correos/ListPicker.tsx:34` |
 
 ## /admin/correos/limite-diario
 
@@ -1188,7 +1193,7 @@ File `pages/admin/correos/limite-diario.tsx` · 115 lines · frame: MainLayout �
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
 - Linked from: `components/correos/CorreosNav.tsx:17`
-- Tests: no browser test that CI runs.
+- Tests: browser tests that CI runs: `tests/e2e/correos-campanas.spec.ts`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -1533,7 +1538,7 @@ File `pages/admin/correos/pasantias.tsx` · 90 lines · frame: MainLayout · get
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/admin/correos/listas` | ? | `components/correos/ListPicker.tsx:31` |
+| `/api/admin/correos/listas` | ? | `components/correos/ListPicker.tsx:34` |
 | `/api/admin/correos/pasantias` | ? | `pages/admin/correos/pasantias.tsx:46` |
 
 ## /admin/correos/usuarios
@@ -1611,7 +1616,7 @@ File `pages/admin/correos/usuarios.tsx` · 59 lines · frame: MainLayout · getS
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/admin/correos/listas` | ? | `components/correos/ListPicker.tsx:31` |
+| `/api/admin/correos/listas` | ? | `components/correos/ListPicker.tsx:34` |
 | `/api/admin/correos/usuarios` | ? | `pages/admin/correos/usuarios.tsx:42` |
 
 ## /admin/correos/vista-previa
@@ -2142,120 +2147,122 @@ Used by: `/admin/correos/campanas/[id]`, `/admin/correos/campanas/nueva`
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
-| «Bloques del correo» | h2 |  | CampaignEditor · l.170 |
+| «Bloques del correo» | h2 |  | CampaignEditor · l.171 |
 
 **Buttons** (8)
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «Subir» · aria «{`Subir el bloque ${place}`}» | `{() => { setErrors(NO_ERRORS); setBlocks((current) => moveBlock(current, index, …}` | `each blocks && !(readOnly)` | `{index === 0}` | `testid=correos-bloque-subir` | CampaignEditor · l.190 |
-| «Bajar» · aria «{`Bajar el bloque ${place}`}» | `{() => { setErrors(NO_ERRORS); setBlocks((current) => moveBlock(current, index, …}` | `each blocks && !(readOnly)` | `{index === blocks.length - 1}` | `testid=correos-bloque-bajar` | CampaignEditor · l.204 |
-| «Quitar» · aria «{`Quitar el bloque ${place}`}» | `{() => { setErrors(NO_ERRORS); setBlocks((current) => removeBlock(current, index…}` | `each blocks && !(readOnly)` |  | `testid=correos-bloque-quitar` | CampaignEditor · l.218 |
-| «Agregar texto» | `{() => add('text')}` | `!(readOnly)` |  | `testid=correos-agregar-texto` | CampaignEditor · l.302 |
-| «Agregar imagen» | `{() => add('picture')}` | `!(readOnly)` |  | `testid=correos-agregar-imagen` | CampaignEditor · l.305 |
-| «Agregar botón» | `{() => add('button')}` | `!(readOnly)` |  | `testid=correos-agregar-boton` | CampaignEditor · l.308 |
-| «Guardar cambios / Guardar campaña» (submits the form) |  | `!(readOnly)` |  | `testid=correos-editor-guardar` | CampaignEditor · l.317 |
-| «Cambiar imagen / Subir imagen» | `{() => inputRef.current?.click()}` | `!(readOnly)` | `{!canUpload}` |  | PictureFields · l.376 |
+| «Subir» · aria «{`Subir el bloque ${place}`}» | `{() => { setErrors(NO_ERRORS); setBlocks((current) => moveBlock(current, index, …}` | `each blocks && !(readOnly)` | `{index === 0}` | `testid=correos-bloque-subir` | CampaignEditor · l.191 |
+| «Bajar» · aria «{`Bajar el bloque ${place}`}» | `{() => { setErrors(NO_ERRORS); setBlocks((current) => moveBlock(current, index, …}` | `each blocks && !(readOnly)` | `{index === blocks.length - 1}` | `testid=correos-bloque-bajar` | CampaignEditor · l.205 |
+| «Quitar» · aria «{`Quitar el bloque ${place}`}» | `{() => { setErrors(NO_ERRORS); setBlocks((current) => removeBlock(current, index…}` | `each blocks && !(readOnly)` |  | `testid=correos-bloque-quitar` | CampaignEditor · l.219 |
+| «Agregar texto» | `{() => add('text')}` | `!(readOnly)` |  | `testid=correos-agregar-texto` | CampaignEditor · l.303 |
+| «Agregar imagen» | `{() => { if (campaign !== null) add('picture'); }}` | `!(readOnly)` | `{campaign === null}` | `testid=correos-agregar-imagen` | CampaignEditor · l.306 |
+| «Agregar botón» | `{() => add('button')}` | `!(readOnly)` |  | `testid=correos-agregar-boton` | CampaignEditor · l.318 |
+| «Guardar cambios / Guardar campaña» (submits the form) |  | `!(readOnly)` |  | `testid=correos-editor-guardar` | CampaignEditor · l.332 |
+| «Cambiar imagen / Subir imagen» | `{() => inputRef.current?.click()}` | `!(readOnly)` | `{!canUpload}` |  | PictureFields · l.391 |
 
 **Fields** (9)
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
-|  | text | `maxLength={300} readOnly={readOnly}` |  |  | `testid=correos-editor-asunto` | CampaignEditor · l.145 |
-|  | text | `maxLength={300} readOnly={readOnly}` |  |  | `testid=correos-editor-vista-previa` | CampaignEditor · l.158 |
-|  | text | `readOnly={readOnly}` |  | `each blocks && block.kind === 'text'` | `testid=correos-bloque-titulo` | CampaignEditor · l.239 |
-|  | textarea | `readOnly={readOnly}` |  | `each blocks && block.kind === 'text'` | `testid=correos-bloque-texto` | CampaignEditor · l.252 |
-|  | text | `readOnly={readOnly}` |  | `each blocks && block.kind === 'button'` | `testid=correos-bloque-boton-texto` | CampaignEditor · l.277 |
-|  | url | `readOnly={readOnly}` |  | `each blocks && block.kind === 'button'` | `testid=correos-bloque-boton-enlace` | CampaignEditor · l.285 |
-| «Imagen» | file | disabled: `{!canUpload \|\| uploading}` · accepts `image/png,image/jpeg,image/gif,image/webp` |  | `!(readOnly)` · hidden by its class (`sr-only`); another control opens it or it is for screen readers | `testid=correos-bloque-imagen-archivo id=correos-bloque-{index}-archivo` | PictureFields · l.361 |
-|  | text | `readOnly={readOnly}` |  |  | `testid=correos-bloque-imagen-descripcion` | PictureFields · l.397 |
-|  | url | `readOnly={readOnly}` |  |  | `testid=correos-bloque-imagen-enlace` | PictureFields · l.405 |
+|  | text | `maxLength={300} readOnly={readOnly}` |  |  | `testid=correos-editor-asunto` | CampaignEditor · l.146 |
+|  | text | `maxLength={300} readOnly={readOnly}` |  |  | `testid=correos-editor-vista-previa` | CampaignEditor · l.159 |
+|  | text | `readOnly={readOnly}` |  | `each blocks && block.kind === 'text'` | `testid=correos-bloque-titulo` | CampaignEditor · l.240 |
+|  | textarea | `readOnly={readOnly}` |  | `each blocks && block.kind === 'text'` | `testid=correos-bloque-texto` | CampaignEditor · l.253 |
+|  | text | `readOnly={readOnly}` |  | `each blocks && block.kind === 'button'` | `testid=correos-bloque-boton-texto` | CampaignEditor · l.278 |
+|  | url | `readOnly={readOnly}` |  | `each blocks && block.kind === 'button'` | `testid=correos-bloque-boton-enlace` | CampaignEditor · l.286 |
+| «Imagen» | file | disabled: `{!canUpload \|\| uploading}` · accepts `image/png,image/jpeg,image/gif,image/webp` |  | `!(readOnly)` · hidden by its class (`sr-only`); another control opens it or it is for screen readers | `testid=correos-bloque-imagen-archivo id=correos-bloque-{index}-archivo` | PictureFields · l.376 |
+|  | text | `readOnly={readOnly}` |  |  | `testid=correos-bloque-imagen-descripcion` | PictureFields · l.412 |
+|  | url | `readOnly={readOnly}` |  |  | `testid=correos-bloque-imagen-enlace` | PictureFields · l.420 |
 
 **Embedded media** (1)
 
 | What | Shown when | Hook | Where |
 |---|---|---|---|
-| img · alt {block.description \|\| 'Imagen del bloque, todavía sin descripción'} · {block.url} | `block.url` |  | PictureFields · l.357 |
+| img · alt {block.description \|\| 'Imagen del bloque, todavía sin descripción'} · {block.url} | `block.url` |  | PictureFields · l.372 |
 
 **Forms** (1)
 
 | On submit | Shown when | Where |
 |---|---|---|
-| `{save}` |  | CampaignEditor · l.122 |
+| `{save}` |  | CampaignEditor · l.123 |
 
 **Messages set on the page** (1)
 
 | Text | Set by | When | Where |
 |---|---|---|---|
-| «La imagen pesa más de 2 MB. Elige una más liviana.» | `setUrlError` | `file.size > IMAGE_MAX_BYTES` | upload · l.90 |
+| «La imagen pesa más de 2 MB. Elige una más liviana.» | `setUrlError` | `file.size > IMAGE_MAX_BYTES` | upload · l.91 |
 
 **Moves to another page from code** (1)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/admin/correos/campanas/[*]?guardada=1` | `router.replace` | `answer.status === 201 && answer.body && typeof (answer.body as { id?: unknown }).id === 'string'` | save · l.67 |
+| `/admin/correos/campanas/[*]?guardada=1` | `router.replace` | `answer.status === 201 && answer.body && typeof (answer.body as { id?: unknown }).id === 'string'` | save · l.68 |
 
 **Access checks in the code** (1)
 
 | Line of code | Where |
 |---|---|
-| `readOnly = campaign !== null && !campaign.editable` | CampaignEditor · l.36 |
+| `readOnly = campaign !== null && !campaign.editable` | CampaignEditor · l.37 |
 
 **Pieces placed here, with the texts and settings handed to them** (18)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `Notice` | tone: neutral · title: Solo lectura. | `readOnly && campaign` | `testid=correos-editor-solo-lectura` | CampaignEditor · l.124 |
-| `ResultNotice` |  | `result` |  | CampaignEditor · l.130 |
-| `Card` |  |  |  | CampaignEditor · l.142 |
-| `CardBody` |  |  |  | CampaignEditor · l.143 |
-| `Field` | label: Asunto · help: Lo que la persona ve primero en su bandeja de entrada. |  |  | CampaignEditor · l.144 |
-| `Field` | label: Línea de vista previa · help: Opcional. El texto corto que algunas bandejas muestran después del asunto. |  |  | CampaignEditor · l.153 |
-| `Notice` | tone: warning · title: El correo no tiene bloques. | `blocks.length === 0` |  | CampaignEditor · l.174 |
-| `Card` |  | `each blocks` | `testid=correos-bloque` | CampaignEditor · l.183 |
-| `CardHeader` |  | `each blocks` |  | CampaignEditor · l.184 |
-| `CardTitle` |  | `each blocks` |  | CampaignEditor · l.185 |
-| `CardBody` |  | `each blocks` |  | CampaignEditor · l.234 |
-| `Notice` | tone: error | `each blocks && err.general` |  | CampaignEditor · l.235 |
-| `Field` | label: Título · help: Opcional. | `each blocks && block.kind === 'text'` |  | CampaignEditor · l.238 |
-| `Field` | label: Texto · help: **así** queda en negrita; [palabras](https://…) es un enlace; una línea que empieza con «- » es una viñeta; una línea en blanco separa párrafos. | `each blocks && block.kind === 'text'` |  | CampaignEditor · l.246 |
-| `Field` | label: Texto del botón | `each blocks && block.kind === 'button'` |  | CampaignEditor · l.276 |
-| `Field` | label: Enlace del botón · help: Empieza con https://, http:// o mailto:. | `each blocks && block.kind === 'button'` |  | CampaignEditor · l.284 |
-| `Field` | label: Descripción de la imagen · help: Obligatoria. La leen los lectores de pantalla y se muestra cuando las imágenes están bloqueadas. |  |  | PictureFields · l.391 |
-| `Field` | label: Enlace de la imagen · help: Opcional. Adónde lleva la imagen al hacer clic. |  |  | PictureFields · l.404 |
+| `Notice` | tone: neutral · title: Solo lectura. | `readOnly && campaign` | `testid=correos-editor-solo-lectura` | CampaignEditor · l.125 |
+| `ResultNotice` |  | `result` |  | CampaignEditor · l.131 |
+| `Card` |  |  |  | CampaignEditor · l.143 |
+| `CardBody` |  |  |  | CampaignEditor · l.144 |
+| `Field` | label: Asunto · help: Lo que la persona ve primero en su bandeja de entrada. |  |  | CampaignEditor · l.145 |
+| `Field` | label: Línea de vista previa · help: Opcional. El texto corto que algunas bandejas muestran después del asunto. |  |  | CampaignEditor · l.154 |
+| `Notice` | tone: warning · title: El correo no tiene bloques. | `blocks.length === 0` |  | CampaignEditor · l.175 |
+| `Card` |  | `each blocks` | `testid=correos-bloque` | CampaignEditor · l.184 |
+| `CardHeader` |  | `each blocks` |  | CampaignEditor · l.185 |
+| `CardTitle` |  | `each blocks` |  | CampaignEditor · l.186 |
+| `CardBody` |  | `each blocks` |  | CampaignEditor · l.235 |
+| `Notice` | tone: error | `each blocks && err.general` |  | CampaignEditor · l.236 |
+| `Field` | label: Título · help: Opcional. | `each blocks && block.kind === 'text'` |  | CampaignEditor · l.239 |
+| `Field` | label: Texto · help: **así** queda en negrita; [palabras](https://…) es un enlace; una línea que empieza con «- » es una viñeta; una línea en blanco separa párrafos. | `each blocks && block.kind === 'text'` |  | CampaignEditor · l.247 |
+| `Field` | label: Texto del botón | `each blocks && block.kind === 'button'` |  | CampaignEditor · l.277 |
+| `Field` | label: Enlace del botón · help: Empieza con https://, http:// o mailto:. | `each blocks && block.kind === 'button'` |  | CampaignEditor · l.285 |
+| `Field` | label: Descripción de la imagen · help: Obligatoria. La leen los lectores de pantalla y se muestra cuando las imágenes están bloqueadas. |  |  | PictureFields · l.406 |
+| `Field` | label: Enlace de la imagen · help: Opcional. Adónde lleva la imagen al hacer clic. |  |  | PictureFields · l.419 |
 
 **Other texts written in the code (safety net: not tied to an element by the script)** (5)
 
 | Text | Where |
 |---|---|
-| «Campaña guardada.» | CampaignEditor · l.44 |
-| «Ya puedes agregar imágenes y ver la vista previa.» | CampaignEditor · l.44 |
-| «Cambios guardados.» | CampaignEditor · l.71 |
-| «No se guardó.» | CampaignEditor · l.78 |
-| «Revisa los campos marcados.» | CampaignEditor · l.78 |
+| «Campaña guardada.» | CampaignEditor · l.45 |
+| «Ya puedes agregar imágenes y ver la vista previa.» | CampaignEditor · l.45 |
+| «Cambios guardados.» | CampaignEditor · l.72 |
+| «No se guardó.» | CampaignEditor · l.79 |
+| «Revisa los campos marcados.» | CampaignEditor · l.79 |
 
-**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (2)
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
 
 | Kind | What | Where |
 |---|---|---|
-| role | `role=group` | CampaignEditor · l.301 |
-| mark | `testid=correos-bloque-imagen-error id={inputId}-error` | PictureFields · l.386 |
+| role | `role=group` | CampaignEditor · l.302 |
+| mark | `testid=correos-agregar-imagen-por-que id=correos-agregar-imagen-por-que` | CampaignEditor · l.322 |
+| mark | `testid=correos-bloque-imagen-error id={inputId}-error` | PictureFields · l.401 |
 
 **Values shown from data** (3)
 
-- `{message}` — CampaignEditor · l.135, when `result && errors.general.length > 0 && each errors.general`
-- `{err.general}` — CampaignEditor · l.235, when `each blocks && err.general`
-- `{errors.url}` — PictureFields · l.386, when `errors.url`
+- `{message}` — CampaignEditor · l.136, when `result && errors.general.length > 0 && each errors.general`
+- `{err.general}` — CampaignEditor · l.236, when `each blocks && err.general`
+- `{errors.url}` — PictureFields · l.401, when `errors.url`
 
-**Other texts on screen** (7)
+**Other texts on screen** (8)
 
-- «Esta campaña está « {stateWord(campaign.state, campaign.…} » y su contenido ya no se puede cambiar.» — CampaignEditor · l.124, when `readOnly && campaign`
-- «Agrega al menos un bloque de texto, imagen o botón.» — CampaignEditor · l.175, when `blocks.length === 0`
-- «Bloque {place} : {kindWord.toLowerCase()}» — CampaignEditor · l.185, when `each blocks`
-- «Agregar un bloque» (aria-label) — CampaignEditor · l.301, when `!(readOnly)`
-- «Guardar no envía nada.» — CampaignEditor · l.320, when `!(readOnly)`
-- «Imagen» (label) — PictureFields · l.352
-- «PNG, JPG, GIF o WEBP, de hasta 2 MB. / Guarda la campaña una vez para poder subir imágenes.» — PictureFields · l.379, when `!(readOnly)`
+- «Esta campaña está « {stateWord(campaign.state, campaign.…} » y su contenido ya no se puede cambiar.» — CampaignEditor · l.125, when `readOnly && campaign`
+- «Agrega al menos un bloque de texto, imagen o botón.» — CampaignEditor · l.176, when `blocks.length === 0`
+- «Bloque {place} : {kindWord.toLowerCase()}» — CampaignEditor · l.186, when `each blocks`
+- «Agregar un bloque» (aria-label) — CampaignEditor · l.302, when `!(readOnly)`
+- «Guarda la campaña una vez para agregar imágenes.» — CampaignEditor · l.323, when `!(readOnly) && campaign === null`
+- «Guardar no envía nada.» — CampaignEditor · l.335, when `!(readOnly)`
+- «Imagen» (label) — PictureFields · l.367
+- «PNG, JPG, GIF o WEBP, de hasta 2 MB. / Guarda la campaña una vez para poder subir imágenes.» — PictureFields · l.394, when `!(readOnly)`
 
 ### components/correos/CampaignFrame.tsx
 
@@ -2452,36 +2459,36 @@ Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/contactos`, `/adm
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
-|  | checkbox |  |  | `each lists` | `testid={idPrefix}-lista id={idPrefix}-lista-{list.id}` | ListPicker · l.54 |
+|  | checkbox | disabled: `{disabled}` |  | `each lists` | `testid={idPrefix}-lista id={idPrefix}-lista-{list.id}` | ListPicker · l.58 |
 
 **Draws nothing when** (1)
 
 | Condition | Where |
 |---|---|
-| `!alive` | ListPicker · l.32 |
+| `!alive` | ListPicker · l.35 |
 
 **Pieces placed here, with the texts and settings handed to them** (4)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `Notice` | tone: error · title: No se pudieron cargar las listas. | `error` |  | ListPicker · l.41 |
-| `LoadingBlock` | label: Cargando las listas | `!lists` |  | ListPicker · l.42 |
-| `Notice` | tone: warning · title: No hay listas. | `lists.length === 0` |  | ListPicker · l.44 |
-| `Field` | label: Listas |  |  | ListPicker · l.52 |
+| `Notice` | tone: error · title: No se pudieron cargar las listas. | `error` |  | ListPicker · l.44 |
+| `LoadingBlock` | label: Cargando las listas | `!lists` |  | ListPicker · l.45 |
+| `Notice` | tone: warning · title: No hay listas. | `lists.length === 0` |  | ListPicker · l.47 |
+| `Field` | label: Listas |  |  | ListPicker · l.56 |
 
 **Other texts written in the code (safety net: not tied to an element by the script)** (1)
 
 | Text | Where |
 |---|---|
-| «Elige una o más. La persona queda suscrita a cada una.» | ListPicker · l.19 |
+| «Elige una o más. La persona queda suscrita a cada una.» | ListPicker · l.20 |
 
 **Values shown from data** (1)
 
-- `{error}` — ListPicker · l.41, when `error`
+- `{error}` — ListPicker · l.44, when `error`
 
 **Other texts on screen** (1)
 
-- «Crea una lista antes de agregar personas.» — ListPicker · l.44, when `lists.length === 0`
+- «Crea una lista antes de agregar personas.» — ListPicker · l.47, when `lists.length === 0`
 
 ### components/correos/Pager.tsx
 
@@ -2640,7 +2647,7 @@ Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]`, `
 
 Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]`, `/admin/correos/campanas/[id]/informe`, `/admin/correos/campanas/[id]/progreso`, `/admin/correos/campanas/[id]/vista-previa`, `/admin/correos/campanas`, `/admin/correos/campanas/nueva`, `/admin/correos/limite-diario`
 
-**Texts kept in lists and helpers in the code (labels, options, status names)** (11)
+**Texts kept in lists and helpers in the code (labels, options, status names)** (12)
 
 | Name | Texts | Where |
 |---|---|---|
@@ -2648,15 +2655,16 @@ Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]`, `
 | `TAB_LABELS` | «Contenido», «Vista previa», «Listas y envío», «Progreso», «Informe» | l.71 |
 | `TIME_MESSAGES` | «Escribe una fecha y una hora válidas.», «Esa hora no existe en Chile ese día por el cambio de horario. Elige otra hora.», «Elige una fecha y hora que todavía no hayan pasado.» | l.124 |
 | `BLOCK_KIND_WORDS` | «Texto», «Imagen», «Botón» | l.259 |
-| `SKIP_REASON_WORDS` | «Se borraron sus datos», «Su dirección está bloqueada (rebote, spam o a mano)», «Se dio de baja de todos los correos», «Ya no está en ninguna de las listas elegidas», «Las reglas de envío no permiten escribir a esa dirección» | l.412 |
-| `UNKNOWN_EXPLANATION` | «No sabemos si estos correos llegaron: el servicio de correo no confirmó la entrega a tiempo. No se vuelven a enviar.» | l.420 |
-| `LIMIT_INVALID` | «Escribe un número entero entre 1 y 1.000.000.» | l.497 |
+| `UNSCHEDULED_NOTICE` | «Se quitó la programación.», «Las listas de esta campaña programada cambiaron, así que ya no saldrá a la hora que tenía y volvió a ser un borrador. Para que se envíe, vuelve a programarla o…» | l.347 |
+| `SKIP_REASON_WORDS` | «Se borraron sus datos», «Su dirección está bloqueada (rebote, spam o a mano)», «Se dio de baja de todos los correos», «Ya no está en ninguna de las listas elegidas», «Las reglas de envío no permiten escribir a esa dirección» | l.422 |
+| `UNKNOWN_EXPLANATION` | «No sabemos si estos correos llegaron: el servicio de correo no confirmó la entrega a tiempo. No se vuelven a enviar.» | l.430 |
+| `LIMIT_INVALID` | «Escribe un número entero entre 1 y 1.000.000.» | l.507 |
 | `stateWord()` | «Cancelada: no había nadie a quien enviar» | stateWord · l.41 |
 | `campaignWhen()` | «Programada para el {formatChileDateTime(campaig…}», «Empezó el {formatChileDateTime(campaig…}», «Terminó el {formatChileDateTime(campaig…}», «Detenida el {formatChileDateTime(campaig…}», «Cancelada el {formatChileDateTime(campaig…}», «Editada el {formatChileDateTime(campaig…}» | campaignWhen · l.191 |
 | `sendBlockedReason()` | «Elige al menos una lista para poder enviar.», «Estamos contando a cuántas personas les llegaría.», «Con las listas elegidas no hay nadie a quien escribir ahora. Elige otra lista.» | sendBlockedReason · l.336 |
-| `peopleSentence()` | «Se enviará a {countPeople(people)}» | peopleSentence · l.344 |
+| `peopleSentence()` | «Se enviará a {countPeople(people)}» | peopleSentence · l.354 |
 
-**Other texts written in the code (safety net: not tied to an element by the script)** (27)
+**Other texts written in the code (safety net: not tied to an element by the script)** (28)
 
 | Text | Where |
 |---|---|
@@ -2672,21 +2680,22 @@ Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]`, `
 | «Elige al menos una lista para poder enviar.» | sendBlockedReason · l.336 |
 | «Estamos contando a cuántas personas les llegaría.» | sendBlockedReason · l.337 |
 | «Con las listas elegidas no hay nadie a quien escribir ahora. Elige otra lista.» | sendBlockedReason · l.338 |
-| «Se enviará a {countPeople(people)}» | peopleSentence · l.344 |
-| «Enviados» | reportRows · l.440 |
-| «Entregados» | reportRows · l.441 |
-| «Aperturas (aproximado)» | reportRows · l.442 |
-| «Aproximado: algunos programas de correo abren o bloquean las imágenes por su cuenta.» | reportRows · l.442 |
-| «Clics» | reportRows · l.443 |
-| «Rebotes» | reportRows · l.444 |
-| «Marcados como spam» | reportRows · l.445 |
-| «Bajas» | reportRows · l.446 |
-| «Omitidos» | reportRows · l.447 |
-| «Resultado desconocido» | reportRows · l.448 |
-| «No enviados (se detuvo el envío)» | reportRows · l.449 |
-| «Fallidos» | reportRows · l.450 |
-| «Esperando» | progressRows · l.468 |
-| «Saliendo ahora» | progressRows · l.469 |
+| «Las listas de esta campaña programada cambiaron, así que ya no saldrá a la hora que tenía y volvió a ser un borrador. Para que se envíe, vuelve a programarla o envíala ahora.» | UNSCHEDULED_NOTICE · l.349 |
+| «Se enviará a {countPeople(people)}» | peopleSentence · l.354 |
+| «Enviados» | reportRows · l.450 |
+| «Entregados» | reportRows · l.451 |
+| «Aperturas (aproximado)» | reportRows · l.452 |
+| «Aproximado: algunos programas de correo abren o bloquean las imágenes por su cuenta.» | reportRows · l.452 |
+| «Clics» | reportRows · l.453 |
+| «Rebotes» | reportRows · l.454 |
+| «Marcados como spam» | reportRows · l.455 |
+| «Bajas» | reportRows · l.456 |
+| «Omitidos» | reportRows · l.457 |
+| «Resultado desconocido» | reportRows · l.458 |
+| «No enviados (se detuvo el envío)» | reportRows · l.459 |
+| «Fallidos» | reportRows · l.460 |
+| «Esperando» | progressRows · l.478 |
+| «Saliendo ahora» | progressRows · l.479 |
 
 ### components/ui/kit/Button.tsx
 
@@ -3175,24 +3184,24 @@ Used by: `/admin/news`
 
 | Address | File | Methods | Screens that call it | Also named in |
 |---|---|---|---|---|
-| `/api/admin/correos/ajustes` | `pages/api/admin/correos/ajustes.ts` |  | `/admin/correos/limite-diario` | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/routes-access.test.ts`, `pages/admin/correos/limite-diario.tsx` |
+| `/api/admin/correos/ajustes` | `pages/api/admin/correos/ajustes.ts` |  | `/admin/correos/limite-diario` | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/routes-access.test.ts`, `pages/admin/correos/limite-diario.tsx`, `tests/e2e/correos-campanas.spec.ts` |
 | `/api/admin/correos/campanas/[id]/cancelar` | `pages/api/admin/correos/campanas/[id]/cancelar.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts` |
 | `/api/admin/correos/campanas/[id]/detener` | `pages/api/admin/correos/campanas/[id]/detener.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx` |
 | `/api/admin/correos/campanas/[id]/enviar` | `pages/api/admin/correos/campanas/[id]/enviar.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx` |
 | `/api/admin/correos/campanas/[id]/imagen` | `pages/api/admin/correos/campanas/[id]/imagen.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts` |
 | `/api/admin/correos/campanas/[id]` | `pages/api/admin/correos/campanas/[id]/index.ts` |  | `/admin/correos/campanas/[id]`, `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]/informe`, `/admin/correos/campanas/[id]/progreso`, `/admin/correos/campanas/[id]/vista-previa`, `/admin/correos/campanas/nueva` | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `components/correos/CampaignFrame.tsx` |
-| `/api/admin/correos/campanas/[id]/informe` | `pages/api/admin/correos/campanas/[id]/informe.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx` |
-| `/api/admin/correos/campanas/[id]/programar` | `pages/api/admin/correos/campanas/[id]/programar.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts` |
+| `/api/admin/correos/campanas/[id]/informe` | `pages/api/admin/correos/campanas/[id]/informe.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `tests/e2e/correos-campanas.spec.ts` |
+| `/api/admin/correos/campanas/[id]/programar` | `pages/api/admin/correos/campanas/[id]/programar.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx` |
 | `/api/admin/correos/campanas/[id]/prueba` | `pages/api/admin/correos/campanas/[id]/prueba.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts` |
 | `/api/admin/correos/campanas/[id]/vista-previa` | `pages/api/admin/correos/campanas/[id]/vista-previa.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts` |
 | `/api/admin/correos/campanas/destinatarios` | `pages/api/admin/correos/campanas/destinatarios.ts` |  | `/admin/correos/campanas/[id]/envio` | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `pages/admin/correos/campanas/[id]/envio.tsx` |
-| `/api/admin/correos/campanas` | `pages/api/admin/correos/campanas/index.ts` |  | `/admin/correos/campanas`, `/admin/correos/campanas/[id]`, `/admin/correos/campanas/nueva` | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/campaign-unsubscribe.test.ts`, `components/correos/CampaignEditor.tsx`, `pages/admin/correos/campanas/index.tsx` |
+| `/api/admin/correos/campanas` | `pages/api/admin/correos/campanas/index.ts` |  | `/admin/correos/campanas`, `/admin/correos/campanas/[id]`, `/admin/correos/campanas/nueva` | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/campaign-unsubscribe.test.ts`, `components/correos/CampaignEditor.tsx`, `pages/admin/correos/campanas/index.tsx` +1 |
 | `/api/admin/correos/contactos/[id]` | `pages/api/admin/correos/contactos/[id].ts` |  | `/admin/correos/contactos/[id]` | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts`, `pages/admin/correos/contactos/[id].tsx` |
 | `/api/admin/correos/contactos/borrar` | `pages/api/admin/correos/contactos/borrar.ts` |  | `/admin/correos/contactos/[id]` | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts`, `pages/admin/correos/contactos/[id].tsx`, `tests/e2e/correos-listas-contactos.spec.ts` |
-| `/api/admin/correos/contactos` | `pages/api/admin/correos/contactos/index.ts` |  | `/admin/correos/contactos` | `pages/admin/correos/contactos/index.tsx`, `tests/e2e/correos-listas-contactos.spec.ts` |
+| `/api/admin/correos/contactos` | `pages/api/admin/correos/contactos/index.ts` |  | `/admin/correos/contactos` | `pages/admin/correos/contactos/index.tsx`, `tests/e2e/correos-campanas.spec.ts`, `tests/e2e/correos-listas-contactos.spec.ts` |
 | `/api/admin/correos/importar` | `pages/api/admin/correos/importar.ts` |  | `/admin/correos/importar` | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts`, `pages/admin/correos/importar.tsx`, `tests/e2e/correos-importar.spec.ts` |
 | `/api/admin/correos/listas/[id]` | `pages/api/admin/correos/listas/[id].ts` |  | **no screen** | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts` |
-| `/api/admin/correos/listas` | `pages/api/admin/correos/listas/index.ts` |  | `/admin/correos/campanas/[id]/envio`, `/admin/correos/contactos`, `/admin/correos/importar`, `/admin/correos/listas`, `/admin/correos/pasantias`, `/admin/correos/usuarios` | `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/parked-x.test.tsx`, `components/correos/ListPicker.tsx`, `pages/admin/correos/listas.tsx`, `tests/e2e/correos-importar.spec.ts` +1 |
+| `/api/admin/correos/listas` | `pages/api/admin/correos/listas/index.ts` |  | `/admin/correos/campanas/[id]/envio`, `/admin/correos/contactos`, `/admin/correos/importar`, `/admin/correos/listas`, `/admin/correos/pasantias`, `/admin/correos/usuarios` | `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/parked-x.test.tsx`, `components/correos/ListPicker.tsx`, `pages/admin/correos/listas.tsx`, `tests/e2e/correos-campanas.spec.ts` +2 |
 | `/api/admin/correos/pasantias` | `pages/api/admin/correos/pasantias.ts` |  | `/admin/correos/pasantias` | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts`, `pages/admin/correos/pasantias.tsx`, `tests/e2e/correos-importar.spec.ts` |
 | `/api/admin/correos/usuarios` | `pages/api/admin/correos/usuarios.ts` |  | `/admin/correos/usuarios` | `__tests__/correos/parked-x.test.tsx`, `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts`, `pages/admin/correos/usuarios.tsx`, `tests/e2e/correos-importar.spec.ts` |
 | `/api/admin/correos/vista-previa` | `pages/api/admin/correos/vista-previa.ts` | GET, POST | `/admin/correos/vista-previa` | `__tests__/correos/vista-previa-api.test.ts`, `pages/admin/correos/vista-previa.tsx` |

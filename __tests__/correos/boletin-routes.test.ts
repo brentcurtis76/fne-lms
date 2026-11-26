@@ -135,6 +135,10 @@ describe('S: POST /api/boletin/suscribir', () => {
     expect(message.text).toContain(`${SITE}/boletin/confirmar?t=${confirmationToken()}`);
     expect(message.headers['List-Unsubscribe']).toBe(`<${SITE}/api/boletin/baja?t=${db.tables.email_contacts[0].unsubscribe_token}>`);
     expect(message.headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
+    // The legal footer «razón social · dirección postal» shows the real values (approved 26 Nov 2026).
+    expect(message.html).toContain('Fundación Instituto Relacional · Carlos Silva Vildósola 10448, La Reina, Santiago');
+    expect(message.text).toContain('Fundación Instituto Relacional · Carlos Silva Vildósola 10448, La Reina, Santiago');
+    expect(`${message.html}${message.text}`).not.toMatch(/provisional|\[razón social\]|\[dirección postal\]/i);
     expect(message).not.toHaveProperty('reply_to'); // the brand file has no reply-to yet
     expectCleanLogs(ADDRESS, confirmationToken());
   });

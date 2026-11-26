@@ -5,10 +5,13 @@
  * The sender below is what campaigns will use from release 3. The test send of release 1 does NOT use it:
  * it goes out as today's sender (`resolveSender()` in `lib/email/provider.ts`).
  *
- * NOT FINAL: the second footer line is a placeholder. Brent supplies the postal address and the reply
- * mailbox before release 2; until then no reply address is set and no address is invented.
+ * The second footer line is the legal line of the approved wording (section 3 of the Correos wording draft,
+ * «razón social · dirección postal»), built from the same constants as the privacy paragraph, which take them from
+ * GENERA's `LEGAL_IDENTITY`. No reply address is set here: the brief that gave the values asked for what the pages
+ * and emails SHOW, not for a change to how mail is sent, so a `replyTo` waits for its own decision.
  */
 import type { Brand } from '../correos';
+import { BOLETIN_PRIVACY_LEGAL_NAME, BOLETIN_PRIVACY_POSTAL_ADDRESS } from './boletin-wording';
 
 /** A logo that exists under `public/`; the host turns it into an absolute address. */
 export const GENERA_LOGO_PATH = '/logos/fne-logo-bw.png';
@@ -16,7 +19,8 @@ export const GENERA_LOGO_PATH = '/logos/fne-logo-bw.png';
 /** The picture the preview's sample email shows; it exists under `public/`. */
 export const GENERA_SAMPLE_PICTURE_PATH = '/images/collaborative-photo.png';
 
-export const GENERA_FOOTER_PLACEHOLDER = '[Texto provisional, no definitivo: dirección postal y casilla de respuesta pendientes]';
+/** «razón social · dirección postal». */
+export const GENERA_FOOTER_LEGAL_LINE = `${BOLETIN_PRIVACY_LEGAL_NAME} · ${BOLETIN_PRIVACY_POSTAL_ADDRESS}`;
 
 function absolute(baseUrl: string, path: string): string {
   return `${baseUrl.replace(/\/+$/, '')}${path}`;
@@ -45,7 +49,7 @@ export function generaBrand(baseUrl: string): Brand {
     ruleColor: '#e5e7eb',
     fontStack:
       'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"',
-    footerLines: ['Fundación Nueva Educación', GENERA_FOOTER_PLACEHOLDER],
+    footerLines: ['Fundación Nueva Educación', GENERA_FOOTER_LEGAL_LINE],
     sender: { name: 'Fundación Nueva Educación', address: 'novedades@boletin.nuevaeducacion.org' },
     language: 'es',
   };

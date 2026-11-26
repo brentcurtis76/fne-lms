@@ -1,47 +1,56 @@
 /**
  * Every word of the public newsletter pages and the confirmation email, in ONE file, with the id of the text.
- * Source: handoffs/LEGAL-WORDING-r2-draft.md of the Correos work (a DRAFT until Brent approves it).
+ * Source: handoffs/LEGAL-WORDING-r2-draft.md of the Correos work, approved by Brent on 26 Nov 2026 (sections 1 to 5
+ * as written; section 6, the privacy paragraph, in "usted" under its own heading, as he worded it).
  *
  * The version id is stored with every consent the public side records (contact and membership
  * `consent_notice_version`): it names the text the person saw. Any change to the form's text (section 1) or to the
- * privacy paragraph (section 6) after approval gets a new id.
+ * privacy paragraph (section 6) from now on gets a new id.
  *
- * The confirmation email's legal footer ("[razón social] · [dirección postal]") is the brand file's footer
- * (`brand.ts`), still a placeholder until Brent gives the values.
+ * The confirmation email's legal footer («razón social · dirección postal») is the brand file's footer
+ * (`brand.ts`), built from the constants below.
  *
  * Plain text everywhere. The email's `body` and `closing` go through the kit's small markup (no HTML).
  */
 import type { PublicWording } from '../correos';
+import { LEGAL_IDENTITY } from '../legal/privacy-notice';
 
 export const BOLETIN_WORDING_VERSION = 'boletin-2026-11-a';
 
 /**
- * The four values of the privacy paragraph (section 6) that Brent has not given yet. ONE constant each; each stays
- * the draft's own placeholder, word for word, until he gives the value. Nothing here is invented, and the brand file
- * (`brand.ts`) has none of them: its `name` is the nombre de fantasía, not the razón social. The test
- * `__tests__/correos/boletin-privacy.test.ts` lists the values still missing, so the release cannot go out with a
- * bracket on a page by oversight.
+ * The four values of the privacy paragraph (section 6). The newsletter's controller is the same legal person as the
+ * privacy policy's, so each value is taken from GENERA's `LEGAL_IDENTITY` (`lib/legal/privacy-notice.ts`): one
+ * source, nothing typed twice. The test `__tests__/correos/boletin-privacy.test.tsx` checks that none is missing.
  */
-export const BOLETIN_PRIVACY_LEGAL_NAME = '[razón social]';
-export const BOLETIN_PRIVACY_RUT = '[RUT]';
-export const BOLETIN_PRIVACY_POSTAL_ADDRESS = '[dirección postal]';
-export const BOLETIN_PRIVACY_REPLY_MAILBOX = '[casilla de respuesta]';
+export const BOLETIN_PRIVACY_LEGAL_NAME = LEGAL_IDENTITY.legalName;
+/** The number only: the paragraph writes the word "RUT" before it, and `taxId` carries it too. */
+export const BOLETIN_PRIVACY_RUT = LEGAL_IDENTITY.taxId.replace(/^\s*RUT\s+/i, '');
+export const BOLETIN_PRIVACY_POSTAL_ADDRESS = `${LEGAL_IDENTITY.streetAddress}, ${LEGAL_IDENTITY.city}`;
+export const BOLETIN_PRIVACY_REPLY_MAILBOX = LEGAL_IDENTITY.contactEmail;
 
-const PRIVACY_VALUES = [
+export interface BoletinPrivacyValue {
+  name: string;
+  value: string;
+}
+
+const PRIVACY_VALUES: readonly BoletinPrivacyValue[] = [
   { name: 'razón social', value: BOLETIN_PRIVACY_LEGAL_NAME },
   { name: 'RUT', value: BOLETIN_PRIVACY_RUT },
   { name: 'dirección postal', value: BOLETIN_PRIVACY_POSTAL_ADDRESS },
   { name: 'casilla de respuesta', value: BOLETIN_PRIVACY_REPLY_MAILBOX },
-] as const;
+];
 
-/** A value still missing is one that is still a [bracketed] placeholder. */
+/** A value missing is one that is empty or still a [bracketed] placeholder. */
 function stillMissing(value: string): boolean {
   return /^\[.*\]$/.test(value.trim()) || value.trim() === '';
 }
 
-/** The privacy paragraph's values still missing, by name, in the order of the text. Empty when all are given. */
-export function boletinPrivacyValuesMissing(): string[] {
-  return PRIVACY_VALUES.filter((entry) => stillMissing(entry.value)).map((entry) => entry.name);
+/**
+ * The privacy paragraph's values missing, by name, in the order of the text. Empty when all are given. The list to
+ * check can be passed in (the test does, to prove an empty or bracketed value is still reported).
+ */
+export function boletinPrivacyValuesMissing(values: readonly BoletinPrivacyValue[] = PRIVACY_VALUES): string[] {
+  return values.filter((entry) => stillMissing(entry.value)).map((entry) => entry.name);
 }
 
 export const BOLETIN_WORDING = {
@@ -116,12 +125,13 @@ export const BOLETIN_WORDING = {
   },
 
   /**
-   * 6. The paragraph for the privacy policy, shown in `components/PrivacyPolicyContent.tsx`. The four values Brent
-   * has not given yet come from the constants above (still the draft's placeholders).
+   * 6. The paragraph for the privacy policy, shown in `components/PrivacyPolicyContent.tsx` under its own heading
+   * (`title`, in the policy's heading style). In "usted", like the rest of the policy; the pages and emails above
+   * keep "tú". The four values come from the constants above.
    */
   privacyParagraph: {
-    title: 'Boletín por correo electrónico.',
-    text: `Si te suscribes a nuestro boletín, ${BOLETIN_PRIVACY_LEGAL_NAME}, RUT ${BOLETIN_PRIVACY_RUT}, con domicilio en ${BOLETIN_PRIVACY_POSTAL_ADDRESS}, trata tu correo electrónico y, si lo entregas, tu nombre, con el único fin de enviarte novedades de la Fundación. Lo hacemos sobre la base de tu consentimiento, que puedes retirar en cualquier momento con el enlace de baja que trae cada correo o escribiendo a ${BOLETIN_PRIVACY_REPLY_MAILBOX}. Guardamos la fecha en que aceptaste y el texto que aceptaste. Registramos si cada correo fue entregado, si se abrió y si se hizo clic en sus enlaces, para saber qué contenidos son útiles. El envío se hace a través de un proveedor de correo (Resend), que trata estos datos por encargo nuestro y puede hacerlo fuera de Chile; no entregamos tu correo a nadie más. Conservamos tus datos mientras sigas suscrito. Si te das de baja, guardamos solo lo necesario para no volver a escribirte. Puedes pedir acceso a tus datos, su rectificación, su supresión, oponerte a su uso o pedir su portabilidad escribiendo a ${BOLETIN_PRIVACY_REPLY_MAILBOX}. El boletín es solo para personas mayores de 18 años.`,
+    title: 'Boletín por correo electrónico',
+    text: `Si usted se suscribe a nuestro boletín, ${BOLETIN_PRIVACY_LEGAL_NAME}, RUT ${BOLETIN_PRIVACY_RUT}, con domicilio en ${BOLETIN_PRIVACY_POSTAL_ADDRESS}, trata su correo electrónico y, si lo entrega, su nombre, con el único fin de enviarle novedades de la Fundación. Lo hacemos sobre la base de su consentimiento, que puede retirar en cualquier momento con el enlace de baja que trae cada correo o escribiendo a ${BOLETIN_PRIVACY_REPLY_MAILBOX}. Guardamos la fecha en que aceptó y el texto que aceptó. Registramos si cada correo fue entregado, si se abrió y si se hizo clic en sus enlaces, para saber qué contenidos son útiles. El envío se hace a través de un proveedor de correo (Resend), que trata estos datos por encargo nuestro y puede hacerlo fuera de Chile; no entregamos su correo a nadie más. Conservamos sus datos mientras siga suscrito. Si se da de baja, guardamos solo lo necesario para no volver a escribirle. Puede pedir acceso a sus datos, su rectificación, su supresión, oponerse a su uso o pedir su portabilidad escribiendo a ${BOLETIN_PRIVACY_REPLY_MAILBOX}. El boletín es solo para personas mayores de 18 años.`,
   },
 
   /**

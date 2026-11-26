@@ -101,9 +101,13 @@ export default function PrivacyPolicyContent() {
         <li>Retirar su consentimiento en cualquier momento</li>
       </ul>
 
-      {/* The newsletter (Correos release 2, W2): the wording file's paragraph, word for word. */}
+      {/* The newsletter (Correos release 2, W2): the wording file's heading and paragraph, word for word. The
+          heading has no number, as Brent worded it, so the sections after it keep theirs. */}
+      <h3 className="text-lg font-semibold mb-3" data-testid="privacy-boletin-heading">
+        {BOLETIN_WORDING.privacyParagraph.title}
+      </h3>
       <p className="mb-4" data-testid="privacy-boletin">
-        <strong>{BOLETIN_WORDING.privacyParagraph.title}</strong> {BOLETIN_WORDING.privacyParagraph.text}
+        {BOLETIN_WORDING.privacyParagraph.text}
       </p>
 
       <h3 className="text-lg font-semibold mb-3">7. Cookies y Tecnologías Similares</h3>

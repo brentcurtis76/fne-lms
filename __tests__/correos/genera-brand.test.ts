@@ -67,7 +67,7 @@ describe("GENERA's brand file", () => {
       '#e5e7eb',
     ]);
     expect(genera.footerLines[0]).toBe('Fundación Nueva Educación');
-    expect(genera.footerLines[1]).toMatch(/provisional/i);
+    expect(genera.footerLines[1]).toBe('Fundación Instituto Relacional · Carlos Silva Vildósola 10448, La Reina, Santiago');
     expect(genera.replyTo).toBeUndefined();
   });
 

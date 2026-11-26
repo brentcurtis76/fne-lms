@@ -271,6 +271,7 @@ async function handleUpdate(supabase: any, id: string, req: NextApiRequest, res:
       updateData.valid_until = defaultValidUntil(new Date());
     }
     updateData.updated_by = userId;
+    updateData.totals_rule = 2;
     updateData.updated_at = new Date().toISOString();
 
     // A group-mode quote's travel groups and its own fields are saved together

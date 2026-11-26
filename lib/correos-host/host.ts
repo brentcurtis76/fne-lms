@@ -6,7 +6,7 @@
  * - One single message: today's path, exactly as `sendNotificationEmail` (lib/email/notifications.ts) does
  *   it: today's sender (`resolveSender()`), the outbound policy for the recipient user first
  *   (`authorizeUserEmail`, so anyone tied to a QA school is suppressed and a failed lookup refuses), the local
- *   E2E outbox only for authorized mail, then `deliverOutboundEmail`.
+ *   E2E outbox only for authorized mail, then `deliverOutboundEmail` with the brand file's reply-to when it has one.
  * - Release 2, one message to a visitor (`buildPublicCorreosHost`): the public outbound policy
  *   (`PUBLIC_OUTBOUND_EMAIL`, as the contact and pasantías forms), from the brand file's campaign sender with the
  *   brand file's reply-to, the local E2E outbox (headers, text and links too), then `deliverOutboundEmail`.
@@ -45,7 +45,7 @@ export async function identify(req: NextApiRequest, res: NextApiResponse): Promi
   return { kind: 'admin', adminId: user.id, email };
 }
 
-async function sendSingle(message: SingleMessage, options: GeneraHostOptions): Promise<SingleSendResult> {
+async function sendSingle(message: SingleMessage, options: GeneraHostOptions, replyTo?: string): Promise<SingleSendResult> {
   // An invalid sender can never be delivered: stop before anything else.
   if (resolveSender() === null) return { status: 'not_configured' };
 
@@ -62,7 +62,7 @@ async function sendSingle(message: SingleMessage, options: GeneraHostOptions): P
 
   const result = await deliverOutboundEmail({
     authorization,
-    message: { to, subject: message.subject, html: message.html, text: message.text },
+    message: { to, subject: message.subject, html: message.html, text: message.text, ...(replyTo ? { reply_to: replyTo } : {}) },
     transport: options.transport,
   });
   return toSendResult(result);
@@ -86,11 +86,12 @@ function toSendResult(result: ProviderDelivery): SingleSendResult {
 /** The `CorreosHost` for this request. Throws only when the base address cannot be resolved. */
 export function buildCorreosHost(req: NextApiRequest, res: NextApiResponse, options: GeneraHostOptions = {}): CorreosHost {
   const baseUrl = getAppBaseUrl(req);
+  const brand = generaBrand(baseUrl);
   return {
-    brand: generaBrand(baseUrl),
+    brand,
     baseUrl,
     identify: () => identify(req, res),
-    sendSingle: (message) => sendSingle(message, options),
+    sendSingle: (message) => sendSingle(message, options, brand.replyTo),
   };
 }
 

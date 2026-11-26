@@ -35,7 +35,7 @@ import baja from '../../pages/api/boletin/baja';
 import preferencias from '../../pages/api/boletin/preferencias';
 import { buildPublicCorreosHost, BOLETIN_PATHS, sendToVisitor } from '../../lib/correos-host/host';
 import { generaBrand } from '../../lib/correos-host/brand';
-import { BOLETIN_WORDING, BOLETIN_WORDING_VERSION } from '../../lib/correos-host/boletin-wording';
+import { BOLETIN_PRIVACY_REPLY_MAILBOX, BOLETIN_WORDING, BOLETIN_WORDING_VERSION } from '../../lib/correos-host/boletin-wording';
 
 const SITE = 'https://genera.example.test';
 const ADDRESS = 'visitante.prueba@example.test';
@@ -139,7 +139,8 @@ describe('S: POST /api/boletin/suscribir', () => {
     expect(message.html).toContain('Fundación Instituto Relacional · Carlos Silva Vildósola 10448, La Reina, Santiago');
     expect(message.text).toContain('Fundación Instituto Relacional · Carlos Silva Vildósola 10448, La Reina, Santiago');
     expect(`${message.html}${message.text}`).not.toMatch(/provisional|\[razón social\]|\[dirección postal\]/i);
-    expect(message).not.toHaveProperty('reply_to'); // the brand file has no reply-to yet
+    // Replies go to the approved mailbox, not to the newsletter subdomain the email comes from.
+    expect(message.reply_to).toBe(BOLETIN_PRIVACY_REPLY_MAILBOX);
     expectCleanLogs(ADDRESS, confirmationToken());
   });
 
@@ -401,6 +402,13 @@ describe('K: the host and the kit', () => {
     expect(await sendToVisitor(brand, message)).toEqual({ status: 'sent' });
     expect(sdkSend.mock.calls[0][0]).toMatchObject({ from: SENDER, to: ADDRESS, reply_to: 'respuestas@example.test' });
     expect(outboxLines()[0].links).toEqual(['https://example.test/a?b=1&c=2']);
+
+    // A brand without a reply address sends none: today's behaviour exactly.
+    sdkSend.mockClear();
+    const { replyTo: _none, ...noReplyBrand } = brand;
+    expect(await sendToVisitor(noReplyBrand, message)).toEqual({ status: 'sent' });
+    expect(sdkSend.mock.calls[0][0]).toMatchObject({ from: SENDER, to: ADDRESS });
+    expect(sdkSend.mock.calls[0][0]).not.toHaveProperty('reply_to');
 
     sdkSend.mockClear();
     const badSender = { ...brand, sender: { name: 'X', address: 'no es una dirección' } };

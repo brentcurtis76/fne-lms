@@ -7,11 +7,15 @@
  *
  * The second footer line is the legal line of the approved wording (section 3 of the Correos wording draft,
  * «razón social · dirección postal»), built from the same constants as the privacy paragraph, which take them from
- * GENERA's `LEGAL_IDENTITY`. No reply address is set here: the brief that gave the values asked for what the pages
- * and emails SHOW, not for a change to how mail is sent, so a `replyTo` waits for its own decision.
+ * GENERA's `LEGAL_IDENTITY`.
+ *
+ * The reply address is the approved mailbox for replies to the newsletter (approved 26 Nov 2026), the same
+ * `BOLETIN_PRIVACY_REPLY_MAILBOX` the privacy paragraph names (one source: `LEGAL_IDENTITY`). Mail of the Correos
+ * module goes out from the newsletter subdomain, where nobody reads replies, so every email the host sends through
+ * this brand (the confirmation email and the admin's test send) carries it as Reply-To. It changes no From address.
  */
 import type { Brand } from '../correos';
-import { BOLETIN_PRIVACY_LEGAL_NAME, BOLETIN_PRIVACY_POSTAL_ADDRESS } from './boletin-wording';
+import { BOLETIN_PRIVACY_LEGAL_NAME, BOLETIN_PRIVACY_POSTAL_ADDRESS, BOLETIN_PRIVACY_REPLY_MAILBOX } from './boletin-wording';
 
 /** A logo that exists under `public/`; the host turns it into an absolute address. */
 export const GENERA_LOGO_PATH = '/logos/fne-logo-bw.png';
@@ -51,6 +55,7 @@ export function generaBrand(baseUrl: string): Brand {
       'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"',
     footerLines: ['Fundación Nueva Educación', GENERA_FOOTER_LEGAL_LINE],
     sender: { name: 'Fundación Nueva Educación', address: 'novedades@boletin.nuevaeducacion.org' },
+    replyTo: BOLETIN_PRIVACY_REPLY_MAILBOX,
     language: 'es',
   };
 }

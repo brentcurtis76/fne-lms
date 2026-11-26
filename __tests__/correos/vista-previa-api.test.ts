@@ -30,6 +30,7 @@ vi.mock('../../lib/api-auth', () => ({
 }));
 
 import handler from '../../pages/api/admin/correos/vista-previa';
+import { BOLETIN_PRIVACY_REPLY_MAILBOX } from '../../lib/correos-host/boletin-wording';
 
 const ADMIN = { id: 'admin-sintetico-1', email: 'admin.sintetico@example.test' };
 const DOCENTE = { id: 'docente-sintetico-1', email: 'docente.sintetica@example.test' };
@@ -168,6 +169,8 @@ describe('L7: send me a test', () => {
     // Today's sender (resolveSender's default), not the brand's campaign sender.
     expect(message.from).toBe('Genera <notificaciones@nuevaeducacion.org>');
     expect(message.from).not.toContain('boletin');
+    // Replies go to the brand file's approved mailbox.
+    expect(message.reply_to).toBe(BOLETIN_PRIVACY_REPLY_MAILBOX);
     expect(message.html).toContain('fne-logo-bw.png');
     expect(typeof message.text).toBe('string');
     expect(message).not.toHaveProperty('cc');

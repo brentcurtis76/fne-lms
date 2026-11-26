@@ -1,13 +1,14 @@
 // @vitest-environment node
 /**
  * L1 and L8 on GENERA's side: GENERA's real brand file against an invented brand, and the brand file's
- * own rules (a logo that exists, no invented postal address, no reply mailbox yet).
+ * own rules (a logo that exists, no invented postal address, the approved reply mailbox from its one source).
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { renderEmail, sampleContent, validateBrand, type Brand } from '../../lib/correos';
 import { GENERA_LOGO_PATH, GENERA_SAMPLE_PICTURE_PATH, generaBrand, generaSamplePictureUrl } from '../../lib/correos-host/brand';
+import { BOLETIN_PRIVACY_REPLY_MAILBOX } from '../../lib/correos-host/boletin-wording';
 
 const BASE = 'https://genera.example.test';
 
@@ -68,7 +69,8 @@ describe("GENERA's brand file", () => {
     ]);
     expect(genera.footerLines[0]).toBe('Fundación Nueva Educación');
     expect(genera.footerLines[1]).toBe('Fundación Instituto Relacional · Carlos Silva Vildósola 10448, La Reina, Santiago');
-    expect(genera.replyTo).toBeUndefined();
+    // Replies go to the approved mailbox (26 Nov 2026), the one the privacy paragraph names.
+    expect(genera.replyTo).toBe(BOLETIN_PRIVACY_REPLY_MAILBOX);
   });
 
   it('L1: GENERA and an invented brand never leak into each other', async () => {

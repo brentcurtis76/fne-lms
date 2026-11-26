@@ -57,6 +57,56 @@ describe('the sending loop', () => {
     expect(addressesSeen(calls).sort()).toEqual(people(3).map((p) => p.address).sort());
   });
 
+  it('the timer starts through email_campaign_start_due only, once per due campaign, never email_campaign_start', async () => {
+    const db = new FakeCampaignDb();
+    const due = db.addCampaign({ audience: people(2), state: 'scheduled', scheduled_at: '2026-11-25T14:59:00.000Z' });
+    const nobody = db.addCampaign({ audience: [], state: 'scheduled', scheduled_at: '2026-11-25T14:00:00.000Z' });
+    const { host, sleep } = fakeHost();
+    await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    const starts = db.rpcs.filter((r) => r.name.startsWith('email_campaign_start'));
+    expect(starts.map((r) => r.name)).toEqual(['email_campaign_start_due', 'email_campaign_start_due']);
+    expect(starts.map((r) => r.args.p_campaign_id).sort()).toEqual([due.id, nobody.id].sort());
+    expect(db.rpcs.some((r) => r.name === 'email_campaign_start')).toBe(false);
+  });
+
+  it('a campaign read as due and then saved as a draft before its start answers not_scheduled: no start, no failure, nobody mailed', async () => {
+    const db = new FakeCampaignDb();
+    const changed = db.addCampaign({ audience: people(3), state: 'scheduled', scheduled_at: '2026-11-25T14:59:00.000Z' });
+    const control = db.addCampaign({ audience: people(2, 20), state: 'scheduled', scheduled_at: '2026-11-25T14:58:00.000Z' });
+    db.afterDueRead = () => {
+      changed.state = 'draft';
+      changed.scheduled_at = null;
+    };
+    const { host, calls, sleep } = fakeHost();
+    const summary = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(db.rpcs.filter((r) => r.name === 'email_campaign_start_due').map((r) => r.args.p_campaign_id).sort()).toEqual([changed.id, control.id].sort());
+    expect(summary).toMatchObject({ started: 1, cancelledDue: 0, startFailures: 0, accepted: 2 });
+    expect(changed.state).toBe('draft');
+    expect(db.rowsOf(changed.id)).toEqual([]);
+    expect(addressesSeen(calls).sort()).toEqual(people(2, 20).map((p) => p.address).sort());
+  });
+
+  it('a not_scheduled or not_due answer adds neither a start nor a failure; another refusal is a failure', async () => {
+    for (const [answer, failures] of [
+      [{ ok: false, code: 'not_scheduled', state: 'draft' }, 0],
+      [{ ok: false, code: 'not_due', scheduled_at: '2026-11-25T16:00:00.000Z' }, 0],
+      [{ ok: false, code: 'not_startable', state: 'stopped' }, 1],
+    ] as const) {
+      const db = new FakeCampaignDb();
+      db.addCampaign({ audience: people(2), state: 'scheduled', scheduled_at: '2026-11-25T14:59:00.000Z' });
+      const client = db.client;
+      const wrapped = {
+        from: client.from,
+        rpc: async (name: string, args: Record<string, any>) =>
+          name === 'email_campaign_start_due' ? (db.rpcs.push({ name, args }), { data: answer, error: null }) : client.rpc(name, args),
+      };
+      const { host, calls, sleep } = fakeHost();
+      const summary = await runCampaignEngine(wrapped as any, host, OPTIONS(sleep));
+      expect(summary).toMatchObject({ started: 0, cancelledDue: 0, startFailures: failures });
+      expect(calls).toEqual([]);
+    }
+  });
+
   it('S3: a person no longer mailable at the moment of sending is skipped by the claim and never reaches the mail service', async () => {
     const db = new FakeCampaignDb();
     const audience = people(4);

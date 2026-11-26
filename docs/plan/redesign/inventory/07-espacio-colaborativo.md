@@ -1,7 +1,7 @@
 # Espacio Colaborativo y comunidades
 
 Area `07-espacio-colaborativo`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `658859375` (2026-12-01).
+Read from commit `c52637c58` (2026-12-01).
 
 4 screen files, 21 API files, 73 pieces.
 

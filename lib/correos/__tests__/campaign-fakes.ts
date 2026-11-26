@@ -247,6 +247,19 @@ export class FakeCampaignDb {
     return { ok: true, started: true, people: campaign.audience.length };
   }
 
+  /** Called right after the timer's read of the due campaigns (to save a campaign "between the read and the start"). */
+  afterDueRead: ((db: FakeCampaignDb) => void) | null = null;
+
+  /** email_campaign_start_due (migration 20261125200400): only a campaign still scheduled and due is started. */
+  private startDue(id: string, nowIso: string) {
+    const campaign = this.campaigns.find((c) => c.id === id);
+    if (!campaign) return { ok: false, code: 'campaign_not_found' };
+    if (campaign.send_started_at !== null) return this.start(id, nowIso);
+    if (campaign.state !== 'scheduled' || campaign.scheduled_at === null) return { ok: false, code: 'not_scheduled', state: campaign.state };
+    if (Date.parse(campaign.scheduled_at) > Date.parse(nowIso)) return { ok: false, code: 'not_due', scheduled_at: campaign.scheduled_at };
+    return this.start(id, nowIso);
+  }
+
   get client() {
     const self = this;
     return {
@@ -265,7 +278,7 @@ export class FakeCampaignDb {
           }
           return { data: self.note(args.p_batch_key, args.p_outcome, args.p_rows, args.p_error), error: null };
         }
-        if (name === 'email_campaign_start') return { data: self.start(args.p_campaign_id, args.p_now), error: null };
+        if (name === 'email_campaign_start_due') return { data: self.startDue(args.p_campaign_id, args.p_now), error: null };
         return { data: null, error: { message: `unexpected rpc ${name}` } };
       },
       from(table: string) {
@@ -293,6 +306,7 @@ export class FakeCampaignDb {
             const due = self.campaigns
               .filter((c) => c.state === filters.state && c.scheduled_at !== null && Date.parse(c.scheduled_at) <= Date.parse(lte as string))
               .map((c) => ({ id: c.id }));
+            self.afterDueRead?.(self);
             return Promise.resolve({ data: due, error: null }).then(resolve);
           },
         };

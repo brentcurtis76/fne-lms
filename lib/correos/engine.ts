@@ -192,11 +192,13 @@ export async function runCampaignEngine(db: Rpc, host: CampaignHost, options: En
       .limit(settings.maxStarts);
     if (error) summary.startFailures += 1;
     for (const row of (data ?? []) as { id: string }[]) {
-      const started = await safely(() => db.rpc('email_campaign_start', { p_campaign_id: row.id, p_now: iso() }));
+      // Starts it only if it is still scheduled and due at this moment (a save may have made it a draft since the read).
+      const started = await safely(() => db.rpc('email_campaign_start_due', { p_campaign_id: row.id, p_now: iso() }));
       if (started.error || !started.data) summary.startFailures += 1;
       else if (started.data.ok === true && started.data.started === true) summary.started += 1;
       else if (started.data.cancelled === true) summary.cancelledDue += 1;
-      else if (started.data.ok !== true) summary.startFailures += 1;
+      // No longer scheduled or not due any more (not_scheduled, not_due): left alone, not a failure.
+      else if (started.data.ok !== true && started.data.code !== 'not_scheduled' && started.data.code !== 'not_due') summary.startFailures += 1;
     }
   } catch {
     summary.startFailures += 1;

@@ -1,7 +1,7 @@
 # Gestión (clients, contracts, quotes)
 
 Area `11-gestion`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `658859375` (2026-12-01).
+Read from commit `c52637c58` (2026-12-01).
 
 7 screen files, 16 API files, 23 pieces.
 

@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "6588593758a9c4e8d59cdfe3e47b2fad6a6055bc",
-  "date": "2026-12-01T18:56:26-03:00"
+  "commit": "c52637c5894959ab36839a449dc8a2f796455b5b",
+  "date": "2026-12-01T18:56:40-03:00"
  },
  "screens": [
   {
@@ -222,6 +222,7 @@
      "e2eCi": [
       "tests/e2e/auth-lifecycle.spec.ts",
       "tests/e2e/ci-fixture.spec.ts",
+      "tests/e2e/correos-campanas.spec.ts",
       "tests/e2e/correos-listas-contactos.spec.ts",
       "tests/e2e/footer-heading-order.spec.ts",
       "tests/e2e/look-frame.spec.ts",

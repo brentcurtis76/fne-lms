@@ -173,7 +173,9 @@ export default function CorreosCampanas() {
                       </TableCell>
                       <TableCell label="Cuándo">{campaignWhen(row)}</TableCell>
                       <TableCell label="Personas" align="right">
-                        <span data-testid="correos-campana-fila-personas">
+                        {/* `relative`: the hidden texts below are positioned against this cell, so they stay inside the table's own
+                            scroll box and never widen the page when the table is wider than its box. */}
+                        <span className="relative" data-testid="correos-campana-fila-personas">
                           {typeof people[row.id] === 'number' ? (
                             formatWhole(people[row.id] as number)
                           ) : people[row.id] === 'failed' ? (

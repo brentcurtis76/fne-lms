@@ -1,7 +1,7 @@
 # GENERA correos, release 3: campaigns (writing, choosing lists, the test send, scheduling, the sending engine and its timer, the provider's webhook, the admin screens)
 
 Branch: `correos/r3`. Base: main `6ec3b29ad` (26 Nov 2026, pull request 217: release 1 of correos live), on top of release 2 `a0f4f91b2` (branch `correos/r2`), which is not yet live. Release 3 is proposed only after release 2 is live, and is then rebased if main has moved.
-A straight line of commits on release 2, no merge commits, 28 in all: the database (2 commits), the sending engine, timer route, webhook branch and admin API with their follow-up fixes and the engine's proof (6 commits), the admin screens and the sidebar entry (2 commits), the campaign browser spec (2 commits), the fixes and database tests that followed (12 commits), three rebuilds of the redesign inventory (3 commits), and this request (1 commit).
+A straight line of commits on release 2, no merge commits, 31 in all: the database (2 commits), the sending engine, timer route, webhook branch and admin API with their follow-up fixes and the engine's proof (6 commits), the admin screens and the sidebar entry (2 commits), the campaign browser spec (2 commits), the fixes and database tests that followed (12 commits), three rebuilds of the redesign inventory (3 commits), the first version of this request (1 commit), two small fixes from the browser pass by sight (2 commits), and this request's update with the proof (1 commit).
 
 - `1bceb4178` correos r3: database for writing, sending and reporting campaigns
 - `376a1e52d` correos r3 db fix 1: rules inside their columns; a due campaign with nobody is cancelled
@@ -30,7 +30,10 @@ A straight line of commits on release 2, no merge commits, 28 in all: the databa
 - `ee32a2aec` Correos r3: the timer's start function starts only campaigns still scheduled and due
 - `576b66e8e` Correos r3: the timer starts due campaigns through email_campaign_start_due
 - `b8b4ab090` redesign inventory: rebuilt at correos release 3
-- this commit: docs(release): correos release 3 review request, project state and declaration
+- `2e45e0a12` docs(release): correos release 3 review request, project state and declaration
+- `f6128010b` Correos: after a test send that did not go out, the preview says «No se envió la prueba.» once
+- `5082eb354` Correos: the campaigns list stays within the window when a subject is long
+- this commit: docs(release): correos release 3 proof on 5082eb354
 
 ## Approved scope
 
@@ -71,7 +74,9 @@ The one `CREATE UNIQUE INDEX` (`email_campaign_sends_resend_email_id_key`, line 
 
 ## Proof
 
-The lead's whole proof on the final commit is still to be run. It will be added here in a following documents commit.
+On `5082eb354` (26 Nov 2026, on release 2 `a0f4f91b2`), run by the lead: a clean install under Node 22, the type check, lint, the redesign inventory check, the browser-boundary guard and the destructive-migration check all pass; the whole unit suite, 860 files, 23,389 tests passed and 19 skipped, none failed; the database tests, 126 files, 11,951 tests passing; the rules after a rebuild, 1,093, none different; CI's whole browser list, 386 passed, 36 mandatory specs, no skips. The sending engine's own proof passed on the local stand: each person is mailed exactly once when timer runs overlap and when a run dies midway, the daily limit holds, and stop and schedule work.
+
+An independent code reader found nothing left, both on release 3 together with release 2 and on the two last commits. A blind tester ran the admin scenarios against the running application, with no failure on its list. The browser pass by sight found two small faults, both corrected in the two last commits: the notice after a test send that could not be sent says its sentence once (`f6128010b`), and the campaigns list no longer makes the page scroll sideways when a subject is long (`5082eb354`).
 
 The regenerated files under `docs/plan/redesign/inventory/` stay in this branch on purpose, as in releases 1 and 2: the inventory check wants every area file read from one commit.
 

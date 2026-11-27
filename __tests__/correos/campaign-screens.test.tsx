@@ -43,6 +43,8 @@ import CorreosCampanaEnvio from '../../pages/admin/correos/campanas/[id]/envio';
 import CorreosCampanaProgreso from '../../pages/admin/correos/campanas/[id]/progreso';
 import CorreosCampanaInforme from '../../pages/admin/correos/campanas/[id]/informe';
 import CorreosCampanas from '../../pages/admin/correos/campanas/index';
+import CorreosCampanaVistaPrevia from '../../pages/admin/correos/campanas/[id]/vista-previa';
+import { CAMPAIGN_MESSAGES } from '../../lib/correos/campaigns';
 
 const ID = '33333333-3333-4333-8333-333333333333';
 const LIST_A = '44444444-4444-4444-8444-444444444441';
@@ -866,6 +868,44 @@ describe('the state words and the list', () => {
     expect(readLimitInput('500')).toBe(500);
     expect(readLimitInput('1.500')).toBe(1500);
     for (const bad of ['0', '-3', '2,5', 'diez', '', '1000001']) expect(readLimitInput(bad)).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------
+
+describe('W3: the outcome of «Enviarme una prueba»', () => {
+  function previewRoutes(test: Answer) {
+    return fakeFetch((url, init) => {
+      if (url === `/api/admin/correos/campanas/${ID}`) return { status: 200, body: { campaign: campaignOf() } };
+      if (url === `/api/admin/correos/campanas/${ID}/vista-previa`) return { status: 200, body: { subject: 'Campaña inventada', html: '<p>Hola</p>' } };
+      if (url === `/api/admin/correos/campanas/${ID}/prueba` && init?.method === 'POST') return test;
+      return undefined;
+    });
+  }
+
+  it('mail not configured (503): «No se envió la prueba.» appears exactly once in the outcome notice', async () => {
+    previewRoutes({ status: 503, body: { error: CAMPAIGN_MESSAGES.testNotConfigured, code: 'not_configured' } });
+    render(<CorreosCampanaVistaPrevia />);
+    const button = await screen.findByTestId('correos-campana-prueba');
+    await waitFor(() => expect(button).not.toBeDisabled());
+    fireEvent.click(button);
+    const notice = await screen.findByTestId('correos-campana-prueba-resultado');
+    const text = notice.textContent ?? '';
+    expect(text.split('No se envió la prueba.').length - 1).toBe(1);
+    expect(text).toContain('El envío de correos no está configurado en este ambiente.');
+    expect(text).not.toContain('Prueba enviada.');
+  });
+
+  it('sent (200): «Prueba enviada.» with the admin’s own address', async () => {
+    previewRoutes({ status: 200, body: { status: 'sent', to: 'admin@example.test' } });
+    render(<CorreosCampanaVistaPrevia />);
+    const button = await screen.findByTestId('correos-campana-prueba');
+    await waitFor(() => expect(button).not.toBeDisabled());
+    fireEvent.click(button);
+    const notice = await screen.findByTestId('correos-campana-prueba-resultado');
+    expect(notice).toHaveTextContent('Prueba enviada.');
+    expect(notice).toHaveTextContent('admin@example.test');
+    expect(notice).not.toHaveTextContent('No se envió la prueba.');
   });
 });
 

@@ -10,7 +10,8 @@ import fixtures from '../../scripts/ci/e2e-fixtures.json';
  * phone width), W3 (a test to the admin's own address, read from the mail outbox), W4 (an invented list of three
  * invented people, the number, «Enviar ahora» asked once), then the per-minute timer route called with the
  * stand's CRON_SECRET, S12 and R6 (progress and the report agree with the outbox), S10 (both unsubscribe
- * headers on every message). The list, the editor and the report at 390 px without sideways scrolling. W5 on the
+ * headers on every message). The list, the editor and the report at 390 px without sideways scrolling, and the
+ * list with a long draft subject at 1280 and 390 px likewise. W5 on the
  * screen side: a docente sees no «Correos» entry and gets no page and no route; a visitor is sent to sign in.
  *
  * No real mail is sent: the app records every message in the local outbox (`E2E_MAIL_OUTBOX`) and has no mail key.
@@ -246,6 +247,29 @@ test.describe('Correos campaigns — admin', () => {
     await page.goto(`/admin/correos/campanas/${campaignId}`);
     await expect(page.getByTestId('correos-editor-solo-lectura')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('correos-editor-guardar')).toHaveCount(0);
+  });
+
+  test('the list with a draft whose subject is long: the page never scrolls sideways at 1280 or 390', async ({ page }) => {
+    // An invented draft with a subject of about 150 characters, made through the admin route (no list, nobody mailed).
+    const subject = `Campaña inventada de asunto largo ${STAMP} para ver que la lista de campañas no se ensancha hacia el lado cuando el asunto ocupa muchas letras`;
+    expect(subject.length).toBeGreaterThanOrEqual(140);
+    const created = await page.request.post('/api/admin/correos/campanas', {
+      data: { subject, previewLine: 'Una línea inventada', blocks: [{ kind: 'text', body: 'Un texto inventado.' }], listIds: [] },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+
+    for (const viewport of [
+      { width: 1280, height: 900 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/admin/correos/campanas');
+      const row = page.locator(`[data-testid="correos-campana-fila"][data-subject="${subject}"]`);
+      await expect(row).toBeVisible({ timeout: 30_000 });
+      // The draft's hidden text is still there for a screen reader.
+      await expect(row.getByTestId('correos-campana-fila-personas')).toContainText('Todavía no se fija');
+      await expectNoSidewaysScroll(page);
+    }
   });
 });
 

@@ -20,13 +20,15 @@
 --   * send-back 1 (migration 20261126101500_quote_frozen_prices_fix.sql): a sent
 --     quote set back to draft counts today's catalogue and, sent again, its
 --     first frozen price (j); the totals lock the catalogue rows they count and
---     a signed-in admin still sends a draft (k).
+--     a signed-in admin still sends a draft (k);
+--   * send-back 2: the lock holds every programme the quote names, switched on
+--     or off; a switched-off one is still neither counted nor frozen (l).
 -- Synthetic fixtures (uuids 16100000-…); everything rolls back.
 -- =============================================================================
 
 BEGIN;
 
-SELECT plan(80);
+SELECT plan(83);
 
 -- -----------------------------------------------------------------------------
 -- (1) Structure, rights and the trigger
@@ -390,13 +392,14 @@ SELECT is((SELECT program_total FROM public.pasantias_quotes WHERE id = '1610000
   1000000.00::numeric, '(j) sent again: program_total back at the first frozen 500000 × 2');
 
 -- -----------------------------------------------------------------------------
--- (k) Send-back 1, point 3: the totals lock the quote's active catalogue rows
---     (FOR SHARE) before counting them; a signed-in admin still sends a draft
+-- (k) Send-back 1, point 3 (and send-back 2): the totals lock every catalogue
+--     row the quote names, switched on or off (FOR SHARE), before counting; a signed-in admin still sends a draft
 --     (the function runs with its owner's rights, so the lock needs no new right).
 --     Quote K, 1 person, P4 (800000), a draft of the admin.
 -- -----------------------------------------------------------------------------
-SELECT ok(lower(pg_get_functiondef('public.calculate_viaticos_totals()'::regprocedure)) ~ 'for share',
-  '(k) calculate_viaticos_totals locks the catalogue rows it counts (FOR SHARE)');
+SELECT ok(lower(pg_get_functiondef('public.calculate_viaticos_totals()'::regprocedure))
+          ~ 'perform 1\s+from public\.pasantias_programs p\s+where p\.id = any \(new\.selected_programs\)\s+order by p\.id\s+for share',
+  '(k) calculate_viaticos_totals locks every catalogue row the quote names (FOR SHARE, no is_active filter)');
 INSERT INTO public.pasantias_quotes
   (id, client_name, arrival_date, departure_date, flight_price, room_type, single_room_price, num_pasantes,
    selected_programs, use_groups, status, created_by)
@@ -413,6 +416,32 @@ SELECT is(pg_temp.frozen161('16100000-0000-4000-8000-0000000000a8', '16100000-00
   800000.00::numeric, '(k) the admin''s send froze P4 at 800000');
 SELECT is((SELECT program_total FROM public.pasantias_quotes WHERE id = '16100000-0000-4000-8000-0000000000a8'),
   800000.00::numeric, '(k) the price counted is the price frozen: program_total 800000 × 1');
+
+-- -----------------------------------------------------------------------------
+-- (l) Send-back 2: the lock also holds a programme that is switched off. A draft
+--     of the admin names P4 (800000, on) and P5 (600000, off); the signed-in
+--     admin sends it: the send succeeds, the total counts P4 only, and P5 gets
+--     no frozen row. Quote L, 1 person.
+-- -----------------------------------------------------------------------------
+INSERT INTO public.pasantias_programs (id, name, price, display_order, is_active)
+VALUES ('16100000-0000-4000-8000-0000000000c5', 'Programa F23b-161 cinco', 600000, 5, false);
+INSERT INTO public.pasantias_quotes
+  (id, client_name, arrival_date, departure_date, flight_price, room_type, single_room_price, num_pasantes,
+   selected_programs, use_groups, status, created_by)
+VALUES
+  ('16100000-0000-4000-8000-0000000000a9', 'Cliente F23b-161 L', '2027-09-01', '2027-09-02', 0, 'single', 0, 1,
+   ARRAY['16100000-0000-4000-8000-0000000000c4', '16100000-0000-4000-8000-0000000000c5']::uuid[], false, 'draft',
+   current_setting('f23b161.admin')::uuid);
+SELECT tests.authenticate_as('f23b161_admin');
+SELECT lives_ok(
+  $$UPDATE public.pasantias_quotes SET status = 'sent' WHERE id = '16100000-0000-4000-8000-0000000000a9'$$,
+  '(l) a signed-in admin sends a draft that names a switched-off programme (the lock holds it too)');
+RESET ROLE;
+SELECT set_config('request.jwt.claims', NULL, true);
+SELECT is((SELECT program_total FROM public.pasantias_quotes WHERE id = '16100000-0000-4000-8000-0000000000a9'),
+  800000.00::numeric, '(l) the switched-off P5 is not counted: program_total 800000 × 1 (P4 only)');
+SELECT is(pg_temp.frozen161('16100000-0000-4000-8000-0000000000a9', '16100000-0000-4000-8000-0000000000c5'),
+  NULL::numeric, '(l) the switched-off P5 has no frozen row');
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -6,8 +6,9 @@
 --   * a draft always counts today's active catalogue, even when it keeps frozen
 --     rows from an earlier send (a quote set back to draft by a direct write);
 --     the frozen rows are kept, so sent again it returns to the first prices;
---   * a quote that is not a draft locks the active catalogue rows it names
---     (FOR SHARE) before counting them, so the price counted is the price frozen.
+--   * a quote that is not a draft locks every catalogue row it names, switched
+--     on or off (FOR SHARE), before counting them, so what is counted is what is
+--     frozen.
 -- Still SECURITY DEFINER with search_path pinned, still not callable directly.
 -- No table and no stored row is changed by this file.
 -- =============================================================================
@@ -80,15 +81,14 @@ BEGIN
     v_days := (v_nights + 1) * v_n;
   END IF;
 
-  -- A quote that is not a draft: lock the active catalogue rows it names until
-  -- the end of the transaction, so that the price counted here is the price
-  -- the freeze (freeze_quote_prices, after this statement) copies; nobody can
-  -- change those prices in between.
+  -- A quote that is not a draft: lock every catalogue row it names, switched on
+  -- or off, until the end of the transaction, so that what is counted here is
+  -- what the freeze (freeze_quote_prices, after this statement) copies; nobody
+  -- can change a price, or switch a programme on or off, in between.
   IF NEW.status IS DISTINCT FROM 'draft' THEN
     PERFORM 1
        FROM public.pasantias_programs p
       WHERE p.id = ANY (NEW.selected_programs)
-        AND p.is_active = true
       ORDER BY p.id
         FOR SHARE;
   END IF;

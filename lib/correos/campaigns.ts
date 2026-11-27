@@ -52,7 +52,7 @@ export const CAMPAIGN_MESSAGES = {
   notScheduled: 'Solo se puede cancelar una campaña programada que todavía no empieza.',
   notSending: 'Solo se puede detener una campaña que se está enviando.',
   dailyLimitInvalid: `El límite diario debe ser un número entero entre 1 y ${MAX_DAILY_LIMIT.toLocaleString('es-CL')}.`,
-  testNotConfigured: 'El envío de correos no está configurado en este ambiente. No se envió la prueba.',
+  testNotConfigured: 'El envío de correos no está configurado en este ambiente.',
   testNotSent: 'No se pudo enviar la prueba. Inténtalo de nuevo en un momento.',
   testNoAddress: 'Tu cuenta no tiene una dirección de correo a la que enviar la prueba.',
   readFailed: 'No se pudieron leer las campañas. Inténtalo de nuevo en un momento.',

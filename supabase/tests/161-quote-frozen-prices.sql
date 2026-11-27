@@ -16,13 +16,17 @@
 --     succeed, the totals keep the frozen price, the new quote is frozen (g);
 --   * deleting a quote removes its frozen rows (h);
 --   * the backfill's statement (a copy of the migration's) freezes an old sent
---     quote at today's active catalogue and skips a draft (i).
+--     quote at today's active catalogue and skips a draft (i);
+--   * send-back 1 (migration 20261126101500_quote_frozen_prices_fix.sql): a sent
+--     quote set back to draft counts today's catalogue and, sent again, its
+--     first frozen price (j); the totals lock the catalogue rows they count and
+--     a signed-in admin still sends a draft (k).
 -- Synthetic fixtures (uuids 16100000-…); everything rolls back.
 -- =============================================================================
 
 BEGIN;
 
-SELECT plan(73);
+SELECT plan(80);
 
 -- -----------------------------------------------------------------------------
 -- (1) Structure, rights and the trigger
@@ -358,6 +362,57 @@ SELECT is((SELECT grand_total FROM public.pasantias_quotes WHERE id = '16100000-
   111.00::numeric, '(i) the old sent quote''s stored total is not touched');
 SELECT is(pg_temp.frozen161('16100000-0000-4000-8000-00000000000d', '16100000-0000-4000-8000-0000000000c1'),
   1500000.00::numeric, '(i) an existing frozen row is not rewritten by the backfill (quote D still 1500000)');
+
+-- -----------------------------------------------------------------------------
+-- (j) Send-back 1, point 2 (migration 20261126101500): a sent quote set back to
+--     draft (a direct write; the PUT refuses it) counts today's catalogue; its
+--     frozen row is kept, and sent again it counts the first frozen price.
+--     Quote J, 2 people, P4 sent at 500000; P4 then costs 800000.
+-- -----------------------------------------------------------------------------
+INSERT INTO public.pasantias_programs (id, name, price, display_order, is_active)
+VALUES ('16100000-0000-4000-8000-0000000000c4', 'Programa F23b-161 cuatro', 500000, 4, true);
+INSERT INTO public.pasantias_quotes
+  (id, client_name, arrival_date, departure_date, flight_price, room_type, single_room_price, num_pasantes,
+   selected_programs, use_groups, status, created_by)
+VALUES
+  ('16100000-0000-4000-8000-0000000000a7', 'Cliente F23b-161 J', '2027-07-01', '2027-07-02', 0, 'single', 0, 2,
+   ARRAY['16100000-0000-4000-8000-0000000000c4']::uuid[], false, 'sent', tests.get_supabase_uid('f23b161_owner'));
+UPDATE public.pasantias_programs SET price = 800000 WHERE id = '16100000-0000-4000-8000-0000000000c4';
+UPDATE public.pasantias_quotes SET status = 'draft' WHERE id = '16100000-0000-4000-8000-0000000000a7';
+
+SELECT is((SELECT program_total FROM public.pasantias_quotes WHERE id = '16100000-0000-4000-8000-0000000000a7'),
+  1600000.00::numeric, '(j) set back to draft after the rise: program_total at today''s 800000 × 2');
+SELECT is(pg_temp.frozen161('16100000-0000-4000-8000-0000000000a7', '16100000-0000-4000-8000-0000000000c4'),
+  500000.00::numeric, '(j) the draft keeps its frozen row (500000)');
+
+UPDATE public.pasantias_quotes SET status = 'sent' WHERE id = '16100000-0000-4000-8000-0000000000a7';
+SELECT is((SELECT program_total FROM public.pasantias_quotes WHERE id = '16100000-0000-4000-8000-0000000000a7'),
+  1000000.00::numeric, '(j) sent again: program_total back at the first frozen 500000 × 2');
+
+-- -----------------------------------------------------------------------------
+-- (k) Send-back 1, point 3: the totals lock the quote's active catalogue rows
+--     (FOR SHARE) before counting them; a signed-in admin still sends a draft
+--     (the function runs with its owner's rights, so the lock needs no new right).
+--     Quote K, 1 person, P4 (800000), a draft of the admin.
+-- -----------------------------------------------------------------------------
+SELECT ok(lower(pg_get_functiondef('public.calculate_viaticos_totals()'::regprocedure)) ~ 'for share',
+  '(k) calculate_viaticos_totals locks the catalogue rows it counts (FOR SHARE)');
+INSERT INTO public.pasantias_quotes
+  (id, client_name, arrival_date, departure_date, flight_price, room_type, single_room_price, num_pasantes,
+   selected_programs, use_groups, status, created_by)
+VALUES
+  ('16100000-0000-4000-8000-0000000000a8', 'Cliente F23b-161 K', '2027-08-01', '2027-08-02', 0, 'single', 0, 1,
+   ARRAY['16100000-0000-4000-8000-0000000000c4']::uuid[], false, 'draft', current_setting('f23b161.admin')::uuid);
+SELECT tests.authenticate_as('f23b161_admin');
+SELECT lives_ok(
+  $$UPDATE public.pasantias_quotes SET status = 'sent' WHERE id = '16100000-0000-4000-8000-0000000000a8'$$,
+  '(k) a signed-in admin sends a draft (the lock runs with the function owner''s rights)');
+RESET ROLE;
+SELECT set_config('request.jwt.claims', NULL, true);
+SELECT is(pg_temp.frozen161('16100000-0000-4000-8000-0000000000a8', '16100000-0000-4000-8000-0000000000c4'),
+  800000.00::numeric, '(k) the admin''s send froze P4 at 800000');
+SELECT is((SELECT program_total FROM public.pasantias_quotes WHERE id = '16100000-0000-4000-8000-0000000000a8'),
+  800000.00::numeric, '(k) the price counted is the price frozen: program_total 800000 × 1');
 
 SELECT * FROM finish();
 ROLLBACK;

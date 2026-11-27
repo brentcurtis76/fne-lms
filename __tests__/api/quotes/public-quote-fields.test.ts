@@ -42,7 +42,7 @@ const PUBLIC_FIELDS = [
   'flight_price', 'flight_notes', 'accommodation_total', 'total_per_person', 'grand_total',
   'apply_early_bird_discount', 'discount_amount', 'viaticos_type', 'viaticos_display_amount', 'notes',
 ];
-const PRIVATE_FIELDS = ['internal_notes', 'created_by', 'updated_by', 'viaticos_amount', 'viaticos_total'];
+const PRIVATE_FIELDS = ['internal_notes', 'created_by', 'updated_by', 'viaticos_amount', 'viaticos_total', 'frozen_programs'];
 
 function quoteRow(id: string, owner: string, status: string) {
   return {
@@ -115,9 +115,11 @@ function answer(table: string, ops: Op[]) {
     return { data: PROGRAMS.filter((p) => ids.includes(p.id)), error: null };
   }
   if (table === 'pasantias_quote_prices') {
-    const ids = (ops.find(([op, col]) => op === 'in' && col === 'program_id')?.[2] as string[]) ?? [];
-    const rows = FROZEN.filter((f) => f.quote_id === eqValue(ops, 'quote_id') && ids.includes(f.program_id));
-    return { data: [...rows].sort((a, b) => a.display_order - b.display_order), error: null };
+    // Filtered by program_id only when the route asks (.in), sorted only when it asks (.order).
+    const ids = ops.find(([op, col]) => op === 'in' && col === 'program_id')?.[2] as string[] | undefined;
+    const rows = FROZEN.filter((f) => f.quote_id === eqValue(ops, 'quote_id') && (!ids || ids.includes(f.program_id)));
+    const ordered = ops.some(([op, col]) => op === 'order' && col === 'display_order');
+    return { data: ordered ? [...rows].sort((a, b) => a.display_order - b.display_order) : rows, error: null };
   }
   if (table === 'pasantias_quote_groups') {
     return { data: GROUPS.filter((g) => g.quote_id === eqValue(ops, 'quote_id')), error: null };
@@ -356,6 +358,19 @@ describe('F23b (GES-3.18): a sent quote keeps the prices it was sent with', () =
     const draft = await get('q-draft');
     expect(draft.body.quote.programs.map((p: any) => [p.id, p.price])).toEqual([['p-2', 2000000], ['p-1', 3000000]]);
     expect(log.some((e) => e.table === 'pasantias_quote_prices')).toBe(false);
+  });
+
+  it('send-back 1: the full view also carries the frozen rows no longer selected; the visitor never gets them', async () => {
+    signedIn = ADMIN;
+    const full = await get('q-frozen');
+    expect(full.body.quote.programs.map((p: any) => p.id)).toEqual(['p-2', 'p-1']);
+    expect(full.body.quote.frozen_programs).toEqual([
+      { id: 'p-3', name: 'Programa Tres (quitado)', description: null, price: 900000, pdf_url: null, display_order: 3 },
+    ]);
+
+    signedIn = null;
+    const visitor = await get('q-frozen');
+    expect(visitor.body.quote).not.toHaveProperty('frozen_programs');
   });
 });
 

@@ -30,6 +30,31 @@ describe('frozenProgramsOf', () => {
   });
 });
 
+describe('send-back 1: a frozen programme taken off at an earlier save', () => {
+  it('is selectable at its frozen price, even when it is switched off in today\'s list', () => {
+    const quote = {
+      status: 'sent',
+      programs: [FROZEN[0]],
+      frozen_programs: [{ id: 'p-gone', name: 'Programa quitado', description: 'Quitado y apagado', price: 650000, pdf_url: null, display_order: 4 }],
+    };
+    const list = withFrozenPrices(LIVE, frozenProgramsOf(quote));
+    expect(list.map((p) => [p.id, p.price])).toEqual([
+      ['p-1', 1000000],
+      ['p-2', 400000],
+      ['p-gone', 650000],
+    ]);
+  });
+
+  it('wins over today\'s price for an active programme taken off earlier', () => {
+    const quote = { status: 'sent', programs: [], frozen_programs: [{ ...LIVE[1], price: 350000 }] };
+    expect(withFrozenPrices(LIVE, frozenProgramsOf(quote)).find((p) => p.id === 'p-2')?.price).toBe(350000);
+  });
+
+  it('a draft ignores frozen_programs', () => {
+    expect(frozenProgramsOf({ status: 'draft', programs: FROZEN, frozen_programs: FROZEN })).toEqual([]);
+  });
+});
+
 describe('withFrozenPrices', () => {
   it('lets the frozen price win and keeps a switched-off frozen programme, in display order', () => {
     expect(withFrozenPrices(LIVE, FROZEN).map((p) => [p.id, p.price])).toEqual([

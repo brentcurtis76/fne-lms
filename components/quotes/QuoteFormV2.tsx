@@ -28,10 +28,14 @@ interface TravelGroup {
 
 // A quote that is no longer a draft keeps the programme prices it was sent
 // with: the edit page passes the full view of GET /api/quotes/[id], whose
-// `programs` are then the quote's frozen rows. A draft (or a new quote) has none.
+// `programs` are then the quote's frozen rows of its selected programmes and
+// `frozen_programs` those of programmes taken off at an earlier save (both
+// count again when chosen). A draft (or a new quote) has none.
 export function frozenProgramsOf(initialData: any): Program[] {
-  if (!initialData || initialData.status === 'draft' || !Array.isArray(initialData.programs)) return [];
-  return initialData.programs;
+  if (!initialData || initialData.status === 'draft') return [];
+  const selected = Array.isArray(initialData.programs) ? initialData.programs : [];
+  const unselected = Array.isArray(initialData.frozen_programs) ? initialData.frozen_programs : [];
+  return [...selected, ...unselected];
 }
 
 // Today's programme list with the frozen prices winning for the same id; a

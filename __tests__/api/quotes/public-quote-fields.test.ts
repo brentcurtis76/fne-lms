@@ -62,10 +62,27 @@ function quoteRow(id: string, owner: string, status: string) {
 const QUOTES: Record<string, ReturnType<typeof quoteRow>> = {
   'q-sent': quoteRow('q-sent', OWNER, 'sent'),
   'q-cm': quoteRow('q-cm', COMMUNITY_MANAGER_OWNER, 'sent'),
+  // F23b: a sent quote whose frozen prices differ from today's catalogue, and a draft.
+  'q-frozen': quoteRow('q-frozen', OWNER, 'sent'),
+  'q-draft': quoteRow('q-draft', OWNER, 'draft'),
 };
 const PROGRAMS = [
   { id: 'p-2', name: 'Programa Dos', description: 'Descripción dos', price: 2000000, pdf_url: null, display_order: 1, is_active: true, created_at: 'x', updated_at: 'x' },
   { id: 'p-1', name: 'Programa Uno', description: 'Descripción uno', price: 3000000, pdf_url: 'https://example.invalid/p1.pdf', display_order: 2, is_active: true, created_at: 'x', updated_at: 'x' },
+];
+// The prices each quote was sent with (pasantias_quote_prices). For the quotes
+// of the existing cases they equal today's catalogue; q-frozen was sent at
+// other prices and still holds the row of p-3, taken off at a later re-send.
+const frozenRow = (quoteId: string, p: { id: string; name: string; description: string | null; price: number; pdf_url: string | null; display_order: number }) => ({
+  quote_id: quoteId, program_id: p.id, name: p.name, description: p.description, price: p.price, pdf_url: p.pdf_url,
+  display_order: p.display_order, frozen_at: '2026-11-01T00:00:00Z',
+});
+const FROZEN = [
+  ...PROGRAMS.map((p) => frozenRow('q-sent', p)),
+  ...PROGRAMS.map((p) => frozenRow('q-cm', p)),
+  frozenRow('q-frozen', { id: 'p-2', name: 'Programa Dos (enviado)', description: 'Descripción dos enviada', price: 1800000, pdf_url: null, display_order: 1 }),
+  frozenRow('q-frozen', { id: 'p-1', name: 'Programa Uno (enviado)', description: 'Descripción uno enviada', price: 2500000, pdf_url: 'https://example.invalid/p1-old.pdf', display_order: 2 }),
+  frozenRow('q-frozen', { id: 'p-3', name: 'Programa Tres (quitado)', description: null, price: 900000, pdf_url: null, display_order: 3 }),
 ];
 const GROUPS = [
   { id: 'g-1', quote_id: 'q-sent', group_name: 'Grupo A', num_participants: 2, viaticos_amount: 1 },
@@ -96,6 +113,11 @@ function answer(table: string, ops: Op[]) {
   if (table === 'pasantias_programs') {
     const ids = (ops.find(([op, col]) => op === 'in' && col === 'id')?.[2] as string[]) ?? [];
     return { data: PROGRAMS.filter((p) => ids.includes(p.id)), error: null };
+  }
+  if (table === 'pasantias_quote_prices') {
+    const ids = (ops.find(([op, col]) => op === 'in' && col === 'program_id')?.[2] as string[]) ?? [];
+    const rows = FROZEN.filter((f) => f.quote_id === eqValue(ops, 'quote_id') && ids.includes(f.program_id));
+    return { data: [...rows].sort((a, b) => a.display_order - b.display_order), error: null };
   }
   if (table === 'pasantias_quote_groups') {
     return { data: GROUPS.filter((g) => g.quote_id === eqValue(ops, 'quote_id')), error: null };
@@ -308,6 +330,32 @@ describe('F7 send-back 1 (GES-1.1d)', () => {
     expect(eqValue(u[0].ops, 'id')).toBe('q-sent');
     expect(eqValue(u[0].ops, 'status')).toBe('sent');
     expect(u[0].ops).toContainEqual(['is', 'viewed_at', null]);
+  });
+});
+
+describe('F23b (GES-3.18): a sent quote keeps the prices it was sent with', () => {
+  it('lists the frozen rows of its selected programmes, not today\'s catalogue; a draft still lists today\'s', async () => {
+    const sent = await get('q-frozen');
+    expect(sent.statusCode).toBe(200);
+    expect(Object.keys(sent.body.quote).sort()).toEqual([...PUBLIC_FIELDS, 'programs', 'groups'].sort());
+    for (const f of PRIVATE_FIELDS) expect(sent.body.quote).not.toHaveProperty(f);
+    // p-3 was taken off at a later re-send: its frozen row is kept but not listed.
+    expect(sent.body.quote.programs).toEqual([
+      { id: 'p-2', name: 'Programa Dos (enviado)', description: 'Descripción dos enviada', price: 1800000, pdf_url: null },
+      { id: 'p-1', name: 'Programa Uno (enviado)', description: 'Descripción uno enviada', price: 2500000, pdf_url: 'https://example.invalid/p1-old.pdf' },
+    ]);
+    expect(log.some((e) => e.table === 'pasantias_programs')).toBe(false);
+
+    log.length = 0;
+    signedIn = ADMIN;
+    const full = await get('q-frozen');
+    expect(full.body.quote.programs.map((p: any) => [p.id, p.price, p.display_order])).toEqual([['p-2', 1800000, 1], ['p-1', 2500000, 2]]);
+
+    log.length = 0;
+    signedIn = null;
+    const draft = await get('q-draft');
+    expect(draft.body.quote.programs.map((p: any) => [p.id, p.price])).toEqual([['p-2', 2000000], ['p-1', 3000000]]);
+    expect(log.some((e) => e.table === 'pasantias_quote_prices')).toBe(false);
   });
 });
 

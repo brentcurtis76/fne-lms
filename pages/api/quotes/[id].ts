@@ -101,9 +101,29 @@ async function handleGet(_supabase: any, id: string, req: NextApiRequest, res: N
       }
     }
 
-    // Get program details for selected programs
+    // Get program details for selected programs. A quote that is no longer a
+    // draft shows the prices it was sent with (pasantias_quote_prices, frozen
+    // by the database when it was first sent or when a programme was added),
+    // only for the programmes it still has selected; a draft shows today's
+    // active catalogue.
     let programs: any[] = [];
-    if (quote.selected_programs && quote.selected_programs.length > 0) {
+    if (quote.selected_programs && quote.selected_programs.length > 0 && quote.status !== 'draft') {
+      const { data: frozenData } = await serviceSupabase
+        .from('pasantias_quote_prices')
+        .select('program_id, name, description, price, pdf_url, display_order')
+        .eq('quote_id', id)
+        .in('program_id', quote.selected_programs)
+        .order('display_order');
+
+      programs = (frozenData || []).map((row: any) => ({
+        id: row.program_id,
+        name: row.name,
+        description: row.description,
+        price: row.price,
+        pdf_url: row.pdf_url,
+        display_order: row.display_order,
+      }));
+    } else if (quote.selected_programs && quote.selected_programs.length > 0) {
       const { data: programData } = await serviceSupabase
         .from('pasantias_programs')
         .select('*')

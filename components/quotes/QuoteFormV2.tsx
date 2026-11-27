@@ -26,6 +26,27 @@ interface TravelGroup {
   flight_total?: number;
 }
 
+// A quote that is no longer a draft keeps the programme prices it was sent
+// with: the edit page passes the full view of GET /api/quotes/[id], whose
+// `programs` are then the quote's frozen rows. A draft (or a new quote) has none.
+export function frozenProgramsOf(initialData: any): Program[] {
+  if (!initialData || initialData.status === 'draft' || !Array.isArray(initialData.programs)) return [];
+  return initialData.programs;
+}
+
+// Today's programme list with the frozen prices winning for the same id; a
+// frozen programme no longer in today's list (switched off) is still listed.
+export function withFrozenPrices(live: Program[], frozen: Program[]): Program[] {
+  if (frozen.length === 0) return live;
+  const frozenById = new Map(frozen.map((p) => [p.id, p]));
+  const merged = live.map((p) => (frozenById.has(p.id) ? { ...p, price: Number(frozenById.get(p.id)!.price) } : p));
+  const missing = frozen
+    .filter((f) => !live.some((p) => p.id === f.id))
+    .map((f) => ({ ...f, price: Number(f.price) }));
+  if (missing.length === 0) return merged;
+  return [...merged, ...missing].sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0));
+}
+
 interface QuoteFormProps {
   initialData?: any;
   onSubmit: (data: any) => Promise<void>;
@@ -104,7 +125,7 @@ export default function QuoteFormV2({ initialData, onSubmit, isEditing = false }
       const response = await fetch('/api/quotes/programs');
       const data = await response.json();
       if (data.programs) {
-        setPrograms(data.programs);
+        setPrograms(withFrozenPrices(data.programs, frozenProgramsOf(initialData)));
       }
     } catch (error) {
       console.error('Error loading programs:', error);

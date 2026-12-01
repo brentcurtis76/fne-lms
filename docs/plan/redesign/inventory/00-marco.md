@@ -1,7 +1,7 @@
 # Marco (the frame around every screen)
 
 Area `00-marco`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `88f7cd240` (2026-11-26).
+Read from commit `7da0f054b` (2026-12-01).
 
 The app shell, the menu, the top bar, the bell, the footer and the feedback button. Its pieces are listed here once and not repeated under each screen.
 
@@ -143,7 +143,7 @@ Used by: `(the frame)`
 
 Used by: `(the frame)`
 
-**Titles** (10)
+**Titles** (11)
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
@@ -153,16 +153,17 @@ Used by: `(the frame)`
 | «4. Compartir Información» | h3 |  | PrivacyPolicyContent · l.75 |
 | «5. Retención de Datos» | h3 |  | PrivacyPolicyContent · l.86 |
 | «6. Sus Derechos» | h3 |  | PrivacyPolicyContent · l.91 |
-| «7. Cookies y Tecnologías Similares» | h3 |  | PrivacyPolicyContent · l.109 |
-| «8. Menores de Edad» | h3 |  | PrivacyPolicyContent · l.114 |
-| «9. Cambios a esta Política» | h3 |  | PrivacyPolicyContent · l.119 |
-| «10. Contacto» | h3 |  | PrivacyPolicyContent · l.124 |
+| «{BOLETIN_WORDING.privacyParagraph.ti…}» | h3 |  | PrivacyPolicyContent · l.106 |
+| «7. Cookies y Tecnologías Similares» | h3 |  | PrivacyPolicyContent · l.113 |
+| «8. Menores de Edad» | h3 |  | PrivacyPolicyContent · l.118 |
+| «9. Cambios a esta Política» | h3 |  | PrivacyPolicyContent · l.123 |
+| «10. Contacto» | h3 |  | PrivacyPolicyContent · l.128 |
 
 **Links** (1)
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
-| «{LEGAL_IDENTITY.contactEmail}» | `mailto:[*]` |  |  | PrivacyPolicyContent · l.133 |
+| «{LEGAL_IDENTITY.contactEmail}» | `mailto:[*]` |  |  | PrivacyPolicyContent · l.137 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (4)
 
@@ -170,13 +171,13 @@ Used by: `(the frame)`
 |---|---|---|
 | mark | `testid=privacy-notice-version` | PrivacyPolicyContent · l.27 |
 | mark | `testid=privacy-controller-identity` | PrivacyPolicyContent · l.31 |
-| mark | `testid=privacy-boletin` | PrivacyPolicyContent · l.105 |
-| mark | `testid=privacy-contact-block` | PrivacyPolicyContent · l.128 |
+| mark | `testid=privacy-boletin` | PrivacyPolicyContent · l.109 |
+| mark | `testid=privacy-contact-block` | PrivacyPolicyContent · l.132 |
 
 **Values shown from data** (2)
 
-- `{BOLETIN_WORDING.privacyParagraph.ti…}` — PrivacyPolicyContent · l.106
-- `{LEGAL_IDENTITY.brandName}` — PrivacyPolicyContent · l.129
+- `{BOLETIN_WORDING.privacyParagraph.te…}` — PrivacyPolicyContent · l.109
+- `{LEGAL_IDENTITY.brandName}` — PrivacyPolicyContent · l.133
 
 **Other texts on screen** (41)
 
@@ -214,13 +215,13 @@ Used by: `(the frame)`
 - «Oponerse al procesamiento de sus datos» — PrivacyPolicyContent · l.99
 - «Solicitar la portabilidad de sus datos» — PrivacyPolicyContent · l.100
 - «Retirar su consentimiento en cualquier momento» — PrivacyPolicyContent · l.101
-- «Utilizamos cookies y tecnologías similares para mejorar su experiencia en nuestro sitio web, analizar el tráfico y personalizar el contenido. Puede configurar su navegador para rechazar cookies, aunque esto podría afectar algunas funcionalidades del sitio.» — PrivacyPolicyContent · l.111
-- «Nuestros servicios están dirigidos a profesionales de la educación. No recopilamos intencionalmente información personal de menores de 18 años sin el consentimiento de sus padres o tutores.» — PrivacyPolicyContent · l.116
-- «Podemos actualizar esta política de privacidad periódicamente. Le notificaremos sobre cambios significativos publicando la nueva política en nuestro sitio web y actualizando la fecha de &quot;última actualización&quot;.» — PrivacyPolicyContent · l.121
-- «Si tiene preguntas sobre esta política de privacidad o sobre el tratamiento de sus datos personales, puede contactarnos en:» — PrivacyPolicyContent · l.126
-- «Razón social: {LEGAL_IDENTITY.legalName} · {LEGAL_IDENTITY.taxId}» — PrivacyPolicyContent · l.130
-- «Email:» — PrivacyPolicyContent · l.132
-- «Dirección: {LEGAL_IDENTITY.streetAddress} , {LEGAL_IDENTITY.city} , {LEGAL_IDENTITY.country}» — PrivacyPolicyContent · l.140
+- «Utilizamos cookies y tecnologías similares para mejorar su experiencia en nuestro sitio web, analizar el tráfico y personalizar el contenido. Puede configurar su navegador para rechazar cookies, aunque esto podría afectar algunas funcionalidades del sitio.» — PrivacyPolicyContent · l.115
+- «Nuestros servicios están dirigidos a profesionales de la educación. No recopilamos intencionalmente información personal de menores de 18 años sin el consentimiento de sus padres o tutores.» — PrivacyPolicyContent · l.120
+- «Podemos actualizar esta política de privacidad periódicamente. Le notificaremos sobre cambios significativos publicando la nueva política en nuestro sitio web y actualizando la fecha de &quot;última actualización&quot;.» — PrivacyPolicyContent · l.125
+- «Si tiene preguntas sobre esta política de privacidad o sobre el tratamiento de sus datos personales, puede contactarnos en:» — PrivacyPolicyContent · l.130
+- «Razón social: {LEGAL_IDENTITY.legalName} · {LEGAL_IDENTITY.taxId}» — PrivacyPolicyContent · l.134
+- «Email:» — PrivacyPolicyContent · l.136
+- «Dirección: {LEGAL_IDENTITY.streetAddress} , {LEGAL_IDENTITY.city} , {LEGAL_IDENTITY.country}» — PrivacyPolicyContent · l.144
 
 ### components/PrivacyPolicyModal.tsx
 
@@ -1338,14 +1339,11 @@ Used by: `(the frame)`
 
 Used by: `(the frame)`
 
-**Texts kept in lists and helpers in the code (labels, options, status names)** (4)
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
 
 | Name | Texts | Where |
 |---|---|---|
-| `BOLETIN_PRIVACY_LEGAL_NAME` | «[razón social]» | l.25 |
-| `BOLETIN_PRIVACY_POSTAL_ADDRESS` | «[dirección postal]» | l.27 |
-| `BOLETIN_PRIVACY_REPLY_MAILBOX` | «[casilla de respuesta]» | l.28 |
-| `BOLETIN_WORDING` | «Boletín de Fundación Nueva Educación», «Recibe en tu correo novedades sobre nuestros programas, pasantías y publicaciones.», «Correo electrónico», «Nombre», «Soy mayor de 18 años y acepto recibir el boletín de Fundación Nueva Educación en este correo.», «Usaremos tu correo solo para enviarte el boletín. Puedes darte de baja cuando quieras desde el enlace que trae cada correo. Más información en nuestra», «Política de privacidad», «Suscribirme», «Para suscribirte necesitamos que marques la casilla.», «Revisa el correo electrónico: parece incompleto.», «Hemos recibido muchos intentos. Vuelve a probar en unos minutos.», «Revisa tu correo», «Si la dirección puede suscribirse, te enviamos un mensaje para confirmar. El enlace vale 30 días. Si no lo ves, mira en la carpeta de correo no deseado.», «Confirma tu suscripción al boletín de Fundación Nueva Educación», «Recibimos una solicitud para suscribir esta dirección al boletín de Fundación Nueva Educación.», «Recibimos una solicitud para suscribir esta dirección al boletín de Fundación Nueva Educación. Si fuiste tú, confirma con este botón. El enlace vale 30 días.», «Confirmar suscripción», «Si no fuiste tú, no hagas nada: no te volveremos a escribir.», «Confirma tu suscripción», «Un paso más: confirma que quieres recibir el boletín de Fundación Nueva Educación.», «Suscripción confirmada», «Listo. Desde ahora recibirás nuestro boletín. Puedes darte de baja cuando quieras desde el enlace que trae cada correo.», «Este enlace ya no sirve», «El enlace no es válido o ya venció. Puedes suscribirte de nuevo en la página del boletín.», «página del boletín», «Tus preferencias de correo», «Elige qué quieres recibir de Fundación Nueva Educación.», «Guardar cambios», «Guardamos tus preferencias.», «Darme de baja de todo», «Ya no recibirás correos nuestros. Si cambias de opinión, puedes volver a suscribirte desde esta misma página.», «Al marcarla aceptas recibir este boletín en tu correo.», «Boletín por correo electrónico.», «Si te suscribes a nuestro boletín, {BOLETIN_PRIVACY_LEGAL_NAME}, RUT {BOLETIN_PRIVACY_RUT}, con domicilio en {BOLETIN_PRIVACY_POSTAL_ADDR…}, trata tu correo el…», «· Fundación Nueva Educación», «Cargando», «Algo falló. Inténtalo de nuevo en un momento.» | l.47 |
+| `BOLETIN_WORDING` | «Boletín de Fundación Nueva Educación», «Recibe en tu correo novedades sobre nuestros programas, pasantías y publicaciones.», «Correo electrónico», «Nombre», «Soy mayor de 18 años y acepto recibir el boletín de Fundación Nueva Educación en este correo.», «Usaremos tu correo solo para enviarte el boletín. Puedes darte de baja cuando quieras desde el enlace que trae cada correo. Más información en nuestra», «Política de privacidad», «Suscribirme», «Para suscribirte necesitamos que marques la casilla.», «Revisa el correo electrónico: parece incompleto.», «Hemos recibido muchos intentos. Vuelve a probar en unos minutos.», «Revisa tu correo», «Si la dirección puede suscribirse, te enviamos un mensaje para confirmar. El enlace vale 30 días. Si no lo ves, mira en la carpeta de correo no deseado.», «Confirma tu suscripción al boletín de Fundación Nueva Educación», «Recibimos una solicitud para suscribir esta dirección al boletín de Fundación Nueva Educación.», «Recibimos una solicitud para suscribir esta dirección al boletín de Fundación Nueva Educación. Si fuiste tú, confirma con este botón. El enlace vale 30 días.», «Confirmar suscripción», «Si no fuiste tú, no hagas nada: no te volveremos a escribir.», «Confirma tu suscripción», «Un paso más: confirma que quieres recibir el boletín de Fundación Nueva Educación.», «Suscripción confirmada», «Listo. Desde ahora recibirás nuestro boletín. Puedes darte de baja cuando quieras desde el enlace que trae cada correo.», «Este enlace ya no sirve», «El enlace no es válido o ya venció. Puedes suscribirte de nuevo en la página del boletín.», «página del boletín», «Tus preferencias de correo», «Elige qué quieres recibir de Fundación Nueva Educación.», «Guardar cambios», «Guardamos tus preferencias.», «Darme de baja de todo», «Ya no recibirás correos nuestros. Si cambias de opinión, puedes volver a suscribirte desde esta misma página.», «Al marcarla aceptas recibir este boletín en tu correo.», «Boletín por correo electrónico», «Si usted se suscribe a nuestro boletín, {BOLETIN_PRIVACY_LEGAL_NAME}, RUT {BOLETIN_PRIVACY_RUT}, con domicilio en {BOLETIN_PRIVACY_POSTAL_ADDR…}, trata su corr…», «· Fundación Nueva Educación», «Cargando», «Algo falló. Inténtalo de nuevo en un momento.» | l.56 |
 
 ### lib/legal/privacy-notice.ts
 

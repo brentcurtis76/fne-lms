@@ -1,7 +1,7 @@
 # Pasantías (leads, travellers, panel, my trip)
 
 Area `12-pasantias`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `88f7cd240` (2026-11-26).
+Read from commit `7da0f054b` (2026-12-01).
 
 5 screen files, 21 API files, 25 pieces.
 

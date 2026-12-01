@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "88f7cd240dbccb61c09d5d79e531749e3192ee17",
-  "date": "2026-11-26T18:53:31-03:00"
+  "commit": "7da0f054b40bcd953e210612b01a0f4cd73c01b9",
+  "date": "2026-12-01T18:03:29-03:00"
  },
  "screens": [
   {
@@ -2736,13 +2736,21 @@
      ]
     },
     {
+     "file": "pages/api/community/message-attachments/[id].ts",
+     "route": "/api/community/message-attachments/[id]",
+     "methods": [],
+     "from": [
+      "components/messaging/MessageCard.tsx:246"
+     ]
+    },
+    {
      "file": "pages/api/community/workspace-message-notifications.ts",
      "route": "/api/community/workspace-message-notifications",
      "methods": [
       "POST"
      ],
      "from": [
-      "utils/messagingUtils-simple.ts:896"
+      "utils/messagingUtils-simple.ts:892"
      ]
     }
    ]
@@ -4508,7 +4516,7 @@
      "line": 245,
      "in": "MessageCard",
      "when": "message.attachments.length > 0 && message.attachments.filter(att => att.mime_type && att.mime_type.startsWith('image/')).length > 0 && each message.attachments .filter(att => att.mime_type …",
-     "text": "img · alt {attachment.file_name} · {attachment.storage_path}"
+     "text": "img · alt {attachment.file_name} · {`/api/community/message-attachments/${attachment.id}`}"
     },
     {
      "kind": "button",
@@ -5698,7 +5706,7 @@
    "usedBy": [
     "/community/workspace/assignments/[id]/discussion"
    ],
-   "lines": 911,
+   "lines": 907,
    "rows": [
     {
      "kind": "message",
@@ -5716,13 +5724,13 @@
     },
     {
      "kind": "string",
-     "line": 683,
+     "line": 679,
      "in": "sendMessage",
      "text": "No se guardó el registro del archivo"
     },
     {
      "kind": "string",
-     "line": 900,
+     "line": 896,
      "in": "requestMessageNotifications",
      "text": "Bearer {session.access_token}"
     }
@@ -5731,7 +5739,6 @@
     {
      "what": "bucket:message-attachments",
      "ops": [
-      "getPublicUrl",
       "upload"
      ]
     },

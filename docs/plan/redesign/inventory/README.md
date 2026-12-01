@@ -2,7 +2,7 @@
 
 What every screen of the platform offers today, so the redesign can prove that nothing is lost (PLAN.md, "The no-loss rules": the inventory is the contract).
 
-Read from commit `88f7cd240dbccb61c09d5d79e531749e3192ee17` (2026-11-26).
+Read from commit `7da0f054b40bcd953e210612b01a0f4cd73c01b9` (2026-12-01).
 
 ## How to use it
 
@@ -29,14 +29,14 @@ What reading the code cannot see is added by the walk by sight and kept in `anno
 
 | Area | Screens | API files | Pieces | Rows |
 |---|---|---|---|---|
-| [Marco (the frame around every screen)](00-marco.md) | 2 | 2 | 32 | 540 |
+| [Marco (the frame around every screen)](00-marco.md) | 2 | 2 | 32 | 538 |
 | [Acceso (sign-in, sign-up, passwords)](01-acceso.md) | 7 | 13 | 7 | 318 |
 | [Panel (Mi Panel)](02-panel.md) | 1 | 6 | 56 | 711 |
 | [Mi Aprendizaje (the learner's courses, lessons and routes)](03-aprendizaje.md) | 7 | 1 | 25 | 634 |
 | [Cursos (course builder, upcoming courses, learning paths, assignment matrix)](04-cursos.md) | 15 | 30 | 45 | 1546 |
 | [Tareas y quizzes (assignments, group work, quiz review)](05-tareas.md) | 9 | 14 | 19 | 579 |
 | [Sesiones y consultorías (sessions, approvals, video meetings)](06-sesiones.md) | 11 | 34 | 75 | 2587 |
-| [Espacio Colaborativo y comunidades](07-espacio-colaborativo.md) | 4 | 19 | 73 | 1727 |
+| [Espacio Colaborativo y comunidades](07-espacio-colaborativo.md) | 4 | 21 | 73 | 1729 |
 | [Gestor de Cambio (registros, context, migration plan, results)](08-gestor-de-cambio.md) | 16 | 41 | 31 | 1682 |
 | [Vías de Transformación (to be deleted)](09-vias-transformacion.md) | 10 | 17 | 0 | 0 |
 | [Licitaciones (processes, templates, proposals)](10-licitaciones.md) | 11 | 42 | 32 | 1621 |
@@ -49,8 +49,8 @@ What reading the code cannot see is added by the walk by sight and kept in `anno
 | [Horas, tarifas y gastos](17-horas-gastos.md) | 4 | 10 | 16 | 474 |
 | [QA (the platform's own test tool)](18-qa.md) | 16 | 21 | 13 | 1237 |
 | [Sistema (configuration, support, roadmap, test and debug pages, scheduled jobs)](19-sistema.md) | 4 | 27 | 8 | 308 |
-| [Sitio público (nuevaeducacion.org pages; not part of the platform redesign)](20-sitio-publico.md) | 11 | 5 | 36 | 938 |
-| **Total** | **165** | **385** | | **20266** |
+| [Sitio público (nuevaeducacion.org pages; not part of the platform redesign)](20-sitio-publico.md) | 11 | 5 | 36 | 936 |
+| **Total** | **165** | **387** | | **20264** |
 
 The menu has 18 entries at the top level and 61 children (`NAVIGATION_ITEMS` in `components/layout/Sidebar.tsx`).
 

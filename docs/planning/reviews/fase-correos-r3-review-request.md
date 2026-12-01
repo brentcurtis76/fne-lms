@@ -1,39 +1,42 @@
 # GENERA correos, release 3: campaigns (writing, choosing lists, the test send, scheduling, the sending engine and its timer, the provider's webhook, the admin screens)
 
-Branch: `correos/r3`. Base: main `6ec3b29ad` (26 Nov 2026, pull request 217: release 1 of correos live), on top of release 2 `a0f4f91b2` (branch `correos/r2`), which is not yet live. Release 3 is proposed only after release 2 is live, and is then rebased if main has moved.
-A straight line of commits on release 2, no merge commits, 31 in all: the database (2 commits), the sending engine, timer route, webhook branch and admin API with their follow-up fixes and the engine's proof (6 commits), the admin screens and the sidebar entry (2 commits), the campaign browser spec (2 commits), the fixes and database tests that followed (12 commits), three rebuilds of the redesign inventory (3 commits), the first version of this request (1 commit), two small fixes from the browser pass by sight (2 commits), and this request's update with the proof (1 commit).
+Branch: `correos/r3`. Base: main `e6daaf41e` (26 Nov 2026, pull request 218, after pull request 217: release 1 of correos live), on top of release 2 `d64ed740f` (branch `correos/r2`), which is not yet live. Release 3 was replayed onto them on 1 Dec 2026. Release 3 is proposed only after release 2 is live, and is then rebased if main has moved.
+A straight line of commits on release 2, no merge commits, 34 in all: the database (2 commits), the sending engine, timer route, webhook branch and admin API with their follow-up fixes and the engine's proof (6 commits), the admin screens and the sidebar entry (2 commits), the campaign browser spec (2 commits), the fixes and database tests that followed (12 commits), three rebuilds of the redesign inventory (3 commits), the first version of this request (1 commit), two small fixes from the browser pass by sight (2 commits), this request's update with the proof (1 commit), the test-only fix to the campaign browser spec after the replay (1 commit), this request's update with the proof after the replay (1 commit), and this update of the bases (1 commit).
 
-- `1bceb4178` correos r3: database for writing, sending and reporting campaigns
-- `376a1e52d` correos r3 db fix 1: rules inside their columns; a due campaign with nobody is cancelled
-- `6c0f2c032` Correos r3: campaign sending engine, timer route, webhook branch, admin API
-- `6932e2447` Correos r3: rebuild the redesign inventory for the new routes
-- `06b6b451e` Correos r3: no key-shaped text in the timer route test
-- `b69f6169d` Correos r3: proof of the sending engine against the local stand
-- `c35ba0488` Correos r3: a campaign lookup that throws makes the webhook answer 500
-- `6d1274bd1` Correos r3: bounded policy checks and a time check before each campaign call
-- `88ece2c76` Correos r3: the browser unsubscribe carries the send id to the preferences page
-- `8d5137c88` Correos r3: the campaign screens (list, editor, preview, lists and sending, progress, report, daily limit)
-- `b7c12d06f` Correos r3: one admin-only «Correos» entry in the sidebar, leading to the campaigns list
-- `4bd5bc582` Correos r3: rebuild the redesign inventory for the campaign screens
-- `c242ba12d` Correos r3: the campaign browser spec, mandatory; the r1 spec now expects the one sidebar entry
-- `70ef7449e` Correos r3: the campaign spec loads pages at 390 px, finds the sidebar link, and reads the stand's honest test-send answer
-- `3c4567811` Correos r3: the send screen confirms the number of the stored list selection
-- `9e5cbd428` Correos r3: «Agregar imagen» waits for the campaign's first save
-- `b11c224a1` Correos r3: the campaign list says when a started campaign's number could not be loaded
-- `48d70037a` Correos r3: send and schedule go only for the lists the admin confirmed
-- `27d04c7f6` Correos r3: the send screen stays locked after a successful send or schedule
-- `29c3a29a5` Correos r3: the send screen tests show the confirmation comes from the read-back
-- `257148fe1` Correos r3: a scheduled campaign given a different set of lists goes back to draft in the same write
-- `396844770` Correos r3: test 183 brings a scheduled campaign to no list in two writes
-- `1e6e1ee6e` Correos r3: database tests for starting and scheduling with the confirmed lists
-- `05e753e7a` Correos r3: the send screen says when saving the lists removed a campaign's schedule
-- `ee32a2aec` Correos r3: the timer's start function starts only campaigns still scheduled and due
-- `576b66e8e` Correos r3: the timer starts due campaigns through email_campaign_start_due
-- `b8b4ab090` redesign inventory: rebuilt at correos release 3
-- `2e45e0a12` docs(release): correos release 3 review request, project state and declaration
-- `f6128010b` Correos: after a test send that did not go out, the preview says «No se envió la prueba.» once
-- `5082eb354` Correos: the campaigns list stays within the window when a subject is long
-- this commit: docs(release): correos release 3 proof on 5082eb354
+- `0227fecf8` correos r3: database for writing, sending and reporting campaigns
+- `fa09cc235` correos r3 db fix 1: rules inside their columns; a due campaign with nobody is cancelled
+- `1162b4483` Correos r3: campaign sending engine, timer route, webhook branch, admin API
+- `afd7313a8` Correos r3: rebuild the redesign inventory for the new routes
+- `fbb81f0e0` Correos r3: no key-shaped text in the timer route test
+- `b3ed0f424` Correos r3: proof of the sending engine against the local stand
+- `313b412e9` Correos r3: a campaign lookup that throws makes the webhook answer 500
+- `d97d54ea7` Correos r3: bounded policy checks and a time check before each campaign call
+- `93d79fde9` Correos r3: the browser unsubscribe carries the send id to the preferences page
+- `c0c2b0cb7` Correos r3: the campaign screens (list, editor, preview, lists and sending, progress, report, daily limit)
+- `658859375` Correos r3: one admin-only «Correos» entry in the sidebar, leading to the campaigns list
+- `320fa4f1b` Correos r3: rebuild the redesign inventory for the campaign screens
+- `8dd1f6871` Correos r3: the campaign browser spec, mandatory; the r1 spec now expects the one sidebar entry
+- `59b5aca92` Correos r3: the campaign spec loads pages at 390 px, finds the sidebar link, and reads the stand's honest test-send answer
+- `7646f14ba` Correos r3: the send screen confirms the number of the stored list selection
+- `ca1ffc526` Correos r3: «Agregar imagen» waits for the campaign's first save
+- `a199cb84f` Correos r3: the campaign list says when a started campaign's number could not be loaded
+- `b3361ecfc` Correos r3: send and schedule go only for the lists the admin confirmed
+- `54ba76ad2` Correos r3: the send screen stays locked after a successful send or schedule
+- `a0cf54698` Correos r3: the send screen tests show the confirmation comes from the read-back
+- `e15e73b8d` Correos r3: a scheduled campaign given a different set of lists goes back to draft in the same write
+- `9a58167f6` Correos r3: test 183 brings a scheduled campaign to no list in two writes
+- `0d99d0175` Correos r3: database tests for starting and scheduling with the confirmed lists
+- `892269ab0` Correos r3: the send screen says when saving the lists removed a campaign's schedule
+- `ef85ea6f6` Correos r3: the timer's start function starts only campaigns still scheduled and due
+- `c52637c58` Correos r3: the timer starts due campaigns through email_campaign_start_due
+- `6bc44913e` redesign inventory: rebuilt at correos release 3
+- `2b97d9823` docs(release): correos release 3 review request, project state and declaration
+- `8042ba04a` Correos: after a test send that did not go out, the preview says «No se envió la prueba.» once
+- `76dadc904` Correos: the campaigns list stays within the window when a subject is long
+- `6454d52b8` docs(release): correos release 3 proof on the commit before it (its subject names that commit's hash from before the replay; after the replay it is `76dadc904`)
+- `64411c5e7` Correos r3: the campaign browser spec waits for the sidebar before it opens the group
+- `33e49e4b4` docs(release): correos release 3 proof on 64411c5e7
+- this commit: docs(release): correos release 3 bases after the replay
 
 ## Approved scope
 

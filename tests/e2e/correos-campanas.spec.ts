@@ -60,13 +60,16 @@ async function expectNoSidewaysScroll(page: Page) {
   expect(overflow, 'the page scrolls sideways').toBeLessThanOrEqual(1);
 }
 
-/** The sidebar's «Correos» links, after opening the admin group that holds it when it is closed. */
+/**
+ * The sidebar's «Correos» links, after opening the admin group that holds it when it is closed. It first waits
+ * for that group to be drawn: right after the page loads the admin groups are not there yet, and a closed group
+ * draws none of its entries, so deciding before then would leave the group closed.
+ */
 async function sidebarCorreosLinks(page: Page) {
   const links = page.locator('[data-testid="global-sidebar"] a[href="/admin/correos/campanas"]');
-  if ((await links.count()) === 0) {
-    const group = page.getByTestId('sidebar-item-personas').first();
-    if ((await group.count()) > 0) await group.click();
-  }
+  const group = page.getByTestId('sidebar-item-personas').first();
+  await expect(group).toBeVisible({ timeout: 30_000 });
+  if ((await links.count()) === 0) await group.click();
   return links;
 }
 

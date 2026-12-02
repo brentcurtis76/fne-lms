@@ -153,6 +153,12 @@ INSERT INTO user_roles (user_id, role_type, school_id, is_active) VALUES
   (:docente_uid::uuid, 'docente', 9179, true)
 ON CONFLICT DO NOTHING;
 
+-- The one settings row, with an invented limit. Written whether or not a row exists, so the
+-- test does not rely on the row a migration seeds (the release rehearsal runs the tests on a
+-- database without seeded rows); W5 below compares with exactly this row.
+INSERT INTO public.email_settings (id, daily_limit) VALUES (true, 179)
+ON CONFLICT (id) DO UPDATE SET daily_limit = EXCLUDED.daily_limit;
+
 INSERT INTO public.email_lists (id, name) VALUES ('17900000-0000-4000-8000-0000000000a1', 'Lista Prueba 179');
 INSERT INTO public.email_contacts (id, email, email_normalized, source, legal_basis, basis_note, basis_recorded_at, subscribed_at)
 VALUES ('17900000-0000-4000-8000-0000000000c1', 'ana179@example.test', 'ana179@example.test',
@@ -382,7 +388,8 @@ SELECT throws_ok(pg_temp.fn_call(f), '42501', NULL, 'anon cannot execute ' || f)
 RESET ROLE;
 
 -- Nothing the refused calls could have done happened.
-SELECT is((SELECT daily_limit FROM public.email_settings), 500, 'W5: the refused calls changed no setting');
+SELECT is((SELECT string_agg(id::text || '=' || daily_limit, ',' ORDER BY id) FROM public.email_settings), 'true=179',
+  'W5: the refused calls changed no setting (still the one row, limit 179)');
 SELECT is((SELECT count(*)::int FROM public.email_webhook_events WHERE svix_id = 'msg_179_intruso'), 0, 'W5: the refused calls stored no event');
 SELECT is((SELECT state FROM public.email_campaigns WHERE id = '17900000-0000-4000-8000-0000000000e4'), 'sending', 'W5: the refused calls stopped nothing');
 SELECT is((SELECT count(*)::int FROM public.email_suppression

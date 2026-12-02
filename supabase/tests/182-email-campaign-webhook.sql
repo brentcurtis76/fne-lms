@@ -44,6 +44,10 @@ $$ LANGUAGE sql IMMUTABLE;
 
 SELECT is((SELECT count(*)::int FROM public.email_campaign_sends WHERE status IN ('pending', 'sending')), 0,
   'premise: no other campaign has rows waiting or in flight');
+-- The one settings row, written whether or not a row exists, so the test does not rely on the
+-- row a migration seeds (the release rehearsal runs the tests on a database without seeded rows).
+INSERT INTO public.email_settings (id, daily_limit) VALUES (true, 182)
+ON CONFLICT (id) DO UPDATE SET daily_limit = EXCLUDED.daily_limit;
 SELECT is(public.email_settings_set_daily_limit(1000, '2026-11-24 12:00+00')->>'daily_limit', '1000', 'limit 1000');
 
 INSERT INTO public.email_lists (id, name) VALUES (:L::uuid, 'Lista 182');

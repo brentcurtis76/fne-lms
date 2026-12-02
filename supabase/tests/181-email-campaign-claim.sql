@@ -145,10 +145,16 @@ SELECT is((SELECT count(*)::int FROM public.email_campaign_sends WHERE status IN
 -- =============================================================================
 -- Settings: the daily limit
 -- =============================================================================
+-- The one settings row, with an invented limit. Written whether or not a row exists, so the
+-- test does not rely on the row a migration seeds (the release rehearsal runs the tests on a
+-- database without seeded rows); the check after the refused calls compares with this row.
+INSERT INTO public.email_settings (id, daily_limit) VALUES (true, 181)
+ON CONFLICT (id) DO UPDATE SET daily_limit = EXCLUDED.daily_limit;
 SELECT throws_ok($$ SELECT public.email_settings_set_daily_limit(0, '2026-11-10 12:00+00') $$, '22023', NULL, 'daily limit 0 refused');
 SELECT throws_ok($$ SELECT public.email_settings_set_daily_limit(-5, '2026-11-10 12:00+00') $$, '22023', NULL, 'daily limit -5 refused');
 SELECT throws_ok($$ SELECT public.email_settings_set_daily_limit(NULL, '2026-11-10 12:00+00') $$, '22023', NULL, 'daily limit NULL refused');
-SELECT is((SELECT daily_limit FROM public.email_settings), 500, 'the refused calls left the limit at 500');
+SELECT is((SELECT string_agg(id::text || '=' || daily_limit, ',' ORDER BY id) FROM public.email_settings), 'true=181',
+  'the refused calls left the one settings row at limit 181');
 SELECT is(public.email_settings_set_daily_limit(20000, '2026-11-10 12:00+00'), '{"ok": true, "daily_limit": 20000}'::jsonb,
   'daily limit set to 20000');
 SELECT is((SELECT count(*)::int FROM public.email_settings), 1, 'still exactly one settings row');

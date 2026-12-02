@@ -1,7 +1,7 @@
 # Sistema (configuration, support, roadmap, test and debug pages, scheduled jobs)
 
 Area `19-sistema`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `297c129d4` (2026-11-25).
+Read from commit `7da0f054b` (2026-12-01).
 
 4 screen files, 27 API files, 8 pieces.
 

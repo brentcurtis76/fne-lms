@@ -1,9 +1,9 @@
 # Espacio Colaborativo y comunidades
 
 Area `07-espacio-colaborativo`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `297c129d4` (2026-11-25).
+Read from commit `7da0f054b` (2026-12-01).
 
-4 screen files, 19 API files, 73 pieces.
+4 screen files, 21 API files, 73 pieces.
 
 ## Screens
 
@@ -11,7 +11,7 @@ Read from commit `297c129d4` (2026-11-25).
 |---|---|---|---|---|
 | `/admin/growth-communities/[id]/members` | `pages/admin/growth-communities/[id]/members.tsx` | 1100 | — |  |
 | `/admin/growth-communities` | `pages/admin/growth-communities/index.tsx` | 1071 | Comunidades |  |
-| `/community/workspace` | `pages/community/workspace.tsx` | 3061 | Espacio Colaborativo › Vista General; Espacio Colaborativo › Sesiones; Espacio Colaborativo › Gestión Comunidades |  |
+| `/community/workspace` | `pages/community/workspace.tsx` | 3055 | Espacio Colaborativo › Vista General; Espacio Colaborativo › Sesiones; Espacio Colaborativo › Gestión Comunidades |  |
 | `/user/[userId]` | `pages/user/[userId].tsx` | 392 | — |  |
 
 ## /admin/growth-communities/[id]/members
@@ -473,7 +473,7 @@ File `pages/admin/growth-communities/index.tsx` · 1071 lines · frame: MainLayo
 
 ## /community/workspace
 
-File `pages/community/workspace.tsx` · 3061 lines · frame: MainLayout
+File `pages/community/workspace.tsx` · 3055 lines · frame: MainLayout
 
 ### Who reaches it
 
@@ -484,7 +484,7 @@ File `pages/community/workspace.tsx` · 3061 lines · frame: MainLayout
 - In the page:
   - l.351 `location.href → /login  (when !(!authLoading && user) && !authLoading && !user)`
   - l.912 `router.push → /dashboard  (when error)`
-  - l.2818 `No tienes permisos para ver los mensajes de esta comunidad.`
+  - l.2812 `No tienes permisos para ver los mensajes de esta comunidad.`
 - Linked from: `components/layout/Sidebar.tsx:1286`, `components/layout/Sidebar.tsx:221`, `components/layout/Sidebar.tsx:227`, `components/layout/Sidebar.tsx:232`, `components/panel/CommunityCardNuevo.tsx:125`, `components/panel/PanelClasico.tsx:205`, `components/panel/PanelClasico.tsx:206`, `lib/auth/forced-password-change.ts:177`, `lib/notifications/catalog.ts:172`, `lib/notifications/catalog.ts:327`, `lib/notifications/catalog.ts:333`, `lib/notifications/catalog.ts:338` and 17 more
 - Tests: browser tests that CI runs: `tests/e2e/auth-lifecycle.spec.ts`, `tests/e2e/community-document-links.spec.ts`, `tests/e2e/meeting-create-and-access.spec.ts`; browser tests CI skips: `tests/e2e/meeting-agreements-tasks.spec.ts`, `tests/e2e/meeting-finalize-email-outcome.spec.ts`, `tests/e2e/messaging-notifications.spec.ts`, `tests/e2e/notification-catalog-links.spec.ts`, `tests/e2e/panel-pin.spec.ts`, `tests/e2e/urgent-anonymous-boundaries.spec.ts`, `tests/e2e/urgent-anonymous-current.spec.ts`; unit tests of the page: `__tests__/pages/community/workspace.documents.test.tsx`, `__tests__/pages/community/workspace.mention-scope.test.tsx`, `__tests__/pages/community/workspace.messages.test.tsx`, `__tests__/pages/community/workspace.sendback3.test.tsx`, `__tests__/pages/community/workspace.shell.test.tsx`, `__tests__/pages/community/workspace.switch.test.tsx`, `components/__tests__/GroupAssignmentsContent.test.skip.tsx`, `components/__tests__/GroupAssignmentsContent.test.tsx`.
 - QA scenarios that name this address: admin 7, consultor 2, lider_comunidad 5.
@@ -520,12 +520,12 @@ File `pages/community/workspace.tsx` · 3061 lines · frame: MainLayout
 | «Documentos en {currentFolder.folder_name} / Documentos» | h2 |  | DocumentsTabContent · l.1843 |
 | «Cambiar nombre del documento» | h3 | `renameTarget` | DocumentsTabContent · l.1951 |
 | «Mover documento» | h3 | `moveTargets` | DocumentsTabContent · l.2018 |
-| «No hay espacio de trabajo seleccionado» | h3 | `!workspace` | MessagingTabContent · l.2800 |
-| «Sin permisos de acceso» | h3 | `!permissions.can_view_messages` | MessagingTabContent · l.2814 |
-| «Mensajería de {workspace.community?.name}» | h2 |  | MessagingTabContent · l.2829 |
-| «{thread.thread_title}» | h3 | `(activeView === 'threads' \|\| !selectedThread) && !(loading) && threads.length > 0 && each filterThreadsBySearch(threads)` | MessagingTabContent · l.2887 |
-| «No hay hilos de conversación» | h3 | `(activeView === 'threads' \|\| !selectedThread) && !(loading) && !(threads.length > 0)` | MessagingTabContent · l.2926 |
-| «{selectedThread.thread_title}» | h3 | `!(activeView === 'threads' \|\| !selectedThread)` | MessagingTabContent · l.2953 |
+| «No hay espacio de trabajo seleccionado» | h3 | `!workspace` | MessagingTabContent · l.2794 |
+| «Sin permisos de acceso» | h3 | `!permissions.can_view_messages` | MessagingTabContent · l.2808 |
+| «Mensajería de {workspace.community?.name}» | h2 |  | MessagingTabContent · l.2823 |
+| «{thread.thread_title}» | h3 | `(activeView === 'threads' \|\| !selectedThread) && !(loading) && threads.length > 0 && each filterThreadsBySearch(threads)` | MessagingTabContent · l.2881 |
+| «No hay hilos de conversación» | h3 | `(activeView === 'threads' \|\| !selectedThread) && !(loading) && !(threads.length > 0)` | MessagingTabContent · l.2920 |
+| «{selectedThread.thread_title}» | h3 | `!(activeView === 'threads' \|\| !selectedThread)` | MessagingTabContent · l.2947 |
 
 **Buttons** (23)
 
@@ -551,9 +551,9 @@ File `pages/community/workspace.tsx` · 3061 lines · frame: MainLayout
 | «[icon X]» | `{() => setMoveTargets(null)}` | `moveTargets` | `{actionBusy}` |  | DocumentsTabContent · l.2021 |
 | «Cancelar» | `{() => setMoveTargets(null)}` | `moveTargets` | `{actionBusy}` |  | DocumentsTabContent · l.2046 |
 | «Mover» | `{() => void handleMoveSave()}` | `moveTargets` | `{actionBusy}` | `testid=document-move-save` | DocumentsTabContent · l.2054 |
-| «Nuevo Hilo» | `{() => setShowThreadCreationModal(true)}` | `permissions.can_create_threads` |  |  | MessagingTabContent · l.2838 |
-| «Crear Primer Hilo» | `{() => setShowThreadCreationModal(true)}` | `(activeView === 'threads' \|\| !selectedThread) && !(loading) && !(threads.length > 0) && permissions.can_create_threads` |  |  | MessagingTabContent · l.2935 |
-| «[icon X]» | `{() => { setSelectedThread(null); setActiveView('threads'); }}` | `!(activeView === 'threads' \|\| !selectedThread)` |  |  | MessagingTabContent · l.2956 |
+| «Nuevo Hilo» | `{() => setShowThreadCreationModal(true)}` | `permissions.can_create_threads` |  |  | MessagingTabContent · l.2832 |
+| «Crear Primer Hilo» | `{() => setShowThreadCreationModal(true)}` | `(activeView === 'threads' \|\| !selectedThread) && !(loading) && !(threads.length > 0) && permissions.can_create_threads` |  |  | MessagingTabContent · l.2929 |
+| «[icon X]» | `{() => { setSelectedThread(null); setActiveView('threads'); }}` | `!(activeView === 'threads' \|\| !selectedThread)` |  |  | MessagingTabContent · l.2950 |
 
 **Links** (1)
 
@@ -566,7 +566,7 @@ File `pages/community/workspace.tsx` · 3061 lines · frame: MainLayout
 | Element | Text | Does | Shown when | Where |
 |---|---|---|---|---|
 | `div` | «Miembros de la Comunidad ( — / {communityMembers.length} ) [Error al cargar]» | `{() => setShowMembers(!showMembers)}` | `!(!currentWorkspace)` | renderMainContent · l.682 |
-| `div` | «{thread.thread_title} {thread.category_config.label} [{thread.description}] Por {thread.creator_name} {thread.message_c…» | `{() => handleThreadSelect(thread)}` | `(activeView === 'threads' \|\| !selectedThread) && !(loading) && threads.length > 0 && each filterThreadsBySearch(threads)` | MessagingTabContent · l.2881 |
+| `div` | «{thread.thread_title} {thread.category_config.label} [{thread.description}] Por {thread.creator_name} {thread.message_c…» | `{() => handleThreadSelect(thread)}` | `(activeView === 'threads' \|\| !selectedThread) && !(loading) && threads.length > 0 && each filterThreadsBySearch(threads)` | MessagingTabContent · l.2875 |
 
 **Fields** (2)
 
@@ -604,11 +604,11 @@ File `pages/community/workspace.tsx` · 3061 lines · frame: MainLayout
 | «Mover documento» | written in this file | `moveTargets` |  | DocumentsTabContent · l.2005 |
 | «Mover documento» | written in this file | `moveTargets` |  | DocumentsTabContent · l.2009 |
 | `ConfirmModal` | component | `{true}` | title: Eliminar documento · message: El documento «{deleteTarget.title}» dejará de verse en este espacio. ¿Continuar? · confirmText: Eliminar · cancelText: Cancelar | DocumentsTabContent · l.2071 |
-| `AttachmentPreview` | component | `{showAttachmentPreview}` |  | MessagingTabContent · l.3017 |
-| `ThreadCreationModal` | component | `{showThreadCreationModal}` |  | MessagingTabContent · l.3034 |
-| `ConfirmModal` | component | `{showDeleteConfirm}` | title: Eliminar mensaje · message: ¿Estás seguro de que deseas eliminar este mensaje? Esta acción no se puede deshacer. · confirmText: Eliminar · cancelText: Cancelar | MessagingTabContent · l.3043 |
+| `AttachmentPreview` | component | `{showAttachmentPreview}` |  | MessagingTabContent · l.3011 |
+| `ThreadCreationModal` | component | `{showThreadCreationModal}` |  | MessagingTabContent · l.3028 |
+| `ConfirmModal` | component | `{showDeleteConfirm}` | title: Eliminar mensaje · message: ¿Estás seguro de que deseas eliminar este mensaje? Esta acción no se puede deshacer. · confirmText: Eliminar · cancelText: Cancelar | MessagingTabContent · l.3037 |
 
-**Toasts** (43)
+**Toasts** (46)
 
 | Kind | Text | When | Where |
 |---|---|---|---|
@@ -645,16 +645,19 @@ File `pages/community/workspace.tsx` · 3061 lines · frame: MainLayout
 | success | «Mensaje enviado» | `failedAttachments.length === 0` | handleMessageSend · l.2529 |
 | error | «Mensaje enviado, pero no se adjuntó: {names.join(', ')}. / {names.length > 1 ? 'Adjúnta…} en un nuevo mensaje.» |  | handleMessageSend · l.2533 |
 | error | «Error al enviar el mensaje» |  | handleMessageSend · l.2544 |
+| error | «Tu sesión expiró. Vuelve a iniciar sesión para descargar el archivo.» | `attachment.storage_path && !session?.access_token` | handleAttachmentDownload · l.2562 |
 | loading | «Preparando descarga...» | `attachment.storage_path` | handleAttachmentDownload · l.2566 |
-| success | «Descarga completada» | `attachment.storage_path` | handleAttachmentDownload · l.2594 |
-| success | «Mensaje editado» |  | handleSaveEdit · l.2643 |
-| error | «Error al editar el mensaje» |  | handleSaveEdit · l.2646 |
-| error | «Error al quitar la reacción» | `existingReaction && deleteError` | handleReaction · l.2680 |
-| error | «Error al agregar la reacción» | `!(existingReaction) && insertError` | handleReaction · l.2710 |
-| error | «Error al procesar la reacción» |  | handleReaction · l.2755 |
-| error | «Error al eliminar el mensaje» | `error` | confirmDeleteMessage · l.2779 |
-| success | «Mensaje eliminado» |  | confirmDeleteMessage · l.2786 |
-| error | «Error al eliminar el mensaje» |  | confirmDeleteMessage · l.2789 |
+| error | «No se pudo descargar el archivo. Inténtalo de nuevo.» | `attachment.storage_path && (!body \|\| typeof body.url !== 'string' \|\| !body.url)` | handleAttachmentDownload · l.2581 |
+| success | «Descarga completada» | `attachment.storage_path` | handleAttachmentDownload · l.2588 |
+| error | «No se pudo descargar el archivo. Inténtalo de nuevo.» | `attachment.storage_path` | handleAttachmentDownload · l.2592 |
+| success | «Mensaje editado» |  | handleSaveEdit · l.2637 |
+| error | «Error al editar el mensaje» |  | handleSaveEdit · l.2640 |
+| error | «Error al quitar la reacción» | `existingReaction && deleteError` | handleReaction · l.2674 |
+| error | «Error al agregar la reacción» | `!(existingReaction) && insertError` | handleReaction · l.2704 |
+| error | «Error al procesar la reacción» |  | handleReaction · l.2749 |
+| error | «Error al eliminar el mensaje» | `error` | confirmDeleteMessage · l.2773 |
+| success | «Mensaje eliminado» |  | confirmDeleteMessage · l.2780 |
+| error | «Error al eliminar el mensaje» |  | confirmDeleteMessage · l.2783 |
 
 **Messages set on the page** (4)
 
@@ -665,14 +668,7 @@ File `pages/community/workspace.tsx` · 3061 lines · frame: MainLayout
 | «No se pudo cargar el espacio de trabajo» | `setError` | `!(workspace)` | loadWorkspace · l.438 |
 | «Error al cargar el espacio de trabajo» | `setError` |  | loadWorkspace · l.443 |
 
-**Downloads and printing** (2)
-
-| How | When | Where |
-|---|---|---|
-| `window.URL.createObjectURL()` | `attachment.storage_path` | handleAttachmentDownload · l.2583 |
-| `archivo: {attachment.file_name}` | `attachment.storage_path` | handleAttachmentDownload · l.2587 |
-
-**Moves to another page from code** (8)
+**Moves to another page from code** (6)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
@@ -681,9 +677,7 @@ File `pages/community/workspace.tsx` · 3061 lines · frame: MainLayout
 | `[*][*]` | `router.replace` | `typeof window !== 'undefined' && params.has('thread')` | handleCommunityChosen · l.473 |
 | `/dashboard` | `router.push` | `error` | CommunityWorkspacePage · l.912 |
 | `{downloadUrl}` | `window.location.assign` | `action === 'download'` | handleDocumentAction · l.1680 |
-| `{attachment.storage_path}` | `window.open` | `attachment.storage_path && !session?.access_token` | handleAttachmentDownload · l.2562 |
-| `{attachment.storage_path}` | `window.open` | `attachment.storage_path && !response.ok` | handleAttachmentDownload · l.2578 |
-| `{attachment.storage_path}` | `window.open` | `attachment.storage_path` | handleAttachmentDownload · l.2598 |
+| `{body.url}` | `window.location.assign` | `attachment.storage_path` | handleAttachmentDownload · l.2585 |
 
 **Draws nothing when** (3)
 
@@ -711,9 +705,9 @@ File `pages/community/workspace.tsx` · 3061 lines · frame: MainLayout
 | `FolderNavigation` |  |  |  | DocumentsTabContent · l.1820 |
 | `DocumentFilters` |  |  |  | DocumentsTabContent · l.1830 |
 | `DocumentGrid` |  |  |  | DocumentsTabContent · l.1894 |
-| `MessageFilters` |  |  |  | MessagingTabContent · l.2849 |
-| `MessageCard` |  | `(!(activeView === 'threads' \|\| !selectedThread)) && messages.length > 0 && each messages` |  | MessagingTabContent · l.2972 |
-| `MessageComposer` |  | `(!(activeView === 'threads' \|\| !selectedThread)) && permissions.can_send_messages` |  | MessagingTabContent · l.2996 |
+| `MessageFilters` |  |  |  | MessagingTabContent · l.2843 |
+| `MessageCard` |  | `(!(activeView === 'threads' \|\| !selectedThread)) && messages.length > 0 && each messages` |  | MessagingTabContent · l.2966 |
+| `MessageComposer` |  | `(!(activeView === 'threads' \|\| !selectedThread)) && permissions.can_send_messages` |  | MessagingTabContent · l.2990 |
 
 **Texts kept in lists and helpers in the code (labels, options, status names)** (4)
 
@@ -743,7 +737,7 @@ File `pages/community/workspace.tsx` · 3061 lines · frame: MainLayout
 | «Error desconocido» | MessagingTabContent · l.2459 |
 | «Adjúntalos» | MessagingTabContent · l.2535 |
 | «Adjúntalo» | MessagingTabContent · l.2535 |
-| «Bearer {session.access_token}» | MessagingTabContent · l.2572 |
+| «Bearer {session.access_token}» | MessagingTabContent · l.2573 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (7)
 
@@ -765,10 +759,10 @@ File `pages/community/workspace.tsx` · 3061 lines · frame: MainLayout
 - `{renderCommunitySelector()}` — CommunityWorkspacePage · l.1016, when `currentWorkspace && workspaceAccess && workspaceAccess.availableCommunities.length > 1`
 - `{currentWorkspace.community?.school?…} - {currentWorkspace.community?.generat…}` — CommunityWorkspacePage · l.1066, when `currentWorkspace && activeSection !== 'overview' && activeSection !== 'communities' && false`
 - `{renderMainContent()}` — CommunityWorkspacePage · l.1089
-- `{thread.category_config.label}` — MessagingTabContent · l.2888, when `(activeView === 'threads' \|\| !selectedThread) && !(loading) && threads.length > 0 && each filterThreadsBySearch(threads)`
-- `{thread.description}` — MessagingTabContent · l.2900, when `!(loading) && threads.length > 0 && each filterThreadsBySearch(threads) && thread.description`
-- `{thread.latest_message.author_name} :` — MessagingTabContent · l.2916, when `!(loading) && threads.length > 0 && each filterThreadsBySearch(threads) && thread.latest_message`
-- `{thread.latest_message.content.slice…} ...` — MessagingTabContent · l.2917, when `!(loading) && threads.length > 0 && each filterThreadsBySearch(threads) && thread.latest_message`
+- `{thread.category_config.label}` — MessagingTabContent · l.2882, when `(activeView === 'threads' \|\| !selectedThread) && !(loading) && threads.length > 0 && each filterThreadsBySearch(threads)`
+- `{thread.description}` — MessagingTabContent · l.2894, when `!(loading) && threads.length > 0 && each filterThreadsBySearch(threads) && thread.description`
+- `{thread.latest_message.author_name} :` — MessagingTabContent · l.2910, when `!(loading) && threads.length > 0 && each filterThreadsBySearch(threads) && thread.latest_message`
+- `{thread.latest_message.content.slice…} ...` — MessagingTabContent · l.2911, when `!(loading) && threads.length > 0 && each filterThreadsBySearch(threads) && thread.latest_message`
 
 **Other texts on screen** (27)
 
@@ -789,16 +783,16 @@ File `pages/community/workspace.tsx` · 3061 lines · frame: MainLayout
 - «Selecciona una comunidad para ver sus documentos.» — DocumentsTabContent · l.1811, when `!workspace`
 - «{documents.length} documento(s) • {folders.length} carpeta(s)» — DocumentsTabContent · l.1846
 - «{selectedDocuments.length} documento(s) seleccionados» — DocumentsTabContent · l.1866, when `selectedDocuments.length > 0`
-- «Selecciona una comunidad para acceder a la mensajería.» — MessagingTabContent · l.2804, when `!workspace`
-- «No tienes permisos para ver los mensajes de esta comunidad.» — MessagingTabContent · l.2818, when `!permissions.can_view_messages`
-- «Comunicación en tiempo real con los miembros de la comunidad» — MessagingTabContent · l.2833
-- «Por {thread.creator_name}» — MessagingTabContent · l.2904, when `(activeView === 'threads' \|\| !selectedThread) && !(loading) && threads.length > 0 && each filterThreadsBySearch(threads)`
-- «{thread.message_count} mensaje(s)» — MessagingTabContent · l.2906, when `(activeView === 'threads' \|\| !selectedThread) && !(loading) && threads.length > 0 && each filterThreadsBySearch(threads)`
-- «{thread.participant_count} participante(s)» — MessagingTabContent · l.2907, when `(activeView === 'threads' \|\| !selectedThread) && !(loading) && threads.length > 0 && each filterThreadsBySearch(threads)`
-- «Último: {new Date(thread.latest_message.crea…}» — MessagingTabContent · l.2909, when `!(loading) && threads.length > 0 && each filterThreadsBySearch(threads) && thread.latest_message`
-- «Comienza creando el primer hilo de conversación. / No se han creado hilos de conversación en esta comunidad.» — MessagingTabContent · l.2929, when `(activeView === 'threads' \|\| !selectedThread) && !(loading) && !(threads.length > 0)`
-- «{selectedThread.message_count} mensaje(s)» — MessagingTabContent · l.2954, when `!(activeView === 'threads' \|\| !selectedThread)`
-- «No hay mensajes en este hilo» — MessagingTabContent · l.2988, when `(!(activeView === 'threads' \|\| !selectedThread)) && !(messages.length > 0)`
+- «Selecciona una comunidad para acceder a la mensajería.» — MessagingTabContent · l.2798, when `!workspace`
+- «No tienes permisos para ver los mensajes de esta comunidad.» — MessagingTabContent · l.2812, when `!permissions.can_view_messages`
+- «Comunicación en tiempo real con los miembros de la comunidad» — MessagingTabContent · l.2827
+- «Por {thread.creator_name}» — MessagingTabContent · l.2898, when `(activeView === 'threads' \|\| !selectedThread) && !(loading) && threads.length > 0 && each filterThreadsBySearch(threads)`
+- «{thread.message_count} mensaje(s)» — MessagingTabContent · l.2900, when `(activeView === 'threads' \|\| !selectedThread) && !(loading) && threads.length > 0 && each filterThreadsBySearch(threads)`
+- «{thread.participant_count} participante(s)» — MessagingTabContent · l.2901, when `(activeView === 'threads' \|\| !selectedThread) && !(loading) && threads.length > 0 && each filterThreadsBySearch(threads)`
+- «Último: {new Date(thread.latest_message.crea…}» — MessagingTabContent · l.2903, when `!(loading) && threads.length > 0 && each filterThreadsBySearch(threads) && thread.latest_message`
+- «Comienza creando el primer hilo de conversación. / No se han creado hilos de conversación en esta comunidad.» — MessagingTabContent · l.2923, when `(activeView === 'threads' \|\| !selectedThread) && !(loading) && !(threads.length > 0)`
+- «{selectedThread.message_count} mensaje(s)» — MessagingTabContent · l.2948, when `!(activeView === 'threads' \|\| !selectedThread)`
+- «No hay mensajes en este hilo» — MessagingTabContent · l.2982, when `(!(activeView === 'threads' \|\| !selectedThread)) && !(messages.length > 0)`
 
 **Reads and writes the database directly:** `table:community_messages` (update), `table:message_reactions` (delete, insert, select), `table:message_threads` (select), `table:profiles` (select)
 
@@ -884,17 +878,18 @@ File `pages/community/workspace.tsx` · 3061 lines · frame: MainLayout
 | `/api/community/documents/[id]/link` | ? | `utils/documentUtils.ts:620` |
 | `/api/community/ensure-workspace` | POST | `utils/workspaceUtils.ts:390` |
 | `/api/community/members` | GET | `lib/community/fetchCommunityMembers.ts:45`, `pages/community/workspace.tsx:227` |
+| `/api/community/message-attachments/[id]` | GET | `components/messaging/AttachmentPreview.tsx:89`, `components/messaging/MessageCard.tsx:246`, `pages/community/workspace.tsx:2571` |
+| `/api/community/post-media/[id]` | ? | `components/feed/PostCard.tsx:167`, `components/feed/PostCard.tsx:202` |
 | `/api/community/search-users` | GET | `components/feed/CreatePostModal.tsx:62` |
-| `/api/community/workspace-message-notifications` | POST | `utils/messagingUtils-simple.ts:896` |
+| `/api/community/workspace-message-notifications` | POST | `utils/messagingUtils-simple.ts:892` |
 | `/api/meetings/[id]/autosave` | POST | `components/meetings/MeetingDocumentationModal.tsx:733` |
 | `/api/meetings/[id]/finalize` | POST | `components/meetings/FinalizeMeetingDialog.tsx:151` |
 | `/api/meetings/[id]/recipients` | GET | `components/meetings/FinalizeMeetingDialog.tsx:118` |
 | `/api/meetings/[id]/work-session/[sessionId]/end` | ? | `components/meetings/MeetingDocumentationModal.tsx:458` |
 | `/api/meetings/[id]/work-session/start` | POST | `components/meetings/MeetingDocumentationModal.tsx:671` |
 | `/api/meetings/delete` | POST | `utils/meetingDeletion.ts:52` |
-| `/api/messaging/mention` | POST | `lib/services/feedService.ts:365` |
+| `/api/messaging/mention` | POST | `lib/services/feedService.ts:363` |
 | `/api/sessions` | GET | `components/workspace/WorkspaceSessionsTab.tsx:124` |
-| `/api/storage/download` | ? | `pages/community/workspace.tsx:2568` |
 
 ## /user/[userId]
 
@@ -1969,7 +1964,7 @@ Used by: `/community/workspace`
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
-| «{media.metadata?.name} / Documento [{(media.metadata.size / 1024 / 1024)…} MB]» | `{media.url}` (new tab) | `post.type === 'document' && post.media && post.media.length > 0 && each post.media` |  | renderContent · l.200 |
+| «{media.metadata?.name} / Documento [{(media.metadata.size / 1024 / 1024)…} MB]» | `/api/community/post-media/[*]` (new tab) | `post.type === 'document' && post.media && post.media.length > 0 && each post.media` |  | renderContent · l.200 |
 | «{post.content.document.name} {(post.content.document.size / 1024 …} MB» | `{post.content.document.url}` (new tab) | `post.type === 'document' && post.content.document` |  | renderContent · l.224 |
 | «{post.content.link.title} [{post.content.link.description}] {post.content.link.domain}» | `{post.content.link.url}` (new tab) | `post.type === 'link' && post.content.link` |  | renderContent · l.251 |
 
@@ -1977,7 +1972,7 @@ Used by: `/community/workspace`
 
 | What | Shown when | Hook | Where |
 |---|---|---|---|
-| img · alt {post.media[currentImageIndex].caption \|\| 'Imagen'} · {post.media[currentImageIndex].url} | `post.type === 'image' && post.media && post.media.length > 0` |  | renderContent · l.166 |
+| img · alt {post.media[currentImageIndex].caption \|\| 'Imagen'} · {`/api/community/post-media/${post.media[currentImageIndex].id}`} | `post.type === 'image' && post.media && post.media.length > 0` |  | renderContent · l.166 |
 | img · alt {post.content.link.title} · {post.content.link.image} | `post.type === 'link' && post.content.link && post.content.link.image` |  | renderContent · l.259 |
 | img · alt {`${post.author.first_name} ${post.author.last_name}`} · {post.author.avatar_url} | `post.author?.avatar_url && post.author.avatar_url.startsWith('http')` |  | PostCard · l.297 |
 
@@ -2096,7 +2091,7 @@ Used by: `/community/workspace`
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
 | «{AUDIENCE_PICKER_LABELS.with_access}» | radio | `audience` · disabled: `{submitting}` |  |  |  | FinalizeMeetingDialog · l.205 |
-| «{AUDIENCE_PICKER_LABELS.attended} [La asistencia aún no se registra en la plataforma.]» | radio | `audience` · disabled: `{submitting \|\| nobodyAttended}` |  |  |  | FinalizeMeetingDialog · l.217 |
+| «{AUDIENCE_PICKER_LABELS.attended} [Nadie está marcado en «Asistentes» en esta reunión.]» | radio | `audience` · disabled: `{submitting \|\| nobodyAttended}` |  |  |  | FinalizeMeetingDialog · l.217 |
 
 **Pop-ups** (1)
 
@@ -2142,7 +2137,7 @@ Used by: `/community/workspace`
 
 | Name | Texts | Where |
 |---|---|---|
-| `CONFLICT_MESSAGES` | «La reunión ya no está en borrador», «La reunión ya fue finalizada por otro usuario», «La asistencia aún no se registra en la plataforma. Elige «Las personas con acceso a la reunión».» | l.22 |
+| `CONFLICT_MESSAGES` | «La reunión ya no está en borrador», «La reunión ya fue finalizada por otro usuario», «Nadie está marcado en «Asistentes» en esta reunión. Elige «Las personas con acceso a la reunión».» | l.22 |
 | `emailWarning()` | «Reunión finalizada, pero el resumen no se envió por correo: los envíos están desactivados en este entorno de pruebas.», «Reunión finalizada, pero el resumen no se envió por correo: el envío no está autorizado para esta comunidad.», «Reunión finalizada, pero el resumen no se envió por correo: no hay destinatarios.», «Reunión finalizada, pero el servicio de correo rechazó todos los envíos: nadie recibió el resumen.», «Reunión finalizada, pero no se pudo preparar el envío del resumen: nadie lo recibió.», «Reunión finalizada, pero el resumen solo se envió a {sent} de {recipientLabel(sent + faile…}.», «Reunión finalizada, pero no se pudo enviar el resumen por correo.» | emailWarning · l.45 |
 
 **Other texts written in the code (safety net: not tied to an element by the script)** (7)
@@ -2163,7 +2158,7 @@ Used by: `/community/workspace`
 - «Al finalizar “ {meetingTitle} ”, se enviará un resumen por correo y la reunión pasará a completada. Esta acción no se puede deshacer.» — FinalizeMeetingDialog · l.196
 - «Destinatarios» (label) — FinalizeMeetingDialog · l.203
 - «{AUDIENCE_PICKER_LABELS.with_access}» (label) — FinalizeMeetingDialog · l.204
-- «{AUDIENCE_PICKER_LABELS.attended} [La asistencia aún no se registra en la plataforma.]» (label) — FinalizeMeetingDialog · l.216
+- «{AUDIENCE_PICKER_LABELS.attended} [Nadie está marcado en «Asistentes» en esta reunión.]» (label) — FinalizeMeetingDialog · l.216
 - «Calculando…» — FinalizeMeetingDialog · l.235, when `recipients.kind === 'loading'`
 - «Se enviará a {recipients.count} destinatarios» — FinalizeMeetingDialog · l.237, when `recipients.kind === 'ready'`
 - «Mensaje del facilitador (opcional)» (label) — FinalizeMeetingDialog · l.243
@@ -2360,20 +2355,20 @@ Used by: `/community/workspace`
 | Text | Level | Shown when | Where |
 |---|---|---|---|
 | «{meeting.title}» | h2 | `!(loading) && meeting` · screen size: `sm:block` | MeetingDetailsModal · l.183 |
-| «Resumen» | h3 | `!(loading) && meeting && activeTab === 'summary' && hasSummary` · screen size: `sm:block` | MeetingDetailsModal · l.369 |
-| «Notas» | h3 | `!(loading) && meeting && activeTab === 'summary' && hasNotes` · screen size: `sm:block` | MeetingDetailsModal · l.375 |
+| «Resumen» | h3 | `!(loading) && meeting && activeTab === 'summary' && hasSummary` · screen size: `sm:block` | MeetingDetailsModal · l.389 |
+| «Notas» | h3 | `!(loading) && meeting && activeTab === 'summary' && hasNotes` · screen size: `sm:block` | MeetingDetailsModal · l.395 |
 
 **Buttons** (7)
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
 | «[icon XIcon]» | `{onClose}` | `!(loading) && meeting` · screen size: `sm:block` |  |  | MeetingDetailsModal · l.200 |
-| «Enviar correo de actualización» · tooltip «Disponible próximamente» |  | `!(loading) && meeting && meeting.status === 'completada' && meeting.finalized_at` · screen size: `sm:block` | `true` |  | MeetingDetailsModal · l.229 |
-| «{tab.label} ({tab.count})» | `{() => setActiveTab(tab.id)}` | `!(loading) && meeting && each ([ { id: 'summary', label: 'Resumen y Notas', ico…` · screen size: `sm:block` |  |  | MeetingDetailsModal · l.336 |
-| «[icon DownloadIcon]» · tooltip «Descargar documento» | `{() => handleDownload(attachment)}` | `canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments` · screen size: `sm:block` |  |  | MeetingDetailsModal · l.527 |
-| «Cerrar» | `{onClose}` | `!(loading) && meeting` · screen size: `sm:block` |  |  | MeetingDetailsModal · l.549 |
-| «Eliminar Reunión» | `{() => { onClose(); // Small delay so the modal's close transition finishes // b…}` | `!(loading) && meeting && canDelete && onDelete` · screen size: `sm:block` |  |  | MeetingDetailsModal · l.556 |
-| «Editar Reunión» | `{() => { onEdit(meeting.id); onClose(); }}` | `!(loading) && meeting && canEdit && onEdit` · screen size: `sm:block` |  |  | MeetingDetailsModal · l.573 |
+| «Enviar correo de actualización» · tooltip «Disponible próximamente» |  | `!(loading) && meeting && meeting.status === 'completada' && meeting.finalized_at` · screen size: `sm:block` | `true` |  | MeetingDetailsModal · l.249 |
+| «{tab.label} ({tab.count})» | `{() => setActiveTab(tab.id)}` | `!(loading) && meeting && each ([ { id: 'summary', label: 'Resumen y Notas', ico…` · screen size: `sm:block` |  |  | MeetingDetailsModal · l.356 |
+| «[icon DownloadIcon]» · tooltip «Descargar documento» | `{() => handleDownload(attachment)}` | `canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments` · screen size: `sm:block` |  |  | MeetingDetailsModal · l.547 |
+| «Cerrar» | `{onClose}` | `!(loading) && meeting` · screen size: `sm:block` |  |  | MeetingDetailsModal · l.569 |
+| «Eliminar Reunión» | `{() => { onClose(); // Small delay so the modal's close transition finishes // b…}` | `!(loading) && meeting && canDelete && onDelete` · screen size: `sm:block` |  |  | MeetingDetailsModal · l.576 |
+| «Editar Reunión» | `{() => { onEdit(meeting.id); onClose(); }}` | `!(loading) && meeting && canEdit && onEdit` · screen size: `sm:block` |  |  | MeetingDetailsModal · l.593 |
 
 **Other things that react to a click** (1)
 
@@ -2385,7 +2380,7 @@ Used by: `/community/workspace`
 
 | What | Shown when | Hook | Where |
 |---|---|---|---|
-| img · alt {profileName(attendee.user_profile, 'Asistente')} · {attendee.user_profile.avatar_url} | `activeTab === 'attendees' && meeting.attendees && meeting.attendees.length > 0 && each meeting.attendees && attendee.user_profile && attendee.user_profile.avatar_url` · screen size: `sm:block` |  | MeetingDetailsModal · l.396 |
+| img · alt {profileName(attendee.user_profile, 'Asistente')} · {attendee.user_profile.avatar_url} | `activeTab === 'attendees' && meeting.attendees && meeting.attendees.length > 0 && each meeting.attendees && attendee.user_profile && attendee.user_profile.avatar_url` · screen size: `sm:block` |  | MeetingDetailsModal · l.416 |
 
 **Pop-ups** (2)
 
@@ -2419,60 +2414,63 @@ Used by: `/community/workspace`
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `RichTextView` |  | `!(loading) && meeting && activeTab === 'summary' && hasSummary` · screen size: `sm:block` |  | MeetingDetailsModal · l.370 |
-| `RichTextView` |  | `!(loading) && meeting && activeTab === 'summary' && hasNotes` · screen size: `sm:block` |  | MeetingDetailsModal · l.376 |
-| `RichTextView` |  | `meeting && canReadContent && activeTab === 'agreements' && meeting.agreements && meeting.agreements.length > 0 && each meeting.agreements` · screen size: `sm:block` |  | MeetingDetailsModal · l.440 |
-| `TaskTracker` | itemType: commitment | `meeting && canReadContent && activeTab === 'commitments' && meeting.commitments.length > 0 && each meeting.commitments` · screen size: `sm:block` |  | MeetingDetailsModal · l.469 |
-| `TaskTracker` | itemType: task | `meeting && canReadContent && activeTab === 'tasks' && meeting.tasks.length > 0 && each meeting.tasks` · screen size: `sm:block` |  | MeetingDetailsModal · l.491 |
+| `RichTextView` |  | `!(loading) && meeting && activeTab === 'summary' && hasSummary` · screen size: `sm:block` |  | MeetingDetailsModal · l.390 |
+| `RichTextView` |  | `!(loading) && meeting && activeTab === 'summary' && hasNotes` · screen size: `sm:block` |  | MeetingDetailsModal · l.396 |
+| `RichTextView` |  | `meeting && canReadContent && activeTab === 'agreements' && meeting.agreements && meeting.agreements.length > 0 && each meeting.agreements` · screen size: `sm:block` |  | MeetingDetailsModal · l.460 |
+| `TaskTracker` | itemType: commitment | `meeting && canReadContent && activeTab === 'commitments' && meeting.commitments.length > 0 && each meeting.commitments` · screen size: `sm:block` |  | MeetingDetailsModal · l.489 |
+| `TaskTracker` | itemType: task | `meeting && canReadContent && activeTab === 'tasks' && meeting.tasks.length > 0 && each meeting.tasks` · screen size: `sm:block` |  | MeetingDetailsModal · l.511 |
 
 **Other texts written in the code (safety net: not tied to an element by the script)** (8)
 
 | Text | Where |
 |---|---|
 | «Usuario» | MeetingDetailsModal · l.219 |
-| «Resumen y Notas» | MeetingDetailsModal · l.287 |
-| «Participantes» | MeetingDetailsModal · l.294 |
-| «Acuerdos» | MeetingDetailsModal · l.301 |
-| «Compromisos» | MeetingDetailsModal · l.310 |
-| «Tareas» | MeetingDetailsModal · l.317 |
-| «Documentos» | MeetingDetailsModal · l.324 |
-| «Usuario sin nombre» | MeetingDetailsModal · l.409 |
+| «Resumen y Notas» | MeetingDetailsModal · l.307 |
+| «Participantes» | MeetingDetailsModal · l.314 |
+| «Acuerdos» | MeetingDetailsModal · l.321 |
+| «Compromisos» | MeetingDetailsModal · l.330 |
+| «Tareas» | MeetingDetailsModal · l.337 |
+| «Documentos» | MeetingDetailsModal · l.344 |
+| «Usuario sin nombre» | MeetingDetailsModal · l.429 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (2)
 
 | Kind | What | Where |
 |---|---|---|
-| mark | `testid=meeting-content-hidden` | MeetingDetailsModal · l.357 |
-| timer | `setTimeout(…, CLOSE_BEFORE_DELETE_MS)` | MeetingDetailsModal · l.561 |
+| mark | `testid=meeting-content-hidden` | MeetingDetailsModal · l.377 |
+| timer | `setTimeout(…, CLOSE_BEFORE_DELETE_MS)` | MeetingDetailsModal · l.581 |
 
 **Values shown from data** (9)
 
 - `{meetingStatusLabels[meeting.status]} / {meeting.status}` — MeetingDetailsModal · l.187, when `!(loading) && meeting`, screen size: `sm:block`
 - `{formatDate(meeting.meeting_date)}` — MeetingDetailsModal · l.192, when `!(loading) && meeting`, screen size: `sm:block`
-- `{meeting.location}` — MeetingDetailsModal · l.247, when `!(loading) && meeting && meeting.location`, screen size: `sm:block`
-- `{MEETING_CONTENT_HIDDEN_TEXT}` — MeetingDetailsModal · l.357, when `!(loading) && meeting && !canReadContent`, screen size: `sm:block`
-- `{index + 1}` — MeetingDetailsModal · l.436, when `meeting && canReadContent && activeTab === 'agreements' && meeting.agreements && meeting.agreements.length > 0 && each meeting.agreements`, screen size: `sm:block`
-- `{agreement.category}` — MeetingDetailsModal · l.446, when `canReadContent && activeTab === 'agreements' && meeting.agreements && meeting.agreements.length > 0 && each meeting.agreements && agreement.category`, screen size: `sm:block`
-- `{getFileIcon(attachment.file_type)}` — MeetingDetailsModal · l.521, when `canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments`, screen size: `sm:block`
-- `{attachment.filename}` — MeetingDetailsModal · l.523, when `canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments`, screen size: `sm:block`
-- `{formatFileSize(attachment.file_size)}` — MeetingDetailsModal · l.524, when `canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments`, screen size: `sm:block`
+- `{meeting.location}` — MeetingDetailsModal · l.267, when `!(loading) && meeting && meeting.location`, screen size: `sm:block`
+- `{MEETING_CONTENT_HIDDEN_TEXT}` — MeetingDetailsModal · l.377, when `!(loading) && meeting && !canReadContent`, screen size: `sm:block`
+- `{index + 1}` — MeetingDetailsModal · l.456, when `meeting && canReadContent && activeTab === 'agreements' && meeting.agreements && meeting.agreements.length > 0 && each meeting.agreements`, screen size: `sm:block`
+- `{agreement.category}` — MeetingDetailsModal · l.466, when `canReadContent && activeTab === 'agreements' && meeting.agreements && meeting.agreements.length > 0 && each meeting.agreements && agreement.category`, screen size: `sm:block`
+- `{getFileIcon(attachment.file_type)}` — MeetingDetailsModal · l.541, when `canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments`, screen size: `sm:block`
+- `{attachment.filename}` — MeetingDetailsModal · l.543, when `canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments`, screen size: `sm:block`
+- `{formatFileSize(attachment.file_size)}` — MeetingDetailsModal · l.544, when `canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments`, screen size: `sm:block`
 
-**Other texts on screen** (14)
+**Other texts on screen** (17)
 
 - «{meeting.duration_minutes} min» — MeetingDetailsModal · l.196, when `!(loading) && meeting`, screen size: `sm:block`
 - «Finalizada el» — MeetingDetailsModal · l.217, when `!(loading) && meeting && meeting.status === 'completada' && meeting.finalized_at`, screen size: `sm:block`
 - «por» — MeetingDetailsModal · l.219, when `!(loading) && meeting && meeting.status === 'completada' && meeting.finalized_at && meeting.finalized_by_profile`, screen size: `sm:block`
-- «Resumen enviado a {audienceProseLabel(meeting.finalize…} .» — MeetingDetailsModal · l.223, when `!(loading) && meeting && meeting.status === 'completada' && meeting.finalized_at && meeting.finalize_audience`, screen size: `sm:block`
-- «Facilitador: {profileName(nameOnly(meeting.facili…}» — MeetingDetailsModal · l.253, when `!(loading) && meeting && meeting.facilitator`, screen size: `sm:block`
-- «Creado por: {profileName(nameOnly(meeting.create…}» — MeetingDetailsModal · l.261, when `!(loading) && meeting && meeting.created_by_profile`, screen size: `sm:block`
-- «{meeting.attendees.length} participante s» — MeetingDetailsModal · l.269, when `!(loading) && meeting && meeting.attendees && meeting.attendees.length > 0`, screen size: `sm:block`
-- «No hay resumen o notas para esta reunión.» — MeetingDetailsModal · l.381, when `!(loading) && meeting && activeTab === 'summary' && !hasSummary && !hasNotes`, screen size: `sm:block`
-- «{profileName(attendee.user_profile, …} / Participante» — MeetingDetailsModal · l.407, when `meeting && activeTab === 'attendees' && meeting.attendees && meeting.attendees.length > 0 && each meeting.attendees`, screen size: `sm:block`
-- «Facilitador / Secretario / {attendee.role}» — MeetingDetailsModal · l.413, when `activeTab === 'attendees' && meeting.attendees && meeting.attendees.length > 0 && each meeting.attendees && attendee.role && attendee.role !== 'participant'`, screen size: `sm:block`
-- «No se registraron participantes para esta reunión.» — MeetingDetailsModal · l.423, when `!(loading) && meeting && activeTab === 'attendees' && !(meeting.attendees && meeting.attendees.length > 0)`, screen size: `sm:block`
-- «No hay acuerdos registrados para esta reunión.» — MeetingDetailsModal · l.456, when `!(loading) && meeting && canReadContent && activeTab === 'agreements' && !(meeting.agreements && meeting.agreements.length > 0)`, screen size: `sm:block`
-- «No hay documentos adjuntos a esta reunión.» — MeetingDetailsModal · l.539, when `meeting && canReadContent && activeTab === 'documents' && !(loadingAttachments) && !(attachments.length > 0)`, screen size: `sm:block`
-- «No se pudo cargar la información de la reunión.» — MeetingDetailsModal · l.587, when `!(loading) && !(meeting)`, screen size: `sm:block`
+- «Resumen enviado por correo a: {meeting.summary_outcome.sent_to.map…} .» — MeetingDetailsModal · l.227, when `meeting && meeting.status === 'completada' && meeting.finalized_at && meeting.summary_outcome && meeting.summary_outcome.sent_to.length > 0`, screen size: `sm:block`
+- «No se pudo enviar a: {meeting.summary_outcome.not_sent_to…} .» — MeetingDetailsModal · l.232, when `meeting && meeting.status === 'completada' && meeting.finalized_at && meeting.summary_outcome && meeting.summary_outcome.not_sent_to.length > 0`, screen size: `sm:block`
+- «El resumen no se envió por correo a nadie.» — MeetingDetailsModal · l.237, when `meeting && meeting.status === 'completada' && meeting.finalized_at && meeting.summary_outcome && meeting.summary_outcome.sent_to.length === 0 && meeting.summary_outcome.not_sent_to.length === 0`, screen size: `sm:block`
+- «Resumen dirigido a {audienceProseLabel(meeting.finalize…} .» — MeetingDetailsModal · l.242, when `meeting && meeting.status === 'completada' && meeting.finalized_at && !(meeting.summary_outcome) && meeting.finalize_audience`, screen size: `sm:block`
+- «Facilitador: {profileName(nameOnly(meeting.facili…}» — MeetingDetailsModal · l.273, when `!(loading) && meeting && meeting.facilitator`, screen size: `sm:block`
+- «Creado por: {profileName(nameOnly(meeting.create…}» — MeetingDetailsModal · l.281, when `!(loading) && meeting && meeting.created_by_profile`, screen size: `sm:block`
+- «{meeting.attendees.length} participante s» — MeetingDetailsModal · l.289, when `!(loading) && meeting && meeting.attendees && meeting.attendees.length > 0`, screen size: `sm:block`
+- «No hay resumen o notas para esta reunión.» — MeetingDetailsModal · l.401, when `!(loading) && meeting && activeTab === 'summary' && !hasSummary && !hasNotes`, screen size: `sm:block`
+- «{profileName(attendee.user_profile, …} / Participante» — MeetingDetailsModal · l.427, when `meeting && activeTab === 'attendees' && meeting.attendees && meeting.attendees.length > 0 && each meeting.attendees`, screen size: `sm:block`
+- «Facilitador / Secretario / {attendee.role}» — MeetingDetailsModal · l.433, when `activeTab === 'attendees' && meeting.attendees && meeting.attendees.length > 0 && each meeting.attendees && attendee.role && attendee.role !== 'participant'`, screen size: `sm:block`
+- «No se registraron participantes para esta reunión.» — MeetingDetailsModal · l.443, when `!(loading) && meeting && activeTab === 'attendees' && !(meeting.attendees && meeting.attendees.length > 0)`, screen size: `sm:block`
+- «No hay acuerdos registrados para esta reunión.» — MeetingDetailsModal · l.476, when `!(loading) && meeting && canReadContent && activeTab === 'agreements' && !(meeting.agreements && meeting.agreements.length > 0)`, screen size: `sm:block`
+- «No hay documentos adjuntos a esta reunión.» — MeetingDetailsModal · l.559, when `meeting && canReadContent && activeTab === 'documents' && !(loadingAttachments) && !(attachments.length > 0)`, screen size: `sm:block`
+- «No se pudo cargar la información de la reunión.» — MeetingDetailsModal · l.607, when `!(loading) && !(meeting)`, screen size: `sm:block`
 
 **Reads and writes the database directly:** `table:meeting_attachments` (select)
 
@@ -2484,60 +2482,60 @@ Used by: `/community/workspace`
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
-| «Editar Reunión / Documentar Reunión» | h2 |  | MeetingDocumentationModal · l.1577 |
-| «Documentos» | h3 | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS` | MeetingDocumentationModal · l.1913 |
-| «Archivos existentes ( {existingAttachments.length} )» | h4 | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && existingAttachments.length > 0` | MeetingDocumentationModal · l.1944 |
-| «Archivos seleccionados ( {selectedFiles.length} )» | h4 | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && selectedFiles.length > 0` | MeetingDocumentationModal · l.1971 |
-| «Acuerdos» | h3 | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS` | MeetingDocumentationModal · l.1991 |
-| «Compromisos» | h3 | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS` | MeetingDocumentationModal · l.2049 |
-| «Tareas» | h3 | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS` | MeetingDocumentationModal · l.2133 |
+| «Editar Reunión / Documentar Reunión» | h2 |  | MeetingDocumentationModal · l.1582 |
+| «Documentos» | h3 | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS` | MeetingDocumentationModal · l.1918 |
+| «Archivos existentes ( {existingAttachments.length} )» | h4 | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && existingAttachments.length > 0` | MeetingDocumentationModal · l.1949 |
+| «Archivos seleccionados ( {selectedFiles.length} )» | h4 | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && selectedFiles.length > 0` | MeetingDocumentationModal · l.1976 |
+| «Acuerdos» | h3 | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS` | MeetingDocumentationModal · l.1996 |
+| «Compromisos» | h3 | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS` | MeetingDocumentationModal · l.2054 |
+| «Tareas» | h3 | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS` | MeetingDocumentationModal · l.2138 |
 
 **Buttons** (7)
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «[icon XIcon]» | `{handleClose}` |  | `{isSubmitting}` | `testid=meeting-modal-close` | MeetingDocumentationModal · l.1607 |
-| «Agregar Acuerdo» | `{addAgreement}` | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS` |  |  | MeetingDocumentationModal · l.1994 |
-| «[icon TrashIcon]» | `{() => removeAgreement(index)}` | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.agreements.length === 0) && each formData.agreements` |  |  | MeetingDocumentationModal · l.2015 |
-| «Agregar Compromiso» | `{addCommitment}` | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS` |  |  | MeetingDocumentationModal · l.2052 |
-| «[icon TrashIcon]» | `{() => removeCommitment(index)}` | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.commitments.length === 0) && each formData.commitments` |  |  | MeetingDocumentationModal · l.2077 |
-| «Agregar Tarea» | `{addTask}` | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS` |  |  | MeetingDocumentationModal · l.2136 |
-| «[icon TrashIcon]» · aria «Eliminar tarea» | `{() => removeTask(index)}` | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks` |  | `testid=meeting-task-remove-{index}` | MeetingDocumentationModal · l.2159 |
+| «[icon XIcon]» | `{handleClose}` |  | `{isSubmitting}` | `testid=meeting-modal-close` | MeetingDocumentationModal · l.1612 |
+| «Agregar Acuerdo» | `{addAgreement}` | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS` |  |  | MeetingDocumentationModal · l.1999 |
+| «[icon TrashIcon]» | `{() => removeAgreement(index)}` | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.agreements.length === 0) && each formData.agreements` |  |  | MeetingDocumentationModal · l.2020 |
+| «Agregar Compromiso» | `{addCommitment}` | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS` |  |  | MeetingDocumentationModal · l.2057 |
+| «[icon TrashIcon]» | `{() => removeCommitment(index)}` | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.commitments.length === 0) && each formData.commitments` |  |  | MeetingDocumentationModal · l.2082 |
+| «Agregar Tarea» | `{addTask}` | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS` |  |  | MeetingDocumentationModal · l.2141 |
+| «[icon TrashIcon]» · aria «Eliminar tarea» | `{() => removeTask(index)}` | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks` |  | `testid=meeting-task-remove-{index}` | MeetingDocumentationModal · l.2164 |
 
 **Other things that react to a click** (1)
 
 | Element | Text | Does | Shown when | Where |
 |---|---|---|---|---|
-| `div` |  | `{handleClose}` |  | MeetingDocumentationModal · l.1571 |
+| `div` |  | `{handleClose}` |  | MeetingDocumentationModal · l.1576 |
 
 **Fields** (17)
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
-| «Título de la Reunión *» | text | «Ej: Reunión de planificación semanal» |  | `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION` |  | MeetingDocumentationModal · l.1680 |
-| «Fecha y Hora *» | datetime-local | also `onBlur={(e) => setMeetingDateIncomplete(e.currentTarget.validity.badInput)}` |  | `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION` | `testid=meeting-date` | MeetingDocumentationModal · l.1694 |
-| «Duración (minutos)» | number | `min=15 max=480` |  | `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION` |  | MeetingDocumentationModal · l.1716 |
-| «Ubicación» | text | «Ej: Sala de reuniones, Zoom, etc.» |  | `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION` |  | MeetingDocumentationModal · l.1731 |
-| «{profileName(user, 'Usuario sin nomb…} [( {PROTECTED_ROLE_LABELS[protectedAtte…} )]» | checkbox | disabled: `{protectedAttendees.has(user.id)}` |  | `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && each availableUsers` | `testid=meeting-attendee-{user.id}` | MeetingDocumentationModal · l.1749 |
-| «Usuario fuera de la comunidad» | checkbox | disabled: `true` · `readOnly=true` |  | `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && each historicalAttendeeIds` |  | MeetingDocumentationModal · l.1780 |
-| «{profileName(user, 'Usuario sin nomb…}» | checkbox |  |  | `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && each readerCandidates` | `testid=meeting-reader-{user.id}` | MeetingDocumentationModal · l.1824 |
-| «Estado de la Reunión» | select | disabled: `{isFinalized}` | «(lista) {label}» | `!(loadingMeeting) && currentStep === MeetingFormStep.SUMMARY` | `testid=meeting-status-select` | MeetingDocumentationModal · l.1853 |
-| «Seleccionar archivos» | file | `file-upload` · accepts `.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.gif` · `multiple=true` |  | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS` · hidden by its class (`sr-only`); another control opens it or it is for screen readers | `id=file-upload (id used by code)` | MeetingDocumentationModal · l.1924 |
-|  | select | disabled: `{assigneePickerDisabled}` | «Asignar a…», «(lista) {profileName(user, 'Usuario sin nomb…}» | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.commitments.length === 0) && each formData.commitments` | `testid=meeting-commitment-assignee-{index}` | MeetingDocumentationModal · l.2097 |
-| «Fecha límite del compromiso» | date |  |  | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.commitments.length === 0) && each formData.commitments` | `testid=meeting-commitment-due-{index}` | MeetingDocumentationModal · l.2113 |
-| «Título de la tarea...» | text | «Título de la tarea...» |  | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks` | `testid=meeting-task-title-{index}` | MeetingDocumentationModal · l.2170 |
-|  | select | disabled: `{assigneePickerDisabled}` | «Asignar a…», «(lista) {profileName(user, 'Usuario sin nomb…}» | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks` | `testid=meeting-task-assignee-{index}` | MeetingDocumentationModal · l.2190 |
-| «Fecha límite de la tarea» | date |  |  | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks` | `testid=meeting-task-due-{index}` | MeetingDocumentationModal · l.2206 |
-|  | select |  | «(lista) {label}» | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks` |  | MeetingDocumentationModal · l.2215 |
-| «Categoría (opcional)» | text | «Categoría (opcional)» |  | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks` |  | MeetingDocumentationModal · l.2227 |
-| «Horas estimadas» | number | «Horas estimadas» · `min=0 step=0.5` |  | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks` |  | MeetingDocumentationModal · l.2235 |
+| «Título de la Reunión *» | text | «Ej: Reunión de planificación semanal» |  | `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION` |  | MeetingDocumentationModal · l.1685 |
+| «Fecha y Hora *» | datetime-local | also `onBlur={(e) => setMeetingDateIncomplete(e.currentTarget.validity.badInput)}` |  | `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION` | `testid=meeting-date` | MeetingDocumentationModal · l.1699 |
+| «Duración (minutos)» | number | `min=15 max=480` |  | `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION` |  | MeetingDocumentationModal · l.1721 |
+| «Ubicación» | text | «Ej: Sala de reuniones, Zoom, etc.» |  | `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION` |  | MeetingDocumentationModal · l.1736 |
+| «{profileName(user, 'Usuario sin nomb…} [( {PROTECTED_ROLE_LABELS[protectedAtte…} )]» | checkbox | disabled: `{protectedAttendees.has(user.id)}` |  | `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && each availableUsers` | `testid=meeting-attendee-{user.id}` | MeetingDocumentationModal · l.1754 |
+| «Usuario fuera de la comunidad» | checkbox | disabled: `true` · `readOnly=true` |  | `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && each historicalAttendeeIds` |  | MeetingDocumentationModal · l.1785 |
+| «{profileName(user, 'Usuario sin nomb…}» | checkbox |  |  | `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && each readerCandidates` | `testid=meeting-reader-{user.id}` | MeetingDocumentationModal · l.1829 |
+| «Estado de la Reunión» | select | disabled: `{isFinalized}` | «(lista) {label}» | `!(loadingMeeting) && currentStep === MeetingFormStep.SUMMARY` | `testid=meeting-status-select` | MeetingDocumentationModal · l.1858 |
+| «Seleccionar archivos» | file | `file-upload` · accepts `.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.gif` · `multiple=true` |  | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS` · hidden by its class (`sr-only`); another control opens it or it is for screen readers | `id=file-upload (id used by code)` | MeetingDocumentationModal · l.1929 |
+|  | select | disabled: `{assigneePickerDisabled}` | «Asignar a…», «(lista) {profileName(user, 'Usuario sin nomb…}» | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.commitments.length === 0) && each formData.commitments` | `testid=meeting-commitment-assignee-{index}` | MeetingDocumentationModal · l.2102 |
+| «Fecha límite del compromiso» | date |  |  | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.commitments.length === 0) && each formData.commitments` | `testid=meeting-commitment-due-{index}` | MeetingDocumentationModal · l.2118 |
+| «Título de la tarea...» | text | «Título de la tarea...» |  | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks` | `testid=meeting-task-title-{index}` | MeetingDocumentationModal · l.2175 |
+|  | select | disabled: `{assigneePickerDisabled}` | «Asignar a…», «(lista) {profileName(user, 'Usuario sin nomb…}» | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks` | `testid=meeting-task-assignee-{index}` | MeetingDocumentationModal · l.2195 |
+| «Fecha límite de la tarea» | date |  |  | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks` | `testid=meeting-task-due-{index}` | MeetingDocumentationModal · l.2211 |
+|  | select |  | «(lista) {label}» | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks` |  | MeetingDocumentationModal · l.2220 |
+| «Categoría (opcional)» | text | «Categoría (opcional)» |  | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks` |  | MeetingDocumentationModal · l.2232 |
+| «Horas estimadas» | number | «Horas estimadas» · `min=0 step=0.5` |  | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks` |  | MeetingDocumentationModal · l.2240 |
 
 **Pop-ups** (2)
 
 | Name or title | How | Opens when | Texts passed to it | Where |
 |---|---|---|---|---|
-| «Editar Reunión / Documentar Reunión» | written in this file |  |  | MeetingDocumentationModal · l.1569 |
-| `FinalizeMeetingDialog` | component | `{finalizeOpen}` |  | MeetingDocumentationModal · l.2281 |
+| «Editar Reunión / Documentar Reunión» | written in this file |  |  | MeetingDocumentationModal · l.1574 |
+| `FinalizeMeetingDialog` | component | `{finalizeOpen}` |  | MeetingDocumentationModal · l.2286 |
 
 **Browser confirm()** (3)
 
@@ -2564,16 +2562,16 @@ Used by: `/community/workspace`
 | error | «{saveFailureSummary(itemProblems)}» | `itemProblems.length > 0` | persistMeetingData · l.932 |
 | error | «{AUTOSAVE_STILL_RUNNING_MESSAGE}» | `inFlightAutosave && !answered` | persistMeetingData · l.972 |
 | error | «{SAVE_CONFLICT_MESSAGE}» | `targetMeetingId && updateResult.conflict` | persistMeetingData · l.1000 |
-| error | «No se pudo guardar la reunión.» | `!targetMeetingId \|\| problems.length > 0` | persistMeetingData · l.1050 |
-| error | «{saveFailureSummary(problems)}» | `problems.length > 0` | persistMeetingData · l.1117 |
-| success | «Borrador guardado» |  | handleSaveDraft · l.1199 |
-| error | «Error inesperado al guardar el borrador» |  | handleSaveDraft · l.1203 |
-| error | «No se pudo guardar la reunión antes de finalizarla.» |  | handleOpenFinalize · l.1224 |
-| error | «Por favor completa los campos requeridos» | `!validateStep(currentStep)` | handleNext · l.1253 |
-| error | «Error inesperado al {mode === 'edit' ? 'actualiz…} la reunión» |  | handleSubmit · l.1279 |
-| success | «Reunión actualizada correctamente / Reunión guardada como borrador. Ábrela y pulsa «Finalizar reunión» para enviar el resumen.» | `saved && mountedRef.current` | handleSubmit · l.1288 |
-| error | «Tipo de archivo no permitido: {file.name}» | `!ALLOWED_ATTACHMENT_MIME_TYPES.includes(file.type)` | handleFileSelect · l.1427 |
-| error | «Archivo demasiado grande: {file.name}. Máximo {MAX_ATTACHMENT_LABEL}.» | `file.size > MAX_ATTACHMENT_BYTES` | handleFileSelect · l.1434 |
+| error | «No se pudo guardar la reunión.» | `!targetMeetingId \|\| problems.length > 0` | persistMeetingData · l.1055 |
+| error | «{saveFailureSummary(problems)}» | `problems.length > 0` | persistMeetingData · l.1122 |
+| success | «Borrador guardado» |  | handleSaveDraft · l.1204 |
+| error | «Error inesperado al guardar el borrador» |  | handleSaveDraft · l.1208 |
+| error | «No se pudo guardar la reunión antes de finalizarla.» |  | handleOpenFinalize · l.1229 |
+| error | «Por favor completa los campos requeridos» | `!validateStep(currentStep)` | handleNext · l.1258 |
+| error | «Error inesperado al {mode === 'edit' ? 'actualiz…} la reunión» |  | handleSubmit · l.1284 |
+| success | «Reunión actualizada correctamente / Reunión guardada como borrador. Ábrela y pulsa «Finalizar reunión» para enviar el resumen.» | `saved && mountedRef.current` | handleSubmit · l.1293 |
+| error | «Tipo de archivo no permitido: {file.name}» | `!ALLOWED_ATTACHMENT_MIME_TYPES.includes(file.type)` | handleFileSelect · l.1432 |
+| error | «Archivo demasiado grande: {file.name}. Máximo {MAX_ATTACHMENT_LABEL}.» | `file.size > MAX_ATTACHMENT_BYTES` | handleFileSelect · l.1439 |
 
 **Draws nothing when** (13)
 
@@ -2591,21 +2589,21 @@ Used by: `/community/workspace`
 | `storedStatusRef.current !== MEETING_STATUS.BORRADOR` | MeetingDocumentationModal · l.724 |
 | `!currentMeetingId` | MeetingDocumentationModal · l.813 |
 | `storedStatusRef.current !== MEETING_STATUS.BORRADOR` | MeetingDocumentationModal · l.814 |
-| `!isOpen` | MeetingDocumentationModal · l.1566 |
+| `!isOpen` | MeetingDocumentationModal · l.1571 |
 
 **Pieces placed here, with the texts and settings handed to them** (9)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `WorkSessionBanner` |  | `formData.summary_info.status === MEETING_STATUS.BORRADOR` |  | MeetingDocumentationModal · l.1620 |
-| `TipTapEditor` | placeholder: Resumen de la reunión… | `!(loadingMeeting) && currentStep === MeetingFormStep.SUMMARY` |  | MeetingDocumentationModal · l.1872 |
-| `TipTapEditor` | placeholder: Notas adicionales, observaciones… | `!(loadingMeeting) && currentStep === MeetingFormStep.SUMMARY` |  | MeetingDocumentationModal · l.1892 |
-| `AttachmentRow` |  | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && existingAttachments.length > 0 && each existingAttachments` |  | MeetingDocumentationModal · l.1949 |
-| `AttachmentRow` |  | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && selectedFiles.length > 0 && each selectedFiles` |  | MeetingDocumentationModal · l.1974 |
-| `TipTapEditor` | placeholder: Describe el acuerdo… | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.agreements.length === 0) && each formData.agreements` |  | MeetingDocumentationModal · l.2023 |
-| `TipTapEditor` | placeholder: Describe el compromiso… | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.commitments.length === 0) && each formData.commitments` |  | MeetingDocumentationModal · l.2086 |
-| `TipTapEditor` | placeholder: Describe la tarea… | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks` |  | MeetingDocumentationModal · l.2179 |
-| `MeetingModalFooter` |  |  |  | MeetingDocumentationModal · l.2259 |
+| `WorkSessionBanner` |  | `formData.summary_info.status === MEETING_STATUS.BORRADOR` |  | MeetingDocumentationModal · l.1625 |
+| `TipTapEditor` | placeholder: Resumen de la reunión… | `!(loadingMeeting) && currentStep === MeetingFormStep.SUMMARY` |  | MeetingDocumentationModal · l.1877 |
+| `TipTapEditor` | placeholder: Notas adicionales, observaciones… | `!(loadingMeeting) && currentStep === MeetingFormStep.SUMMARY` |  | MeetingDocumentationModal · l.1897 |
+| `AttachmentRow` |  | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && existingAttachments.length > 0 && each existingAttachments` |  | MeetingDocumentationModal · l.1954 |
+| `AttachmentRow` |  | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && selectedFiles.length > 0 && each selectedFiles` |  | MeetingDocumentationModal · l.1979 |
+| `TipTapEditor` | placeholder: Describe el acuerdo… | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.agreements.length === 0) && each formData.agreements` |  | MeetingDocumentationModal · l.2028 |
+| `TipTapEditor` | placeholder: Describe el compromiso… | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.commitments.length === 0) && each formData.commitments` |  | MeetingDocumentationModal · l.2091 |
+| `TipTapEditor` | placeholder: Describe la tarea… | `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks` |  | MeetingDocumentationModal · l.2184 |
+| `MeetingModalFooter` |  |  |  | MeetingDocumentationModal · l.2264 |
 
 **Texts kept in lists and helpers in the code (labels, options, status names)** (10)
 
@@ -2619,20 +2617,20 @@ Used by: `/community/workspace`
 | `STEPS` | «Información», «Datos básicos de la reunión», «Resumen», «Resumen y notas de la reunión», «Acuerdos y Compromisos», «Acuerdos, compromisos y tareas» | l.207 |
 | `msg` | «Esta reunión fue finalizada mientras editabas. Recargando… / Esta reunión ya no está en borrador. Recargando…» | MeetingDocumentationModal · l.756 |
 | `who` | «por {body.updated_by_name}» | MeetingDocumentationModal · l.765 |
-| `meetingInfoProblem()` | «Escribe el título de la reunión.», «La fecha y hora están incompletas: completa día, mes, año, hora y minutos.», «Indica la fecha y hora de la reunión.» | meetingInfoProblem · l.1246 |
-| `historicalAssigneeLabel()` | «Usuario fuera de la comunidad», «No se pudo verificar la membresía», «Verificando membresía…» | historicalAssigneeLabel · l.1468 |
+| `meetingInfoProblem()` | «Escribe el título de la reunión.», «La fecha y hora están incompletas: completa día, mes, año, hora y minutos.», «Indica la fecha y hora de la reunión.» | meetingInfoProblem · l.1251 |
+| `historicalAssigneeLabel()` | «Usuario fuera de la comunidad», «No se pudo verificar la membresía», «Verificando membresía…» | historicalAssigneeLabel · l.1473 |
 
 **Other texts written in the code (safety net: not tied to an element by the script)** (7)
 
 | Text | Where |
 |---|---|
-| «Escribe el título de la reunión.» | MeetingDocumentationModal · l.1246 |
-| «Indica la fecha y hora de la reunión.» | MeetingDocumentationModal · l.1248 |
-| «{profileName(member, 'Usuari…} (no es participante)» | MeetingDocumentationModal · l.1467 |
-| «Usuario sin nombre» | MeetingDocumentationModal · l.1467 |
-| «No se pudo verificar la membresía» | MeetingDocumentationModal · l.1469 |
-| «Verificando membresía…» | MeetingDocumentationModal · l.1470 |
-| «Una persona» | MeetingDocumentationModal · l.1531 |
+| «Escribe el título de la reunión.» | MeetingDocumentationModal · l.1251 |
+| «Indica la fecha y hora de la reunión.» | MeetingDocumentationModal · l.1253 |
+| «{profileName(member, 'Usuari…} (no es participante)» | MeetingDocumentationModal · l.1472 |
+| «Usuario sin nombre» | MeetingDocumentationModal · l.1472 |
+| «No se pudo verificar la membresía» | MeetingDocumentationModal · l.1474 |
+| «Verificando membresía…» | MeetingDocumentationModal · l.1475 |
+| «Una persona» | MeetingDocumentationModal · l.1536 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (16)
 
@@ -2643,63 +2641,63 @@ Used by: `/community/workspace`
 | listener | `window.addEventListener('pagehide')` | MeetingDocumentationModal · l.488 |
 | timer | `setTimeout(…, AUTOSAVE_DEBOUNCE_MS)` | MeetingDocumentationModal · l.816 |
 | timer | `setTimeout(…, AUTOSAVE_WAIT_LIMIT_MS)` | persistMeetingData · l.966 |
-| mark | `testid=meeting-{kind}-{index}-errors` | renderItemMessages · l.1503 |
-| mark | `testid=meeting-no-participants-{scope}` | renderNoParticipantsHint · l.1513 |
-| mark | `testid=meeting-members-status-{scope}` | renderMembersStatus · l.1544 |
-| mark | `testid=meeting-members-status-{scope}` | renderMembersStatus · l.1551 |
-| mark | `testid=meeting-members-status-{scope}` | renderMembersStatus · l.1558 |
-| mark | `testid=meeting-unsaved-changes` | MeetingDocumentationModal · l.1603 |
-| mark | `testid=meeting-step-body` | MeetingDocumentationModal · l.1655 |
-| mark | `testid=meeting-save-problems` | MeetingDocumentationModal · l.1663 |
-| mark | `testid=meeting-date-incomplete` | MeetingDocumentationModal · l.1706 |
-| mark | `testid=meeting-assignee-not-participant-warning` | MeetingDocumentationModal · l.1792 |
-| mark | `testid=meeting-readers` | MeetingDocumentationModal · l.1817 |
+| mark | `testid=meeting-{kind}-{index}-errors` | renderItemMessages · l.1508 |
+| mark | `testid=meeting-no-participants-{scope}` | renderNoParticipantsHint · l.1518 |
+| mark | `testid=meeting-members-status-{scope}` | renderMembersStatus · l.1549 |
+| mark | `testid=meeting-members-status-{scope}` | renderMembersStatus · l.1556 |
+| mark | `testid=meeting-members-status-{scope}` | renderMembersStatus · l.1563 |
+| mark | `testid=meeting-unsaved-changes` | MeetingDocumentationModal · l.1608 |
+| mark | `testid=meeting-step-body` | MeetingDocumentationModal · l.1660 |
+| mark | `testid=meeting-save-problems` | MeetingDocumentationModal · l.1668 |
+| mark | `testid=meeting-date-incomplete` | MeetingDocumentationModal · l.1711 |
+| mark | `testid=meeting-assignee-not-participant-warning` | MeetingDocumentationModal · l.1797 |
+| mark | `testid=meeting-readers` | MeetingDocumentationModal · l.1822 |
 
 **Values shown from data** (6)
 
-- `{problem.message}` — renderItemMessages · l.1505, when `each messages`
-- `{STEPS[currentStep].title} : {STEPS[currentStep].description}` — MeetingDocumentationModal · l.1580
-- `{step.title}` — MeetingDocumentationModal · l.1639, when `each STEPS`
-- `{problem.message}` — MeetingDocumentationModal · l.1667, when `!(loadingMeeting) && meetingLevelProblems.length > 0 && each meetingLevelProblems`
-- `{index + 1}` — MeetingDocumentationModal · l.2012, when `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.agreements.length === 0) && each formData.agreements`
-- `{index + 1}` — MeetingDocumentationModal · l.2074, when `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.commitments.length === 0) && each formData.commitments`
+- `{problem.message}` — renderItemMessages · l.1510, when `each messages`
+- `{STEPS[currentStep].title} : {STEPS[currentStep].description}` — MeetingDocumentationModal · l.1585
+- `{step.title}` — MeetingDocumentationModal · l.1644, when `each STEPS`
+- `{problem.message}` — MeetingDocumentationModal · l.1672, when `!(loadingMeeting) && meetingLevelProblems.length > 0 && each meetingLevelProblems`
+- `{index + 1}` — MeetingDocumentationModal · l.2017, when `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.agreements.length === 0) && each formData.agreements`
+- `{index + 1}` — MeetingDocumentationModal · l.2079, when `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.commitments.length === 0) && each formData.commitments`
 
 **Other texts on screen** (34)
 
-- «Marca primero a los participantes en el paso 1 (Información): solo a ellos se les puede asignar.» — renderNoParticipantsHint · l.1514, when `membersLoadState === 'success' && participantOptions.length === 0`
-- «Cargando miembros de la comunidad…» — renderMembersStatus · l.1545, when `membersLoadState === 'idle' \|\| membersLoadState === 'loading'`
-- «No se pudieron cargar los miembros de la comunidad.» — renderMembersStatus · l.1552, when `membersLoadState === 'error'`
-- «Esta comunidad aún no tiene miembros asignados.» — renderMembersStatus · l.1559, when `availableUsers.length === 0`
-- «Guardando…» — MeetingDocumentationModal · l.1588, when `currentMeetingId && storedStatusRef.current === MEETING_STATUS.BORRADOR && savingIndicator === 'saving'`
-- «Error al guardar» — MeetingDocumentationModal · l.1590, when `currentMeetingId && storedStatusRef.current === MEETING_STATUS.BORRADOR && savingIndicator === 'error'`
-- «Guardado hace {formatDistanceToNowStrict(lastSaved…}» — MeetingDocumentationModal · l.1593, when `currentMeetingId && storedStatusRef.current === MEETING_STATUS.BORRADOR && savingIndicator === 'idle' && lastSavedAt`
-- «· Cambios sin guardar» — MeetingDocumentationModal · l.1604, when `isDirty`
-- «No se guardó todo:» — MeetingDocumentationModal · l.1664, when `!(loadingMeeting) && meetingLevelProblems.length > 0`
-- «Título de la Reunión *» (label) — MeetingDocumentationModal · l.1677, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION`
-- «Fecha y Hora *» (label) — MeetingDocumentationModal · l.1691, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION`
-- «La fecha y hora están incompletas: completa día, mes, año, hora y minutos.» — MeetingDocumentationModal · l.1707, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && meetingDateIncomplete`
-- «Duración (minutos)» (label) — MeetingDocumentationModal · l.1713, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION`
-- «Ubicación» (label) — MeetingDocumentationModal · l.1728, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION`
-- «Asistentes» (label) — MeetingDocumentationModal · l.1742, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION`
-- «{profileName(user, 'Usuario sin nomb…} [( {PROTECTED_ROLE_LABELS[protectedAtte…} )]» (label) — MeetingDocumentationModal · l.1748, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && each availableUsers`
-- «Usuario fuera de la comunidad» (label) — MeetingDocumentationModal · l.1775, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && each historicalAttendeeIds`
-- «{person.name} ya no es participante, pero tiene [{person.commitments} compromiso{person.commitments === 1 ? …}] [y] [{person.tasks} tarea{person.tasks === 1 ? '' : '…}] asignad o / os . Vuelve a marcarla o reasigna en el paso 3 antes de gu…» — MeetingDocumentationModal · l.1797, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && assigneesNotParticipating.length > 0 && each assigneesNotParticipating`
-- «Otras personas con acceso» (label) — MeetingDocumentationModal · l.1811, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION`
-- «Por ejemplo, alguien que no pudo asistir. Podrán ver los acuerdos, compromisos, tareas y documentos de esta reunión.» — MeetingDocumentationModal · l.1815, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION`
-- «Todos los miembros de la comunidad son participantes.» — MeetingDocumentationModal · l.1820, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && membersLoadState === 'success' && availableUsers.length > 0 && readerCandidates.length === 0`
-- «{profileName(user, 'Usuario sin nomb…}» (label) — MeetingDocumentationModal · l.1823, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && each readerCandidates`
-- «Estado de la Reunión» (label) — MeetingDocumentationModal · l.1850, when `!(loadingMeeting) && currentStep === MeetingFormStep.SUMMARY`
-- «Resumen de la Reunión *» (label) — MeetingDocumentationModal · l.1869, when `!(loadingMeeting) && currentStep === MeetingFormStep.SUMMARY`
-- «Puedes incluir enlaces en el resumen. Los enlaces se mostrarán como texto clickeable.» — MeetingDocumentationModal · l.1884, when `!(loadingMeeting) && currentStep === MeetingFormStep.SUMMARY`
-- «Notas Adicionales» (label) — MeetingDocumentationModal · l.1889, when `!(loadingMeeting) && currentStep === MeetingFormStep.SUMMARY`
-- «Seleccionar archivos» (label) — MeetingDocumentationModal · l.1922, when `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS`
-- «o arrastrar y soltar» — MeetingDocumentationModal · l.1934, when `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS`
-- «PDF, Word, Excel, PowerPoint, o imágenes hasta {MAX_ATTACHMENT_LABEL}» — MeetingDocumentationModal · l.1936, when `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS`
-- «No se han agregado acuerdos.» — MeetingDocumentationModal · l.2005, when `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && formData.agreements.length === 0`
-- «No se han agregado compromisos.» — MeetingDocumentationModal · l.2064, when `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && formData.commitments.length === 0`
-- «Los compromisos son opcionales.» — MeetingDocumentationModal · l.2065, when `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && formData.commitments.length === 0`
-- «No se han agregado tareas.» — MeetingDocumentationModal · l.2147, when `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && formData.tasks.length === 0`
-- «T {index + 1}» — MeetingDocumentationModal · l.2156, when `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks`
+- «Marca primero a los participantes en el paso 1 (Información): solo a ellos se les puede asignar.» — renderNoParticipantsHint · l.1519, when `membersLoadState === 'success' && participantOptions.length === 0`
+- «Cargando miembros de la comunidad…» — renderMembersStatus · l.1550, when `membersLoadState === 'idle' \|\| membersLoadState === 'loading'`
+- «No se pudieron cargar los miembros de la comunidad.» — renderMembersStatus · l.1557, when `membersLoadState === 'error'`
+- «Esta comunidad aún no tiene miembros asignados.» — renderMembersStatus · l.1564, when `availableUsers.length === 0`
+- «Guardando…» — MeetingDocumentationModal · l.1593, when `currentMeetingId && storedStatusRef.current === MEETING_STATUS.BORRADOR && savingIndicator === 'saving'`
+- «Error al guardar» — MeetingDocumentationModal · l.1595, when `currentMeetingId && storedStatusRef.current === MEETING_STATUS.BORRADOR && savingIndicator === 'error'`
+- «Guardado hace {formatDistanceToNowStrict(lastSaved…}» — MeetingDocumentationModal · l.1598, when `currentMeetingId && storedStatusRef.current === MEETING_STATUS.BORRADOR && savingIndicator === 'idle' && lastSavedAt`
+- «· Cambios sin guardar» — MeetingDocumentationModal · l.1609, when `isDirty`
+- «No se guardó todo:» — MeetingDocumentationModal · l.1669, when `!(loadingMeeting) && meetingLevelProblems.length > 0`
+- «Título de la Reunión *» (label) — MeetingDocumentationModal · l.1682, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION`
+- «Fecha y Hora *» (label) — MeetingDocumentationModal · l.1696, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION`
+- «La fecha y hora están incompletas: completa día, mes, año, hora y minutos.» — MeetingDocumentationModal · l.1712, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && meetingDateIncomplete`
+- «Duración (minutos)» (label) — MeetingDocumentationModal · l.1718, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION`
+- «Ubicación» (label) — MeetingDocumentationModal · l.1733, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION`
+- «Asistentes» (label) — MeetingDocumentationModal · l.1747, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION`
+- «{profileName(user, 'Usuario sin nomb…} [( {PROTECTED_ROLE_LABELS[protectedAtte…} )]» (label) — MeetingDocumentationModal · l.1753, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && each availableUsers`
+- «Usuario fuera de la comunidad» (label) — MeetingDocumentationModal · l.1780, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && each historicalAttendeeIds`
+- «{person.name} ya no es participante, pero tiene [{person.commitments} compromiso{person.commitments === 1 ? …}] [y] [{person.tasks} tarea{person.tasks === 1 ? '' : '…}] asignad o / os . Vuelve a marcarla o reasigna en el paso 3 antes de gu…» — MeetingDocumentationModal · l.1802, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && assigneesNotParticipating.length > 0 && each assigneesNotParticipating`
+- «Otras personas con acceso» (label) — MeetingDocumentationModal · l.1816, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION`
+- «Por ejemplo, alguien que no pudo asistir. Podrán ver los acuerdos, compromisos, tareas y documentos de esta reunión.» — MeetingDocumentationModal · l.1820, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION`
+- «Todos los miembros de la comunidad son participantes.» — MeetingDocumentationModal · l.1825, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && membersLoadState === 'success' && availableUsers.length > 0 && readerCandidates.length === 0`
+- «{profileName(user, 'Usuario sin nomb…}» (label) — MeetingDocumentationModal · l.1828, when `!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && each readerCandidates`
+- «Estado de la Reunión» (label) — MeetingDocumentationModal · l.1855, when `!(loadingMeeting) && currentStep === MeetingFormStep.SUMMARY`
+- «Resumen de la Reunión *» (label) — MeetingDocumentationModal · l.1874, when `!(loadingMeeting) && currentStep === MeetingFormStep.SUMMARY`
+- «Puedes incluir enlaces en el resumen. Los enlaces se mostrarán como texto clickeable.» — MeetingDocumentationModal · l.1889, when `!(loadingMeeting) && currentStep === MeetingFormStep.SUMMARY`
+- «Notas Adicionales» (label) — MeetingDocumentationModal · l.1894, when `!(loadingMeeting) && currentStep === MeetingFormStep.SUMMARY`
+- «Seleccionar archivos» (label) — MeetingDocumentationModal · l.1927, when `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS`
+- «o arrastrar y soltar» — MeetingDocumentationModal · l.1939, when `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS`
+- «PDF, Word, Excel, PowerPoint, o imágenes hasta {MAX_ATTACHMENT_LABEL}» — MeetingDocumentationModal · l.1941, when `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS`
+- «No se han agregado acuerdos.» — MeetingDocumentationModal · l.2010, when `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && formData.agreements.length === 0`
+- «No se han agregado compromisos.» — MeetingDocumentationModal · l.2069, when `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && formData.commitments.length === 0`
+- «Los compromisos son opcionales.» — MeetingDocumentationModal · l.2070, when `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && formData.commitments.length === 0`
+- «No se han agregado tareas.» — MeetingDocumentationModal · l.2152, when `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && formData.tasks.length === 0`
+- «T {index + 1}» — MeetingDocumentationModal · l.2161, when `!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks`
 
 **Reads and writes the database directly:** `table:meeting_attachments` (select), `table:meeting_read_grants` (select), `table:meeting_work_sessions` (select), `table:profiles` (select)
 
@@ -2894,98 +2892,100 @@ Used by: `/community/workspace`
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
-| «Vista previa no disponible» | h3 | `!canPreview` | renderPreviewContent · l.122 |
-| «{attachment.file_name}» | h3 | `attachment.mime_type.startsWith('audio/')` | renderPreviewContent · l.246 |
-| «{attachment.file_name}» | h2 |  | AttachmentPreview · l.279 |
-| «Error al cargar» | h3 | `!(loading) && previewError` | AttachmentPreview · l.344 |
-| «Información del Archivo» | h3 |  | AttachmentPreview · l.360 |
-| «Contexto del Mensaje» | h3 | `message` | AttachmentPreview · l.399 |
-| «Descripción» | h3 | `attachment.description` | AttachmentPreview · l.439 |
-| «Estadísticas» | h3 |  | AttachmentPreview · l.450 |
+| «Vista previa no disponible» | h3 | `!canPreview` | renderPreviewContent · l.130 |
+| «{attachment.file_name}» | h3 | `attachment.mime_type.startsWith('audio/')` | renderPreviewContent · l.270 |
+| «{attachment.file_name}» | h2 |  | AttachmentPreview · l.319 |
+| «Error al cargar» | h3 | `!(loading) && previewError` | AttachmentPreview · l.384 |
+| «Información del Archivo» | h3 |  | AttachmentPreview · l.400 |
+| «Contexto del Mensaje» | h3 | `message` | AttachmentPreview · l.439 |
+| «Descripción» | h3 | `attachment.description` | AttachmentPreview · l.479 |
+| «Estadísticas» | h3 |  | AttachmentPreview · l.490 |
 
 **Buttons** (13)
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «Descargar» | `{handleDownload}` | `!canPreview` |  |  | renderPreviewContent · l.129 |
-| «Abrir» | `{handleExternalOpen}` | `!canPreview` |  |  | renderPreviewContent · l.136 |
-| «[icon ZoomOut]» | `{handleZoomOut}` | `attachment.mime_type.startsWith('image/')` | `{imageZoom <= 25}` |  | renderPreviewContent · l.156 |
-| «[icon ZoomIn]» | `{handleZoomIn}` | `attachment.mime_type.startsWith('image/')` | `{imageZoom >= 300}` |  | renderPreviewContent · l.166 |
-| «[icon RotateCw]» | `{handleRotate}` | `attachment.mime_type.startsWith('image/')` |  |  | renderPreviewContent · l.174 |
-| «Restablecer» | `{handleResetView}` | `attachment.mime_type.startsWith('image/')` |  |  | renderPreviewContent · l.180 |
-| «[icon Reply]» · tooltip «Responder mensaje» | `{handleReply}` | `canReply && message && onReply` |  |  | AttachmentPreview · l.293 |
-| «[icon Share2]» · tooltip «Compartir archivo» | `{() => onShare(attachment)}` | `onShare` |  |  | AttachmentPreview · l.303 |
-| «Descargar» | `{handleDownload}` |  |  |  | AttachmentPreview · l.312 |
-| «[icon X]» | `{onClose}` |  |  |  | AttachmentPreview · l.320 |
-| «Descargar Archivo» | `{handleDownload}` |  |  |  | AttachmentPreview · l.478 |
-| «Responder Mensaje» | `{handleReply}` | `canReply && message && onReply` |  |  | AttachmentPreview · l.487 |
-| «Abrir en Nueva Ventana» | `{handleExternalOpen}` |  |  |  | AttachmentPreview · l.496 |
+| «Descargar» | `{handleDownload}` | `!canPreview` |  |  | renderPreviewContent · l.137 |
+| «Abrir» | `{handleExternalOpen}` | `!canPreview` |  |  | renderPreviewContent · l.144 |
+| «[icon ZoomOut]» | `{handleZoomOut}` | `attachment.mime_type.startsWith('image/')` | `{imageZoom <= 25}` |  | renderPreviewContent · l.164 |
+| «[icon ZoomIn]» | `{handleZoomIn}` | `attachment.mime_type.startsWith('image/')` | `{imageZoom >= 300}` |  | renderPreviewContent · l.174 |
+| «[icon RotateCw]» | `{handleRotate}` | `attachment.mime_type.startsWith('image/')` |  |  | renderPreviewContent · l.182 |
+| «Restablecer» | `{handleResetView}` | `attachment.mime_type.startsWith('image/')` |  |  | renderPreviewContent · l.188 |
+| «[icon Reply]» · tooltip «Responder mensaje» | `{handleReply}` | `canReply && message && onReply` |  |  | AttachmentPreview · l.333 |
+| «[icon Share2]» · tooltip «Compartir archivo» | `{() => onShare(attachment)}` | `onShare` |  |  | AttachmentPreview · l.343 |
+| «Descargar» | `{handleDownload}` |  |  |  | AttachmentPreview · l.352 |
+| «[icon X]» | `{onClose}` |  |  |  | AttachmentPreview · l.360 |
+| «Descargar Archivo» | `{handleDownload}` |  |  |  | AttachmentPreview · l.518 |
+| «Responder Mensaje» | `{handleReply}` | `canReply && message && onReply` |  |  | AttachmentPreview · l.527 |
+| «Abrir en Nueva Ventana» | `{handleExternalOpen}` |  |  |  | AttachmentPreview · l.536 |
 
 **Embedded media** (4)
 
 | What | Shown when | Hook | Where |
 |---|---|---|---|
-| img · alt {attachment.file_name} · {attachment.storage_path} | `attachment.mime_type.startsWith('image/')` |  | renderPreviewContent · l.191 |
-| iframe · {attachment.file_name} · {`${attachment.storage_path}#view=FitH`} | `attachment.mime_type === 'application/pdf'` |  | renderPreviewContent · l.210 |
-| video | `attachment.mime_type.startsWith('video/')` |  | renderPreviewContent · l.225 |
-| audio | `attachment.mime_type.startsWith('audio/')` |  | renderPreviewContent · l.249 |
+| img · alt {attachment.file_name} · {fileRoute} | `attachment.mime_type.startsWith('image/')` |  | renderPreviewContent · l.199 |
+| iframe · {attachment.file_name} · {`${fileRoute}#view=FitH`} | `attachment.mime_type === 'application/pdf'` |  | renderPreviewContent · l.218 |
+| video | `attachment.mime_type.startsWith('video/')` |  | renderPreviewContent · l.233 |
+| audio | `attachment.mime_type.startsWith('audio/')` |  | renderPreviewContent · l.273 |
 
 **Pop-ups** (1)
 
 | Name or title | How | Opens when | Texts passed to it | Where |
 |---|---|---|---|---|
-| «{attachment.file_name}» | written in this file |  |  | AttachmentPreview · l.267 |
+| «{attachment.file_name}» | written in this file |  |  | AttachmentPreview · l.307 |
 
-**Messages set on the page** (4)
+**Messages set on the page** (6)
 
 | Text | Set by | When | Where |
 |---|---|---|---|
-| «Error al cargar la imagen» | `setPreviewError` | `attachment.mime_type.startsWith('image/')` | renderPreviewContent · l.199 |
-| «Error al cargar el PDF» | `setPreviewError` | `attachment.mime_type === 'application/pdf'` | renderPreviewContent · l.215 |
-| «Error al cargar el video» | `setPreviewError` | `attachment.mime_type.startsWith('video/')` | renderPreviewContent · l.229 |
-| «Error al cargar el audio» | `setPreviewError` | `attachment.mime_type.startsWith('audio/')` | renderPreviewContent · l.253 |
+| «Error al cargar la imagen» | `setPreviewError` | `attachment.mime_type.startsWith('image/')` | renderPreviewContent · l.207 |
+| «Error al cargar el PDF» | `setPreviewError` | `attachment.mime_type === 'application/pdf'` | renderPreviewContent · l.223 |
+| «Error al cargar el video» | `setPreviewError` | `attachment.mime_type.startsWith('video/')` | renderPreviewContent · l.242 |
+| «Error al cargar el video» | `setPreviewError` | `attachment.mime_type.startsWith('video/')` | renderPreviewContent · l.252 |
+| «Error al cargar el audio» | `setPreviewError` | `attachment.mime_type.startsWith('audio/')` | renderPreviewContent · l.282 |
+| «Error al cargar el audio» | `setPreviewError` | `attachment.mime_type.startsWith('audio/')` | renderPreviewContent · l.292 |
 
 **Moves to another page from code** (1)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `{attachment.storage_path}` | `window.open` | `attachment.storage_path` | handleExternalOpen · l.84 |
+| `{fileRoute}` | `window.open` |  | handleExternalOpen · l.93 |
 
 **Draws nothing when** (1)
 
 | Condition | Where |
 |---|---|
-| `!isOpen \|\| !attachment` | AttachmentPreview · l.70 |
+| `!isOpen \|\| !attachment` | AttachmentPreview · l.76 |
 
 **Values shown from data** (11)
 
-- `{imageZoom} %` — renderPreviewContent · l.163, when `attachment.mime_type.startsWith('image/')`
-- `{previewError}` — AttachmentPreview · l.347, when `!(loading) && previewError`
-- `{attachment.file_name}` — AttachmentPreview · l.368
-- `{formatFileSize(attachment.file_size)}` — AttachmentPreview · l.378
-- `{formatRelativeTime(attachment.creat…}` — AttachmentPreview · l.388
-- `{message.author_name}` — AttachmentPreview · l.407, when `message`
-- `{message.content}` — AttachmentPreview · l.417, when `message`
-- `{formatRelativeTime(message.created_…}` — AttachmentPreview · l.427, when `message`
-- `{attachment.description}` — AttachmentPreview · l.442, when `attachment.description`
-- `{attachment.download_count}` — AttachmentPreview · l.459
-- `{attachment.view_count}` — AttachmentPreview · l.468
+- `{imageZoom} %` — renderPreviewContent · l.171, when `attachment.mime_type.startsWith('image/')`
+- `{previewError}` — AttachmentPreview · l.387, when `!(loading) && previewError`
+- `{attachment.file_name}` — AttachmentPreview · l.408
+- `{formatFileSize(attachment.file_size)}` — AttachmentPreview · l.418
+- `{formatRelativeTime(attachment.creat…}` — AttachmentPreview · l.428
+- `{message.author_name}` — AttachmentPreview · l.447, when `message`
+- `{message.content}` — AttachmentPreview · l.457, when `message`
+- `{formatRelativeTime(message.created_…}` — AttachmentPreview · l.467, when `message`
+- `{attachment.description}` — AttachmentPreview · l.482, when `attachment.description`
+- `{attachment.download_count}` — AttachmentPreview · l.499
+- `{attachment.view_count}` — AttachmentPreview · l.508
 
 **Other texts on screen** (13)
 
-- «Este tipo de archivo no se puede previsualizar en el navegador.» — renderPreviewContent · l.126, when `!canPreview`
-- «Tu navegador no soporta la reproducción de videos.» — renderPreviewContent · l.232, when `attachment.mime_type.startsWith('video/')`
-- «Tu navegador no soporta la reproducción de audio.» — renderPreviewContent · l.256, when `attachment.mime_type.startsWith('audio/')`
-- «Adjunto en mensaje de {message.author_name}» — AttachmentPreview · l.283, when `message`
-- «Cargando vista previa...» — AttachmentPreview · l.337, when `loading`
-- «Nombre del archivo» — AttachmentPreview · l.367
-- «Tamaño» — AttachmentPreview · l.377
-- «Subido» — AttachmentPreview · l.387
-- «Autor» — AttachmentPreview · l.406, when `message`
-- «Mensaje» — AttachmentPreview · l.416, when `message`
-- «Fecha del mensaje» — AttachmentPreview · l.426, when `message`
-- «Descargas» — AttachmentPreview · l.457
-- «Visualizaciones» — AttachmentPreview · l.466
+- «Este tipo de archivo no se puede previsualizar en el navegador.» — renderPreviewContent · l.134, when `!canPreview`
+- «Tu navegador no soporta la reproducción de videos.» — renderPreviewContent · l.256, when `attachment.mime_type.startsWith('video/')`
+- «Tu navegador no soporta la reproducción de audio.» — renderPreviewContent · l.296, when `attachment.mime_type.startsWith('audio/')`
+- «Adjunto en mensaje de {message.author_name}» — AttachmentPreview · l.323, when `message`
+- «Cargando vista previa...» — AttachmentPreview · l.377, when `loading`
+- «Nombre del archivo» — AttachmentPreview · l.407
+- «Tamaño» — AttachmentPreview · l.417
+- «Subido» — AttachmentPreview · l.427
+- «Autor» — AttachmentPreview · l.446, when `message`
+- «Mensaje» — AttachmentPreview · l.456, when `message`
+- «Fecha del mensaje» — AttachmentPreview · l.466, when `message`
+- «Descargas» — AttachmentPreview · l.497
+- «Visualizaciones» — AttachmentPreview · l.506
 
 ### components/messaging/MentionPicker.tsx
 
@@ -3075,7 +3075,7 @@ Used by: `/community/workspace`
 |---|---|---|---|
 | Image | `mimeType.startsWith('image/')` |  | getFileIcon · l.95 |
 | img · alt {message.author_name} · {message.author_avatar} | `message.author_avatar` |  | MessageCard · l.192 |
-| img · alt {attachment.file_name} · {attachment.storage_path} | `message.attachments.length > 0 && message.attachments.filter(att => att.mime_type && att.mime_type.startsWith('image/')).length > 0 && each message.attachments .filter(att => att.mime_type …` |  | MessageCard · l.245 |
+| img · alt {attachment.file_name} · {`/api/community/message-attachments/${attachment.id}`} | `message.attachments.length > 0 && message.attachments.filter(att => att.mime_type && att.mime_type.startsWith('image/')).length > 0 && each message.attachments .filter(att => att.mime_type …` |  | MessageCard · l.245 |
 
 **Values shown from data** (9)
 
@@ -3789,7 +3789,7 @@ Used by: `/community/workspace`
 
 | Kind | Text | When | Where |
 |---|---|---|---|
-| error | «{MENTION_NOTIFICATION_FAILED}» | `input.mentions && input.mentions.length > 0 && mentionNotificationFailed` | createPost · l.395 |
+| error | «{MENTION_NOTIFICATION_FAILED}» | `input.mentions && input.mentions.length > 0 && mentionNotificationFailed` | createPost · l.393 |
 
 **Messages set on the page** (8)
 
@@ -3798,11 +3798,11 @@ Used by: `/community/workspace`
 | «Usuario no autenticado» | `throw (shown by whoever catches it)` | `!user` | createPost · l.203 |
 | «No se pudo subir «{failedUpload.file.name}». La publicación no se guardó; inténtalo de nuevo.» | `throw (shown by whoever catches it)` | `failedUpload` | createPost · l.231 |
 | «Las tablas del feed no están configuradas. Por favor, contacta al administrador.» | `throw (shown by whoever catches it)` | `postError && !((postError as { code?: string }).code === '23505') && postError.message?.includes('relation "community_posts" does not exist')` | createPost · l.267 |
-| «La publicación se guardó sin sus archivos. Elimínala desde el feed e inténtalo de nuevo.» | `throw (shown by whoever catches it)` | `uploads.length > 0 && mediaData.length > 0 && mediaError && (removeError \|\| !Array.isArray(removed) \|\| removed.length === 0)` | createPost · l.331 |
-| «No se pudo guardar la publicación con sus archivos. Inténtalo de nuevo.» | `throw (shown by whoever catches it)` | `uploads.length > 0 && mediaData.length > 0 && mediaError` | createPost · l.336 |
-| «Usuario no autenticado» | `throw (shown by whoever catches it)` | `!user` | toggleReaction · l.469 |
-| «Usuario no autenticado» | `throw (shown by whoever catches it)` | `!user` | addComment · l.513 |
-| «Usuario no autenticado» | `throw (shown by whoever catches it)` | `!user` | toggleSavePost · l.598 |
+| «La publicación se guardó sin sus archivos. Elimínala desde el feed e inténtalo de nuevo.» | `throw (shown by whoever catches it)` | `uploads.length > 0 && mediaData.length > 0 && mediaError && (removeError \|\| !Array.isArray(removed) \|\| removed.length === 0)` | createPost · l.329 |
+| «No se pudo guardar la publicación con sus archivos. Inténtalo de nuevo.» | `throw (shown by whoever catches it)` | `uploads.length > 0 && mediaData.length > 0 && mediaError` | createPost · l.334 |
+| «Usuario no autenticado» | `throw (shown by whoever catches it)` | `!user` | toggleReaction · l.467 |
+| «Usuario no autenticado» | `throw (shown by whoever catches it)` | `!user` | addComment · l.511 |
+| «Usuario no autenticado» | `throw (shown by whoever catches it)` | `!user` | toggleSavePost · l.596 |
 
 **Access checks in the code** (1)
 
@@ -3822,9 +3822,9 @@ Used by: `/community/workspace`
 
 | Text | Where |
 |---|---|
-| «Bearer {session.access_token}» | FeedService · l.369 |
+| «Bearer {session.access_token}» | FeedService · l.367 |
 
-**Reads and writes the database directly:** `bucket:post-media` (getPublicUrl, upload), `rpc:can_access_workspace`, `rpc:increment_post_view_count`, `table:community_posts` (delete, insert, select, update), `table:post_comments` (insert, select), `table:post_hashtags` (insert, select), `table:post_media` (insert, select), `table:post_mentions` (insert), `table:post_reactions` (delete, insert, select), `table:posts_with_engagement` (select), `table:saved_posts` (delete, insert, select)
+**Reads and writes the database directly:** `bucket:post-media` (upload), `rpc:can_access_workspace`, `rpc:increment_post_view_count`, `table:community_posts` (delete, insert, select, update), `table:post_comments` (insert, select), `table:post_hashtags` (insert, select), `table:post_media` (insert, select), `table:post_mentions` (insert), `table:post_reactions` (delete, insert, select), `table:posts_with_engagement` (select), `table:saved_posts` (delete, insert, select)
 
 ### lib/tutorials/content.ts
 
@@ -3980,9 +3980,9 @@ Used by: `/community/workspace`
 
 | Name | Texts | Where |
 |---|---|---|
-| `statusLabels` | «Pendiente», «En Progreso», «Completado», «Vencido», «Cancelado» | l.403 |
-| `priorityLabels` | «Baja», «Media», «Alta», «Crítica» | l.411 |
-| `meetingStatusLabels` | «Borrador», «Programada», «En Progreso», «Completada», «Cancelada», «Pospuesta» | l.418 |
+| `statusLabels` | «Pendiente», «En Progreso», «Completado», «Vencido», «Cancelado» | l.410 |
+| `priorityLabels` | «Baja», «Media», «Alta», «Crítica» | l.418 |
+| `meetingStatusLabels` | «Borrador», «Programada», «En Progreso», «Completada», «Cancelada», «Pospuesta» | l.425 |
 
 ### types/messaging.ts
 
@@ -4075,20 +4075,22 @@ Used by: `/community/workspace`
 
 Used by: `/community/workspace`
 
-**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+**Texts kept in lists and helpers in the code (labels, options, status names)** (2)
 
 | Name | Texts | Where |
 |---|---|---|
-| `refusal` | «The meeting update reached no row (refused)» | updateMeeting · l.338 |
+| `DRAFT_SAVE_NOT_NAMED_MESSAGE` | «Solo las personas nombradas en la reunión (quien la creó, facilitador/a, secretario/a o coeditores) pueden guardarla como borrador.» | l.311 |
+| `refusal` | «The meeting update reached no row (refused)» | updateMeeting · l.389 |
 
-**Other texts written in the code (safety net: not tied to an element by the script)** (2)
+**Other texts written in the code (safety net: not tied to an element by the script)** (3)
 
 | Text | Where |
 |---|---|
-| «Error al actualizar {itemType === 'task' ? 'tare…}» | updateTaskStatus · l.586 |
-| «Error inesperado al actualizar estado» | updateTaskStatus · l.593 |
+| «Usuario» | getMeetingDetails · l.270 |
+| «Error al actualizar {itemType === 'task' ? 'tare…}» | updateTaskStatus · l.637 |
+| «Error inesperado al actualizar estado» | updateTaskStatus · l.644 |
 
-**Reads and writes the database directly:** `rpc:get_my_meeting_rights`, `rpc:update_meeting_item_progress`, `table:community_meetings` (select, update), `table:community_workspaces` (select), `table:meeting_agreements` (select), `table:meeting_attendees` (select), `table:meeting_commitments` (select), `table:meeting_tasks` (select), `table:user_roles` (select)
+**Reads and writes the database directly:** `rpc:get_my_meeting_rights`, `rpc:update_meeting_item_progress`, `table:community_meetings` (select, update), `table:community_workspaces` (select), `table:meeting_agreements` (select), `table:meeting_attendees` (select), `table:meeting_commitments` (select), `table:meeting_summary_outcomes` (select), `table:meeting_tasks` (select), `table:user_roles` (select)
 
 ### utils/messagingUtils-simple.ts
 
@@ -4108,10 +4110,10 @@ Used by: `/community/workspace`
 | «Usuario» | withMessageDetails · l.346 |
 | «No se pudo crear la conversación» | ThreadCreationIncompleteError · l.424 |
 | «Error desconocido» | failureReason · l.579 |
-| «No se guardó el registro del archivo» | sendMessage · l.683 |
-| «Bearer {session.access_token}» | requestMessageNotifications · l.900 |
+| «No se guardó el registro del archivo» | sendMessage · l.679 |
+| «Bearer {session.access_token}» | requestMessageNotifications · l.896 |
 
-**Reads and writes the database directly:** `bucket:message-attachments` (getPublicUrl, upload), `table:community_messages` (insert, select), `table:community_workspaces` (select), `table:message_attachments` (insert, select), `table:message_reactions` (select), `table:message_threads` (insert, select), `table:profiles` (select)
+**Reads and writes the database directly:** `bucket:message-attachments` (upload), `table:community_messages` (insert, select), `table:community_workspaces` (select), `table:message_attachments` (insert, select), `table:message_reactions` (select), `table:message_threads` (insert, select), `table:profiles` (select)
 
 ### utils/messagingUtils.ts
 
@@ -4188,6 +4190,8 @@ Used by: `/community/workspace`
 | `/api/community/documents/[id]/link` | `pages/api/community/documents/[id]/link.ts` | GET | `/community/workspace` | `__tests__/api/community/document-link.test.ts`, `__tests__/utils/documentUtils.private-store.test.ts`, `tests/e2e/community-document-links.spec.ts`, `utils/documentUtils.ts` |
 | `/api/community/ensure-workspace` | `pages/api/community/ensure-workspace.ts` | POST | `/community/workspace`, `/dashboard` | `__tests__/api/community/ensure-workspace.test.ts`, `__tests__/api/group-quiz-notifications.test.ts`, `__tests__/api/reports/forged-session.test.ts`, `tests/e2e/panel-pin.spec.ts`, `utils/workspaceUtils.ts` |
 | `/api/community/members` | `pages/api/community/members.ts` | GET | `/community/workspace`, `/dashboard` | `__tests__/api/community/members.test.ts`, `__tests__/api/reports/forged-session.test.ts`, `__tests__/components/meetings/MeetingDocumentationModal.clear-rich-text.test.tsx`, `__tests__/components/meetings/MeetingDocumentationModal.end-dedup.test.tsx`, `__tests__/components/meetings/MeetingDocumentationModal.finalize-refresh.test.tsx` +14 |
+| `/api/community/message-attachments/[id]` | `pages/api/community/message-attachments/[id].ts` | GET | `/community/workspace`, `/community/workspace/assignments/[id]/discussion` | `__tests__/api/community/message-attachments.test.ts`, `__tests__/components/messaging/AttachmentPreview.links.test.tsx`, `__tests__/components/messaging/MessageCard.test.tsx`, `__tests__/pages/community/workspace.messages.test.tsx`, `components/messaging/AttachmentPreview.tsx` +3 |
+| `/api/community/post-media/[id]` | `pages/api/community/post-media/[id].ts` | GET | `/community/workspace` | `__tests__/api/community/post-media.test.ts`, `__tests__/components/feed/PostCard.media.test.tsx`, `components/feed/PostCard.tsx`, `supabase/migrations/20261125102000_espacio_files_private.sql` |
 | `/api/community/search-users` | `pages/api/community/search-users.ts` | GET | `/community/workspace` | `__tests__/api/community/search-users.test.ts`, `__tests__/components/feed/CreatePostModal.mention-workspace.test.tsx`, `components/feed/CreatePostModal.tsx`, `tests/e2e/messaging-notifications.spec.ts` |
 | `/api/community/workspace-message-notifications` | `pages/api/community/workspace-message-notifications.ts` | POST | `/community/workspace`, `/community/workspace/assignments/[id]/discussion` | `__tests__/api/community/workspace-message-notifications.test.ts`, `tests/e2e/messaging-notifications.spec.ts`, `utils/messagingUtils-simple.ts` |
 | `/api/meetings/[id]/autosave` | `pages/api/meetings/[id]/autosave.ts` | POST | `/community/workspace` | `__tests__/api/meetings/autosave.test.ts`, `components/meetings/MeetingDocumentationModal.tsx`, `tests/e2e/meeting-agreements-tasks.spec.ts`, `tests/e2e/meeting-create-and-access.spec.ts`, `tests/e2e/meeting-finalize-email-outcome.spec.ts` |
@@ -4199,5 +4203,5 @@ Used by: `/community/workspace`
 | `/api/messaging/mention` | `pages/api/messaging/mention.ts` | POST | `/community/workspace` | `__tests__/api/messaging/mention.test.ts`, `__tests__/lib/notificationService.producer-contract.test.ts`, `lib/services/feedService.ts`, `tests/e2e/messaging-notifications.spec.ts` |
 | `/api/messaging/send` | `pages/api/messaging/send.ts` | POST | **no screen** | `__tests__/api/messaging/send.test.ts`, `__tests__/lib/notificationService.producer-contract.test.ts`, `__tests__/lib/notificationService.source-context.test.ts`, `tests/e2e/messaging-notifications.spec.ts` |
 | `/api/storage/download-url` | `pages/api/storage/download-url.ts` | POST | **no screen** | `__tests__/api/storage/download-authorization.test.ts` |
-| `/api/storage/download` | `pages/api/storage/download.ts` | GET | `/community/workspace`, `/student/lesson/[lessonId]` | `__tests__/api/storage/download-authorization.test.ts`, `__tests__/pages/community/workspace.documents.test.tsx`, `__tests__/pages/community/workspace.messages.test.tsx`, `components/student/StudentBlockRenderer.tsx`, `pages/community/workspace.tsx` +5 |
+| `/api/storage/download` | `pages/api/storage/download.ts` | GET | `/student/lesson/[lessonId]` | `__tests__/api/storage/download-authorization.test.ts`, `__tests__/pages/community/workspace.documents.test.tsx`, `components/student/StudentBlockRenderer.tsx`, `scripts/seed-qa-phase2-final.js`, `scripts/seed-qa-phase2-retest.js` +3 |
 

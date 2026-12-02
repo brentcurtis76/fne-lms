@@ -133,3 +133,75 @@ export interface CorreosHost {
   /** Send one single message to one address. Never throws: every failure is a result. */
   sendSingle(message: SingleMessage): Promise<SingleSendResult>;
 }
+
+// ---------------------------------------------------------------------------------------------------------
+// Release 2: the public side (signup, confirmation, one-click unsubscribe, preferences). No sign-in.
+// ---------------------------------------------------------------------------------------------------------
+
+/** Paths on the host's own site, each starting with `/`. The kit joins them to `baseUrl`. */
+export interface PublicPaths {
+  /** The page a confirmation link opens. Its GET only shows; its button's POST confirms. */
+  confirmPage: string;
+  /** The preferences page, opened with the person's own token. */
+  preferencesPage: string;
+  /** The RFC 8058 one-click endpoint the `List-Unsubscribe` header points at. */
+  oneClick: string;
+}
+
+/** The public form's limits: the one place their numbers live is `SIGNUP_LIMITS` in `limits.ts`. */
+export interface SignupLimits {
+  /** No new confirmation email to an address whose last one is younger than this many hours. */
+  hoursBetweenConfirmations: number;
+  /** Everybody together: from this many new public-form memberships in the last hour on, nothing is stored or sent. */
+  signupsPerHour: number;
+  /** The same, over the last 24 hours. */
+  signupsPerDay: number;
+  /** A confirmation link is valid this many days from its `confirmation_sent_at`. */
+  confirmationValidDays: number;
+}
+
+/** The confirmation email's words. `body` and `closing` are the kit's plain-text markup (never HTML). */
+export interface ConfirmationEmailWording {
+  subject: string;
+  previewLine: string;
+  body: string;
+  button: string;
+  closing: string;
+}
+
+/** The words the kit needs from the host's one wording file, and the id of the consent text. */
+export interface PublicWording {
+  /** The id of the consent text the form shows. Stored with every consent the public side records. */
+  versionId: string;
+  confirmationEmail: ConfirmationEmailWording;
+  consentMissing: string;
+  invalidAddress: string;
+  tooManyAttempts: string;
+}
+
+/** One message to a visitor (someone with no user account). */
+export interface VisitorMessage {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  headers?: Record<string, string>;
+}
+
+/** What the host passes to the public side, built once per request. */
+export interface PublicCorreosHost {
+  brand: Brand;
+  /** The site's base address, such as `https://example.test`, without a trailing slash. */
+  baseUrl: string;
+  paths: PublicPaths;
+  wording: PublicWording;
+  limits: SignupLimits;
+  /** The name of the list the public form joins when the request names none. It must be public. */
+  signupListName: string;
+  /** Send one message to a visitor, from the brand's sender, under the host's outbound policy. Never throws. */
+  sendToVisitor(message: VisitorMessage): Promise<SingleSendResult>;
+  /** One server log line. The kit passes only fixed event names and statuses: never an address, a name or a token. */
+  log(event: string): void;
+  /** The time now (a test passes a fixed clock). */
+  now(): Date;
+}

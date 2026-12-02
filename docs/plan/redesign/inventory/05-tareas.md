@@ -1,7 +1,7 @@
 # Tareas y quizzes (assignments, group work, quiz review)
 
 Area `05-tareas`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `297c129d4` (2026-11-25).
+Read from commit `7da0f054b` (2026-12-01).
 
 9 screen files, 14 API files, 19 pieces.
 
@@ -900,7 +900,8 @@ File `pages/community/workspace/assignments/[id]/discussion.tsx` · 405 lines ·
 | Address | Method | Called from |
 |---|---|---|
 | `/api/assignments/submit-group` | POST | `lib/services/groupAssignmentsV2.js:429` |
-| `/api/community/workspace-message-notifications` | POST | `utils/messagingUtils-simple.ts:896` |
+| `/api/community/message-attachments/[id]` | ? | `components/messaging/MessageCard.tsx:246` |
+| `/api/community/workspace-message-notifications` | POST | `utils/messagingUtils-simple.ts:892` |
 
 ## /community/workspace/assignments/[id]/groups
 
@@ -1505,7 +1506,7 @@ Used by: `/community/workspace/assignments/[id]/discussion`
 |---|---|---|---|
 | Image | `mimeType.startsWith('image/')` |  | getFileIcon · l.95 |
 | img · alt {message.author_name} · {message.author_avatar} | `message.author_avatar` |  | MessageCard · l.192 |
-| img · alt {attachment.file_name} · {attachment.storage_path} | `message.attachments.length > 0 && message.attachments.filter(att => att.mime_type && att.mime_type.startsWith('image/')).length > 0 && each message.attachments .filter(att => att.mime_type …` |  | MessageCard · l.245 |
+| img · alt {attachment.file_name} · {`/api/community/message-attachments/${attachment.id}`} | `message.attachments.length > 0 && message.attachments.filter(att => att.mime_type && att.mime_type.startsWith('image/')).length > 0 && each message.attachments .filter(att => att.mime_type …` |  | MessageCard · l.245 |
 
 **Values shown from data** (9)
 
@@ -1847,10 +1848,10 @@ Used by: `/community/workspace/assignments/[id]/discussion`
 | Text | Where |
 |---|---|
 | «Error desconocido» | failureReason · l.579 |
-| «No se guardó el registro del archivo» | sendMessage · l.683 |
-| «Bearer {session.access_token}» | requestMessageNotifications · l.900 |
+| «No se guardó el registro del archivo» | sendMessage · l.679 |
+| «Bearer {session.access_token}» | requestMessageNotifications · l.896 |
 
-**Reads and writes the database directly:** `bucket:message-attachments` (getPublicUrl, upload), `table:community_messages` (insert, select), `table:message_attachments` (insert, select), `table:profiles` (select)
+**Reads and writes the database directly:** `bucket:message-attachments` (upload), `table:community_messages` (insert, select), `table:message_attachments` (insert, select), `table:profiles` (select)
 
 ### utils/messagingUtils.ts
 

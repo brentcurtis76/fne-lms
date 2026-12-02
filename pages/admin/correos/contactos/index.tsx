@@ -33,6 +33,7 @@ import {
   type ReasonValue,
 } from '../../../../components/correos/ReasonFields';
 import { callApi, failureText } from '../../../../components/correos/api';
+import { useLatestRequest } from '../../../../components/correos/latest';
 import { isValidAddress } from '../../../../lib/correos/address';
 import { formatDate, NOUNS } from '../../../../lib/correos/labels';
 import { correosAdminPage } from '../../../../lib/correos-host/page-guard';
@@ -110,16 +111,20 @@ export default function CorreosContactos() {
     return () => clearTimeout(timer);
   }, [search]);
 
+  const beginRequest = useLatestRequest();
   const load = useCallback(async () => {
+    const isCurrent = beginRequest();
     setResult(null);
     const params = new URLSearchParams({ page: String(page) });
     if (query) params.set('q', query);
     const answer = await callApi<Page>(`/api/admin/correos/contactos?${params.toString()}`);
+    // An answer for an earlier search or page that arrives late is ignored (X1).
+    if (!isCurrent()) return;
     if (answer.status === 200 && answer.body) {
       setResult(answer.body);
       setLoadError(null);
     } else setLoadError(failureText(answer));
-  }, [page, query]);
+  }, [page, query, beginRequest]);
 
   useEffect(() => {
     load();

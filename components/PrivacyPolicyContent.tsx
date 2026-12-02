@@ -4,6 +4,7 @@ import {
   PRIVACY_NOTICE_UPDATED_LABEL,
   PRIVACY_NOTICE_VERSION,
 } from '../lib/legal/privacy-notice';
+import { BOLETIN_WORDING } from '../lib/correos-host/boletin-wording';
 
 /**
  * Privacy policy body (Ley 21.719), shared by the footer modal
@@ -99,6 +100,15 @@ export default function PrivacyPolicyContent() {
         <li>Solicitar la portabilidad de sus datos</li>
         <li>Retirar su consentimiento en cualquier momento</li>
       </ul>
+
+      {/* The newsletter (Correos release 2, W2): the wording file's heading and paragraph, word for word. The
+          heading has no number, as Brent worded it, so the sections after it keep theirs. */}
+      <h3 className="text-lg font-semibold mb-3" data-testid="privacy-boletin-heading">
+        {BOLETIN_WORDING.privacyParagraph.title}
+      </h3>
+      <p className="mb-4" data-testid="privacy-boletin">
+        {BOLETIN_WORDING.privacyParagraph.text}
+      </p>
 
       <h3 className="text-lg font-semibold mb-3">7. Cookies y Tecnologías Similares</h3>
       <p className="mb-4">

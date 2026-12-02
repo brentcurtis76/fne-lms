@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { E2E_USERS, ensureStorageState, storageStatePath } from './helpers/auth';
 import fixtures from '../../scripts/ci/e2e-fixtures.json';
+import { formatFileSize } from '../../lib/correos/labels';
 
 /**
  * CORREOS r1 phase 2, scenario W1 (second half): CSV import with its result, adding GENERA users, and adding
@@ -20,6 +21,21 @@ test.setTimeout(120_000);
 
 async function tickList(page: Page, prefix: string, name: string) {
   await page.locator(`[data-testid="${prefix}-lista"][data-list-name="${name}"]`).check();
+}
+
+/** X3: the result's first line is below the fixed top bar (whichever look draws it). */
+async function expectResultBelowTopBar(page: Page) {
+  const result = page.getByTestId('correos-resultado');
+  await expect(result).toBeVisible({ timeout: 60_000 });
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const box = document.querySelector('[data-testid="correos-resultado"]')!.getBoundingClientRect();
+        const bars = Array.from(document.querySelectorAll('div.sticky.top-0')).map((bar) => bar.getBoundingClientRect().bottom);
+        return box.top - Math.max(0, ...bars);
+      })
+    )
+    .toBeGreaterThanOrEqual(0);
 }
 
 test.describe('Correos import, users and leads — admin', () => {
@@ -49,16 +65,24 @@ test.describe('Correos import, users and leads — admin', () => {
       buffer: Buffer.from(csv, 'utf8'),
     });
     await expect(page.getByTestId('correos-importar-nombre')).toContainText(`contactos-${STAMP}.csv`);
+    // X4: the true size (this file is under 1 KB: bytes, not «1 KB»).
+    await expect(page.getByTestId('correos-importar-nombre')).toContainText(`(${formatFileSize(Buffer.byteLength(csv, 'utf8'))})`);
+    await expect(page.getByTestId('correos-importar-nombre')).toContainText('bytes');
     await tickList(page, 'correos-importar', 'Boletín general');
-    // Without the reason the import cannot start.
+    // Without the reason the import cannot start, and the screen says what is missing, tied to the button (X2).
     await expect(page.getByTestId('correos-importar-empezar')).toBeDisabled();
+    await expect(page.getByTestId('correos-importar-falta')).toHaveText(
+      'Para importar falta elegir o escribir: de dónde viene el permiso y la nota sobre el permiso.'
+    );
+    await expect(page.getByTestId('correos-importar-empezar')).toHaveAttribute('aria-describedby', 'correos-importar-falta');
     await page.getByTestId('correos-importar-motivo-manual_verified').check();
     await page.getByTestId('correos-importar-nota').fill(C.basisNote);
     await expect(page.getByTestId('correos-importar-empezar')).toBeEnabled();
+    await expect(page.getByTestId('correos-importar-falta')).toHaveCount(0);
     await page.getByTestId('correos-importar-empezar').click();
 
     const result = page.getByTestId('correos-resultado');
-    await expect(result).toBeVisible({ timeout: 60_000 });
+    await expectResultBelowTopBar(page);
     await expect(page.getByTestId('correos-resultado-aceptadas')).toHaveText('3');
     await expect(page.getByTestId('correos-resultado-repetidas')).toHaveText('2');
     await expect(page.getByTestId('correos-resultado-bloqueadas')).toHaveText('1');
@@ -74,6 +98,29 @@ test.describe('Correos import, users and leads — admin', () => {
     const row = page.getByTestId('correos-contacto-fila').filter({ hasText: `dos.${STAMP}@example.test` });
     await expect(row).toContainText('=HYPERLINK("http://x") Ñandú', { timeout: 30_000 });
     await expect(row).toContainText('<b>Colegio</b>');
+  });
+
+  test.describe('at phone width (390 px)', () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test('X2-X4: what is missing is said; the size is true; the result is below the top bar', async ({ page }) => {
+      const csv = `correo\ncuatro.${STAMP}@example.test\n`;
+      await page.goto('/admin/correos/importar');
+      await expect(page.getByTestId('correos-importar')).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId('correos-importar-falta')).toContainText('el archivo');
+      await page.getByTestId('correos-importar-archivo').setInputFiles({
+        name: `telefono-${STAMP}.csv`,
+        mimeType: 'text/csv',
+        buffer: Buffer.from(csv, 'utf8'),
+      });
+      await expect(page.getByTestId('correos-importar-nombre')).toContainText(`(${Buffer.byteLength(csv, 'utf8')} bytes)`);
+      await tickList(page, 'correos-importar', 'Boletín general');
+      await page.getByTestId('correos-importar-motivo-manual_verified').check();
+      await page.getByTestId('correos-importar-nota').fill(C.basisNote);
+      await page.getByTestId('correos-importar-empezar').click();
+      await expectResultBelowTopBar(page);
+      await expect(page.getByTestId('correos-resultado-aceptadas')).toHaveText('1');
+    });
   });
 
   test('CSV import: a file without an address column is refused whole', async ({ page }) => {
@@ -103,8 +150,7 @@ test.describe('Correos import, users and leads — admin', () => {
     await page.getByTestId('correos-usuarios-motivo-customer_relationship').check();
     await page.getByTestId('correos-usuarios-nota').fill(C.basisNote);
     await page.getByTestId('correos-usuarios-agregar').click();
-    const result = page.getByTestId('correos-resultado');
-    await expect(result).toBeVisible({ timeout: 30_000 });
+    await expectResultBelowTopBar(page);
     await expect(page.getByTestId('correos-resultado-total')).toHaveText('1');
     // First run: added; a later local run: already there. Either way it adds up.
     await expect(page.getByTestId('correos-resultado-suma')).toContainText('suman 1, el total');
@@ -142,7 +188,7 @@ test.describe('Correos import, users and leads — admin', () => {
     await page.getByTestId('correos-pasantias-motivo-consent_form').check();
     await page.getByTestId('correos-pasantias-nota').fill(C.basisNote);
     await page.getByTestId('correos-pasantias-agregar').click();
-    await expect(page.getByTestId('correos-resultado')).toBeVisible({ timeout: 30_000 });
+    await expectResultBelowTopBar(page);
     await expect(page.getByTestId('correos-resultado-suma')).toContainText('suman 1, el total');
 
     // The lead's own page shows the tick's notice version as the reason.

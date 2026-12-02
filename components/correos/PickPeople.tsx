@@ -23,6 +23,7 @@ import { ListPicker } from './ListPicker';
 import { Pager } from './Pager';
 import { EMPTY_REASON, ReasonFields, firstReasonControl, focusControl, reasonBody, reasonMessage, type ReasonValue } from './ReasonFields';
 import { callApi, failureText } from './api';
+import { useLatestRequest } from './latest';
 
 export interface PickColumn<T> {
   header: string;
@@ -95,16 +96,20 @@ export function PickPeople<T extends { id: string }>({
     return () => clearTimeout(timer);
   }, [search]);
 
+  const beginRequest = useLatestRequest();
   const load = useCallback(async () => {
+    const isCurrent = beginRequest();
     setResult(null);
     const params = new URLSearchParams({ page: String(page) });
     if (query) params.set('q', query);
     const answer = await callApi<PageOf<T>>(`${api}?${params.toString()}`);
+    // An answer for an earlier search or page that arrives late is ignored (X1).
+    if (!isCurrent()) return;
     if (answer.status === 200 && answer.body) {
       setResult(answer.body);
       setLoadError(null);
     } else setLoadError(failureText(answer));
-  }, [api, page, query]);
+  }, [api, page, query, beginRequest]);
 
   useEffect(() => {
     load();

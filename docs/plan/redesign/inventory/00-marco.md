@@ -1,11 +1,11 @@
 # Marco (the frame around every screen)
 
 Area `00-marco`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `297c129d4` (2026-11-25).
+Read from commit `7da0f054b` (2026-12-01).
 
 The app shell, the menu, the top bar, the bell, the footer and the feedback button. Its pieces are listed here once and not repeated under each screen.
 
-2 screen files, 2 API files, 31 pieces.
+2 screen files, 2 API files, 32 pieces.
 
 ## Approved changes (decided by Brent with the mock-ups; not losses)
 
@@ -143,82 +143,85 @@ Used by: `(the frame)`
 
 Used by: `(the frame)`
 
-**Titles** (10)
+**Titles** (11)
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
-| «1. Información que Recopilamos» | h3 |  | PrivacyPolicyContent · l.37 |
-| «2. Uso de la Información» | h3 |  | PrivacyPolicyContent · l.50 |
-| «3. Protección de Datos» | h3 |  | PrivacyPolicyContent · l.63 |
-| «4. Compartir Información» | h3 |  | PrivacyPolicyContent · l.74 |
-| «5. Retención de Datos» | h3 |  | PrivacyPolicyContent · l.85 |
-| «6. Sus Derechos» | h3 |  | PrivacyPolicyContent · l.90 |
-| «7. Cookies y Tecnologías Similares» | h3 |  | PrivacyPolicyContent · l.103 |
-| «8. Menores de Edad» | h3 |  | PrivacyPolicyContent · l.108 |
-| «9. Cambios a esta Política» | h3 |  | PrivacyPolicyContent · l.113 |
-| «10. Contacto» | h3 |  | PrivacyPolicyContent · l.118 |
+| «1. Información que Recopilamos» | h3 |  | PrivacyPolicyContent · l.38 |
+| «2. Uso de la Información» | h3 |  | PrivacyPolicyContent · l.51 |
+| «3. Protección de Datos» | h3 |  | PrivacyPolicyContent · l.64 |
+| «4. Compartir Información» | h3 |  | PrivacyPolicyContent · l.75 |
+| «5. Retención de Datos» | h3 |  | PrivacyPolicyContent · l.86 |
+| «6. Sus Derechos» | h3 |  | PrivacyPolicyContent · l.91 |
+| «{BOLETIN_WORDING.privacyParagraph.ti…}» | h3 |  | PrivacyPolicyContent · l.106 |
+| «7. Cookies y Tecnologías Similares» | h3 |  | PrivacyPolicyContent · l.113 |
+| «8. Menores de Edad» | h3 |  | PrivacyPolicyContent · l.118 |
+| «9. Cambios a esta Política» | h3 |  | PrivacyPolicyContent · l.123 |
+| «10. Contacto» | h3 |  | PrivacyPolicyContent · l.128 |
 
 **Links** (1)
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
-| «{LEGAL_IDENTITY.contactEmail}» | `mailto:[*]` |  |  | PrivacyPolicyContent · l.127 |
+| «{LEGAL_IDENTITY.contactEmail}» | `mailto:[*]` |  |  | PrivacyPolicyContent · l.137 |
 
-**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (4)
 
 | Kind | What | Where |
 |---|---|---|
-| mark | `testid=privacy-notice-version` | PrivacyPolicyContent · l.26 |
-| mark | `testid=privacy-controller-identity` | PrivacyPolicyContent · l.30 |
-| mark | `testid=privacy-contact-block` | PrivacyPolicyContent · l.122 |
+| mark | `testid=privacy-notice-version` | PrivacyPolicyContent · l.27 |
+| mark | `testid=privacy-controller-identity` | PrivacyPolicyContent · l.31 |
+| mark | `testid=privacy-boletin` | PrivacyPolicyContent · l.109 |
+| mark | `testid=privacy-contact-block` | PrivacyPolicyContent · l.132 |
 
-**Values shown from data** (1)
+**Values shown from data** (2)
 
-- `{LEGAL_IDENTITY.brandName}` — PrivacyPolicyContent · l.123
+- `{BOLETIN_WORDING.privacyParagraph.te…}` — PrivacyPolicyContent · l.109
+- `{LEGAL_IDENTITY.brandName}` — PrivacyPolicyContent · l.133
 
 **Other texts on screen** (41)
 
-- «Última actualización: {PRIVACY_NOTICE_UPDATED_LABEL} · Versión {PRIVACY_NOTICE_VERSION}» — PrivacyPolicyContent · l.26
-- «El responsable del tratamiento de sus datos personales es {LEGAL_IDENTITY.brandName} (razón social: {LEGAL_IDENTITY.legalName} , {LEGAL_IDENTITY.taxId} ), con domicilio en {LEGAL_IDENTITY.streetAddress} , {LEGAL_IDENTITY.city} , {LEGAL_IDE…» — PrivacyPolicyContent · l.30
-- «En FNE recopilamos información que usted nos proporciona directamente, tales como:» — PrivacyPolicyContent · l.39
-- «Nombre y apellidos» — PrivacyPolicyContent · l.42
-- «Dirección de correo electrónico» — PrivacyPolicyContent · l.43
-- «Institución educativa a la que pertenece» — PrivacyPolicyContent · l.44
-- «Cargo o rol dentro de la institución» — PrivacyPolicyContent · l.45
-- «Información de contacto profesional» — PrivacyPolicyContent · l.46
-- «Contenido de mensajes y consultas enviadas a través de nuestros formularios» — PrivacyPolicyContent · l.47
-- «Utilizamos la información recopilada para los siguientes propósitos:» — PrivacyPolicyContent · l.52
-- «Responder a sus consultas y solicitudes de información» — PrivacyPolicyContent · l.55
-- «Proporcionar acceso a nuestra plataforma educativa» — PrivacyPolicyContent · l.56
-- «Enviar comunicaciones sobre nuestros programas y servicios educativos» — PrivacyPolicyContent · l.57
-- «Mejorar nuestros servicios y desarrollar nuevos programas» — PrivacyPolicyContent · l.58
-- «Cumplir con obligaciones legales y regulatorias» — PrivacyPolicyContent · l.59
-- «Generar estadísticas agregadas sobre el uso de nuestros servicios» — PrivacyPolicyContent · l.60
-- «Implementamos medidas de seguridad técnicas y organizativas apropiadas para proteger su información personal contra acceso no autorizado, alteración, divulgación o destrucción. Estas medidas incluyen:» — PrivacyPolicyContent · l.65
-- «Encriptación de datos en tránsito y en reposo» — PrivacyPolicyContent · l.68
-- «Acceso restringido a información personal» — PrivacyPolicyContent · l.69
-- «Monitoreo regular de nuestros sistemas» — PrivacyPolicyContent · l.70
-- «Capacitación del personal en protección de datos» — PrivacyPolicyContent · l.71
-- «No vendemos, alquilamos ni compartimos su información personal con terceros, excepto en los siguientes casos:» — PrivacyPolicyContent · l.76
-- «Con su consentimiento explícito» — PrivacyPolicyContent · l.79
-- «Para cumplir con requerimientos legales» — PrivacyPolicyContent · l.80
-- «Con proveedores de servicios que nos ayudan a operar nuestra plataforma (bajo acuerdos de confidencialidad)» — PrivacyPolicyContent · l.81
-- «Para proteger los derechos y seguridad de FNE, nuestros usuarios o el público» — PrivacyPolicyContent · l.82
-- «Conservamos su información personal durante el tiempo necesario para cumplir con los propósitos descritos en esta política, a menos que la ley requiera o permita un período de retención más largo.» — PrivacyPolicyContent · l.87
-- «Usted tiene derecho a:» — PrivacyPolicyContent · l.92
-- «Acceder a su información personal» — PrivacyPolicyContent · l.95
-- «Corregir datos inexactos o incompletos» — PrivacyPolicyContent · l.96
-- «Solicitar la eliminación de sus datos» — PrivacyPolicyContent · l.97
-- «Oponerse al procesamiento de sus datos» — PrivacyPolicyContent · l.98
-- «Solicitar la portabilidad de sus datos» — PrivacyPolicyContent · l.99
-- «Retirar su consentimiento en cualquier momento» — PrivacyPolicyContent · l.100
-- «Utilizamos cookies y tecnologías similares para mejorar su experiencia en nuestro sitio web, analizar el tráfico y personalizar el contenido. Puede configurar su navegador para rechazar cookies, aunque esto podría afectar algunas funcionalidades del sitio.» — PrivacyPolicyContent · l.105
-- «Nuestros servicios están dirigidos a profesionales de la educación. No recopilamos intencionalmente información personal de menores de 18 años sin el consentimiento de sus padres o tutores.» — PrivacyPolicyContent · l.110
-- «Podemos actualizar esta política de privacidad periódicamente. Le notificaremos sobre cambios significativos publicando la nueva política en nuestro sitio web y actualizando la fecha de &quot;última actualización&quot;.» — PrivacyPolicyContent · l.115
-- «Si tiene preguntas sobre esta política de privacidad o sobre el tratamiento de sus datos personales, puede contactarnos en:» — PrivacyPolicyContent · l.120
-- «Razón social: {LEGAL_IDENTITY.legalName} · {LEGAL_IDENTITY.taxId}» — PrivacyPolicyContent · l.124
-- «Email:» — PrivacyPolicyContent · l.126
-- «Dirección: {LEGAL_IDENTITY.streetAddress} , {LEGAL_IDENTITY.city} , {LEGAL_IDENTITY.country}» — PrivacyPolicyContent · l.134
+- «Última actualización: {PRIVACY_NOTICE_UPDATED_LABEL} · Versión {PRIVACY_NOTICE_VERSION}» — PrivacyPolicyContent · l.27
+- «El responsable del tratamiento de sus datos personales es {LEGAL_IDENTITY.brandName} (razón social: {LEGAL_IDENTITY.legalName} , {LEGAL_IDENTITY.taxId} ), con domicilio en {LEGAL_IDENTITY.streetAddress} , {LEGAL_IDENTITY.city} , {LEGAL_IDE…» — PrivacyPolicyContent · l.31
+- «En FNE recopilamos información que usted nos proporciona directamente, tales como:» — PrivacyPolicyContent · l.40
+- «Nombre y apellidos» — PrivacyPolicyContent · l.43
+- «Dirección de correo electrónico» — PrivacyPolicyContent · l.44
+- «Institución educativa a la que pertenece» — PrivacyPolicyContent · l.45
+- «Cargo o rol dentro de la institución» — PrivacyPolicyContent · l.46
+- «Información de contacto profesional» — PrivacyPolicyContent · l.47
+- «Contenido de mensajes y consultas enviadas a través de nuestros formularios» — PrivacyPolicyContent · l.48
+- «Utilizamos la información recopilada para los siguientes propósitos:» — PrivacyPolicyContent · l.53
+- «Responder a sus consultas y solicitudes de información» — PrivacyPolicyContent · l.56
+- «Proporcionar acceso a nuestra plataforma educativa» — PrivacyPolicyContent · l.57
+- «Enviar comunicaciones sobre nuestros programas y servicios educativos» — PrivacyPolicyContent · l.58
+- «Mejorar nuestros servicios y desarrollar nuevos programas» — PrivacyPolicyContent · l.59
+- «Cumplir con obligaciones legales y regulatorias» — PrivacyPolicyContent · l.60
+- «Generar estadísticas agregadas sobre el uso de nuestros servicios» — PrivacyPolicyContent · l.61
+- «Implementamos medidas de seguridad técnicas y organizativas apropiadas para proteger su información personal contra acceso no autorizado, alteración, divulgación o destrucción. Estas medidas incluyen:» — PrivacyPolicyContent · l.66
+- «Encriptación de datos en tránsito y en reposo» — PrivacyPolicyContent · l.69
+- «Acceso restringido a información personal» — PrivacyPolicyContent · l.70
+- «Monitoreo regular de nuestros sistemas» — PrivacyPolicyContent · l.71
+- «Capacitación del personal en protección de datos» — PrivacyPolicyContent · l.72
+- «No vendemos, alquilamos ni compartimos su información personal con terceros, excepto en los siguientes casos:» — PrivacyPolicyContent · l.77
+- «Con su consentimiento explícito» — PrivacyPolicyContent · l.80
+- «Para cumplir con requerimientos legales» — PrivacyPolicyContent · l.81
+- «Con proveedores de servicios que nos ayudan a operar nuestra plataforma (bajo acuerdos de confidencialidad)» — PrivacyPolicyContent · l.82
+- «Para proteger los derechos y seguridad de FNE, nuestros usuarios o el público» — PrivacyPolicyContent · l.83
+- «Conservamos su información personal durante el tiempo necesario para cumplir con los propósitos descritos en esta política, a menos que la ley requiera o permita un período de retención más largo.» — PrivacyPolicyContent · l.88
+- «Usted tiene derecho a:» — PrivacyPolicyContent · l.93
+- «Acceder a su información personal» — PrivacyPolicyContent · l.96
+- «Corregir datos inexactos o incompletos» — PrivacyPolicyContent · l.97
+- «Solicitar la eliminación de sus datos» — PrivacyPolicyContent · l.98
+- «Oponerse al procesamiento de sus datos» — PrivacyPolicyContent · l.99
+- «Solicitar la portabilidad de sus datos» — PrivacyPolicyContent · l.100
+- «Retirar su consentimiento en cualquier momento» — PrivacyPolicyContent · l.101
+- «Utilizamos cookies y tecnologías similares para mejorar su experiencia en nuestro sitio web, analizar el tráfico y personalizar el contenido. Puede configurar su navegador para rechazar cookies, aunque esto podría afectar algunas funcionalidades del sitio.» — PrivacyPolicyContent · l.115
+- «Nuestros servicios están dirigidos a profesionales de la educación. No recopilamos intencionalmente información personal de menores de 18 años sin el consentimiento de sus padres o tutores.» — PrivacyPolicyContent · l.120
+- «Podemos actualizar esta política de privacidad periódicamente. Le notificaremos sobre cambios significativos publicando la nueva política en nuestro sitio web y actualizando la fecha de &quot;última actualización&quot;.» — PrivacyPolicyContent · l.125
+- «Si tiene preguntas sobre esta política de privacidad o sobre el tratamiento de sus datos personales, puede contactarnos en:» — PrivacyPolicyContent · l.130
+- «Razón social: {LEGAL_IDENTITY.legalName} · {LEGAL_IDENTITY.taxId}» — PrivacyPolicyContent · l.134
+- «Email:» — PrivacyPolicyContent · l.136
+- «Dirección: {LEGAL_IDENTITY.streetAddress} , {LEGAL_IDENTITY.city} , {LEGAL_IDENTITY.country}» — PrivacyPolicyContent · l.144
 
 ### components/PrivacyPolicyModal.tsx
 
@@ -1331,6 +1334,16 @@ Used by: `(the frame)`
 |---|---|---|
 | storage | `sessionStorage: qa_vitals_session_id` | generateSessionId · l.33 |
 | timer | `setTimeout(…, 1000)` | createReporter · l.84 |
+
+### lib/correos-host/boletin-wording.ts
+
+Used by: `(the frame)`
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `BOLETIN_WORDING` | «Boletín de Fundación Nueva Educación», «Recibe en tu correo novedades sobre nuestros programas, pasantías y publicaciones.», «Correo electrónico», «Nombre», «Soy mayor de 18 años y acepto recibir el boletín de Fundación Nueva Educación en este correo.», «Usaremos tu correo solo para enviarte el boletín. Puedes darte de baja cuando quieras desde el enlace que trae cada correo. Más información en nuestra», «Política de privacidad», «Suscribirme», «Para suscribirte necesitamos que marques la casilla.», «Revisa el correo electrónico: parece incompleto.», «Hemos recibido muchos intentos. Vuelve a probar en unos minutos.», «Revisa tu correo», «Si la dirección puede suscribirse, te enviamos un mensaje para confirmar. El enlace vale 30 días. Si no lo ves, mira en la carpeta de correo no deseado.», «Confirma tu suscripción al boletín de Fundación Nueva Educación», «Recibimos una solicitud para suscribir esta dirección al boletín de Fundación Nueva Educación.», «Recibimos una solicitud para suscribir esta dirección al boletín de Fundación Nueva Educación. Si fuiste tú, confirma con este botón. El enlace vale 30 días.», «Confirmar suscripción», «Si no fuiste tú, no hagas nada: no te volveremos a escribir.», «Confirma tu suscripción», «Un paso más: confirma que quieres recibir el boletín de Fundación Nueva Educación.», «Suscripción confirmada», «Listo. Desde ahora recibirás nuestro boletín. Puedes darte de baja cuando quieras desde el enlace que trae cada correo.», «Este enlace ya no sirve», «El enlace no es válido o ya venció. Puedes suscribirte de nuevo en la página del boletín.», «página del boletín», «Tus preferencias de correo», «Elige qué quieres recibir de Fundación Nueva Educación.», «Guardar cambios», «Guardamos tus preferencias.», «Darme de baja de todo», «Ya no recibirás correos nuestros. Si cambias de opinión, puedes volver a suscribirte desde esta misma página.», «Al marcarla aceptas recibir este boletín en tu correo.», «Boletín por correo electrónico», «Si usted se suscribe a nuestro boletín, {BOLETIN_PRIVACY_LEGAL_NAME}, RUT {BOLETIN_PRIVACY_RUT}, con domicilio en {BOLETIN_PRIVACY_POSTAL_ADDR…}, trata su corr…», «· Fundación Nueva Educación», «Cargando», «Algo falló. Inténtalo de nuevo en un momento.» | l.56 |
 
 ### lib/legal/privacy-notice.ts
 

@@ -60,6 +60,21 @@ export function formatCount(value: number): string {
   return whole < 0 ? `-${grouped}` : grouped;
 }
 
+/**
+ * A file's true size (X4): bytes below 1 KB («170 bytes», «1 byte»), then whole KB (1 KB = 1.024 bytes, rounded
+ * down so a size is never shown larger than it is), then MB with one decimal and a comma («1,5 MB»).
+ */
+export function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return '0 bytes';
+  const whole = Math.trunc(bytes);
+  if (whole < 1024) return `${formatCount(whole)} ${whole === 1 ? 'byte' : 'bytes'}`;
+  if (whole < 1024 * 1024) return `${formatCount(Math.floor(whole / 1024))} KB`;
+  const tenths = Math.floor((whole / (1024 * 1024)) * 10);
+  const units = Math.floor(tenths / 10);
+  const decimal = tenths % 10;
+  return decimal === 0 ? `${formatCount(units)} MB` : `${formatCount(units)},${decimal} MB`;
+}
+
 /** A noun's singular and plural («persona», «personas»). */
 export interface Noun {
   one: string;

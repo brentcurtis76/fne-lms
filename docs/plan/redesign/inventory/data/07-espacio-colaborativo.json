@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "297c129d4f0aa5bf7f86a7123572e2c25eb01257",
-  "date": "2026-11-25T14:08:36-03:00"
+  "commit": "7da0f054b40bcd953e210612b01a0f4cd73c01b9",
+  "date": "2026-12-01T18:03:29-03:00"
  },
  "screens": [
   {
@@ -2131,7 +2131,7 @@
   {
    "file": "pages/community/workspace.tsx",
    "route": "/community/workspace",
-   "lines": 3061,
+   "lines": 3055,
    "marks": {},
    "frame": "MainLayout",
    "server": "none",
@@ -2218,7 +2218,7 @@
       "text": "router.push → /dashboard  (when error)"
      },
      {
-      "line": 2818,
+      "line": 2812,
       "text": "No tienes permisos para ver los mensajes de esta comunidad."
      }
     ],
@@ -3434,12 +3434,12 @@
      "variant": "error"
     },
     {
-     "kind": "nav",
+     "kind": "toast",
      "line": 2562,
      "in": "handleAttachmentDownload",
      "when": "attachment.storage_path && !session?.access_token",
-     "text": "{attachment.storage_path}",
-     "via": "window.open"
+     "text": "Tu sesión expiró. Vuelve a iniciar sesión para descargar el archivo.",
+     "variant": "error"
     },
     {
      "kind": "toast",
@@ -3450,62 +3450,54 @@
      "variant": "loading"
     },
     {
+     "kind": "toast",
+     "line": 2581,
+     "in": "handleAttachmentDownload",
+     "when": "attachment.storage_path && (!body || typeof body.url !== 'string' || !body.url)",
+     "text": "No se pudo descargar el archivo. Inténtalo de nuevo.",
+     "variant": "error"
+    },
+    {
      "kind": "nav",
-     "line": 2578,
-     "in": "handleAttachmentDownload",
-     "when": "attachment.storage_path && !response.ok",
-     "text": "{attachment.storage_path}",
-     "via": "window.open"
-    },
-    {
-     "kind": "download",
-     "line": 2583,
+     "line": 2585,
      "in": "handleAttachmentDownload",
      "when": "attachment.storage_path",
-     "text": "window.URL.createObjectURL()",
-     "how": "createObjectURL"
-    },
-    {
-     "kind": "download",
-     "line": 2587,
-     "in": "handleAttachmentDownload",
-     "when": "attachment.storage_path",
-     "text": "archivo: {attachment.file_name}",
-     "how": "a.download"
+     "text": "{body.url}",
+     "via": "window.location.assign"
     },
     {
      "kind": "toast",
-     "line": 2594,
+     "line": 2588,
      "in": "handleAttachmentDownload",
      "when": "attachment.storage_path",
      "text": "Descarga completada",
      "variant": "success"
     },
     {
-     "kind": "nav",
-     "line": 2598,
+     "kind": "toast",
+     "line": 2592,
      "in": "handleAttachmentDownload",
      "when": "attachment.storage_path",
-     "text": "{attachment.storage_path}",
-     "via": "window.open"
+     "text": "No se pudo descargar el archivo. Inténtalo de nuevo.",
+     "variant": "error"
     },
     {
      "kind": "toast",
-     "line": 2643,
+     "line": 2637,
      "in": "handleSaveEdit",
      "text": "Mensaje editado",
      "variant": "success"
     },
     {
      "kind": "toast",
-     "line": 2646,
+     "line": 2640,
      "in": "handleSaveEdit",
      "text": "Error al editar el mensaje",
      "variant": "error"
     },
     {
      "kind": "toast",
-     "line": 2680,
+     "line": 2674,
      "in": "handleReaction",
      "when": "existingReaction && deleteError",
      "text": "Error al quitar la reacción",
@@ -3513,7 +3505,7 @@
     },
     {
      "kind": "toast",
-     "line": 2710,
+     "line": 2704,
      "in": "handleReaction",
      "when": "!(existingReaction) && insertError",
      "text": "Error al agregar la reacción",
@@ -3521,14 +3513,14 @@
     },
     {
      "kind": "toast",
-     "line": 2755,
+     "line": 2749,
      "in": "handleReaction",
      "text": "Error al procesar la reacción",
      "variant": "error"
     },
     {
      "kind": "toast",
-     "line": 2779,
+     "line": 2773,
      "in": "confirmDeleteMessage",
      "when": "error",
      "text": "Error al eliminar el mensaje",
@@ -3536,21 +3528,21 @@
     },
     {
      "kind": "toast",
-     "line": 2786,
+     "line": 2780,
      "in": "confirmDeleteMessage",
      "text": "Mensaje eliminado",
      "variant": "success"
     },
     {
      "kind": "toast",
-     "line": 2789,
+     "line": 2783,
      "in": "confirmDeleteMessage",
      "text": "Error al eliminar el mensaje",
      "variant": "error"
     },
     {
      "kind": "heading",
-     "line": 2800,
+     "line": 2794,
      "in": "MessagingTabContent",
      "when": "!workspace",
      "text": "No hay espacio de trabajo seleccionado",
@@ -3558,14 +3550,14 @@
     },
     {
      "kind": "text",
-     "line": 2804,
+     "line": 2798,
      "in": "MessagingTabContent",
      "when": "!workspace",
      "text": "Selecciona una comunidad para acceder a la mensajería."
     },
     {
      "kind": "heading",
-     "line": 2814,
+     "line": 2808,
      "in": "MessagingTabContent",
      "when": "!permissions.can_view_messages",
      "text": "Sin permisos de acceso",
@@ -3573,7 +3565,7 @@
     },
     {
      "kind": "text",
-     "line": 2818,
+     "line": 2812,
      "in": "MessagingTabContent",
      "when": "!permissions.can_view_messages",
      "text": "No tienes permisos para ver los mensajes de esta comunidad.",
@@ -3581,20 +3573,20 @@
     },
     {
      "kind": "heading",
-     "line": 2829,
+     "line": 2823,
      "in": "MessagingTabContent",
      "text": "Mensajería de {workspace.community?.name}",
      "level": 2
     },
     {
      "kind": "text",
-     "line": 2833,
+     "line": 2827,
      "in": "MessagingTabContent",
      "text": "Comunicación en tiempo real con los miembros de la comunidad"
     },
     {
      "kind": "button",
-     "line": 2838,
+     "line": 2832,
      "in": "MessagingTabContent",
      "when": "permissions.can_create_threads",
      "text": "Nuevo Hilo",
@@ -3602,14 +3594,14 @@
     },
     {
      "kind": "piece",
-     "line": 2849,
+     "line": 2843,
      "in": "MessagingTabContent",
      "text": "",
      "tag": "MessageFilters"
     },
     {
      "kind": "clickable",
-     "line": 2881,
+     "line": 2875,
      "in": "MessagingTabContent",
      "when": "(activeView === 'threads' || !selectedThread) && !(loading) && threads.length > 0 && each filterThreadsBySearch(threads)",
      "text": "{thread.thread_title} {thread.category_config.label} [{thread.description}] Por {thread.creator_name} {thread.message_c…",
@@ -3618,7 +3610,7 @@
     },
     {
      "kind": "heading",
-     "line": 2887,
+     "line": 2881,
      "in": "MessagingTabContent",
      "when": "(activeView === 'threads' || !selectedThread) && !(loading) && threads.length > 0 && each filterThreadsBySearch(threads)",
      "text": "{thread.thread_title}",
@@ -3626,63 +3618,63 @@
     },
     {
      "kind": "value",
-     "line": 2888,
+     "line": 2882,
      "in": "MessagingTabContent",
      "when": "(activeView === 'threads' || !selectedThread) && !(loading) && threads.length > 0 && each filterThreadsBySearch(threads)",
      "text": "{thread.category_config.label}"
     },
     {
      "kind": "value",
-     "line": 2900,
+     "line": 2894,
      "in": "MessagingTabContent",
      "when": "!(loading) && threads.length > 0 && each filterThreadsBySearch(threads) && thread.description",
      "text": "{thread.description}"
     },
     {
      "kind": "text",
-     "line": 2904,
+     "line": 2898,
      "in": "MessagingTabContent",
      "when": "(activeView === 'threads' || !selectedThread) && !(loading) && threads.length > 0 && each filterThreadsBySearch(threads)",
      "text": "Por {thread.creator_name}"
     },
     {
      "kind": "text",
-     "line": 2906,
+     "line": 2900,
      "in": "MessagingTabContent",
      "when": "(activeView === 'threads' || !selectedThread) && !(loading) && threads.length > 0 && each filterThreadsBySearch(threads)",
      "text": "{thread.message_count} mensaje(s)"
     },
     {
      "kind": "text",
-     "line": 2907,
+     "line": 2901,
      "in": "MessagingTabContent",
      "when": "(activeView === 'threads' || !selectedThread) && !(loading) && threads.length > 0 && each filterThreadsBySearch(threads)",
      "text": "{thread.participant_count} participante(s)"
     },
     {
      "kind": "text",
-     "line": 2909,
+     "line": 2903,
      "in": "MessagingTabContent",
      "when": "!(loading) && threads.length > 0 && each filterThreadsBySearch(threads) && thread.latest_message",
      "text": "Último: {new Date(thread.latest_message.crea…}"
     },
     {
      "kind": "value",
-     "line": 2916,
+     "line": 2910,
      "in": "MessagingTabContent",
      "when": "!(loading) && threads.length > 0 && each filterThreadsBySearch(threads) && thread.latest_message",
      "text": "{thread.latest_message.author_name} :"
     },
     {
      "kind": "value",
-     "line": 2917,
+     "line": 2911,
      "in": "MessagingTabContent",
      "when": "!(loading) && threads.length > 0 && each filterThreadsBySearch(threads) && thread.latest_message",
      "text": "{thread.latest_message.content.slice…} ..."
     },
     {
      "kind": "heading",
-     "line": 2926,
+     "line": 2920,
      "in": "MessagingTabContent",
      "when": "(activeView === 'threads' || !selectedThread) && !(loading) && !(threads.length > 0)",
      "text": "No hay hilos de conversación",
@@ -3690,14 +3682,14 @@
     },
     {
      "kind": "text",
-     "line": 2929,
+     "line": 2923,
      "in": "MessagingTabContent",
      "when": "(activeView === 'threads' || !selectedThread) && !(loading) && !(threads.length > 0)",
      "text": "Comienza creando el primer hilo de conversación. / No se han creado hilos de conversación en esta comunidad."
     },
     {
      "kind": "button",
-     "line": 2935,
+     "line": 2929,
      "in": "MessagingTabContent",
      "when": "(activeView === 'threads' || !selectedThread) && !(loading) && !(threads.length > 0) && permissions.can_create_threads",
      "text": "Crear Primer Hilo",
@@ -3705,7 +3697,7 @@
     },
     {
      "kind": "heading",
-     "line": 2953,
+     "line": 2947,
      "in": "MessagingTabContent",
      "when": "!(activeView === 'threads' || !selectedThread)",
      "text": "{selectedThread.thread_title}",
@@ -3713,14 +3705,14 @@
     },
     {
      "kind": "text",
-     "line": 2954,
+     "line": 2948,
      "in": "MessagingTabContent",
      "when": "!(activeView === 'threads' || !selectedThread)",
      "text": "{selectedThread.message_count} mensaje(s)"
     },
     {
      "kind": "button",
-     "line": 2956,
+     "line": 2950,
      "in": "MessagingTabContent",
      "when": "!(activeView === 'threads' || !selectedThread)",
      "text": "[icon X]",
@@ -3728,7 +3720,7 @@
     },
     {
      "kind": "piece",
-     "line": 2972,
+     "line": 2966,
      "in": "MessagingTabContent",
      "when": "(!(activeView === 'threads' || !selectedThread)) && messages.length > 0 && each messages",
      "text": "",
@@ -3736,14 +3728,14 @@
     },
     {
      "kind": "text",
-     "line": 2988,
+     "line": 2982,
      "in": "MessagingTabContent",
      "when": "(!(activeView === 'threads' || !selectedThread)) && !(messages.length > 0)",
      "text": "No hay mensajes en este hilo"
     },
     {
      "kind": "piece",
-     "line": 2996,
+     "line": 2990,
      "in": "MessagingTabContent",
      "when": "(!(activeView === 'threads' || !selectedThread)) && permissions.can_send_messages",
      "text": "",
@@ -3751,7 +3743,7 @@
     },
     {
      "kind": "popup",
-     "line": 3017,
+     "line": 3011,
      "in": "MessagingTabContent",
      "when": "showAttachmentPreview && previewAttachment",
      "text": "AttachmentPreview",
@@ -3760,7 +3752,7 @@
     },
     {
      "kind": "popup",
-     "line": 3034,
+     "line": 3028,
      "in": "MessagingTabContent",
      "when": "showThreadCreationModal",
      "text": "ThreadCreationModal",
@@ -3769,7 +3761,7 @@
     },
     {
      "kind": "popup",
-     "line": 3043,
+     "line": 3037,
      "in": "MessagingTabContent",
      "text": "ConfirmModal",
      "how": "component",
@@ -3868,7 +3860,7 @@
     },
     {
      "kind": "string",
-     "line": 2572,
+     "line": 2573,
      "in": "MessagingTabContent",
      "text": "Bearer {session.access_token}"
     },
@@ -4040,6 +4032,27 @@
      ]
     },
     {
+     "file": "pages/api/community/message-attachments/[id].ts",
+     "route": "/api/community/message-attachments/[id]",
+     "methods": [
+      "GET"
+     ],
+     "from": [
+      "components/messaging/AttachmentPreview.tsx:89",
+      "components/messaging/MessageCard.tsx:246",
+      "pages/community/workspace.tsx:2571"
+     ]
+    },
+    {
+     "file": "pages/api/community/post-media/[id].ts",
+     "route": "/api/community/post-media/[id]",
+     "methods": [],
+     "from": [
+      "components/feed/PostCard.tsx:167",
+      "components/feed/PostCard.tsx:202"
+     ]
+    },
+    {
      "file": "pages/api/community/search-users.ts",
      "route": "/api/community/search-users",
      "methods": [
@@ -4056,7 +4069,7 @@
       "POST"
      ],
      "from": [
-      "utils/messagingUtils-simple.ts:896"
+      "utils/messagingUtils-simple.ts:892"
      ]
     },
     {
@@ -4124,7 +4137,7 @@
       "POST"
      ],
      "from": [
-      "lib/services/feedService.ts:365"
+      "lib/services/feedService.ts:363"
      ]
     },
     {
@@ -4135,14 +4148,6 @@
      ],
      "from": [
       "components/workspace/WorkspaceSessionsTab.tsx:124"
-     ]
-    },
-    {
-     "file": "pages/api/storage/download.ts",
-     "route": "/api/storage/download",
-     "methods": [],
-     "from": [
-      "pages/community/workspace.tsx:2568"
      ]
     }
    ]
@@ -7394,7 +7399,7 @@
      "line": 166,
      "in": "renderContent",
      "when": "post.type === 'image' && post.media && post.media.length > 0",
-     "text": "img · alt {post.media[currentImageIndex].caption || 'Imagen'} · {post.media[currentImageIndex].url}"
+     "text": "img · alt {post.media[currentImageIndex].caption || 'Imagen'} · {`/api/community/post-media/${post.media[currentImageIndex].id}`}"
     },
     {
      "kind": "button",
@@ -7417,7 +7422,7 @@
      "in": "renderContent",
      "when": "post.type === 'document' && post.media && post.media.length > 0 && each post.media",
      "text": "{media.metadata?.name} / Documento [{(media.metadata.size / 1024 / 1024)…} MB]",
-     "target": "{media.url}",
+     "target": "/api/community/post-media/[*]",
      "newTab": true
     },
     {
@@ -7722,7 +7727,7 @@
      "items": [
       "La reunión ya no está en borrador",
       "La reunión ya fue finalizada por otro usuario",
-      "La asistencia aún no se registra en la plataforma. Elige «Las personas con acceso a la reunión»."
+      "Nadie está marcado en «Asistentes» en esta reunión. Elige «Las personas con acceso a la reunión»."
      ]
     },
     {
@@ -7858,13 +7863,13 @@
      "kind": "label",
      "line": 216,
      "in": "FinalizeMeetingDialog",
-     "text": "{AUDIENCE_PICKER_LABELS.attended} [La asistencia aún no se registra en la plataforma.]"
+     "text": "{AUDIENCE_PICKER_LABELS.attended} [Nadie está marcado en «Asistentes» en esta reunión.]"
     },
     {
      "kind": "field",
      "line": 217,
      "in": "FinalizeMeetingDialog",
-     "text": "{AUDIENCE_PICKER_LABELS.attended} [La asistencia aún no se registra en la plataforma.]",
+     "text": "{AUDIENCE_PICKER_LABELS.attended} [Nadie está marcado en «Asistentes» en esta reunión.]",
      "type": "radio",
      "name": "audience",
      "disabled": "{submitting || nobodyAttended}",
@@ -8692,7 +8697,7 @@
    "usedBy": [
     "/community/workspace"
    ],
-   "lines": 597,
+   "lines": 617,
    "rows": [
     {
      "kind": "toast",
@@ -8821,15 +8826,39 @@
     },
     {
      "kind": "text",
-     "line": 223,
+     "line": 227,
      "in": "MeetingDetailsModal",
-     "when": "!(loading) && meeting && meeting.status === 'completada' && meeting.finalized_at && meeting.finalize_audience",
+     "when": "meeting && meeting.status === 'completada' && meeting.finalized_at && meeting.summary_outcome && meeting.summary_outcome.sent_to.length > 0",
      "screen": "sm:block",
-     "text": "Resumen enviado a {audienceProseLabel(meeting.finalize…} ."
+     "text": "Resumen enviado por correo a: {meeting.summary_outcome.sent_to.map…} ."
+    },
+    {
+     "kind": "text",
+     "line": 232,
+     "in": "MeetingDetailsModal",
+     "when": "meeting && meeting.status === 'completada' && meeting.finalized_at && meeting.summary_outcome && meeting.summary_outcome.not_sent_to.length > 0",
+     "screen": "sm:block",
+     "text": "No se pudo enviar a: {meeting.summary_outcome.not_sent_to…} ."
+    },
+    {
+     "kind": "text",
+     "line": 237,
+     "in": "MeetingDetailsModal",
+     "when": "meeting && meeting.status === 'completada' && meeting.finalized_at && meeting.summary_outcome && meeting.summary_outcome.sent_to.length === 0 && meeting.summary_outcome.not_sent_to.length === 0",
+     "screen": "sm:block",
+     "text": "El resumen no se envió por correo a nadie."
+    },
+    {
+     "kind": "text",
+     "line": 242,
+     "in": "MeetingDetailsModal",
+     "when": "meeting && meeting.status === 'completada' && meeting.finalized_at && !(meeting.summary_outcome) && meeting.finalize_audience",
+     "screen": "sm:block",
+     "text": "Resumen dirigido a {audienceProseLabel(meeting.finalize…} ."
     },
     {
      "kind": "button",
-     "line": 229,
+     "line": 249,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && meeting.status === 'completada' && meeting.finalized_at",
      "screen": "sm:block",
@@ -8839,7 +8868,7 @@
     },
     {
      "kind": "value",
-     "line": 247,
+     "line": 267,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && meeting.location",
      "screen": "sm:block",
@@ -8847,7 +8876,7 @@
     },
     {
      "kind": "text",
-     "line": 253,
+     "line": 273,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && meeting.facilitator",
      "screen": "sm:block",
@@ -8855,7 +8884,7 @@
     },
     {
      "kind": "text",
-     "line": 261,
+     "line": 281,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && meeting.created_by_profile",
      "screen": "sm:block",
@@ -8863,7 +8892,7 @@
     },
     {
      "kind": "text",
-     "line": 269,
+     "line": 289,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && meeting.attendees && meeting.attendees.length > 0",
      "screen": "sm:block",
@@ -8871,7 +8900,7 @@
     },
     {
      "kind": "button",
-     "line": 336,
+     "line": 356,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && each ([ { id: 'summary', label: 'Resumen y Notas', ico…",
      "screen": "sm:block",
@@ -8880,7 +8909,7 @@
     },
     {
      "kind": "hook",
-     "line": 357,
+     "line": 377,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && !canReadContent",
      "screen": "sm:block",
@@ -8890,7 +8919,7 @@
     },
     {
      "kind": "value",
-     "line": 357,
+     "line": 377,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && !canReadContent",
      "screen": "sm:block",
@@ -8898,7 +8927,7 @@
     },
     {
      "kind": "heading",
-     "line": 369,
+     "line": 389,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && activeTab === 'summary' && hasSummary",
      "screen": "sm:block",
@@ -8907,7 +8936,7 @@
     },
     {
      "kind": "piece",
-     "line": 370,
+     "line": 390,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && activeTab === 'summary' && hasSummary",
      "screen": "sm:block",
@@ -8916,7 +8945,7 @@
     },
     {
      "kind": "heading",
-     "line": 375,
+     "line": 395,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && activeTab === 'summary' && hasNotes",
      "screen": "sm:block",
@@ -8925,7 +8954,7 @@
     },
     {
      "kind": "piece",
-     "line": 376,
+     "line": 396,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && activeTab === 'summary' && hasNotes",
      "screen": "sm:block",
@@ -8934,7 +8963,7 @@
     },
     {
      "kind": "text",
-     "line": 381,
+     "line": 401,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && activeTab === 'summary' && !hasSummary && !hasNotes",
      "screen": "sm:block",
@@ -8942,7 +8971,7 @@
     },
     {
      "kind": "media",
-     "line": 396,
+     "line": 416,
      "in": "MeetingDetailsModal",
      "when": "activeTab === 'attendees' && meeting.attendees && meeting.attendees.length > 0 && each meeting.attendees && attendee.user_profile && attendee.user_profile.avatar_url",
      "screen": "sm:block",
@@ -8950,7 +8979,7 @@
     },
     {
      "kind": "text",
-     "line": 407,
+     "line": 427,
      "in": "MeetingDetailsModal",
      "when": "meeting && activeTab === 'attendees' && meeting.attendees && meeting.attendees.length > 0 && each meeting.attendees",
      "screen": "sm:block",
@@ -8958,7 +8987,7 @@
     },
     {
      "kind": "text",
-     "line": 413,
+     "line": 433,
      "in": "MeetingDetailsModal",
      "when": "activeTab === 'attendees' && meeting.attendees && meeting.attendees.length > 0 && each meeting.attendees && attendee.role && attendee.role !== 'participant'",
      "screen": "sm:block",
@@ -8966,7 +8995,7 @@
     },
     {
      "kind": "text",
-     "line": 423,
+     "line": 443,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && activeTab === 'attendees' && !(meeting.attendees && meeting.attendees.length > 0)",
      "screen": "sm:block",
@@ -8974,7 +9003,7 @@
     },
     {
      "kind": "value",
-     "line": 436,
+     "line": 456,
      "in": "MeetingDetailsModal",
      "when": "meeting && canReadContent && activeTab === 'agreements' && meeting.agreements && meeting.agreements.length > 0 && each meeting.agreements",
      "screen": "sm:block",
@@ -8982,7 +9011,7 @@
     },
     {
      "kind": "piece",
-     "line": 440,
+     "line": 460,
      "in": "MeetingDetailsModal",
      "when": "meeting && canReadContent && activeTab === 'agreements' && meeting.agreements && meeting.agreements.length > 0 && each meeting.agreements",
      "screen": "sm:block",
@@ -8991,7 +9020,7 @@
     },
     {
      "kind": "value",
-     "line": 446,
+     "line": 466,
      "in": "MeetingDetailsModal",
      "when": "canReadContent && activeTab === 'agreements' && meeting.agreements && meeting.agreements.length > 0 && each meeting.agreements && agreement.category",
      "screen": "sm:block",
@@ -8999,7 +9028,7 @@
     },
     {
      "kind": "text",
-     "line": 456,
+     "line": 476,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && canReadContent && activeTab === 'agreements' && !(meeting.agreements && meeting.agreements.length > 0)",
      "screen": "sm:block",
@@ -9007,7 +9036,7 @@
     },
     {
      "kind": "piece",
-     "line": 469,
+     "line": 489,
      "in": "MeetingDetailsModal",
      "when": "meeting && canReadContent && activeTab === 'commitments' && meeting.commitments.length > 0 && each meeting.commitments",
      "screen": "sm:block",
@@ -9016,7 +9045,7 @@
     },
     {
      "kind": "piece",
-     "line": 491,
+     "line": 511,
      "in": "MeetingDetailsModal",
      "when": "meeting && canReadContent && activeTab === 'tasks' && meeting.tasks.length > 0 && each meeting.tasks",
      "screen": "sm:block",
@@ -9025,7 +9054,7 @@
     },
     {
      "kind": "value",
-     "line": 521,
+     "line": 541,
      "in": "MeetingDetailsModal",
      "when": "canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments",
      "screen": "sm:block",
@@ -9033,7 +9062,7 @@
     },
     {
      "kind": "value",
-     "line": 523,
+     "line": 543,
      "in": "MeetingDetailsModal",
      "when": "canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments",
      "screen": "sm:block",
@@ -9041,7 +9070,7 @@
     },
     {
      "kind": "value",
-     "line": 524,
+     "line": 544,
      "in": "MeetingDetailsModal",
      "when": "canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments",
      "screen": "sm:block",
@@ -9049,7 +9078,7 @@
     },
     {
      "kind": "button",
-     "line": 527,
+     "line": 547,
      "in": "MeetingDetailsModal",
      "when": "canReadContent && activeTab === 'documents' && !(loadingAttachments) && attachments.length > 0 && each attachments",
      "screen": "sm:block",
@@ -9059,7 +9088,7 @@
     },
     {
      "kind": "text",
-     "line": 539,
+     "line": 559,
      "in": "MeetingDetailsModal",
      "when": "meeting && canReadContent && activeTab === 'documents' && !(loadingAttachments) && !(attachments.length > 0)",
      "screen": "sm:block",
@@ -9067,7 +9096,7 @@
     },
     {
      "kind": "button",
-     "line": 549,
+     "line": 569,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting",
      "screen": "sm:block",
@@ -9076,7 +9105,7 @@
     },
     {
      "kind": "button",
-     "line": 556,
+     "line": 576,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && canDelete && onDelete",
      "screen": "sm:block",
@@ -9085,7 +9114,7 @@
     },
     {
      "kind": "hook",
-     "line": 561,
+     "line": 581,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && canDelete && onDelete",
      "screen": "sm:block",
@@ -9094,7 +9123,7 @@
     },
     {
      "kind": "button",
-     "line": 573,
+     "line": 593,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && meeting && canEdit && onEdit",
      "screen": "sm:block",
@@ -9103,7 +9132,7 @@
     },
     {
      "kind": "text",
-     "line": 587,
+     "line": 607,
      "in": "MeetingDetailsModal",
      "when": "!(loading) && !(meeting)",
      "screen": "sm:block",
@@ -9117,43 +9146,43 @@
     },
     {
      "kind": "string",
-     "line": 287,
+     "line": 307,
      "in": "MeetingDetailsModal",
      "text": "Resumen y Notas"
     },
     {
      "kind": "string",
-     "line": 294,
+     "line": 314,
      "in": "MeetingDetailsModal",
      "text": "Participantes"
     },
     {
      "kind": "string",
-     "line": 301,
+     "line": 321,
      "in": "MeetingDetailsModal",
      "text": "Acuerdos"
     },
     {
      "kind": "string",
-     "line": 310,
+     "line": 330,
      "in": "MeetingDetailsModal",
      "text": "Compromisos"
     },
     {
      "kind": "string",
-     "line": 317,
+     "line": 337,
      "in": "MeetingDetailsModal",
      "text": "Tareas"
     },
     {
      "kind": "string",
-     "line": 324,
+     "line": 344,
      "in": "MeetingDetailsModal",
      "text": "Documentos"
     },
     {
      "kind": "string",
-     "line": 409,
+     "line": 429,
      "in": "MeetingDetailsModal",
      "text": "Usuario sin nombre"
     }
@@ -9171,7 +9200,7 @@
    "usedBy": [
     "/community/workspace"
    ],
-   "lines": 2293,
+   "lines": 2298,
    "rows": [
     {
      "kind": "list",
@@ -9437,7 +9466,7 @@
     },
     {
      "kind": "toast",
-     "line": 1050,
+     "line": 1055,
      "in": "persistMeetingData",
      "when": "!targetMeetingId || problems.length > 0",
      "text": "No se pudo guardar la reunión.",
@@ -9445,7 +9474,7 @@
     },
     {
      "kind": "toast",
-     "line": 1117,
+     "line": 1122,
      "in": "persistMeetingData",
      "when": "problems.length > 0",
      "text": "{saveFailureSummary(problems)}",
@@ -9453,28 +9482,28 @@
     },
     {
      "kind": "toast",
-     "line": 1199,
+     "line": 1204,
      "in": "handleSaveDraft",
      "text": "Borrador guardado",
      "variant": "success"
     },
     {
      "kind": "toast",
-     "line": 1203,
+     "line": 1208,
      "in": "handleSaveDraft",
      "text": "Error inesperado al guardar el borrador",
      "variant": "error"
     },
     {
      "kind": "toast",
-     "line": 1224,
+     "line": 1229,
      "in": "handleOpenFinalize",
      "text": "No se pudo guardar la reunión antes de finalizarla.",
      "variant": "error"
     },
     {
      "kind": "toast",
-     "line": 1253,
+     "line": 1258,
      "in": "handleNext",
      "when": "!validateStep(currentStep)",
      "text": "Por favor completa los campos requeridos",
@@ -9482,14 +9511,14 @@
     },
     {
      "kind": "toast",
-     "line": 1279,
+     "line": 1284,
      "in": "handleSubmit",
      "text": "Error inesperado al {mode === 'edit' ? 'actualiz…} la reunión",
      "variant": "error"
     },
     {
      "kind": "toast",
-     "line": 1288,
+     "line": 1293,
      "in": "handleSubmit",
      "when": "saved && mountedRef.current",
      "text": "Reunión actualizada correctamente / Reunión guardada como borrador. Ábrela y pulsa «Finalizar reunión» para enviar el resumen.",
@@ -9497,7 +9526,7 @@
     },
     {
      "kind": "toast",
-     "line": 1427,
+     "line": 1432,
      "in": "handleFileSelect",
      "when": "!ALLOWED_ATTACHMENT_MIME_TYPES.includes(file.type)",
      "text": "Tipo de archivo no permitido: {file.name}",
@@ -9505,7 +9534,7 @@
     },
     {
      "kind": "toast",
-     "line": 1434,
+     "line": 1439,
      "in": "handleFileSelect",
      "when": "file.size > MAX_ATTACHMENT_BYTES",
      "text": "Archivo demasiado grande: {file.name}. Máximo {MAX_ATTACHMENT_LABEL}.",
@@ -9513,7 +9542,7 @@
     },
     {
      "kind": "hook",
-     "line": 1503,
+     "line": 1508,
      "in": "renderItemMessages",
      "text": "testid=meeting-{kind}-{index}-errors",
      "type": "mark",
@@ -9521,14 +9550,14 @@
     },
     {
      "kind": "value",
-     "line": 1505,
+     "line": 1510,
      "in": "renderItemMessages",
      "when": "each messages",
      "text": "{problem.message}"
     },
     {
      "kind": "hook",
-     "line": 1513,
+     "line": 1518,
      "in": "renderNoParticipantsHint",
      "when": "membersLoadState === 'success' && participantOptions.length === 0",
      "text": "testid=meeting-no-participants-{scope}",
@@ -9537,14 +9566,14 @@
     },
     {
      "kind": "text",
-     "line": 1514,
+     "line": 1519,
      "in": "renderNoParticipantsHint",
      "when": "membersLoadState === 'success' && participantOptions.length === 0",
      "text": "Marca primero a los participantes en el paso 1 (Información): solo a ellos se les puede asignar."
     },
     {
      "kind": "hook",
-     "line": 1544,
+     "line": 1549,
      "in": "renderMembersStatus",
      "when": "membersLoadState === 'idle' || membersLoadState === 'loading'",
      "text": "testid=meeting-members-status-{scope}",
@@ -9553,14 +9582,14 @@
     },
     {
      "kind": "text",
-     "line": 1545,
+     "line": 1550,
      "in": "renderMembersStatus",
      "when": "membersLoadState === 'idle' || membersLoadState === 'loading'",
      "text": "Cargando miembros de la comunidad…"
     },
     {
      "kind": "hook",
-     "line": 1551,
+     "line": 1556,
      "in": "renderMembersStatus",
      "when": "membersLoadState === 'error'",
      "text": "testid=meeting-members-status-{scope}",
@@ -9569,14 +9598,14 @@
     },
     {
      "kind": "text",
-     "line": 1552,
+     "line": 1557,
      "in": "renderMembersStatus",
      "when": "membersLoadState === 'error'",
      "text": "No se pudieron cargar los miembros de la comunidad."
     },
     {
      "kind": "hook",
-     "line": 1558,
+     "line": 1563,
      "in": "renderMembersStatus",
      "when": "availableUsers.length === 0",
      "text": "testid=meeting-members-status-{scope}",
@@ -9585,27 +9614,27 @@
     },
     {
      "kind": "text",
-     "line": 1559,
+     "line": 1564,
      "in": "renderMembersStatus",
      "when": "availableUsers.length === 0",
      "text": "Esta comunidad aún no tiene miembros asignados."
     },
     {
      "kind": "gate",
-     "line": 1566,
+     "line": 1571,
      "in": "MeetingDocumentationModal",
      "text": "!isOpen"
     },
     {
      "kind": "popup",
-     "line": 1569,
+     "line": 1574,
      "in": "MeetingDocumentationModal",
      "text": "Editar Reunión / Documentar Reunión",
      "how": "written in this file"
     },
     {
      "kind": "clickable",
-     "line": 1571,
+     "line": 1576,
      "in": "MeetingDocumentationModal",
      "text": "",
      "tag": "div",
@@ -9613,41 +9642,41 @@
     },
     {
      "kind": "heading",
-     "line": 1577,
+     "line": 1582,
      "in": "MeetingDocumentationModal",
      "text": "Editar Reunión / Documentar Reunión",
      "level": 2
     },
     {
      "kind": "value",
-     "line": 1580,
+     "line": 1585,
      "in": "MeetingDocumentationModal",
      "text": "{STEPS[currentStep].title} : {STEPS[currentStep].description}"
     },
     {
      "kind": "text",
-     "line": 1588,
+     "line": 1593,
      "in": "MeetingDocumentationModal",
      "when": "currentMeetingId && storedStatusRef.current === MEETING_STATUS.BORRADOR && savingIndicator === 'saving'",
      "text": "Guardando…"
     },
     {
      "kind": "text",
-     "line": 1590,
+     "line": 1595,
      "in": "MeetingDocumentationModal",
      "when": "currentMeetingId && storedStatusRef.current === MEETING_STATUS.BORRADOR && savingIndicator === 'error'",
      "text": "Error al guardar"
     },
     {
      "kind": "text",
-     "line": 1593,
+     "line": 1598,
      "in": "MeetingDocumentationModal",
      "when": "currentMeetingId && storedStatusRef.current === MEETING_STATUS.BORRADOR && savingIndicator === 'idle' && lastSavedAt",
      "text": "Guardado hace {formatDistanceToNowStrict(lastSaved…}"
     },
     {
      "kind": "hook",
-     "line": 1603,
+     "line": 1608,
      "in": "MeetingDocumentationModal",
      "when": "isDirty",
      "text": "testid=meeting-unsaved-changes",
@@ -9656,14 +9685,14 @@
     },
     {
      "kind": "text",
-     "line": 1604,
+     "line": 1609,
      "in": "MeetingDocumentationModal",
      "when": "isDirty",
      "text": "· Cambios sin guardar"
     },
     {
      "kind": "button",
-     "line": 1607,
+     "line": 1612,
      "in": "MeetingDocumentationModal",
      "text": "[icon XIcon]",
      "action": "{handleClose}",
@@ -9674,7 +9703,7 @@
     },
     {
      "kind": "piece",
-     "line": 1620,
+     "line": 1625,
      "in": "MeetingDocumentationModal",
      "when": "formData.summary_info.status === MEETING_STATUS.BORRADOR",
      "text": "",
@@ -9682,14 +9711,14 @@
     },
     {
      "kind": "value",
-     "line": 1639,
+     "line": 1644,
      "in": "MeetingDocumentationModal",
      "when": "each STEPS",
      "text": "{step.title}"
     },
     {
      "kind": "hook",
-     "line": 1655,
+     "line": 1660,
      "in": "MeetingDocumentationModal",
      "text": "testid=meeting-step-body",
      "type": "mark",
@@ -9697,7 +9726,7 @@
     },
     {
      "kind": "hook",
-     "line": 1663,
+     "line": 1668,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && meetingLevelProblems.length > 0",
      "text": "testid=meeting-save-problems",
@@ -9706,28 +9735,28 @@
     },
     {
      "kind": "text",
-     "line": 1664,
+     "line": 1669,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && meetingLevelProblems.length > 0",
      "text": "No se guardó todo:"
     },
     {
      "kind": "value",
-     "line": 1667,
+     "line": 1672,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && meetingLevelProblems.length > 0 && each meetingLevelProblems",
      "text": "{problem.message}"
     },
     {
      "kind": "label",
-     "line": 1677,
+     "line": 1682,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION",
      "text": "Título de la Reunión *"
     },
     {
      "kind": "field",
-     "line": 1680,
+     "line": 1685,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION",
      "text": "Título de la Reunión *",
@@ -9737,14 +9766,14 @@
     },
     {
      "kind": "label",
-     "line": 1691,
+     "line": 1696,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION",
      "text": "Fecha y Hora *"
     },
     {
      "kind": "field",
-     "line": 1694,
+     "line": 1699,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION",
      "text": "Fecha y Hora *",
@@ -9757,7 +9786,7 @@
     },
     {
      "kind": "hook",
-     "line": 1706,
+     "line": 1711,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && meetingDateIncomplete",
      "text": "testid=meeting-date-incomplete",
@@ -9766,21 +9795,21 @@
     },
     {
      "kind": "text",
-     "line": 1707,
+     "line": 1712,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && meetingDateIncomplete",
      "text": "La fecha y hora están incompletas: completa día, mes, año, hora y minutos."
     },
     {
      "kind": "label",
-     "line": 1713,
+     "line": 1718,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION",
      "text": "Duración (minutos)"
     },
     {
      "kind": "field",
-     "line": 1716,
+     "line": 1721,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION",
      "text": "Duración (minutos)",
@@ -9790,14 +9819,14 @@
     },
     {
      "kind": "label",
-     "line": 1728,
+     "line": 1733,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION",
      "text": "Ubicación"
     },
     {
      "kind": "field",
-     "line": 1731,
+     "line": 1736,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION",
      "text": "Ubicación",
@@ -9807,21 +9836,21 @@
     },
     {
      "kind": "label",
-     "line": 1742,
+     "line": 1747,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION",
      "text": "Asistentes"
     },
     {
      "kind": "label",
-     "line": 1748,
+     "line": 1753,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && each availableUsers",
      "text": "{profileName(user, 'Usuario sin nomb…} [( {PROTECTED_ROLE_LABELS[protectedAtte…} )]"
     },
     {
      "kind": "field",
-     "line": 1749,
+     "line": 1754,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && each availableUsers",
      "text": "{profileName(user, 'Usuario sin nomb…} [( {PROTECTED_ROLE_LABELS[protectedAtte…} )]",
@@ -9834,14 +9863,14 @@
     },
     {
      "kind": "label",
-     "line": 1775,
+     "line": 1780,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && each historicalAttendeeIds",
      "text": "Usuario fuera de la comunidad"
     },
     {
      "kind": "field",
-     "line": 1780,
+     "line": 1785,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && each historicalAttendeeIds",
      "text": "Usuario fuera de la comunidad",
@@ -9851,7 +9880,7 @@
     },
     {
      "kind": "hook",
-     "line": 1792,
+     "line": 1797,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && assigneesNotParticipating.length > 0",
      "text": "testid=meeting-assignee-not-participant-warning",
@@ -9860,28 +9889,28 @@
     },
     {
      "kind": "text",
-     "line": 1797,
+     "line": 1802,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && assigneesNotParticipating.length > 0 && each assigneesNotParticipating",
      "text": "{person.name} ya no es participante, pero tiene [{person.commitments} compromiso{person.commitments === 1 ? …}] [y] [{person.tasks} tarea{person.tasks === 1 ? '' : '…}] asignad o / os . Vuelve a marcarla o reasigna en el paso 3 antes de gu…"
     },
     {
      "kind": "label",
-     "line": 1811,
+     "line": 1816,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION",
      "text": "Otras personas con acceso"
     },
     {
      "kind": "text",
-     "line": 1815,
+     "line": 1820,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION",
      "text": "Por ejemplo, alguien que no pudo asistir. Podrán ver los acuerdos, compromisos, tareas y documentos de esta reunión."
     },
     {
      "kind": "hook",
-     "line": 1817,
+     "line": 1822,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION",
      "text": "testid=meeting-readers",
@@ -9890,21 +9919,21 @@
     },
     {
      "kind": "text",
-     "line": 1820,
+     "line": 1825,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && membersLoadState === 'success' && availableUsers.length > 0 && readerCandidates.length === 0",
      "text": "Todos los miembros de la comunidad son participantes."
     },
     {
      "kind": "label",
-     "line": 1823,
+     "line": 1828,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && each readerCandidates",
      "text": "{profileName(user, 'Usuario sin nomb…}"
     },
     {
      "kind": "field",
-     "line": 1824,
+     "line": 1829,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.INFORMATION && each readerCandidates",
      "text": "{profileName(user, 'Usuario sin nomb…}",
@@ -9916,14 +9945,14 @@
     },
     {
      "kind": "label",
-     "line": 1850,
+     "line": 1855,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.SUMMARY",
      "text": "Estado de la Reunión"
     },
     {
      "kind": "field",
-     "line": 1853,
+     "line": 1858,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.SUMMARY",
      "text": "Estado de la Reunión",
@@ -9939,14 +9968,14 @@
     },
     {
      "kind": "label",
-     "line": 1869,
+     "line": 1874,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.SUMMARY",
      "text": "Resumen de la Reunión *"
     },
     {
      "kind": "piece",
-     "line": 1872,
+     "line": 1877,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.SUMMARY",
      "text": "placeholder: Resumen de la reunión…",
@@ -9954,21 +9983,21 @@
     },
     {
      "kind": "text",
-     "line": 1884,
+     "line": 1889,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.SUMMARY",
      "text": "Puedes incluir enlaces en el resumen. Los enlaces se mostrarán como texto clickeable."
     },
     {
      "kind": "label",
-     "line": 1889,
+     "line": 1894,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.SUMMARY",
      "text": "Notas Adicionales"
     },
     {
      "kind": "piece",
-     "line": 1892,
+     "line": 1897,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.SUMMARY",
      "text": "placeholder: Notas adicionales, observaciones…",
@@ -9976,7 +10005,7 @@
     },
     {
      "kind": "heading",
-     "line": 1913,
+     "line": 1918,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS",
      "text": "Documentos",
@@ -9984,7 +10013,7 @@
     },
     {
      "kind": "label",
-     "line": 1922,
+     "line": 1927,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS",
      "text": "Seleccionar archivos",
@@ -9992,7 +10021,7 @@
     },
     {
      "kind": "field",
-     "line": 1924,
+     "line": 1929,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS",
      "screen": "sr-only",
@@ -10009,21 +10038,21 @@
     },
     {
      "kind": "text",
-     "line": 1934,
+     "line": 1939,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS",
      "text": "o arrastrar y soltar"
     },
     {
      "kind": "text",
-     "line": 1936,
+     "line": 1941,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS",
      "text": "PDF, Word, Excel, PowerPoint, o imágenes hasta {MAX_ATTACHMENT_LABEL}"
     },
     {
      "kind": "heading",
-     "line": 1944,
+     "line": 1949,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && existingAttachments.length > 0",
      "text": "Archivos existentes ( {existingAttachments.length} )",
@@ -10031,7 +10060,7 @@
     },
     {
      "kind": "piece",
-     "line": 1949,
+     "line": 1954,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && existingAttachments.length > 0 && each existingAttachments",
      "text": "",
@@ -10039,7 +10068,7 @@
     },
     {
      "kind": "heading",
-     "line": 1971,
+     "line": 1976,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && selectedFiles.length > 0",
      "text": "Archivos seleccionados ( {selectedFiles.length} )",
@@ -10047,7 +10076,7 @@
     },
     {
      "kind": "piece",
-     "line": 1974,
+     "line": 1979,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && selectedFiles.length > 0 && each selectedFiles",
      "text": "",
@@ -10055,7 +10084,7 @@
     },
     {
      "kind": "heading",
-     "line": 1991,
+     "line": 1996,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS",
      "text": "Acuerdos",
@@ -10063,7 +10092,7 @@
     },
     {
      "kind": "button",
-     "line": 1994,
+     "line": 1999,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS",
      "text": "Agregar Acuerdo",
@@ -10071,21 +10100,21 @@
     },
     {
      "kind": "text",
-     "line": 2005,
+     "line": 2010,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && formData.agreements.length === 0",
      "text": "No se han agregado acuerdos."
     },
     {
      "kind": "value",
-     "line": 2012,
+     "line": 2017,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.agreements.length === 0) && each formData.agreements",
      "text": "{index + 1}"
     },
     {
      "kind": "button",
-     "line": 2015,
+     "line": 2020,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.agreements.length === 0) && each formData.agreements",
      "text": "[icon TrashIcon]",
@@ -10093,7 +10122,7 @@
     },
     {
      "kind": "piece",
-     "line": 2023,
+     "line": 2028,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.agreements.length === 0) && each formData.agreements",
      "text": "placeholder: Describe el acuerdo…",
@@ -10101,7 +10130,7 @@
     },
     {
      "kind": "heading",
-     "line": 2049,
+     "line": 2054,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS",
      "text": "Compromisos",
@@ -10109,7 +10138,7 @@
     },
     {
      "kind": "button",
-     "line": 2052,
+     "line": 2057,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS",
      "text": "Agregar Compromiso",
@@ -10117,28 +10146,28 @@
     },
     {
      "kind": "text",
-     "line": 2064,
+     "line": 2069,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && formData.commitments.length === 0",
      "text": "No se han agregado compromisos."
     },
     {
      "kind": "text",
-     "line": 2065,
+     "line": 2070,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && formData.commitments.length === 0",
      "text": "Los compromisos son opcionales."
     },
     {
      "kind": "value",
-     "line": 2074,
+     "line": 2079,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.commitments.length === 0) && each formData.commitments",
      "text": "{index + 1}"
     },
     {
      "kind": "button",
-     "line": 2077,
+     "line": 2082,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.commitments.length === 0) && each formData.commitments",
      "text": "[icon TrashIcon]",
@@ -10146,7 +10175,7 @@
     },
     {
      "kind": "piece",
-     "line": 2086,
+     "line": 2091,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.commitments.length === 0) && each formData.commitments",
      "text": "placeholder: Describe el compromiso…",
@@ -10154,7 +10183,7 @@
     },
     {
      "kind": "field",
-     "line": 2097,
+     "line": 2102,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.commitments.length === 0) && each formData.commitments",
      "text": "",
@@ -10171,7 +10200,7 @@
     },
     {
      "kind": "field",
-     "line": 2113,
+     "line": 2118,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.commitments.length === 0) && each formData.commitments",
      "text": "Fecha límite del compromiso",
@@ -10184,7 +10213,7 @@
     },
     {
      "kind": "heading",
-     "line": 2133,
+     "line": 2138,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS",
      "text": "Tareas",
@@ -10192,7 +10221,7 @@
     },
     {
      "kind": "button",
-     "line": 2136,
+     "line": 2141,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS",
      "text": "Agregar Tarea",
@@ -10200,21 +10229,21 @@
     },
     {
      "kind": "text",
-     "line": 2147,
+     "line": 2152,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && formData.tasks.length === 0",
      "text": "No se han agregado tareas."
     },
     {
      "kind": "text",
-     "line": 2156,
+     "line": 2161,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks",
      "text": "T {index + 1}"
     },
     {
      "kind": "button",
-     "line": 2159,
+     "line": 2164,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks",
      "text": "[icon TrashIcon]",
@@ -10226,7 +10255,7 @@
     },
     {
      "kind": "field",
-     "line": 2170,
+     "line": 2175,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks",
      "text": "Título de la tarea...",
@@ -10239,7 +10268,7 @@
     },
     {
      "kind": "piece",
-     "line": 2179,
+     "line": 2184,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks",
      "text": "placeholder: Describe la tarea…",
@@ -10247,7 +10276,7 @@
     },
     {
      "kind": "field",
-     "line": 2190,
+     "line": 2195,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks",
      "text": "",
@@ -10264,7 +10293,7 @@
     },
     {
      "kind": "field",
-     "line": 2206,
+     "line": 2211,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks",
      "text": "Fecha límite de la tarea",
@@ -10277,7 +10306,7 @@
     },
     {
      "kind": "field",
-     "line": 2215,
+     "line": 2220,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks",
      "text": "",
@@ -10289,7 +10318,7 @@
     },
     {
      "kind": "field",
-     "line": 2227,
+     "line": 2232,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks",
      "text": "Categoría (opcional)",
@@ -10299,7 +10328,7 @@
     },
     {
      "kind": "field",
-     "line": 2235,
+     "line": 2240,
      "in": "MeetingDocumentationModal",
      "when": "!(loadingMeeting) && currentStep === MeetingFormStep.AGREEMENTS && !(formData.tasks.length === 0) && each formData.tasks",
      "text": "Horas estimadas",
@@ -10310,14 +10339,14 @@
     },
     {
      "kind": "piece",
-     "line": 2259,
+     "line": 2264,
      "in": "MeetingDocumentationModal",
      "text": "",
      "tag": "MeetingModalFooter"
     },
     {
      "kind": "popup",
-     "line": 2281,
+     "line": 2286,
      "in": "MeetingDocumentationModal",
      "when": "mode === 'edit' && meetingId",
      "text": "FinalizeMeetingDialog",
@@ -10326,49 +10355,49 @@
     },
     {
      "kind": "string",
-     "line": 1246,
+     "line": 1251,
      "in": "MeetingDocumentationModal",
      "text": "Escribe el título de la reunión."
     },
     {
      "kind": "string",
-     "line": 1248,
+     "line": 1253,
      "in": "MeetingDocumentationModal",
      "text": "Indica la fecha y hora de la reunión."
     },
     {
      "kind": "string",
-     "line": 1467,
+     "line": 1472,
      "in": "MeetingDocumentationModal",
      "text": "{profileName(member, 'Usuari…} (no es participante)"
     },
     {
      "kind": "string",
-     "line": 1467,
+     "line": 1472,
      "in": "MeetingDocumentationModal",
      "text": "Usuario sin nombre"
     },
     {
      "kind": "string",
-     "line": 1469,
+     "line": 1474,
      "in": "MeetingDocumentationModal",
      "text": "No se pudo verificar la membresía"
     },
     {
      "kind": "string",
-     "line": 1470,
+     "line": 1475,
      "in": "MeetingDocumentationModal",
      "text": "Verificando membresía…"
     },
     {
      "kind": "string",
-     "line": 1531,
+     "line": 1536,
      "in": "MeetingDocumentationModal",
      "text": "Una persona"
     },
     {
      "kind": "list",
-     "line": 1246,
+     "line": 1251,
      "in": "meetingInfoProblem",
      "text": "meetingInfoProblem()",
      "items": [
@@ -10379,7 +10408,7 @@
     },
     {
      "kind": "list",
-     "line": 1468,
+     "line": 1473,
      "in": "historicalAssigneeLabel",
      "text": "historicalAssigneeLabel()",
      "items": [
@@ -11121,25 +11150,24 @@
    "usedBy": [
     "/community/workspace"
    ],
-   "lines": 511,
+   "lines": 551,
    "rows": [
     {
      "kind": "gate",
-     "line": 70,
+     "line": 76,
      "in": "AttachmentPreview",
      "text": "!isOpen || !attachment"
     },
     {
      "kind": "nav",
-     "line": 84,
+     "line": 93,
      "in": "handleExternalOpen",
-     "when": "attachment.storage_path",
-     "text": "{attachment.storage_path}",
+     "text": "{fileRoute}",
      "via": "window.open"
     },
     {
      "kind": "heading",
-     "line": 122,
+     "line": 130,
      "in": "renderPreviewContent",
      "when": "!canPreview",
      "text": "Vista previa no disponible",
@@ -11147,14 +11175,14 @@
     },
     {
      "kind": "text",
-     "line": 126,
+     "line": 134,
      "in": "renderPreviewContent",
      "when": "!canPreview",
      "text": "Este tipo de archivo no se puede previsualizar en el navegador."
     },
     {
      "kind": "button",
-     "line": 129,
+     "line": 137,
      "in": "renderPreviewContent",
      "when": "!canPreview",
      "text": "Descargar",
@@ -11162,7 +11190,7 @@
     },
     {
      "kind": "button",
-     "line": 136,
+     "line": 144,
      "in": "renderPreviewContent",
      "when": "!canPreview",
      "text": "Abrir",
@@ -11170,7 +11198,7 @@
     },
     {
      "kind": "button",
-     "line": 156,
+     "line": 164,
      "in": "renderPreviewContent",
      "when": "attachment.mime_type.startsWith('image/')",
      "text": "[icon ZoomOut]",
@@ -11179,14 +11207,14 @@
     },
     {
      "kind": "value",
-     "line": 163,
+     "line": 171,
      "in": "renderPreviewContent",
      "when": "attachment.mime_type.startsWith('image/')",
      "text": "{imageZoom} %"
     },
     {
      "kind": "button",
-     "line": 166,
+     "line": 174,
      "in": "renderPreviewContent",
      "when": "attachment.mime_type.startsWith('image/')",
      "text": "[icon ZoomIn]",
@@ -11195,7 +11223,7 @@
     },
     {
      "kind": "button",
-     "line": 174,
+     "line": 182,
      "in": "renderPreviewContent",
      "when": "attachment.mime_type.startsWith('image/')",
      "text": "[icon RotateCw]",
@@ -11203,7 +11231,7 @@
     },
     {
      "kind": "button",
-     "line": 180,
+     "line": 188,
      "in": "renderPreviewContent",
      "when": "attachment.mime_type.startsWith('image/')",
      "text": "Restablecer",
@@ -11211,14 +11239,14 @@
     },
     {
      "kind": "media",
-     "line": 191,
+     "line": 199,
      "in": "renderPreviewContent",
      "when": "attachment.mime_type.startsWith('image/')",
-     "text": "img · alt {attachment.file_name} · {attachment.storage_path}"
+     "text": "img · alt {attachment.file_name} · {fileRoute}"
     },
     {
      "kind": "message",
-     "line": 199,
+     "line": 207,
      "in": "renderPreviewContent",
      "when": "attachment.mime_type.startsWith('image/')",
      "text": "Error al cargar la imagen",
@@ -11226,15 +11254,15 @@
     },
     {
      "kind": "media",
-     "line": 210,
+     "line": 218,
      "in": "renderPreviewContent",
      "when": "attachment.mime_type === 'application/pdf'",
-     "text": "iframe · {attachment.file_name} · {`${attachment.storage_path}#view=FitH`}",
+     "text": "iframe · {attachment.file_name} · {`${fileRoute}#view=FitH`}",
      "title": "{attachment.file_name}"
     },
     {
      "kind": "message",
-     "line": 215,
+     "line": 223,
      "in": "renderPreviewContent",
      "when": "attachment.mime_type === 'application/pdf'",
      "text": "Error al cargar el PDF",
@@ -11242,14 +11270,22 @@
     },
     {
      "kind": "media",
-     "line": 225,
+     "line": 233,
      "in": "renderPreviewContent",
      "when": "attachment.mime_type.startsWith('video/')",
      "text": "video"
     },
     {
      "kind": "message",
-     "line": 229,
+     "line": 242,
+     "in": "renderPreviewContent",
+     "when": "attachment.mime_type.startsWith('video/')",
+     "text": "Error al cargar el video",
+     "via": "setPreviewError"
+    },
+    {
+     "kind": "message",
+     "line": 252,
      "in": "renderPreviewContent",
      "when": "attachment.mime_type.startsWith('video/')",
      "text": "Error al cargar el video",
@@ -11257,14 +11293,14 @@
     },
     {
      "kind": "text",
-     "line": 232,
+     "line": 256,
      "in": "renderPreviewContent",
      "when": "attachment.mime_type.startsWith('video/')",
      "text": "Tu navegador no soporta la reproducción de videos."
     },
     {
      "kind": "heading",
-     "line": 246,
+     "line": 270,
      "in": "renderPreviewContent",
      "when": "attachment.mime_type.startsWith('audio/')",
      "text": "{attachment.file_name}",
@@ -11272,14 +11308,22 @@
     },
     {
      "kind": "media",
-     "line": 249,
+     "line": 273,
      "in": "renderPreviewContent",
      "when": "attachment.mime_type.startsWith('audio/')",
      "text": "audio"
     },
     {
      "kind": "message",
-     "line": 253,
+     "line": 282,
+     "in": "renderPreviewContent",
+     "when": "attachment.mime_type.startsWith('audio/')",
+     "text": "Error al cargar el audio",
+     "via": "setPreviewError"
+    },
+    {
+     "kind": "message",
+     "line": 292,
      "in": "renderPreviewContent",
      "when": "attachment.mime_type.startsWith('audio/')",
      "text": "Error al cargar el audio",
@@ -11287,35 +11331,35 @@
     },
     {
      "kind": "text",
-     "line": 256,
+     "line": 296,
      "in": "renderPreviewContent",
      "when": "attachment.mime_type.startsWith('audio/')",
      "text": "Tu navegador no soporta la reproducción de audio."
     },
     {
      "kind": "popup",
-     "line": 267,
+     "line": 307,
      "in": "AttachmentPreview",
      "text": "{attachment.file_name}",
      "how": "written in this file"
     },
     {
      "kind": "heading",
-     "line": 279,
+     "line": 319,
      "in": "AttachmentPreview",
      "text": "{attachment.file_name}",
      "level": 2
     },
     {
      "kind": "text",
-     "line": 283,
+     "line": 323,
      "in": "AttachmentPreview",
      "when": "message",
      "text": "Adjunto en mensaje de {message.author_name}"
     },
     {
      "kind": "button",
-     "line": 293,
+     "line": 333,
      "in": "AttachmentPreview",
      "when": "canReply && message && onReply",
      "text": "[icon Reply]",
@@ -11324,7 +11368,7 @@
     },
     {
      "kind": "button",
-     "line": 303,
+     "line": 343,
      "in": "AttachmentPreview",
      "when": "onShare",
      "text": "[icon Share2]",
@@ -11333,28 +11377,28 @@
     },
     {
      "kind": "button",
-     "line": 312,
+     "line": 352,
      "in": "AttachmentPreview",
      "text": "Descargar",
      "action": "{handleDownload}"
     },
     {
      "kind": "button",
-     "line": 320,
+     "line": 360,
      "in": "AttachmentPreview",
      "text": "[icon X]",
      "action": "{onClose}"
     },
     {
      "kind": "text",
-     "line": 337,
+     "line": 377,
      "in": "AttachmentPreview",
      "when": "loading",
      "text": "Cargando vista previa..."
     },
     {
      "kind": "heading",
-     "line": 344,
+     "line": 384,
      "in": "AttachmentPreview",
      "when": "!(loading) && previewError",
      "text": "Error al cargar",
@@ -11362,57 +11406,57 @@
     },
     {
      "kind": "value",
-     "line": 347,
+     "line": 387,
      "in": "AttachmentPreview",
      "when": "!(loading) && previewError",
      "text": "{previewError}"
     },
     {
      "kind": "heading",
-     "line": 360,
+     "line": 400,
      "in": "AttachmentPreview",
      "text": "Información del Archivo",
      "level": 3
     },
     {
      "kind": "text",
-     "line": 367,
+     "line": 407,
      "in": "AttachmentPreview",
      "text": "Nombre del archivo"
     },
     {
      "kind": "value",
-     "line": 368,
+     "line": 408,
      "in": "AttachmentPreview",
      "text": "{attachment.file_name}"
     },
     {
      "kind": "text",
-     "line": 377,
+     "line": 417,
      "in": "AttachmentPreview",
      "text": "Tamaño"
     },
     {
      "kind": "value",
-     "line": 378,
+     "line": 418,
      "in": "AttachmentPreview",
      "text": "{formatFileSize(attachment.file_size)}"
     },
     {
      "kind": "text",
-     "line": 387,
+     "line": 427,
      "in": "AttachmentPreview",
      "text": "Subido"
     },
     {
      "kind": "value",
-     "line": 388,
+     "line": 428,
      "in": "AttachmentPreview",
      "text": "{formatRelativeTime(attachment.creat…}"
     },
     {
      "kind": "heading",
-     "line": 399,
+     "line": 439,
      "in": "AttachmentPreview",
      "when": "message",
      "text": "Contexto del Mensaje",
@@ -11420,49 +11464,49 @@
     },
     {
      "kind": "text",
-     "line": 406,
+     "line": 446,
      "in": "AttachmentPreview",
      "when": "message",
      "text": "Autor"
     },
     {
      "kind": "value",
-     "line": 407,
+     "line": 447,
      "in": "AttachmentPreview",
      "when": "message",
      "text": "{message.author_name}"
     },
     {
      "kind": "text",
-     "line": 416,
+     "line": 456,
      "in": "AttachmentPreview",
      "when": "message",
      "text": "Mensaje"
     },
     {
      "kind": "value",
-     "line": 417,
+     "line": 457,
      "in": "AttachmentPreview",
      "when": "message",
      "text": "{message.content}"
     },
     {
      "kind": "text",
-     "line": 426,
+     "line": 466,
      "in": "AttachmentPreview",
      "when": "message",
      "text": "Fecha del mensaje"
     },
     {
      "kind": "value",
-     "line": 427,
+     "line": 467,
      "in": "AttachmentPreview",
      "when": "message",
      "text": "{formatRelativeTime(message.created_…}"
     },
     {
      "kind": "heading",
-     "line": 439,
+     "line": 479,
      "in": "AttachmentPreview",
      "when": "attachment.description",
      "text": "Descripción",
@@ -11470,52 +11514,52 @@
     },
     {
      "kind": "value",
-     "line": 442,
+     "line": 482,
      "in": "AttachmentPreview",
      "when": "attachment.description",
      "text": "{attachment.description}"
     },
     {
      "kind": "heading",
-     "line": 450,
+     "line": 490,
      "in": "AttachmentPreview",
      "text": "Estadísticas",
      "level": 3
     },
     {
      "kind": "text",
-     "line": 457,
+     "line": 497,
      "in": "AttachmentPreview",
      "text": "Descargas"
     },
     {
      "kind": "value",
-     "line": 459,
+     "line": 499,
      "in": "AttachmentPreview",
      "text": "{attachment.download_count}"
     },
     {
      "kind": "text",
-     "line": 466,
+     "line": 506,
      "in": "AttachmentPreview",
      "text": "Visualizaciones"
     },
     {
      "kind": "value",
-     "line": 468,
+     "line": 508,
      "in": "AttachmentPreview",
      "text": "{attachment.view_count}"
     },
     {
      "kind": "button",
-     "line": 478,
+     "line": 518,
      "in": "AttachmentPreview",
      "text": "Descargar Archivo",
      "action": "{handleDownload}"
     },
     {
      "kind": "button",
-     "line": 487,
+     "line": 527,
      "in": "AttachmentPreview",
      "when": "canReply && message && onReply",
      "text": "Responder Mensaje",
@@ -11523,7 +11567,7 @@
     },
     {
      "kind": "button",
-     "line": 496,
+     "line": 536,
      "in": "AttachmentPreview",
      "text": "Abrir en Nueva Ventana",
      "action": "{handleExternalOpen}"
@@ -11784,7 +11828,7 @@
      "line": 245,
      "in": "MessageCard",
      "when": "message.attachments.length > 0 && message.attachments.filter(att => att.mime_type && att.mime_type.startsWith('image/')).length > 0 && each message.attachments .filter(att => att.mime_type …",
-     "text": "img · alt {attachment.file_name} · {attachment.storage_path}"
+     "text": "img · alt {attachment.file_name} · {`/api/community/message-attachments/${attachment.id}`}"
     },
     {
      "kind": "button",
@@ -13998,7 +14042,7 @@
    "usedBy": [
     "/community/workspace"
    ],
-   "lines": 639,
+   "lines": 637,
    "rows": [
     {
      "kind": "list",
@@ -14057,7 +14101,7 @@
     },
     {
      "kind": "message",
-     "line": 331,
+     "line": 329,
      "in": "createPost",
      "when": "uploads.length > 0 && mediaData.length > 0 && mediaError && (removeError || !Array.isArray(removed) || removed.length === 0)",
      "text": "La publicación se guardó sin sus archivos. Elimínala desde el feed e inténtalo de nuevo.",
@@ -14065,7 +14109,7 @@
     },
     {
      "kind": "message",
-     "line": 336,
+     "line": 334,
      "in": "createPost",
      "when": "uploads.length > 0 && mediaData.length > 0 && mediaError",
      "text": "No se pudo guardar la publicación con sus archivos. Inténtalo de nuevo.",
@@ -14073,7 +14117,7 @@
     },
     {
      "kind": "toast",
-     "line": 395,
+     "line": 393,
      "in": "createPost",
      "when": "input.mentions && input.mentions.length > 0 && mentionNotificationFailed",
      "text": "{MENTION_NOTIFICATION_FAILED}",
@@ -14081,7 +14125,7 @@
     },
     {
      "kind": "message",
-     "line": 469,
+     "line": 467,
      "in": "toggleReaction",
      "when": "!user",
      "text": "Usuario no autenticado",
@@ -14089,7 +14133,7 @@
     },
     {
      "kind": "message",
-     "line": 513,
+     "line": 511,
      "in": "addComment",
      "when": "!user",
      "text": "Usuario no autenticado",
@@ -14097,7 +14141,7 @@
     },
     {
      "kind": "message",
-     "line": 598,
+     "line": 596,
      "in": "toggleSavePost",
      "when": "!user",
      "text": "Usuario no autenticado",
@@ -14105,7 +14149,7 @@
     },
     {
      "kind": "string",
-     "line": 369,
+     "line": 367,
      "in": "FeedService",
      "text": "Bearer {session.access_token}"
     }
@@ -14114,7 +14158,6 @@
     {
      "what": "bucket:post-media",
      "ops": [
-      "getPublicUrl",
       "upload"
      ]
     },
@@ -14650,11 +14693,11 @@
    "usedBy": [
     "/community/workspace"
    ],
-   "lines": 452,
+   "lines": 459,
    "rows": [
     {
      "kind": "list",
-     "line": 403,
+     "line": 410,
      "text": "statusLabels",
      "items": [
       "Pendiente",
@@ -14666,7 +14709,7 @@
     },
     {
      "kind": "list",
-     "line": 411,
+     "line": 418,
      "text": "priorityLabels",
      "items": [
       "Baja",
@@ -14677,7 +14720,7 @@
     },
     {
      "kind": "list",
-     "line": 418,
+     "line": 425,
      "text": "meetingStatusLabels",
      "items": [
       "Borrador",
@@ -15086,11 +15129,19 @@
    "usedBy": [
     "/community/workspace"
    ],
-   "lines": 808,
+   "lines": 859,
    "rows": [
     {
      "kind": "list",
-     "line": 338,
+     "line": 311,
+     "text": "DRAFT_SAVE_NOT_NAMED_MESSAGE",
+     "items": [
+      "Solo las personas nombradas en la reunión (quien la creó, facilitador/a, secretario/a o coeditores) pueden guardarla como borrador."
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 389,
      "in": "updateMeeting",
      "when": "expectedVersion !== undefined",
      "text": "refusal",
@@ -15100,13 +15151,19 @@
     },
     {
      "kind": "string",
-     "line": 586,
+     "line": 270,
+     "in": "getMeetingDetails",
+     "text": "Usuario"
+    },
+    {
+     "kind": "string",
+     "line": 637,
      "in": "updateTaskStatus",
      "text": "Error al actualizar {itemType === 'task' ? 'tare…}"
     },
     {
      "kind": "string",
-     "line": 593,
+     "line": 644,
      "in": "updateTaskStatus",
      "text": "Error inesperado al actualizar estado"
     }
@@ -15152,6 +15209,12 @@
      ]
     },
     {
+     "what": "table:meeting_summary_outcomes",
+     "ops": [
+      "select"
+     ]
+    },
+    {
      "what": "table:meeting_tasks",
      "ops": [
       "select"
@@ -15169,7 +15232,7 @@
    "usedBy": [
     "/community/workspace"
    ],
-   "lines": 911,
+   "lines": 907,
    "rows": [
     {
      "kind": "message",
@@ -15207,13 +15270,13 @@
     },
     {
      "kind": "string",
-     "line": 683,
+     "line": 679,
      "in": "sendMessage",
      "text": "No se guardó el registro del archivo"
     },
     {
      "kind": "string",
-     "line": 900,
+     "line": 896,
      "in": "requestMessageNotifications",
      "text": "Bearer {session.access_token}"
     }
@@ -15222,7 +15285,6 @@
     {
      "what": "bucket:message-attachments",
      "ops": [
-      "getPublicUrl",
       "upload"
      ]
     },
@@ -15582,6 +15644,49 @@
    ]
   },
   {
+   "file": "pages/api/community/message-attachments/[id].ts",
+   "route": "/api/community/message-attachments/[id]",
+   "methods": [
+    "GET"
+   ],
+   "guards": [
+    "createServiceRoleClient"
+   ],
+   "calledBy": [
+    "/community/workspace",
+    "/community/workspace/assignments/[id]/discussion"
+   ],
+   "referencedIn": [
+    "__tests__/api/community/message-attachments.test.ts",
+    "__tests__/components/messaging/AttachmentPreview.links.test.tsx",
+    "__tests__/components/messaging/MessageCard.test.tsx",
+    "__tests__/pages/community/workspace.messages.test.tsx",
+    "components/messaging/AttachmentPreview.tsx",
+    "components/messaging/MessageCard.tsx",
+    "pages/community/workspace.tsx",
+    "supabase/migrations/20261125102000_espacio_files_private.sql"
+   ]
+  },
+  {
+   "file": "pages/api/community/post-media/[id].ts",
+   "route": "/api/community/post-media/[id]",
+   "methods": [
+    "GET"
+   ],
+   "guards": [
+    "createServiceRoleClient"
+   ],
+   "calledBy": [
+    "/community/workspace"
+   ],
+   "referencedIn": [
+    "__tests__/api/community/post-media.test.ts",
+    "__tests__/components/feed/PostCard.media.test.tsx",
+    "components/feed/PostCard.tsx",
+    "supabase/migrations/20261125102000_espacio_files_private.sql"
+   ]
+  },
+  {
    "file": "pages/api/community/search-users.ts",
    "route": "/api/community/search-users",
    "methods": [
@@ -15792,15 +15897,12 @@
    ],
    "guards": [],
    "calledBy": [
-    "/community/workspace",
     "/student/lesson/[lessonId]"
    ],
    "referencedIn": [
     "__tests__/api/storage/download-authorization.test.ts",
     "__tests__/pages/community/workspace.documents.test.tsx",
-    "__tests__/pages/community/workspace.messages.test.tsx",
     "components/student/StudentBlockRenderer.tsx",
-    "pages/community/workspace.tsx",
     "scripts/seed-qa-phase2-final.js",
     "scripts/seed-qa-phase2-retest.js",
     "scripts/seed-qa-phase2.js",

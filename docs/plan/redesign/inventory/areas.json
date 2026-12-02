@@ -376,10 +376,12 @@
         "pages/pasantias.tsx",
         "pages/programas.tsx",
         "pages/privacidad.tsx",
-        "pages/equipo.tsx"
+        "pages/equipo.tsx",
+        "pages/boletin/**"
       ],
       "api": [
-        "pages/api/contact.ts"
+        "pages/api/contact.ts",
+        "pages/api/boletin/**"
       ]
     }
   ],

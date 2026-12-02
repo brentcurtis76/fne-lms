@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "297c129d4f0aa5bf7f86a7123572e2c25eb01257",
-  "date": "2026-11-25T14:08:36-03:00"
+  "commit": "7da0f054b40bcd953e210612b01a0f4cd73c01b9",
+  "date": "2026-12-01T18:03:29-03:00"
  },
  "screens": [
   {
@@ -62,9 +62,9 @@
     },
     "inPage": [],
     "linkedFrom": [
-     "pages/admin/correos/contactos/index.tsx:167",
-     "pages/admin/correos/contactos/index.tsx:215",
-     "pages/admin/correos/contactos/index.tsx:218"
+     "pages/admin/correos/contactos/index.tsx:206",
+     "pages/admin/correos/contactos/index.tsx:254",
+     "pages/admin/correos/contactos/index.tsx:257"
     ],
     "qaScenarios": {},
     "tests": {
@@ -224,7 +224,7 @@
   {
    "file": "pages/admin/correos/contactos/index.tsx",
    "route": "/admin/correos/contactos",
-   "lines": 305,
+   "lines": 352,
    "marks": {},
    "frame": "MainLayout",
    "server": "getServerSideProps",
@@ -286,44 +286,54 @@
       "tests/e2e/correos-listas-contactos.spec.ts"
      ],
      "e2e": [],
-     "unit": []
+     "unit": [
+      "__tests__/correos/parked-x.test.tsx"
+     ]
     }
    },
    "rows": [
     {
-     "kind": "message",
-     "line": 108,
+     "kind": "hook",
+     "line": 94,
+     "in": "CorreosContactos",
+     "when": "formError && element && typeof element.scrollIntoView === 'function'",
+     "text": "element.scrollIntoView()",
+     "type": "scroll"
+    },
+    {
+     "kind": "gate",
+     "line": 122,
+     "in": "CorreosContactos",
+     "text": "!isCurrent()"
+    },
+    {
+     "kind": "list",
+     "line": 139,
      "in": "addOne",
      "when": "!isValidAddress(draft.email)",
-     "text": "Esa dirección de correo no es válida. Revísala.",
-     "via": "setFormError"
+     "text": "message",
+     "items": [
+      "Esa dirección de correo no es válida. Revísala."
+     ]
     },
     {
      "kind": "message",
-     "line": 109,
+     "line": 145,
      "in": "addOne",
      "when": "draft.list_ids.length === 0",
      "text": "Elige al menos una lista.",
      "via": "setFormError"
     },
     {
-     "kind": "message",
-     "line": 110,
-     "in": "addOne",
-     "when": "!reasonComplete(draft.reason)",
-     "text": "Indica de dónde viene el permiso y escribe la nota.",
-     "via": "setFormError"
-    },
-    {
      "kind": "piece",
-     "line": 138,
+     "line": 180,
      "in": "CorreosContactos",
      "text": "pageTitle: Contactos de correo · breadcrumbs: Administración / Correos / Contactos",
      "tag": "MainLayout"
     },
     {
      "kind": "hook",
-     "line": 143,
+     "line": 185,
      "in": "CorreosContactos",
      "text": "testid=correos-contactos",
      "type": "mark",
@@ -331,21 +341,21 @@
     },
     {
      "kind": "piece",
-     "line": 144,
+     "line": 186,
      "in": "CorreosContactos",
      "text": "eyebrow: Correos · title: Contactos · description: Las personas a quienes podemos escribir. Busca por parte del correo, del nombre o de la organización. · searchPlaceholder: Buscar personas... · searchLabel: Buscar personas · primaryAction: Agregar persona",
      "tag": "PageHeader"
     },
     {
      "kind": "piece",
-     "line": 161,
+     "line": 200,
      "in": "CorreosContactos",
      "text": "current: contactos",
      "tag": "CorreosNav"
     },
     {
      "kind": "piece",
-     "line": 164,
+     "line": 203,
      "in": "CorreosContactos",
      "when": "outcome",
      "text": "",
@@ -356,7 +366,7 @@
     },
     {
      "kind": "link",
-     "line": 167,
+     "line": 206,
      "in": "CorreosContactos",
      "when": "outcome && outcome.contactId",
      "text": "Ver a la persona",
@@ -364,7 +374,7 @@
     },
     {
      "kind": "piece",
-     "line": 176,
+     "line": 215,
      "in": "CorreosContactos",
      "when": "loadError",
      "text": "tone: error · title: No se pudo buscar.",
@@ -372,14 +382,14 @@
     },
     {
      "kind": "value",
-     "line": 176,
+     "line": 215,
      "in": "CorreosContactos",
      "when": "loadError",
      "text": "{loadError}"
     },
     {
      "kind": "piece",
-     "line": 180,
+     "line": 219,
      "in": "CorreosContactos",
      "when": "!(loadError) && !result",
      "text": "label: Buscando",
@@ -387,7 +397,7 @@
     },
     {
      "kind": "piece",
-     "line": 182,
+     "line": 221,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && result.items.length === 0",
      "text": "title: Nadie coincide con la búsqueda / Todavía no hay contactos · description: Prueba con otra parte del correo o del nombre. / Agrega una persona o importa un archivo.",
@@ -395,7 +405,7 @@
     },
     {
      "kind": "piece",
-     "line": 187,
+     "line": 226,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0)",
      "text": "aria-label: Contactos",
@@ -404,18 +414,18 @@
     },
     {
      "kind": "piece",
-     "line": 191,
+     "line": 230,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0)",
-     "text": "noun: personas",
-     "tag": "Pagination",
+     "text": "",
+     "tag": "Pager",
      "hook": {
       "testid": "correos-contactos-paginas"
      }
     },
     {
      "kind": "piece",
-     "line": 201,
+     "line": 240,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0)",
      "text": "",
@@ -423,7 +433,7 @@
     },
     {
      "kind": "piece",
-     "line": 202,
+     "line": 241,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0)",
      "text": "",
@@ -431,7 +441,7 @@
     },
     {
      "kind": "piece",
-     "line": 203,
+     "line": 242,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0)",
      "text": "",
@@ -439,14 +449,14 @@
     },
     {
      "kind": "text",
-     "line": 203,
+     "line": 242,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0)",
      "text": "Correo"
     },
     {
      "kind": "piece",
-     "line": 204,
+     "line": 243,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0)",
      "text": "",
@@ -454,14 +464,14 @@
     },
     {
      "kind": "text",
-     "line": 204,
+     "line": 243,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0)",
      "text": "Nombre"
     },
     {
      "kind": "piece",
-     "line": 205,
+     "line": 244,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0)",
      "text": "",
@@ -469,14 +479,14 @@
     },
     {
      "kind": "text",
-     "line": 205,
+     "line": 244,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0)",
      "text": "Organización"
     },
     {
      "kind": "piece",
-     "line": 206,
+     "line": 245,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0)",
      "text": "",
@@ -484,14 +494,14 @@
     },
     {
      "kind": "text",
-     "line": 206,
+     "line": 245,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0)",
      "text": "Agregada"
     },
     {
      "kind": "piece",
-     "line": 209,
+     "line": 248,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0)",
      "text": "",
@@ -499,7 +509,7 @@
     },
     {
      "kind": "clickable",
-     "line": 211,
+     "line": 250,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0) && each result.items",
      "text": "{row.email} Bloqueada {fullName(row)} / — {row.organization} / — {formatDate(row.created_at)}",
@@ -511,7 +521,7 @@
     },
     {
      "kind": "piece",
-     "line": 211,
+     "line": 250,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0) && each result.items",
      "text": "",
@@ -522,7 +532,7 @@
     },
     {
      "kind": "nav",
-     "line": 215,
+     "line": 254,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0) && each result.items",
      "text": "/admin/correos/contactos/[*]",
@@ -530,7 +540,7 @@
     },
     {
      "kind": "piece",
-     "line": 217,
+     "line": 256,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0) && each result.items",
      "text": "label: Correo",
@@ -538,7 +548,7 @@
     },
     {
      "kind": "link",
-     "line": 218,
+     "line": 257,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0) && each result.items",
      "text": "{row.email}",
@@ -546,7 +556,7 @@
     },
     {
      "kind": "piece",
-     "line": 222,
+     "line": 261,
      "in": "CorreosContactos",
      "when": "!(!result) && !(result.items.length === 0) && each result.items && row.blocked",
      "text": "tone: error",
@@ -554,14 +564,14 @@
     },
     {
      "kind": "text",
-     "line": 223,
+     "line": 262,
      "in": "CorreosContactos",
      "when": "!(!result) && !(result.items.length === 0) && each result.items && row.blocked",
      "text": "Bloqueada"
     },
     {
      "kind": "piece",
-     "line": 227,
+     "line": 266,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0) && each result.items",
      "text": "label: Nombre",
@@ -569,14 +579,14 @@
     },
     {
      "kind": "value",
-     "line": 227,
+     "line": 266,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0) && each result.items",
      "text": "{fullName(row)} / —"
     },
     {
      "kind": "piece",
-     "line": 228,
+     "line": 267,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0) && each result.items",
      "text": "label: Organización",
@@ -584,14 +594,14 @@
     },
     {
      "kind": "value",
-     "line": 228,
+     "line": 267,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0) && each result.items",
      "text": "{row.organization} / —"
     },
     {
      "kind": "piece",
-     "line": 229,
+     "line": 268,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0) && each result.items",
      "text": "label: Agregada",
@@ -599,14 +609,14 @@
     },
     {
      "kind": "value",
-     "line": 229,
+     "line": 268,
      "in": "CorreosContactos",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0) && each result.items",
      "text": "{formatDate(row.created_at)}"
     },
     {
      "kind": "popup",
-     "line": 238,
+     "line": 277,
      "in": "CorreosContactos",
      "text": "Dialog",
      "how": "component",
@@ -618,14 +628,14 @@
     },
     {
      "kind": "button",
-     "line": 246,
+     "line": 285,
      "in": "CorreosContactos",
      "text": "Cancelar",
      "action": "{() => setDraft(null)}"
     },
     {
      "kind": "button",
-     "line": 249,
+     "line": 288,
      "in": "CorreosContactos",
      "text": "Agregar",
      "submit": true,
@@ -635,7 +645,7 @@
     },
     {
      "kind": "form",
-     "line": 256,
+     "line": 295,
      "in": "CorreosContactos",
      "when": "draft",
      "text": "{addOne}",
@@ -645,25 +655,7 @@
     },
     {
      "kind": "piece",
-     "line": 258,
-     "in": "CorreosContactos",
-     "when": "draft && formError",
-     "text": "tone: error",
-     "tag": "Notice",
-     "hook": {
-      "testid": "correos-persona-error"
-     }
-    },
-    {
-     "kind": "value",
-     "line": 258,
-     "in": "CorreosContactos",
-     "when": "draft && formError",
-     "text": "{formError}"
-    },
-    {
-     "kind": "piece",
-     "line": 262,
+     "line": 296,
      "in": "CorreosContactos",
      "when": "draft",
      "text": "label: Correo",
@@ -671,19 +663,20 @@
     },
     {
      "kind": "field",
-     "line": 263,
+     "line": 297,
      "in": "CorreosContactos",
      "when": "draft",
      "text": "",
      "type": "email",
      "action": "{(event) => setDraft({ ...draft, email: event.currentTarget.value })}",
      "hook": {
-      "testid": "correos-persona-correo"
+      "testid": "correos-persona-correo",
+      "id": "correos-persona-email"
      }
     },
     {
      "kind": "piece",
-     "line": 272,
+     "line": 307,
      "in": "CorreosContactos",
      "when": "draft",
      "text": "label: Nombre",
@@ -691,7 +684,7 @@
     },
     {
      "kind": "field",
-     "line": 273,
+     "line": 308,
      "in": "CorreosContactos",
      "when": "draft",
      "text": "",
@@ -704,7 +697,7 @@
     },
     {
      "kind": "piece",
-     "line": 280,
+     "line": 315,
      "in": "CorreosContactos",
      "when": "draft",
      "text": "label: Apellido",
@@ -712,7 +705,7 @@
     },
     {
      "kind": "field",
-     "line": 281,
+     "line": 316,
      "in": "CorreosContactos",
      "when": "draft",
      "text": "",
@@ -725,7 +718,7 @@
     },
     {
      "kind": "piece",
-     "line": 289,
+     "line": 324,
      "in": "CorreosContactos",
      "when": "draft",
      "text": "label: Organización",
@@ -733,7 +726,7 @@
     },
     {
      "kind": "field",
-     "line": 290,
+     "line": 325,
      "in": "CorreosContactos",
      "when": "draft",
      "text": "",
@@ -746,7 +739,7 @@
     },
     {
      "kind": "piece",
-     "line": 297,
+     "line": 332,
      "in": "CorreosContactos",
      "when": "draft",
      "text": "idPrefix: correos-persona",
@@ -754,17 +747,36 @@
     },
     {
      "kind": "piece",
-     "line": 298,
+     "line": 333,
      "in": "CorreosContactos",
      "when": "draft",
      "text": "idPrefix: correos-persona",
      "tag": "ReasonFields"
+    },
+    {
+     "kind": "piece",
+     "line": 341,
+     "in": "CorreosContactos",
+     "when": "draft && formError",
+     "text": "tone: error",
+     "tag": "Notice",
+     "hook": {
+      "testid": "correos-persona-error"
+     }
+    },
+    {
+     "kind": "value",
+     "line": 341,
+     "in": "CorreosContactos",
+     "when": "draft && formError",
+     "text": "{formError}"
     }
    ],
    "db": [],
    "pieces": [
     "components/correos/CorreosNav.tsx",
     "components/correos/ListPicker.tsx",
+    "components/correos/Pager.tsx",
     "components/correos/ReasonFields.tsx",
     "components/correos/api.ts",
     "components/ui/kit/Button.tsx",
@@ -791,8 +803,8 @@
       "POST"
      ],
      "from": [
-      "pages/admin/correos/contactos/index.tsx:112",
-      "pages/admin/correos/contactos/index.tsx:93"
+      "pages/admin/correos/contactos/index.tsx:120",
+      "pages/admin/correos/contactos/index.tsx:154"
      ]
     },
     {
@@ -808,7 +820,7 @@
   {
    "file": "pages/admin/correos/importar.tsx",
    "route": "/admin/correos/importar",
-   "lines": 103,
+   "lines": 152,
    "marks": {},
    "frame": "MainLayout",
    "server": "getServerSideProps",
@@ -867,13 +879,55 @@
       "tests/e2e/correos-importar.spec.ts"
      ],
      "e2e": [],
-     "unit": []
+     "unit": [
+      "__tests__/correos/parked-x.test.tsx"
+     ]
     }
    },
    "rows": [
     {
      "kind": "message",
-     "line": 34,
+     "line": 36,
+     "in": "importMissingText",
+     "when": "!file",
+     "text": "el archivo",
+     "via": "missing.push"
+    },
+    {
+     "kind": "message",
+     "line": 37,
+     "in": "importMissingText",
+     "when": "listIds.length === 0",
+     "text": "al menos una lista",
+     "via": "missing.push"
+    },
+    {
+     "kind": "message",
+     "line": 38,
+     "in": "importMissingText",
+     "when": "problems.basis",
+     "text": "de dónde viene el permiso",
+     "via": "missing.push"
+    },
+    {
+     "kind": "message",
+     "line": 39,
+     "in": "importMissingText",
+     "when": "problems.note",
+     "text": "la nota sobre el permiso",
+     "via": "missing.push"
+    },
+    {
+     "kind": "message",
+     "line": 40,
+     "in": "importMissingText",
+     "when": "problems.version",
+     "text": "la versión del aviso de privacidad",
+     "via": "missing.push"
+    },
+    {
+     "kind": "message",
+     "line": 63,
      "in": "start",
      "when": "!file",
      "text": "Elige un archivo.",
@@ -881,7 +935,7 @@
     },
     {
      "kind": "message",
-     "line": 35,
+     "line": 64,
      "in": "start",
      "when": "listIds.length === 0",
      "text": "Elige al menos una lista.",
@@ -889,15 +943,7 @@
     },
     {
      "kind": "message",
-     "line": 36,
-     "in": "start",
-     "when": "!reasonComplete(reason)",
-     "text": "Indica de dónde viene el permiso y escribe la nota. Vale para todo el archivo.",
-     "via": "setError"
-    },
-    {
-     "kind": "message",
-     "line": 48,
+     "line": 84,
      "in": "start",
      "when": "!(answer.status === 200 && answer.body) && answer.status === 413",
      "text": "El archivo es demasiado grande (más de 8 MB). No se importó nada: divídelo en archivos más pequeños.",
@@ -905,14 +951,14 @@
     },
     {
      "kind": "piece",
-     "line": 53,
+     "line": 89,
      "in": "CorreosImportar",
      "text": "pageTitle: Importar contactos · breadcrumbs: Administración / Correos / Importar archivo",
      "tag": "MainLayout"
     },
     {
      "kind": "hook",
-     "line": 58,
+     "line": 94,
      "in": "CorreosImportar",
      "text": "testid=correos-importar",
      "type": "mark",
@@ -920,21 +966,21 @@
     },
     {
      "kind": "piece",
-     "line": 59,
+     "line": 95,
      "in": "CorreosImportar",
      "text": "eyebrow: Correos · title: Importar un archivo · description: Agrega muchas personas de una vez desde un archivo CSV. Las direcciones bloqueadas y quienes se dieron de baja no se agregan.",
      "tag": "PageHeader"
     },
     {
      "kind": "piece",
-     "line": 64,
+     "line": 100,
      "in": "CorreosImportar",
      "text": "current: importar",
      "tag": "CorreosNav"
     },
     {
      "kind": "piece",
-     "line": 68,
+     "line": 104,
      "in": "CorreosImportar",
      "when": "counts",
      "text": "",
@@ -942,7 +988,7 @@
     },
     {
      "kind": "button",
-     "line": 69,
+     "line": 105,
      "in": "CorreosImportar",
      "when": "counts",
      "text": "Importar otro archivo",
@@ -953,7 +999,7 @@
     },
     {
      "kind": "piece",
-     "line": 74,
+     "line": 110,
      "in": "CorreosImportar",
      "when": "!(counts)",
      "text": "",
@@ -961,7 +1007,7 @@
     },
     {
      "kind": "piece",
-     "line": 75,
+     "line": 111,
      "in": "CorreosImportar",
      "when": "!(counts)",
      "text": "",
@@ -969,14 +1015,14 @@
     },
     {
      "kind": "form",
-     "line": 76,
+     "line": 112,
      "in": "CorreosImportar",
      "when": "!(counts)",
      "text": "{start}"
     },
     {
      "kind": "piece",
-     "line": 77,
+     "line": 113,
      "in": "CorreosImportar",
      "when": "!(counts)",
      "text": "",
@@ -984,7 +1030,7 @@
     },
     {
      "kind": "piece",
-     "line": 78,
+     "line": 114,
      "in": "CorreosImportar",
      "when": "!(counts)",
      "text": "idPrefix: correos-importar",
@@ -992,7 +1038,7 @@
     },
     {
      "kind": "piece",
-     "line": 79,
+     "line": 115,
      "in": "CorreosImportar",
      "when": "!(counts)",
      "text": "idPrefix: correos-importar · basisHelp: Vale para todas las personas del archivo. Se guarda junto a cada una, con la fecha de hoy y tu nombre.",
@@ -1000,7 +1046,7 @@
     },
     {
      "kind": "piece",
-     "line": 86,
+     "line": 123,
      "in": "CorreosImportar",
      "when": "!(counts) && error",
      "text": "tone: error · title: No se importó nada.",
@@ -1011,14 +1057,14 @@
     },
     {
      "kind": "value",
-     "line": 86,
+     "line": 123,
      "in": "CorreosImportar",
      "when": "!(counts) && error",
      "text": "{error}"
     },
     {
      "kind": "button",
-     "line": 91,
+     "line": 128,
      "in": "CorreosImportar",
      "when": "!(counts)",
      "text": "Importar",
@@ -1027,6 +1073,43 @@
      "hook": {
       "testid": "correos-importar-empezar"
      }
+    },
+    {
+     "kind": "hook",
+     "line": 139,
+     "in": "CorreosImportar",
+     "when": "!(counts) && missingText",
+     "text": "testid=correos-importar-falta id=correos-importar-falta",
+     "type": "mark",
+     "tag": "p"
+    },
+    {
+     "kind": "value",
+     "line": 139,
+     "in": "CorreosImportar",
+     "when": "!(counts) && missingText",
+     "text": "{missingText}"
+    },
+    {
+     "kind": "string",
+     "line": 43,
+     "in": "importMissingText",
+     "text": "Para importar falta elegir o escribir: {listed}."
+    },
+    {
+     "kind": "string",
+     "line": 68,
+     "in": "CorreosImportar",
+     "text": "{missing} Vale para todo el archivo."
+    },
+    {
+     "kind": "list",
+     "line": 43,
+     "in": "importMissingText",
+     "text": "importMissingText()",
+     "items": [
+      "Para importar falta elegir o escribir: {listed}."
+     ]
     }
    ],
    "db": [],
@@ -1047,6 +1130,7 @@
     "lib/api-auth.ts",
     "lib/auth/forced-password-change.ts",
     "lib/correos-host/page-guard.ts",
+    "lib/correos/labels.ts",
     "lib/correos/reason.ts",
     "types/roles.ts",
     "utils/roleUtils.ts"
@@ -1059,7 +1143,7 @@
       "POST"
      ],
      "from": [
-      "pages/admin/correos/importar.tsx:39"
+      "pages/admin/correos/importar.tsx:74"
      ]
     },
     {
@@ -1075,7 +1159,7 @@
   {
    "file": "pages/admin/correos/listas.tsx",
    "route": "/admin/correos/listas",
-   "lines": 248,
+   "lines": 249,
    "marks": {},
    "frame": "MainLayout",
    "server": "getServerSideProps",
@@ -1140,7 +1224,7 @@
    "rows": [
     {
      "kind": "message",
-     "line": 82,
+     "line": 83,
      "in": "save",
      "when": "answer.status === 200 || answer.status === 201",
      "text": "Lista guardada. / Lista creada.",
@@ -1148,13 +1232,13 @@
     },
     {
      "kind": "confirm",
-     "line": 89,
+     "line": 90,
      "in": "archive",
      "text": "¿Archivar «{list.name}»? / La lista deja de ofrecerse para agregar personas y ya no se puede cambiar. Nadie pierde su historial en ella. / Archivar"
     },
     {
      "kind": "message",
-     "line": 97,
+     "line": 98,
      "in": "archive",
      "when": "answer.status === 200",
      "text": "Lista archivada.",
@@ -1162,14 +1246,14 @@
     },
     {
      "kind": "piece",
-     "line": 103,
+     "line": 104,
      "in": "CorreosListas",
      "text": "pageTitle: Listas de correo · breadcrumbs: Administración / Correos / Listas",
      "tag": "MainLayout"
     },
     {
      "kind": "hook",
-     "line": 108,
+     "line": 109,
      "in": "CorreosListas",
      "text": "testid=correos-listas",
      "type": "mark",
@@ -1177,21 +1261,21 @@
     },
     {
      "kind": "piece",
-     "line": 109,
+     "line": 110,
      "in": "CorreosListas",
      "text": "eyebrow: Correos · title: Listas · description: Cada persona puede estar en una o más listas. Las listas no se borran: se archivan. · primaryAction: Nueva lista",
      "tag": "PageHeader"
     },
     {
      "kind": "piece",
-     "line": 122,
+     "line": 123,
      "in": "CorreosListas",
      "text": "current: listas",
      "tag": "CorreosNav"
     },
     {
      "kind": "piece",
-     "line": 125,
+     "line": 126,
      "in": "CorreosListas",
      "when": "notice",
      "text": "tone: neutral",
@@ -1202,14 +1286,14 @@
     },
     {
      "kind": "value",
-     "line": 125,
+     "line": 126,
      "in": "CorreosListas",
      "when": "notice",
      "text": "{notice}"
     },
     {
      "kind": "piece",
-     "line": 132,
+     "line": 133,
      "in": "CorreosListas",
      "when": "loadError",
      "text": "tone: error · title: No se pudieron cargar las listas.",
@@ -1217,14 +1301,14 @@
     },
     {
      "kind": "value",
-     "line": 132,
+     "line": 133,
      "in": "CorreosListas",
      "when": "loadError",
      "text": "{loadError}"
     },
     {
      "kind": "piece",
-     "line": 136,
+     "line": 137,
      "in": "CorreosListas",
      "when": "!(loadError) && !lists",
      "text": "label: Cargando las listas",
@@ -1232,7 +1316,7 @@
     },
     {
      "kind": "piece",
-     "line": 138,
+     "line": 139,
      "in": "CorreosListas",
      "when": "!(loadError) && !(!lists) && lists.length === 0",
      "text": "title: Todavía no hay listas · description: Crea la primera con «Nueva lista».",
@@ -1240,7 +1324,7 @@
     },
     {
      "kind": "piece",
-     "line": 140,
+     "line": 141,
      "in": "CorreosListas",
      "when": "!(loadError) && !(!lists) && !(lists.length === 0)",
      "text": "aria-label: Listas de correo",
@@ -1249,7 +1333,7 @@
     },
     {
      "kind": "piece",
-     "line": 141,
+     "line": 142,
      "in": "CorreosListas",
      "when": "!(loadError) && !(!lists) && !(lists.length === 0)",
      "text": "",
@@ -1257,7 +1341,7 @@
     },
     {
      "kind": "piece",
-     "line": 142,
+     "line": 143,
      "in": "CorreosListas",
      "when": "!(loadError) && !(!lists) && !(lists.length === 0)",
      "text": "",
@@ -1265,7 +1349,7 @@
     },
     {
      "kind": "piece",
-     "line": 143,
+     "line": 144,
      "in": "CorreosListas",
      "when": "!(loadError) && !(!lists) && !(lists.length === 0)",
      "text": "",
@@ -1273,14 +1357,14 @@
     },
     {
      "kind": "text",
-     "line": 143,
+     "line": 144,
      "in": "CorreosListas",
      "when": "!(loadError) && !(!lists) && !(lists.length === 0)",
      "text": "Nombre"
     },
     {
      "kind": "piece",
-     "line": 144,
+     "line": 145,
      "in": "CorreosListas",
      "when": "!(loadError) && !(!lists) && !(lists.length === 0)",
      "text": "",
@@ -1288,14 +1372,14 @@
     },
     {
      "kind": "text",
-     "line": 144,
+     "line": 145,
      "in": "CorreosListas",
      "when": "!(loadError) && !(!lists) && !(lists.length === 0)",
      "text": "Pública"
     },
     {
      "kind": "piece",
-     "line": 145,
+     "line": 146,
      "in": "CorreosListas",
      "when": "!(loadError) && !(!lists) && !(lists.length === 0)",
      "text": "",
@@ -1303,25 +1387,10 @@
     },
     {
      "kind": "text",
-     "line": 145,
+     "line": 146,
      "in": "CorreosListas",
      "when": "!(loadError) && !(!lists) && !(lists.length === 0)",
      "text": "Suscritas"
-    },
-    {
-     "kind": "piece",
-     "line": 146,
-     "in": "CorreosListas",
-     "when": "!(loadError) && !(!lists) && !(lists.length === 0)",
-     "text": "",
-     "tag": "TableHeaderCell"
-    },
-    {
-     "kind": "text",
-     "line": 146,
-     "in": "CorreosListas",
-     "when": "!(loadError) && !(!lists) && !(lists.length === 0)",
-     "text": "Estado"
     },
     {
      "kind": "piece",
@@ -1333,7 +1402,22 @@
     },
     {
      "kind": "text",
+     "line": 147,
+     "in": "CorreosListas",
+     "when": "!(loadError) && !(!lists) && !(lists.length === 0)",
+     "text": "Estado"
+    },
+    {
+     "kind": "piece",
      "line": 148,
+     "in": "CorreosListas",
+     "when": "!(loadError) && !(!lists) && !(lists.length === 0)",
+     "text": "",
+     "tag": "TableHeaderCell"
+    },
+    {
+     "kind": "text",
+     "line": 149,
      "in": "CorreosListas",
      "when": "!(loadError) && !(!lists) && !(lists.length === 0)",
      "screen": "sr-only",
@@ -1341,7 +1425,7 @@
     },
     {
      "kind": "piece",
-     "line": 152,
+     "line": 153,
      "in": "CorreosListas",
      "when": "!(loadError) && !(!lists) && !(lists.length === 0)",
      "text": "",
@@ -1349,7 +1433,7 @@
     },
     {
      "kind": "piece",
-     "line": 154,
+     "line": 155,
      "in": "CorreosListas",
      "when": "!(loadError) && !(!lists) && !(lists.length === 0) && each lists",
      "text": "",
@@ -1360,7 +1444,7 @@
     },
     {
      "kind": "piece",
-     "line": 155,
+     "line": 156,
      "in": "CorreosListas",
      "when": "!(loadError) && !(!lists) && !(lists.length === 0) && each lists",
      "text": "label: Nombre",
@@ -1368,21 +1452,21 @@
     },
     {
      "kind": "value",
-     "line": 156,
+     "line": 157,
      "in": "CorreosListas",
      "when": "!(loadError) && !(!lists) && !(lists.length === 0) && each lists",
      "text": "{list.name}"
     },
     {
      "kind": "value",
-     "line": 157,
+     "line": 158,
      "in": "CorreosListas",
      "when": "!(!lists) && !(lists.length === 0) && each lists && list.description",
      "text": "{list.description}"
     },
     {
      "kind": "piece",
-     "line": 159,
+     "line": 160,
      "in": "CorreosListas",
      "when": "!(loadError) && !(!lists) && !(lists.length === 0) && each lists",
      "text": "label: Pública",
@@ -1390,14 +1474,14 @@
     },
     {
      "kind": "text",
-     "line": 159,
+     "line": 160,
      "in": "CorreosListas",
      "when": "!(loadError) && !(!lists) && !(lists.length === 0) && each lists",
      "text": "Sí / No"
     },
     {
      "kind": "piece",
-     "line": 160,
+     "line": 161,
      "in": "CorreosListas",
      "when": "!(loadError) && !(!lists) && !(lists.length === 0) && each lists",
      "text": "label: Suscritas",
@@ -1405,7 +1489,7 @@
     },
     {
      "kind": "hook",
-     "line": 161,
+     "line": 162,
      "in": "CorreosListas",
      "when": "!(loadError) && !(!lists) && !(lists.length === 0) && each lists",
      "text": "testid=correos-lista-suscritas",
@@ -1414,14 +1498,14 @@
     },
     {
      "kind": "value",
-     "line": 161,
+     "line": 162,
      "in": "CorreosListas",
      "when": "!(loadError) && !(!lists) && !(lists.length === 0) && each lists",
-     "text": "{list.subscribed.toLocaleString('es-…}"
+     "text": "{formatCount(list.subscribed)}"
     },
     {
      "kind": "piece",
-     "line": 163,
+     "line": 164,
      "in": "CorreosListas",
      "when": "!(loadError) && !(!lists) && !(lists.length === 0) && each lists",
      "text": "label: Estado",
@@ -1429,7 +1513,7 @@
     },
     {
      "kind": "piece",
-     "line": 164,
+     "line": 165,
      "in": "CorreosListas",
      "when": "!(!lists) && !(lists.length === 0) && each lists && list.archived_at",
      "text": "tone: neutral",
@@ -1437,14 +1521,14 @@
     },
     {
      "kind": "text",
-     "line": 164,
+     "line": 165,
      "in": "CorreosListas",
      "when": "!(!lists) && !(lists.length === 0) && each lists && list.archived_at",
      "text": "Archivada"
     },
     {
      "kind": "piece",
-     "line": 164,
+     "line": 165,
      "in": "CorreosListas",
      "when": "!(!lists) && !(lists.length === 0) && each lists && !(list.archived_at)",
      "text": "tone: success",
@@ -1452,14 +1536,14 @@
     },
     {
      "kind": "text",
-     "line": 164,
+     "line": 165,
      "in": "CorreosListas",
      "when": "!(!lists) && !(lists.length === 0) && each lists && !(list.archived_at)",
      "text": "Activa"
     },
     {
      "kind": "piece",
-     "line": 166,
+     "line": 167,
      "in": "CorreosListas",
      "when": "!(loadError) && !(!lists) && !(lists.length === 0) && each lists",
      "text": "label: Acciones",
@@ -1467,7 +1551,7 @@
     },
     {
      "kind": "button",
-     "line": 169,
+     "line": 170,
      "in": "CorreosListas",
      "when": "!(!lists) && !(lists.length === 0) && each lists && !(list.archived_at)",
      "text": "Editar",
@@ -1478,7 +1562,7 @@
     },
     {
      "kind": "button",
-     "line": 180,
+     "line": 181,
      "in": "CorreosListas",
      "when": "!(!lists) && !(lists.length === 0) && each lists && !(list.archived_at)",
      "text": "Archivar",
@@ -1489,7 +1573,7 @@
     },
     {
      "kind": "popup",
-     "line": 194,
+     "line": 195,
      "in": "CorreosListas",
      "text": "Dialog",
      "how": "component",
@@ -1501,14 +1585,14 @@
     },
     {
      "kind": "button",
-     "line": 201,
+     "line": 202,
      "in": "CorreosListas",
      "text": "Cancelar",
      "action": "{() => setDraft(null)}"
     },
     {
      "kind": "button",
-     "line": 204,
+     "line": 205,
      "in": "CorreosListas",
      "text": "Guardar",
      "submit": true,
@@ -1518,7 +1602,7 @@
     },
     {
      "kind": "form",
-     "line": 211,
+     "line": 212,
      "in": "CorreosListas",
      "when": "draft",
      "text": "{save}",
@@ -1528,7 +1612,7 @@
     },
     {
      "kind": "piece",
-     "line": 213,
+     "line": 214,
      "in": "CorreosListas",
      "when": "draft && formError",
      "text": "tone: error",
@@ -1539,14 +1623,14 @@
     },
     {
      "kind": "value",
-     "line": 213,
+     "line": 214,
      "in": "CorreosListas",
      "when": "draft && formError",
      "text": "{formError}"
     },
     {
      "kind": "piece",
-     "line": 217,
+     "line": 218,
      "in": "CorreosListas",
      "when": "draft",
      "text": "label: Nombre",
@@ -1554,7 +1638,7 @@
     },
     {
      "kind": "field",
-     "line": 218,
+     "line": 219,
      "in": "CorreosListas",
      "when": "draft",
      "text": "",
@@ -1567,7 +1651,7 @@
     },
     {
      "kind": "piece",
-     "line": 225,
+     "line": 226,
      "in": "CorreosListas",
      "when": "draft",
      "text": "label: Descripción · help: Para qué es la lista. Opcional.",
@@ -1575,7 +1659,7 @@
     },
     {
      "kind": "field",
-     "line": 226,
+     "line": 227,
      "in": "CorreosListas",
      "when": "draft",
      "text": "",
@@ -1588,7 +1672,7 @@
     },
     {
      "kind": "field",
-     "line": 234,
+     "line": 235,
      "in": "CorreosListas",
      "when": "draft",
      "text": "",
@@ -1600,13 +1684,13 @@
     },
     {
      "kind": "string",
-     "line": 235,
+     "line": 236,
      "in": "CorreosListas",
      "text": "Lista pública"
     },
     {
      "kind": "string",
-     "line": 236,
+     "line": 237,
      "in": "CorreosListas",
      "text": "Una lista pública podrá ofrecerse a las personas para que se suscriban solas."
     }
@@ -1637,7 +1721,7 @@
      "route": "/api/admin/correos/listas",
      "methods": [],
      "from": [
-      "pages/admin/correos/listas.tsx:48"
+      "pages/admin/correos/listas.tsx:49"
      ]
     }
    ]
@@ -1645,7 +1729,7 @@
   {
    "file": "pages/admin/correos/pasantias.tsx",
    "route": "/admin/correos/pasantias",
-   "lines": 67,
+   "lines": 90,
    "marks": {},
    "frame": "MainLayout",
    "server": "getServerSideProps",
@@ -1710,14 +1794,14 @@
    "rows": [
     {
      "kind": "piece",
-     "line": 32,
+     "line": 33,
      "in": "CorreosPasantias",
      "text": "pageTitle: Agregar interesados en pasantías · breadcrumbs: Administración / Correos / Interesados en pasantías",
      "tag": "MainLayout"
     },
     {
      "kind": "hook",
-     "line": 37,
+     "line": 38,
      "in": "CorreosPasantias",
      "text": "testid=correos-pasantias",
      "type": "mark",
@@ -1725,36 +1809,65 @@
     },
     {
      "kind": "piece",
-     "line": 38,
+     "line": 39,
      "in": "CorreosPasantias",
      "text": "eyebrow: Correos · title: Interesados en pasantías · description: Solo aparecen quienes marcaron, en el formulario de pasantías, la casilla para recibir el boletín.",
      "tag": "PageHeader"
     },
     {
      "kind": "piece",
-     "line": 43,
+     "line": 44,
      "in": "CorreosPasantias",
      "text": "current: pasantias",
      "tag": "CorreosNav"
     },
     {
      "kind": "piece",
-     "line": 44,
+     "line": 45,
      "in": "CorreosPasantias",
-     "text": "api: /api/admin/correos/pasantias · idsField: lead_ids · testPrefix: correos-pasantias · noun: interesados · searchLabel: Buscar interesados por correo, nombre o institución · emptyTitle: Nadie coincide · emptyDescription: Solo aparecen quienes marcaron la casilla del boletín. · basisHelp: Marcaron la casilla del boletín en el formulario. La fecha y la versión del aviso de cada persona se guardan tal como quedaron. · columns: Nombre / Correo / Institución / Marcó la casilla",
+     "text": "api: /api/admin/correos/pasantias · idsField: lead_ids · testPrefix: correos-pasantias · searchLabel: Buscar interesados por correo, nombre o institución · emptyTitle: Nadie coincide · emptyDescription: Solo aparecen quienes marcaron la casilla del boletín. · basisHelp: Marcaron la casilla del boletín en el formulario. La fecha y la versión del aviso de cada persona se guardan tal como quedaron. · columns: Nombre e institución / Correo / Marcó la casilla",
      "tag": "PickPeople"
     },
     {
      "kind": "value",
-     "line": 57,
+     "line": 65,
      "in": "CorreosPasantias",
      "text": "{nameOf(row)}"
     },
     {
-     "kind": "value",
-     "line": 58,
+     "kind": "hook",
+     "line": 67,
      "in": "CorreosPasantias",
-     "text": "{row.email}"
+     "when": "row.institution",
+     "text": "testid=correos-pasantias-institucion",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
+     "kind": "value",
+     "line": 67,
+     "in": "CorreosPasantias",
+     "when": "row.institution",
+     "text": "{row.institution}"
+    },
+    {
+     "kind": "piece",
+     "line": 74,
+     "in": "CorreosPasantias",
+     "text": "",
+     "tag": "AddressText"
+    },
+    {
+     "kind": "value",
+     "line": 79,
+     "in": "CorreosPasantias",
+     "text": "{formatDate(row.marketing_opt_in_at)}"
+    },
+    {
+     "kind": "text",
+     "line": 80,
+     "in": "CorreosPasantias",
+     "text": "aviso {row.marketing_notice_version}"
     }
    ],
    "db": [],
@@ -1762,6 +1875,7 @@
     "components/correos/AddResult.tsx",
     "components/correos/CorreosNav.tsx",
     "components/correos/ListPicker.tsx",
+    "components/correos/Pager.tsx",
     "components/correos/PickPeople.tsx",
     "components/correos/ReasonFields.tsx",
     "components/correos/api.ts",
@@ -1795,7 +1909,7 @@
      "route": "/api/admin/correos/pasantias",
      "methods": [],
      "from": [
-      "pages/admin/correos/pasantias.tsx:45"
+      "pages/admin/correos/pasantias.tsx:46"
      ]
     }
    ]
@@ -1803,7 +1917,7 @@
   {
    "file": "pages/admin/correos/usuarios.tsx",
    "route": "/admin/correos/usuarios",
-   "lines": 57,
+   "lines": 59,
    "marks": {},
    "frame": "MainLayout",
    "server": "getServerSideProps",
@@ -1868,14 +1982,14 @@
    "rows": [
     {
      "kind": "piece",
-     "line": 27,
+     "line": 29,
      "in": "CorreosUsuarios",
      "text": "pageTitle: Agregar usuarios de la plataforma · breadcrumbs: Administración / Correos / Usuarios de la plataforma",
      "tag": "MainLayout"
     },
     {
      "kind": "hook",
-     "line": 32,
+     "line": 34,
      "in": "CorreosUsuarios",
      "text": "testid=correos-usuarios",
      "type": "mark",
@@ -1883,36 +1997,37 @@
     },
     {
      "kind": "piece",
-     "line": 33,
+     "line": 35,
      "in": "CorreosUsuarios",
      "text": "eyebrow: Correos · title: Usuarios de la plataforma · description: Agrega a personas del equipo y de los colegios que tienen un rol activo. Se copian su nombre y su correo tal como están hoy.",
      "tag": "PageHeader"
     },
     {
      "kind": "piece",
-     "line": 38,
+     "line": 40,
      "in": "CorreosUsuarios",
      "text": "current: usuarios",
      "tag": "CorreosNav"
     },
     {
      "kind": "piece",
-     "line": 39,
+     "line": 41,
      "in": "CorreosUsuarios",
-     "text": "api: /api/admin/correos/usuarios · idsField: user_ids · testPrefix: correos-usuarios · noun: usuarios · searchLabel: Buscar usuarios por correo o nombre · emptyTitle: Nadie coincide · emptyDescription: Solo aparecen usuarios con un rol activo y un correo válido. · columns: Nombre / Correo",
+     "text": "api: /api/admin/correos/usuarios · idsField: user_ids · testPrefix: correos-usuarios · searchLabel: Buscar usuarios por correo o nombre · emptyTitle: Nadie coincide · emptyDescription: Solo aparecen usuarios con un rol activo y un correo válido. · columns: Nombre / Correo",
      "tag": "PickPeople"
     },
     {
      "kind": "value",
-     "line": 49,
+     "line": 51,
      "in": "CorreosUsuarios",
      "text": "{nameOf(row)}"
     },
     {
-     "kind": "value",
-     "line": 50,
+     "kind": "piece",
+     "line": 52,
      "in": "CorreosUsuarios",
-     "text": "{row.email}"
+     "text": "",
+     "tag": "AddressText"
     }
    ],
    "db": [],
@@ -1920,6 +2035,7 @@
     "components/correos/AddResult.tsx",
     "components/correos/CorreosNav.tsx",
     "components/correos/ListPicker.tsx",
+    "components/correos/Pager.tsx",
     "components/correos/PickPeople.tsx",
     "components/correos/ReasonFields.tsx",
     "components/correos/api.ts",
@@ -1953,7 +2069,7 @@
      "route": "/api/admin/correos/usuarios",
      "methods": [],
      "from": [
-      "pages/admin/correos/usuarios.tsx:40"
+      "pages/admin/correos/usuarios.tsx:42"
      ]
     }
    ]
@@ -3579,11 +3695,11 @@
     "/admin/correos/pasantias",
     "/admin/correos/usuarios"
    ],
-   "lines": 48,
+   "lines": 70,
    "rows": [
     {
      "kind": "list",
-     "line": 5,
+     "line": 6,
      "text": "ROWS",
      "items": [
       "Agregadas",
@@ -3594,8 +3710,30 @@
      ]
     },
     {
+     "kind": "gate",
+     "line": 27,
+     "in": "AddResult",
+     "text": "!element"
+    },
+    {
      "kind": "hook",
-     "line": 20,
+     "line": 28,
+     "in": "AddResult",
+     "when": "typeof element.scrollIntoView === 'function'",
+     "text": "element.scrollIntoView()",
+     "type": "scroll"
+    },
+    {
+     "kind": "hook",
+     "line": 34,
+     "in": "AddResult",
+     "text": "role=status aria-live=polite",
+     "type": "role",
+     "tag": "div"
+    },
+    {
+     "kind": "hook",
+     "line": 34,
      "in": "AddResult",
      "text": "testid=correos-resultado",
      "type": "mark",
@@ -3603,27 +3741,27 @@
     },
     {
      "kind": "piece",
-     "line": 21,
+     "line": 42,
      "in": "AddResult",
      "text": "title: Listo.",
      "tag": "Notice"
     },
     {
      "kind": "text",
-     "line": 21,
+     "line": 42,
      "in": "AddResult",
-     "text": "Se revisaron {fmt(counts.total)} {noun} . Se agregaron {fmt(counts.accepted)} ."
+     "text": "Se revisó / Se revisaron {countOf(counts.total, noun)} . Se agregó / Se agregaron {fmt(counts.accepted)} ."
     },
     {
      "kind": "value",
-     "line": 27,
+     "line": 49,
      "in": "AddResult",
      "when": "each ROWS",
      "text": "{row.label}"
     },
     {
      "kind": "hook",
-     "line": 28,
+     "line": 50,
      "in": "AddResult",
      "when": "each ROWS",
      "text": "testid=correos-resultado-{row.testId}",
@@ -3632,20 +3770,20 @@
     },
     {
      "kind": "value",
-     "line": 28,
+     "line": 50,
      "in": "AddResult",
      "when": "each ROWS",
      "text": "{fmt(counts[row.key])}"
     },
     {
      "kind": "text",
-     "line": 34,
+     "line": 56,
      "in": "AddResult",
      "text": "Total"
     },
     {
      "kind": "hook",
-     "line": 35,
+     "line": 57,
      "in": "AddResult",
      "text": "testid=correos-resultado-total",
      "type": "mark",
@@ -3653,13 +3791,13 @@
     },
     {
      "kind": "value",
-     "line": 35,
+     "line": 57,
      "in": "AddResult",
      "text": "{fmt(counts.total)}"
     },
     {
      "kind": "hook",
-     "line": 40,
+     "line": 62,
      "in": "AddResult",
      "text": "testid=correos-resultado-suma",
      "type": "mark",
@@ -3667,7 +3805,7 @@
     },
     {
      "kind": "text",
-     "line": 40,
+     "line": 62,
      "in": "AddResult",
      "text": "Las cinco cifras suman {fmt(sum)}, el total. / Las cifras suman {fmt(sum)} y el total es {fmt(counts.total)}: avisa al equipo técnico."
     }
@@ -4154,11 +4292,11 @@
    "usedBy": [
     "/admin/correos/importar"
    ],
-   "lines": 93,
+   "lines": 94,
    "rows": [
     {
      "kind": "message",
-     "line": 36,
+     "line": 37,
      "in": "choose",
      "when": "picked.size > MAX_CSV_BYTES",
      "text": "El archivo pesa más de 8 MB. Divídelo en archivos más pequeños.",
@@ -4166,21 +4304,21 @@
     },
     {
      "kind": "message",
-     "line": 51,
+     "line": 52,
      "in": "choose",
      "text": "No se pudo leer el archivo. Inténtalo de nuevo.",
      "via": "setError"
     },
     {
      "kind": "label",
-     "line": 60,
+     "line": 61,
      "in": "CsvFilePicker",
      "text": "Archivo CSV",
      "for": "{inputId}"
     },
     {
      "kind": "field",
-     "line": 63,
+     "line": 64,
      "in": "CsvFilePicker",
      "screen": "sr-only",
      "text": "Archivo CSV",
@@ -4194,7 +4332,7 @@
     },
     {
      "kind": "button",
-     "line": 74,
+     "line": 75,
      "in": "CsvFilePicker",
      "text": "Elegir otro archivo / Elegir archivo",
      "action": "{() => inputRef.current?.click()}",
@@ -4202,7 +4340,7 @@
     },
     {
      "kind": "hook",
-     "line": 77,
+     "line": 78,
      "in": "CsvFilePicker",
      "text": "testid=correos-importar-nombre",
      "type": "mark",
@@ -4210,19 +4348,19 @@
     },
     {
      "kind": "text",
-     "line": 77,
+     "line": 78,
      "in": "CsvFilePicker",
-     "text": "{file.name} ({Math.max(1, Math.round(file…} KB) / Ningún archivo elegido"
+     "text": "{file.name} ({formatFileSize(file.size)}) / Ningún archivo elegido"
     },
     {
      "kind": "text",
-     "line": 82,
+     "line": 83,
      "in": "CsvFilePicker",
      "text": "La primera fila nombra las columnas: «correo» (obligatoria), y si quieres «nombre», «apellido» y «organización». Separado por comas o por punto y coma. Hasta 20.000 filas."
     },
     {
      "kind": "piece",
-     "line": 86,
+     "line": 87,
      "in": "CsvFilePicker",
      "when": "error",
      "text": "tone: error · title: No se pudo usar el archivo.",
@@ -4230,7 +4368,7 @@
     },
     {
      "kind": "value",
-     "line": 86,
+     "line": 87,
      "in": "CsvFilePicker",
      "when": "error",
      "text": "{error}"
@@ -4314,16 +4452,85 @@
    ],
    "db": []
   },
+  "components/correos/Pager.tsx": {
+   "usedBy": [
+    "/admin/correos/contactos",
+    "/admin/correos/pasantias",
+    "/admin/correos/usuarios"
+   ],
+   "lines": 62,
+   "rows": [
+    {
+     "kind": "text",
+     "line": 31,
+     "in": "Pager",
+     "text": "Paginación",
+     "attr": "aria-label"
+    },
+    {
+     "kind": "hook",
+     "line": 31,
+     "in": "Pager",
+     "text": "testid={testId}",
+     "type": "mark",
+     "tag": "nav",
+     "aria": "Paginación"
+    },
+    {
+     "kind": "hook",
+     "line": 36,
+     "in": "Pager",
+     "text": "testid={testId ? `${testId}-range` : undefined}",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
+     "kind": "text",
+     "line": 36,
+     "in": "Pager",
+     "text": "Mostrando 0 de {countOf(0, noun)} / Mostrando {range} de {countOf(total, noun)}"
+    },
+    {
+     "kind": "button",
+     "line": 40,
+     "in": "Pager",
+     "text": "Anterior",
+     "action": "{() => onPageChange(current - 1)}",
+     "disabled": "{current <= 1}",
+     "hook": {
+      "testid": "{testId ? `${testId}-previous` : undefined}"
+     }
+    },
+    {
+     "kind": "button",
+     "line": 49,
+     "in": "Pager",
+     "text": "Siguiente",
+     "action": "{() => onPageChange(current + 1)}",
+     "disabled": "{current >= pages}",
+     "hook": {
+      "testid": "{testId ? `${testId}-next` : undefined}"
+     }
+    }
+   ],
+   "db": []
+  },
   "components/correos/PickPeople.tsx": {
    "usedBy": [
     "/admin/correos/pasantias",
     "/admin/correos/usuarios"
    ],
-   "lines": 243,
+   "lines": 290,
    "rows": [
     {
+     "kind": "gate",
+     "line": 107,
+     "in": "PickPeople",
+     "text": "!isCurrent()"
+    },
+    {
      "kind": "message",
-     "line": 118,
+     "line": 130,
      "in": "add",
      "when": "picked.size === 0",
      "text": "Marca al menos una persona.",
@@ -4331,23 +4538,15 @@
     },
     {
      "kind": "message",
-     "line": 119,
+     "line": 131,
      "in": "add",
      "when": "listIds.length === 0",
      "text": "Elige al menos una lista.",
      "via": "setError"
     },
     {
-     "kind": "message",
-     "line": 120,
-     "in": "add",
-     "when": "!reasonComplete(reason, { versionFromForm })",
-     "text": "Indica de dónde viene el permiso y escribe la nota.",
-     "via": "setError"
-    },
-    {
      "kind": "piece",
-     "line": 136,
+     "line": 155,
      "in": "PickPeople",
      "when": "counts",
      "text": "",
@@ -4355,7 +4554,7 @@
     },
     {
      "kind": "button",
-     "line": 137,
+     "line": 156,
      "in": "PickPeople",
      "when": "counts",
      "text": "Agregar más personas",
@@ -4366,7 +4565,7 @@
     },
     {
      "kind": "piece",
-     "line": 147,
+     "line": 166,
      "in": "PickPeople",
      "text": "",
      "tag": "SearchInput",
@@ -4377,7 +4576,7 @@
     },
     {
      "kind": "piece",
-     "line": 157,
+     "line": 176,
      "in": "PickPeople",
      "when": "loadError",
      "text": "tone: error · title: No se pudo cargar la lista.",
@@ -4385,30 +4584,57 @@
     },
     {
      "kind": "value",
-     "line": 157,
+     "line": 176,
      "in": "PickPeople",
      "when": "loadError",
      "text": "{loadError}"
     },
     {
      "kind": "piece",
-     "line": 161,
+     "line": 180,
      "in": "PickPeople",
      "when": "!(loadError) && !result",
      "text": "label: Cargando",
      "tag": "LoadingBlock"
     },
     {
-     "kind": "piece",
-     "line": 163,
+     "kind": "hook",
+     "line": 186,
      "in": "PickPeople",
-     "when": "!(loadError) && !(!result) && result.items.length === 0",
+     "when": "!(loadError) && !(!result) && result.items.length === 0 && (result.page > 1 || result.total > result.pageSize)",
+     "text": "testid={testPrefix}-pagina-vacia",
+     "type": "mark",
+     "tag": "p"
+    },
+    {
+     "kind": "text",
+     "line": 186,
+     "in": "PickPeople",
+     "when": "!(loadError) && !(!result) && result.items.length === 0 && (result.page > 1 || result.total > result.pageSize)",
+     "text": "Las personas de esta página no se pueden agregar. Pasa a la página siguiente para ver a las demás. / Las personas de esta página no se pueden agregar, y no hay más páginas. Vuelve a la página anterior."
+    },
+    {
+     "kind": "piece",
+     "line": 191,
+     "in": "PickPeople",
+     "when": "!(loadError) && !(!result) && result.items.length === 0 && (result.page > 1 || result.total > result.pageSize)",
+     "text": "",
+     "tag": "Pager",
+     "hook": {
+      "testid": "{testPrefix}-paginas"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 201,
+     "in": "PickPeople",
+     "when": "!(loadError) && !(!result) && result.items.length === 0 && (!(result.page > 1 || result.total > result.pageSize))",
      "text": "",
      "tag": "EmptyState"
     },
     {
      "kind": "piece",
-     "line": 165,
+     "line": 204,
      "in": "PickPeople",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0)",
      "text": "",
@@ -4417,15 +4643,18 @@
     },
     {
      "kind": "piece",
-     "line": 169,
+     "line": 208,
      "in": "PickPeople",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0)",
      "text": "",
-     "tag": "Pagination"
+     "tag": "Pager",
+     "hook": {
+      "testid": "{testPrefix}-paginas"
+     }
     },
     {
      "kind": "piece",
-     "line": 172,
+     "line": 218,
      "in": "PickPeople",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0)",
      "text": "",
@@ -4433,7 +4662,7 @@
     },
     {
      "kind": "piece",
-     "line": 173,
+     "line": 219,
      "in": "PickPeople",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0)",
      "text": "",
@@ -4441,7 +4670,7 @@
     },
     {
      "kind": "piece",
-     "line": 174,
+     "line": 220,
      "in": "PickPeople",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0)",
      "text": "",
@@ -4449,7 +4678,7 @@
     },
     {
      "kind": "text",
-     "line": 175,
+     "line": 221,
      "in": "PickPeople",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0)",
      "screen": "sr-only",
@@ -4457,7 +4686,7 @@
     },
     {
      "kind": "piece",
-     "line": 178,
+     "line": 224,
      "in": "PickPeople",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0) && each columns",
      "text": "",
@@ -4465,14 +4694,14 @@
     },
     {
      "kind": "value",
-     "line": 178,
+     "line": 224,
      "in": "PickPeople",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0) && each columns",
      "text": "{column.header}"
     },
     {
      "kind": "piece",
-     "line": 182,
+     "line": 228,
      "in": "PickPeople",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0)",
      "text": "",
@@ -4480,7 +4709,7 @@
     },
     {
      "kind": "piece",
-     "line": 184,
+     "line": 230,
      "in": "PickPeople",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0) && each result.items",
      "text": "",
@@ -4491,7 +4720,7 @@
     },
     {
      "kind": "piece",
-     "line": 185,
+     "line": 231,
      "in": "PickPeople",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0) && each result.items",
      "text": "label: Elegir",
@@ -4499,7 +4728,7 @@
     },
     {
      "kind": "field",
-     "line": 186,
+     "line": 232,
      "in": "PickPeople",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0) && each result.items",
      "text": "",
@@ -4511,7 +4740,7 @@
     },
     {
      "kind": "text",
-     "line": 187,
+     "line": 233,
      "in": "PickPeople",
      "when": "!(loadError) && !(!result) && !(result.items.length === 0) && each result.items",
      "screen": "sr-only",
@@ -4519,7 +4748,7 @@
     },
     {
      "kind": "piece",
-     "line": 194,
+     "line": 240,
      "in": "PickPeople",
      "when": "!(!result) && !(result.items.length === 0) && each result.items && each columns",
      "text": "",
@@ -4527,14 +4756,14 @@
     },
     {
      "kind": "value",
-     "line": 194,
+     "line": 240,
      "in": "PickPeople",
      "when": "!(!result) && !(result.items.length === 0) && each result.items && each columns",
      "text": "{column.cell(row)}"
     },
     {
      "kind": "hook",
-     "line": 204,
+     "line": 250,
      "in": "PickPeople",
      "when": "result?.hidden",
      "text": "testid={testPrefix}-ocultas",
@@ -4543,34 +4772,34 @@
     },
     {
      "kind": "text",
-     "line": 204,
+     "line": 250,
      "in": "PickPeople",
      "when": "result?.hidden",
-     "text": "En esta página hay {result.hidden} persona que no se ofrece / personas que no se ofrecen : no tienen un correo válido o están vinculadas a un colegio de prueba."
+     "text": "En esta página hay {formatCount(result.hidden)} persona que no se ofrece / personas que no se ofrecen : no tienen un correo válido o están vinculadas a un colegio de prueba."
     },
     {
      "kind": "piece",
-     "line": 210,
+     "line": 256,
      "in": "PickPeople",
      "text": "",
      "tag": "Card"
     },
     {
      "kind": "piece",
-     "line": 211,
+     "line": 257,
      "in": "PickPeople",
      "text": "",
      "tag": "CardBody"
     },
     {
      "kind": "form",
-     "line": 212,
+     "line": 258,
      "in": "PickPeople",
      "text": "{add}"
     },
     {
      "kind": "hook",
-     "line": 213,
+     "line": 259,
      "in": "PickPeople",
      "text": "testid={testPrefix}-elegidas",
      "type": "mark",
@@ -4578,27 +4807,27 @@
     },
     {
      "kind": "text",
-     "line": 213,
+     "line": 259,
      "in": "PickPeople",
-     "text": "Todavía no marcaste a nadie. / Marcaste {picked.size} {picked.size === 1 ? 'person…}."
+     "text": "Todavía no marcaste a nadie. / Marcaste {formatCount(picked.size)} {picked.size === 1 ? 'person…}."
     },
     {
      "kind": "piece",
-     "line": 218,
+     "line": 264,
      "in": "PickPeople",
      "text": "",
      "tag": "ListPicker"
     },
     {
      "kind": "piece",
-     "line": 219,
+     "line": 265,
      "in": "PickPeople",
      "text": "",
      "tag": "ReasonFields"
     },
     {
      "kind": "piece",
-     "line": 228,
+     "line": 275,
      "in": "PickPeople",
      "when": "error",
      "text": "tone: error · title: No se agregó a nadie.",
@@ -4609,14 +4838,14 @@
     },
     {
      "kind": "value",
-     "line": 228,
+     "line": 275,
      "in": "PickPeople",
      "when": "error",
      "text": "{error}"
     },
     {
      "kind": "button",
-     "line": 233,
+     "line": 280,
      "in": "PickPeople",
      "text": "Agregar a las listas",
      "submit": true,
@@ -4634,18 +4863,26 @@
     "/admin/correos/pasantias",
     "/admin/correos/usuarios"
    ],
-   "lines": 89,
+   "lines": 135,
    "rows": [
     {
+     "kind": "hook",
+     "line": 58,
+     "in": "focusControl",
+     "when": "typeof element.scrollIntoView === 'function'",
+     "text": "element.scrollIntoView()",
+     "type": "scroll"
+    },
+    {
      "kind": "piece",
-     "line": 42,
+     "line": 88,
      "in": "ReasonFields",
      "text": "label: ¿De dónde viene el permiso para escribirles?",
      "tag": "Field"
     },
     {
      "kind": "piece",
-     "line": 44,
+     "line": 90,
      "in": "ReasonFields",
      "when": "each allowed",
      "text": "",
@@ -4657,14 +4894,14 @@
     },
     {
      "kind": "piece",
-     "line": 56,
+     "line": 102,
      "in": "ReasonFields",
      "text": "label: Nota sobre el permiso · help: Cómo y cuándo lo dieron. Queda guardada junto a cada persona.",
      "tag": "Field"
     },
     {
      "kind": "field",
-     "line": 57,
+     "line": 103,
      "in": "ReasonFields",
      "text": "",
      "type": "textarea",
@@ -4677,7 +4914,7 @@
     },
     {
      "kind": "piece",
-     "line": 67,
+     "line": 113,
      "in": "ReasonFields",
      "when": "value.legal_basis === 'consent_form' && versionFromForm",
      "text": "label: Versión del aviso de privacidad que aceptaron",
@@ -4685,7 +4922,7 @@
     },
     {
      "kind": "field",
-     "line": 68,
+     "line": 114,
      "in": "ReasonFields",
      "when": "value.legal_basis === 'consent_form' && versionFromForm",
      "text": "",
@@ -5424,67 +5661,6 @@
      "line": 213,
      "when": "named",
      "text": "{label}"
-    },
-    {
-     "kind": "list",
-     "line": 238,
-     "in": "Pagination",
-     "text": "shown",
-     "items": [
-      "Mostrando 0 de 0 / Mostrando {from}–{to} de {total}"
-     ]
-    },
-    {
-     "kind": "text",
-     "line": 240,
-     "in": "Pagination",
-     "text": "Paginación",
-     "attr": "aria-label"
-    },
-    {
-     "kind": "hook",
-     "line": 240,
-     "in": "Pagination",
-     "text": "testid={testId}",
-     "type": "mark",
-     "tag": "nav",
-     "aria": "Paginación"
-    },
-    {
-     "kind": "hook",
-     "line": 250,
-     "in": "Pagination",
-     "text": "testid={testId ? `${testId}-range` : undefined}",
-     "type": "mark",
-     "tag": "span"
-    },
-    {
-     "kind": "value",
-     "line": 250,
-     "in": "Pagination",
-     "text": "{shown} {noun} / {shown}"
-    },
-    {
-     "kind": "button",
-     "line": 254,
-     "in": "Pagination",
-     "text": "Anterior",
-     "action": "{() => onPageChange(current - 1)}",
-     "disabled": "{current <= 1}",
-     "hook": {
-      "testid": "{testId ? `${testId}-previous` : undefined}"
-     }
-    },
-    {
-     "kind": "button",
-     "line": 263,
-     "in": "Pagination",
-     "text": "Siguiente",
-     "action": "{() => onPageChange(current + 1)}",
-     "disabled": "{current >= pages}",
-     "hook": {
-      "testid": "{testId ? `${testId}-next` : undefined}"
-     }
     }
    ],
    "db": []
@@ -5622,9 +5798,10 @@
   },
   "lib/correos/labels.ts": {
    "usedBy": [
-    "/admin/correos/contactos/[id]"
+    "/admin/correos/contactos/[id]",
+    "/admin/correos/importar"
    ],
-   "lines": 45,
+   "lines": 95,
    "rows": [
     {
      "kind": "list",
@@ -5671,6 +5848,15 @@
       "Bloqueada",
       "Se borraron sus datos"
      ]
+    },
+    {
+     "kind": "list",
+     "line": 68,
+     "in": "formatFileSize",
+     "text": "formatFileSize()",
+     "items": [
+      "0 bytes"
+     ]
     }
    ],
    "db": []
@@ -5693,6 +5879,19 @@
       "Dio su consentimiento en un formulario",
       "Tiene una relación de trabajo con nosotros",
       "Lo verificamos a mano con la persona"
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 29,
+     "text": "REASON_MESSAGES",
+     "items": [
+      "Elige de dónde viene el permiso para escribirles. No hay una opción marcada de antemano.",
+      "Ese motivo no corresponde a esta forma de agregar personas.",
+      "Escribe una nota sobre el permiso: cómo y cuándo lo dieron.",
+      "La nota puede tener hasta {MAX_NOTE_LENGTH} caracteres.",
+      "Indica la versión del aviso de privacidad que aceptaron en el formulario.",
+      "La versión del aviso puede tener hasta {MAX_NOTICE_VERSION_LENGTH} caracteres."
      ]
     }
    ],
@@ -6289,6 +6488,7 @@
     "/admin/correos/usuarios"
    ],
    "referencedIn": [
+    "__tests__/correos/parked-x.test.tsx",
     "components/correos/ListPicker.tsx",
     "pages/admin/correos/listas.tsx",
     "tests/e2e/correos-importar.spec.ts",
@@ -6319,6 +6519,7 @@
     "/admin/correos/usuarios"
    ],
    "referencedIn": [
+    "__tests__/correos/parked-x.test.tsx",
     "__tests__/correos/routes-access.test.ts",
     "__tests__/correos/routes-people.test.ts",
     "pages/admin/correos/usuarios.tsx",

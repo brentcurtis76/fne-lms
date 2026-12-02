@@ -14,6 +14,7 @@ import {
   reasonBody,
   reasonComplete,
   reasonMessage,
+  reasonProblems,
   type ReasonValue,
 } from '../../../components/correos/ReasonFields';
 import { callApi, failureText } from '../../../components/correos/api';
@@ -24,6 +25,23 @@ import { correosAdminPage } from '../../../lib/correos-host/page-guard';
  * CSV import: a file, one or more lists, and the reason for the whole file (no default). The server reads the
  * file and brings everyone in with one call; the result shows each count and that they add up. Admins only.
  */
+
+/**
+ * What still keeps «Importar» disabled, in plain Spanish, in the order of the form (X2); null when nothing is
+ * missing. Shown beside the button and tied to it (`aria-describedby`), so a screen reader says it too.
+ */
+export function importMissingText(file: PickedFile | null, listIds: string[], reason: ReasonValue): string | null {
+  const problems = reasonProblems(reason);
+  const missing: string[] = [];
+  if (!file) missing.push('el archivo');
+  if (listIds.length === 0) missing.push('al menos una lista');
+  if (problems.basis) missing.push('de dónde viene el permiso');
+  if (problems.note) missing.push('la nota sobre el permiso');
+  if (problems.version) missing.push('la versión del aviso de privacidad');
+  if (missing.length === 0) return null;
+  const listed = missing.length === 1 ? missing[0] : `${missing.slice(0, -1).join(', ')} y ${missing[missing.length - 1]}`;
+  return `Para importar falta elegir o escribir: ${listed}.`;
+}
 
 export const getServerSideProps: GetServerSideProps = (context) => correosAdminPage(context);
 
@@ -37,6 +55,7 @@ export default function CorreosImportar() {
   const [showReasonErrors, setShowReasonErrors] = useState(false);
 
   const ready = Boolean(file) && listIds.length > 0 && reasonComplete(reason);
+  const missingText = ready ? null : importMissingText(file, listIds, reason);
 
   const start = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -105,10 +124,22 @@ export default function CorreosImportar() {
                     {error}
                   </Notice>
                 ) : null}
-                <div>
-                  <Button type="submit" variant="primary" loading={sending} disabled={!ready} data-testid="correos-importar-empezar">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    loading={sending}
+                    disabled={!ready}
+                    aria-describedby={missingText ? 'correos-importar-falta' : undefined}
+                    data-testid="correos-importar-empezar"
+                  >
                     Importar
                   </Button>
+                  {missingText ? (
+                    <p id="correos-importar-falta" className="text-sm text-gray-700" data-testid="correos-importar-falta">
+                      {missingText}
+                    </p>
+                  ) : null}
                 </div>
               </form>
             </CardBody>

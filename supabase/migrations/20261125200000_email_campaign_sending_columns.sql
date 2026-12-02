@@ -2,8 +2,9 @@
 -- 20261125200000_email_campaign_sending_columns.sql — Correos release 3, part 1
 --
 -- The columns, rules, indexes and the one shared definition of "who would be
--- mailed" that the sending functions (20261125200100) work on. No function
--- here; no new table.
+-- mailed" that the sending functions (20261125200100) work on. No sending
+-- function here (only the two trigger functions that keep `state`); no new
+-- table.
 --
 -- WHY THE STATUS LISTS ARE NOT WIDENED IN PLACE
 --   Release 3 needs campaign states draft, scheduled, sending, sent,
@@ -19,10 +20,18 @@
 --   * The stored `status` keeps its old rule and old values.
 --   * New stamps (scheduled_at, stopped_at, cancelled_at on campaigns;
 --     unknown_at, cancelled_at on send rows) record the new facts.
---   * A new column `state`, GENERATED ALWAYS from status and the stamps and
---     STORED, holds the full release-3 value, guarded by its own CHECK with
---     the complete list. Nobody writes it; it can never disagree with the
---     row. Everything in release 3 reads `state`, never `status`.
+--   * A new column `state` holds the full release-3 value, computed from
+--     status and the stamps and guarded by its own CHECK with the complete
+--     list. It is a plain text column (NOT NULL, constant default) kept equal
+--     to that expression by a BEFORE INSERT OR UPDATE row trigger that fires
+--     last on its table: every write recomputes it and any value a writer
+--     gives is replaced, so it can never disagree with the row. Existing rows
+--     are filled once by an UPDATE below. Everything in release 3 reads
+--     `state`, never `status`.
+--     Why not a GENERATED ... STORED column: adding one rewrites the whole
+--     table, and the release rehearsal refuses a migration during which an
+--     existing table's storage is replaced. Adding a column with a constant
+--     default, a trigger and an UPDATE replaces nothing.
 --
 --   Campaign state:  cancelled_at set          -> cancelled
 --                    stopped_at set            -> stopped
@@ -58,22 +67,29 @@
 --   Every existing row of email_campaigns and email_campaign_sends has NULL
 --   in every new nullable column (the columns are new), and each rule holds
 --   for such a row: each shape rule starts with "<new stamp or reason> IS
---   NULL OR ...", and each state rule reads the generated state, which for
---   such a row is its stored status, already inside the old (narrower) list
---   and so inside the new one.
---   The two generated state expressions and the rules are spelled without the
---   two words "not null" (nested CASE WHEN x IS NULL ..., and NOT (x IS
---   NULL)), so the publisher's reading does not take a generated column for a
---   required column without a default. Same result for every row as the
---   earlier spelling: supabase/tests/183.
+--   NULL OR ...", and each state rule reads `state`, which for such a row is
+--   first its constant default (draft, pending: the defaults of status) and,
+--   after the fill below, its stored status, already inside the old
+--   (narrower) list and so inside the new one.
+--   The two state expressions (in the trigger functions) and the rules are
+--   spelled without the two words "not null" (nested CASE WHEN x IS NULL ...,
+--   and NOT (x IS NULL)); same result for every row as the earlier spelling:
+--   supabase/tests/183. The two state columns are NOT NULL WITH a constant
+--   default, like target_list_ids, so the publisher's reading does not take
+--   them for required columns without a default.
 --
 -- Additive only: ADD COLUMN (nullable, or with a constant default; rules
--- inline), CREATE INDEX, CREATE VIEW, GRANT, REVOKE, COMMENT. No DROP, no
--- rename, no type change, no row deleted or rewritten by hand.
+-- inline), CREATE FUNCTION and CREATE TRIGGER (the two state triggers),
+-- CREATE INDEX, CREATE VIEW, GRANT, REVOKE, COMMENT, and the one UPDATE that
+-- fills `state` on existing rows. No DROP, no rename, no type change, no row
+-- deleted.
 --
--- Adding the two STORED generated columns rewrites email_campaigns and
--- email_campaign_sends once (a short exclusive lock); neither table has had a
--- writer before release 3.
+-- No existing table or index is rewritten: every added column is nullable or
+-- has a constant default (no table rewrite on PostgreSQL 11 and later), a
+-- CHECK or a foreign key is only verified by reading the rows, and the fill
+-- is an ordinary UPDATE. The fill moves updated_at (trigger
+-- trg_email_campaigns_updated_at) on campaign rows whose status is not
+-- draft; neither table has had a writer before release 3.
 -- =============================================================================
 
 
@@ -108,27 +124,57 @@ ALTER TABLE public.email_campaigns
     CONSTRAINT email_campaigns_cancel_reason_shape_check
     CHECK ((cancel_reason IS NULL) OR (NOT (cancelled_at IS NULL)));
 
+-- The release-3 lifecycle (see the header). The default is the default of
+-- status; the trigger below replaces it, and any value a writer gives, on
+-- every insert and update.
 ALTER TABLE public.email_campaigns
-  ADD COLUMN IF NOT EXISTS state text GENERATED ALWAYS AS (
-    CASE
-      WHEN cancelled_at IS NULL THEN
-        CASE
-          WHEN stopped_at IS NULL THEN
-            CASE
-              WHEN scheduled_at IS NULL THEN status
-              WHEN status = 'draft'::text THEN 'scheduled'::text
-              ELSE status
-            END
-          ELSE 'stopped'::text
-        END
-      ELSE 'cancelled'::text
-    END
-  ) STORED
+  ADD COLUMN IF NOT EXISTS state text NOT NULL DEFAULT 'draft'::text
     CONSTRAINT email_campaigns_state_check
     CHECK (state::text = ANY (ARRAY[
       'draft'::text, 'scheduled'::text, 'sending'::text, 'sent'::text,
       'sent_with_errors'::text, 'stopped'::text, 'cancelled'::text
     ]));
+
+CREATE OR REPLACE FUNCTION public.email_campaigns_set_state()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  NEW.state :=
+    CASE
+      WHEN NEW.cancelled_at IS NULL THEN
+        CASE
+          WHEN NEW.stopped_at IS NULL THEN
+            CASE
+              WHEN NEW.scheduled_at IS NULL THEN NEW.status
+              WHEN NEW.status = 'draft'::text THEN 'scheduled'::text
+              ELSE NEW.status
+            END
+          ELSE 'stopped'::text
+        END
+      ELSE 'cancelled'::text
+    END;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.email_campaigns_set_state() FROM PUBLIC, anon, authenticated;
+
+-- BEFORE triggers of one table fire in the order of their names; "zz" makes
+-- this one the last, so it sees every change an earlier trigger made (for
+-- example trg_email_campaigns_unschedule_on_list_change, 20261125200300,
+-- which empties scheduled_at).
+CREATE OR REPLACE TRIGGER trg_email_campaigns_zz_state
+  BEFORE INSERT OR UPDATE ON public.email_campaigns
+  FOR EACH ROW EXECUTE FUNCTION public.email_campaigns_set_state();
+
+-- Existing rows: every new stamp is NULL, so their state is their status.
+-- Only rows whose status differs from the default are written; the trigger
+-- computes the value.
+UPDATE public.email_campaigns
+   SET state = status
+ WHERE state IS DISTINCT FROM status;
 
 -- The claim picks the oldest send_started_at among campaigns in state sending.
 CREATE INDEX IF NOT EXISTS email_campaigns_state_started_idx
@@ -169,22 +215,47 @@ ALTER TABLE public.email_campaign_sends
 ALTER TABLE public.email_campaign_sends
   ADD COLUMN IF NOT EXISTS bounce_permanent boolean;
 
+-- The release-3 row state (see the header). The default is the default of
+-- status; the trigger below replaces it, and any value a writer gives, on
+-- every insert and update.
 ALTER TABLE public.email_campaign_sends
-  ADD COLUMN IF NOT EXISTS state text GENERATED ALWAYS AS (
-    CASE
-      WHEN cancelled_at IS NULL THEN
-        CASE
-          WHEN unknown_at IS NULL THEN status
-          ELSE 'unknown'::text
-        END
-      ELSE 'cancelled'::text
-    END
-  ) STORED
+  ADD COLUMN IF NOT EXISTS state text NOT NULL DEFAULT 'pending'::text
     CONSTRAINT email_campaign_sends_state_check
     CHECK (state::text = ANY (ARRAY[
       'pending'::text, 'sending'::text, 'sent'::text, 'failed'::text,
       'skipped'::text, 'unknown'::text, 'cancelled'::text
     ]));
+
+CREATE OR REPLACE FUNCTION public.email_campaign_sends_set_state()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  NEW.state :=
+    CASE
+      WHEN NEW.cancelled_at IS NULL THEN
+        CASE
+          WHEN NEW.unknown_at IS NULL THEN NEW.status
+          ELSE 'unknown'::text
+        END
+      ELSE 'cancelled'::text
+    END;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.email_campaign_sends_set_state() FROM PUBLIC, anon, authenticated;
+
+-- Last BEFORE trigger of the table by name (see trg_email_campaigns_zz_state).
+CREATE OR REPLACE TRIGGER trg_email_campaign_sends_zz_state
+  BEFORE INSERT OR UPDATE ON public.email_campaign_sends
+  FOR EACH ROW EXECUTE FUNCTION public.email_campaign_sends_set_state();
+
+-- Existing rows: every new stamp is NULL, so their state is their status.
+UPDATE public.email_campaign_sends
+   SET state = status
+ WHERE state IS DISTINCT FROM status;
 
 -- One Resend email id belongs to one send row at most, so an event can only
 -- ever stamp one row. Partial: rows without an id are not compared.
@@ -283,7 +354,7 @@ COMMENT ON COLUMN public.email_campaigns.cancel_reason IS
   'Why the campaign was cancelled: by_admin (email_campaign_cancel) or nobody (it came due with nobody to mail or no list left; email_campaign_start). NULL while not cancelled.';
 
 COMMENT ON COLUMN public.email_campaigns.state IS
-  'Release 3 lifecycle, generated from status and the stamps (never written): draft, scheduled, sending, sent, sent_with_errors, stopped, cancelled. Read this, not status: the stored status keeps its older rule (it cannot be widened without removing a constraint).';
+  'Release 3 lifecycle, computed from status and the stamps by the trigger trg_email_campaigns_zz_state on every insert and update (a value given by a writer is replaced): draft, scheduled, sending, sent, sent_with_errors, stopped, cancelled. Read this, not status: the stored status keeps its older rule (it cannot be widened without removing a constraint).';
 
 COMMENT ON COLUMN public.email_campaign_sends.first_try_at IS
   'When this row''s group was first handed out to be sent. The daily limit counts rows by this time (Chile day), and a group whose first try is 12 hours old is closed as unknown instead of being tried again.';
@@ -301,7 +372,13 @@ COMMENT ON COLUMN public.email_campaign_sends.bounce_permanent IS
   'true once a permanent bounce (or a bounce of unknown permanence) was applied to this row; false when only temporary bounces were; NULL without a bounce.';
 
 COMMENT ON COLUMN public.email_campaign_sends.state IS
-  'Release 3 row state, generated from status and the stamps (never written): pending, sending, sent, failed, skipped, unknown, cancelled. Read this, not status.';
+  'Release 3 row state, computed from status and the stamps by the trigger trg_email_campaign_sends_zz_state on every insert and update (a value given by a writer is replaced): pending, sending, sent, failed, skipped, unknown, cancelled. Read this, not status.';
+
+COMMENT ON FUNCTION public.email_campaigns_set_state() IS
+  'Correos (trigger, last BEFORE INSERT OR UPDATE trigger of email_campaigns): sets NEW.state from status and the stamps: cancelled_at set -> cancelled; stopped_at set -> stopped; status draft with scheduled_at set -> scheduled; otherwise status. Replaces any value the writer gave.';
+
+COMMENT ON FUNCTION public.email_campaign_sends_set_state() IS
+  'Correos (trigger, last BEFORE INSERT OR UPDATE trigger of email_campaign_sends): sets NEW.state from status and the stamps: cancelled_at set -> cancelled; unknown_at set -> unknown; otherwise status. Replaces any value the writer gave.';
 
 COMMENT ON COLUMN public.email_webhook_events.applied_at IS
   'When the event''s effect was applied to its send row. NULL: kept, because no send row had its Resend id yet; email_campaign_note applies it when that id is saved.';

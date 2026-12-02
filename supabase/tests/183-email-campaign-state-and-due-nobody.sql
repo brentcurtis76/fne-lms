@@ -1,12 +1,16 @@
 -- =============================================================================
--- Correos release 3, part 1, first send-back — (a) the generated `state`
--- columns read exactly as before their re-spelling, and (b) a scheduled
+-- Correos release 3, part 1, first send-back — (a) the `state` columns read
+-- exactly as before their re-spelling, (c) a trigger keeps them equal to their
+-- expression whatever a writer gives, and (b) a scheduled
 -- campaign that comes due with nobody to mail (or no list left) is cancelled
 -- with the reason `nobody` instead of waiting for ever (pgTAP).
 --
 -- (a) The two `state` expressions in 20261125200000 were re-spelled (nested
 --     CASE WHEN x IS NULL ...) so the publisher's static reading does not take
---     them for required columns without a default. Below, every combination of
+--     them for required columns without a default; since release 3's second
+--     send-back they are computed by the triggers trg_email_campaigns_zz_state
+--     and trg_email_campaign_sends_zz_state (no generated column: the release
+--     rehearsal refuses table rewrites). Below, every combination of
 --     stored status and stamps that the rules allow is written into the real
 --     tables, and the stored `state` is compared with the EARLIER expression,
 --     written out here by hand (the text of the first build, 3b032b268):
@@ -19,6 +23,11 @@
 --                       WHEN unknown_at IS NOT NULL THEN 'unknown'
 --                       ELSE status END
 --     The combinations include every one tests 179-182 use.
+-- (c) The triggers: after an insert and after an update the stored `state`
+--     equals the earlier expression, also when the writer gives `state` a
+--     value of its own; each trigger is the last BEFORE row trigger of its
+--     table; the trigger functions are not SECURITY DEFINER and nobody but the
+--     server may run them.
 -- (b) email_campaign_start on a scheduled campaign whose time has come and
 --     with nobody mailable or no list: cancelled (final), cancel_reason
 --     nobody, answer {ok:false, code, cancelled:true}, no send row; people who
@@ -33,7 +42,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap;
 
-SELECT plan(51);
+SELECT plan(69);
 
 -- -----------------------------------------------------------------------------
 -- Helpers (as postgres)
@@ -172,7 +181,7 @@ SELECT is(
       AND state IS DISTINCT FROM pg_temp.old_send_state(status, unknown_at, cancelled_at)),
   0, 'state (sends): an update is followed as before');
 
--- The eight rules keep their names; the generated expressions hold no "IS NOT NULL".
+-- The eight rules keep their names; the state columns are required columns WITH a default.
 SELECT is(
   (SELECT count(*)::int FROM pg_constraint
     WHERE conname IN ('email_campaigns_state_check', 'email_campaigns_cancelled_shape_check',
@@ -182,10 +191,116 @@ SELECT is(
       AND contype = 'c' AND convalidated),
   8, 'the eight rules exist under their names, validated');
 SELECT is(
-  (SELECT count(*)::int FROM pg_attrdef d JOIN pg_attribute a ON a.attrelid = d.adrelid AND a.attnum = d.adnum
-    WHERE d.adrelid IN ('public.email_campaigns'::regclass, 'public.email_campaign_sends'::regclass)
-      AND a.attname = 'state' AND pg_get_expr(d.adbin, d.adrelid) !~* 'NOT\s+NULL'),
-  2, 'both generated state expressions are written without NOT NULL');
+  (SELECT string_agg(c.relname || '=' || a.attnotnull::text || ':' || pg_get_expr(d.adbin, d.adrelid), ',' ORDER BY c.relname)
+     FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+     JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+    WHERE a.attrelid IN ('public.email_campaigns'::regclass, 'public.email_campaign_sends'::regclass)
+      AND a.attname = 'state'),
+  'email_campaign_sends=true:''pending''::text,email_campaigns=true:''draft''::text',
+  'both state columns are NOT NULL with the default of status (pending, draft)');
+SELECT is(
+  (SELECT count(*)::int FROM pg_proc p
+    WHERE p.oid IN ('public.email_campaigns_set_state()'::regprocedure, 'public.email_campaign_sends_set_state()'::regprocedure)
+      AND p.prosrc !~* 'NOT\s+NULL'),
+  2, 'both state expressions (trigger functions) are written without NOT NULL');
+
+-- =============================================================================
+-- (c) The state triggers: a writer cannot make state differ from the expression
+-- =============================================================================
+-- Insert: a value given for state is replaced.
+INSERT INTO public.email_campaigns (id, subject, status, state) VALUES
+  ('18300000-0000-4000-8000-0000000c0001', 'Escritor 183 a', 'draft', 'sent');
+INSERT INTO public.email_campaigns (id, subject, status, scheduled_at, state) VALUES
+  ('18300000-0000-4000-8000-0000000c0002', 'Escritor 183 b', 'draft', '2026-12-05 10:00+00', 'draft');
+INSERT INTO public.email_campaigns (id, subject, status, send_started_at, state) VALUES
+  ('18300000-0000-4000-8000-0000000c0003', 'Escritor 183 c', 'sending', '2026-12-01 10:00+00', 'cancelled');
+SELECT is((SELECT state FROM public.email_campaigns WHERE id = '18300000-0000-4000-8000-0000000c0001'), 'draft',
+  'trigger (campaigns): an insert giving state sent to a draft stores draft');
+SELECT is((SELECT state FROM public.email_campaigns WHERE id = '18300000-0000-4000-8000-0000000c0002'), 'scheduled',
+  'trigger (campaigns): an insert giving state draft to a scheduled draft stores scheduled');
+SELECT is((SELECT state FROM public.email_campaigns WHERE id = '18300000-0000-4000-8000-0000000c0003'), 'sending',
+  'trigger (campaigns): an insert giving state cancelled to a sending campaign stores sending');
+SELECT lives_ok($$ INSERT INTO public.email_campaigns (id, subject, status, state)
+                   VALUES ('18300000-0000-4000-8000-0000000c0004', 'Escritor 183 d', 'draft', 'enviado') $$,
+  'trigger (campaigns): an insert giving a state outside the list is not refused (the value is replaced)');
+SELECT is((SELECT state FROM public.email_campaigns WHERE id = '18300000-0000-4000-8000-0000000c0004'), 'draft',
+  'trigger (campaigns): ... and the stored state is the computed draft');
+-- Update: a value given for state is replaced; stamps given in the same write are followed.
+UPDATE public.email_campaigns SET state = 'cancelled' WHERE id = '18300000-0000-4000-8000-0000000c0001';
+SELECT is((SELECT state FROM public.email_campaigns WHERE id = '18300000-0000-4000-8000-0000000c0001'), 'draft',
+  'trigger (campaigns): an update setting only state leaves the computed draft');
+UPDATE public.email_campaigns SET cancelled_at = '2026-12-02 09:00+00', state = 'scheduled'
+ WHERE id = '18300000-0000-4000-8000-0000000c0002';
+SELECT is((SELECT state FROM public.email_campaigns WHERE id = '18300000-0000-4000-8000-0000000c0002'), 'cancelled',
+  'trigger (campaigns): an update cancelling while giving state scheduled stores cancelled');
+UPDATE public.email_campaigns SET state = 'draft' WHERE id::text LIKE '18300000-0000-4000-8000-0000000a%';
+SELECT is(
+  (SELECT count(*)::int FROM public.email_campaigns
+    WHERE id::text LIKE '18300000-0000-4000-8000-0000000%'
+      AND state IS DISTINCT FROM pg_temp.old_campaign_state(status, scheduled_at, stopped_at, cancelled_at)),
+  0, 'trigger (campaigns): after writers set state = draft on all 26 combinations, every row still reads as the expression');
+
+INSERT INTO public.email_campaign_sends (campaign_id, contact_id, status, state)
+VALUES ('18300000-0000-4000-8000-0000000c0003', pg_temp.cid(101), 'pending', 'sent'),
+       ('18300000-0000-4000-8000-0000000c0003', pg_temp.cid(102), 'failed', 'pending');
+SELECT is(
+  (SELECT string_agg(status || '>' || state, ',' ORDER BY status) FROM public.email_campaign_sends
+    WHERE campaign_id = '18300000-0000-4000-8000-0000000c0003'),
+  'failed>failed,pending>pending',
+  'trigger (sends): an insert giving its own state stores the computed one');
+UPDATE public.email_campaign_sends SET state = 'cancelled'
+ WHERE campaign_id = '18300000-0000-4000-8000-0000000c0003' AND status = 'pending';
+SELECT is((SELECT state FROM public.email_campaign_sends
+            WHERE campaign_id = '18300000-0000-4000-8000-0000000c0003' AND status = 'pending'), 'pending',
+  'trigger (sends): an update setting only state leaves the computed pending');
+UPDATE public.email_campaign_sends SET unknown_at = '2026-12-02 09:00+00', state = 'sent'
+ WHERE campaign_id = '18300000-0000-4000-8000-0000000c0003' AND status = 'failed';
+SELECT is((SELECT state FROM public.email_campaign_sends
+            WHERE campaign_id = '18300000-0000-4000-8000-0000000c0003' AND status = 'failed'), 'unknown',
+  'trigger (sends): an update stamping unknown_at while giving state sent stores unknown');
+UPDATE public.email_campaign_sends SET state = 'pending' WHERE campaign_id = '18300000-0000-4000-8000-0000000b0001';
+SELECT is(
+  (SELECT count(*)::int FROM public.email_campaign_sends
+    WHERE campaign_id IN ('18300000-0000-4000-8000-0000000b0001', '18300000-0000-4000-8000-0000000c0003')
+      AND state IS DISTINCT FROM pg_temp.old_send_state(status, unknown_at, cancelled_at)),
+  0, 'trigger (sends): after writers set state = pending on every combination, every row still reads as the expression');
+
+-- Structure: last BEFORE row trigger, on INSERT and UPDATE, enabled; plain column; safe function.
+SELECT is(
+  (SELECT string_agg(c.relname || ':' || t.tgname || ':' || t.tgtype::text || ':' || t.tgenabled::text, ',' ORDER BY c.relname)
+     FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+    WHERE t.tgrelid IN ('public.email_campaigns'::regclass, 'public.email_campaign_sends'::regclass)
+      AND t.tgname LIKE '%zz\_state'),
+  'email_campaign_sends:trg_email_campaign_sends_zz_state:23:O,email_campaigns:trg_email_campaigns_zz_state:23:O',
+  'the two state triggers are BEFORE INSERT OR UPDATE, FOR EACH ROW, enabled');
+SELECT is(
+  (SELECT string_agg(x.tgname, ',' ORDER BY x.tgname) FROM (
+     SELECT DISTINCT ON (t.tgrelid) t.tgname FROM pg_trigger t
+      WHERE t.tgrelid IN ('public.email_campaigns'::regclass, 'public.email_campaign_sends'::regclass)
+        AND NOT t.tgisinternal AND t.tgtype::int & 3 = 3
+      ORDER BY t.tgrelid, t.tgname DESC) x),
+  'trg_email_campaign_sends_zz_state,trg_email_campaigns_zz_state',
+  'each state trigger is the last BEFORE row trigger of its table (sees every earlier trigger''s change)');
+SELECT is(
+  (SELECT string_agg(c.relname || '=' || coalesce(nullif(a.attgenerated::text, ''), '-'), ',' ORDER BY c.relname)
+     FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+    WHERE a.attrelid IN ('public.email_campaigns'::regclass, 'public.email_campaign_sends'::regclass) AND a.attname = 'state'),
+  'email_campaign_sends=-,email_campaigns=-',
+  'both state columns are plain columns (no table rewrite when added)');
+SELECT is(
+  (SELECT count(*)::int FROM pg_proc p
+    WHERE p.oid IN ('public.email_campaigns_set_state()'::regprocedure, 'public.email_campaign_sends_set_state()'::regprocedure)
+      AND NOT p.prosecdef AND p.proconfig = ARRAY['search_path=public, pg_temp']),
+  2, 'state trigger functions: fixed search_path = public, pg_temp, not SECURITY DEFINER');
+SELECT ok(
+  NOT has_function_privilege('anon', 'public.email_campaigns_set_state()', 'EXECUTE')
+    AND NOT has_function_privilege('authenticated', 'public.email_campaigns_set_state()', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'public.email_campaign_sends_set_state()', 'EXECUTE')
+    AND NOT has_function_privilege('authenticated', 'public.email_campaign_sends_set_state()', 'EXECUTE')
+    AND (SELECT count(*) = 0 FROM pg_proc p CROSS JOIN LATERAL aclexplode(p.proacl) a
+          WHERE p.oid IN ('public.email_campaigns_set_state()'::regprocedure, 'public.email_campaign_sends_set_state()'::regprocedure)
+            AND a.grantee = 0),
+  'state trigger functions: no EXECUTE for PUBLIC, anon or authenticated');
 
 -- =============================================================================
 -- (b) cancel_reason: the column and its rules

@@ -4,7 +4,7 @@
 -- A scheduled campaign goes out only to the lists an admin confirmed when it
 -- was scheduled. When a write gives a scheduled campaign a different SET of
 -- target lists, the same write takes it off the schedule: scheduled_at is
--- emptied, so its state (generated, 20261125200000) is draft again. It must be
+-- emptied, so its state (kept by a trigger, 20261125200000) is draft again. It must be
 -- scheduled or sent again, through the confirmation, to go out.
 --
 -- WHY IN THE DATABASE: every writer is covered at once (the campaign save of
@@ -39,9 +39,11 @@
 --     taken off the schedule (the stricter reading: a new time is not a
 --     confirmation of new lists).
 --
--- The generated column `state` of NEW is not computed yet in a BEFORE trigger,
--- so the function reads OLD.state and NEW's stored columns only, and the
--- trigger's WHEN condition names no generated column.
+-- The column `state` of NEW is not computed yet when this trigger fires: it is
+-- set by trg_email_campaigns_zz_state (20261125200000), the last BEFORE
+-- trigger of the table by name, which so sees the emptied scheduled_at. The
+-- function therefore reads OLD.state and NEW's other columns only, and the
+-- trigger's WHEN condition does not name `state`.
 --
 -- Additive only: CREATE FUNCTION, CREATE TRIGGER, REVOKE, COMMENT.
 -- =============================================================================

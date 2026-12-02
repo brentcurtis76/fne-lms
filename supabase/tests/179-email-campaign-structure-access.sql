@@ -6,7 +6,8 @@
 -- Covers the database half of:
 --   K3  rules as column::text = ANY (ARRAY[...]), none as IN (...); the old
 --       status rules are untouched; the full release-3 state lists live in the
---       generated `state` columns, which nobody can write
+--       `state` columns, which a trigger keeps equal to their expression (a
+--       writer cannot make them differ; supabase/tests/183)
 --   W5  a visitor, a signed-in non-admin (docente) and a signed-in admin
 --       execute none of the new functions and read none of the new view;
 --       the non-admin reads zero rows of the campaign tables (rows present);
@@ -72,12 +73,14 @@ SELECT is(
   '''{}''::uuid[]', 'target_list_ids defaults to no list');
 
 SELECT is(
-  (SELECT string_agg(c.relname || '.' || a.attname || '=' || a.attgenerated::text, ',' ORDER BY c.relname)
+  (SELECT string_agg(c.relname || '.' || a.attname || '=' || coalesce(nullif(a.attgenerated::text, ''), '-')
+                     || ':' || a.attnotnull::text || ':' || t.tgname, ',' ORDER BY c.relname)
      FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+     JOIN pg_trigger t ON t.tgrelid = c.oid AND t.tgname LIKE '%zz\_state'
     WHERE c.relname IN ('email_campaigns', 'email_campaign_sends') AND c.relnamespace = 'public'::regnamespace
       AND a.attname = 'state'),
-  'email_campaign_sends.state=s,email_campaigns.state=s',
-  'both state columns are GENERATED ALWAYS ... STORED'
+  'email_campaign_sends.state=-:true:trg_email_campaign_sends_zz_state,email_campaigns.state=-:true:trg_email_campaigns_zz_state',
+  'both state columns are plain NOT NULL columns kept by their zz_state trigger (not generated: no table rewrite)'
 );
 
 -- No A/B column (release 4).
@@ -186,10 +189,13 @@ SELECT is(
   'pending,unknown,cancelled,skipped',
   'send state follows status and the stamps');
 
-SELECT throws_ok($$ UPDATE public.email_campaigns SET state = 'sending' WHERE id = '17900000-0000-4000-8000-0000000000e1' $$,
-  '428C9', NULL, 'campaign state cannot be written');
-SELECT throws_ok($$ UPDATE public.email_campaign_sends SET state = 'sent' WHERE id = '17900000-0000-4000-8000-0000000000f1' $$,
-  '428C9', NULL, 'send state cannot be written');
+-- A writer cannot set state: the zz_state trigger replaces the value it gives.
+UPDATE public.email_campaigns SET state = 'sending' WHERE id = '17900000-0000-4000-8000-0000000000e1';
+UPDATE public.email_campaign_sends SET state = 'sent' WHERE id = '17900000-0000-4000-8000-0000000000f1';
+SELECT is((SELECT state FROM public.email_campaigns WHERE id = '17900000-0000-4000-8000-0000000000e1'), 'draft',
+  'campaign state cannot be written (a draft given state sending stays draft)');
+SELECT is((SELECT state FROM public.email_campaign_sends WHERE id = '17900000-0000-4000-8000-0000000000f1'), 'pending',
+  'send state cannot be written (a pending row given state sent stays pending)');
 SELECT throws_ok($$ UPDATE public.email_campaigns SET status = 'scheduled' WHERE id = '17900000-0000-4000-8000-0000000000e1' $$,
   '23514', NULL, 'stored status still refuses the new words (read state instead)');
 SELECT throws_ok($$ UPDATE public.email_campaigns SET cancelled_at = now() WHERE id = '17900000-0000-4000-8000-0000000000e4' $$,

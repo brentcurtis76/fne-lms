@@ -54,7 +54,7 @@ export interface SignupInput {
   name?: unknown;
   /** The one box: 18 or older AND accepts the newsletter (the wording file's single box). */
   consent?: unknown;
-  /** The trap field, `website` as on the pasantías form. Filled means a bot. */
+  /** The trap field, `website` as on the host's other public forms. Filled means a bot. */
   website?: unknown;
   /** Optional: a public list's id. Absent means the host's signup list. */
   listId?: unknown;

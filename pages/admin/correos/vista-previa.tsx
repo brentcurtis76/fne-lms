@@ -5,7 +5,7 @@ import { Button, LoadingBlock, Notice, PageHeader } from '../../../components/ui
 import { correosAdminPage } from '../../../lib/correos-host/page-guard';
 
 /**
- * Correos, release 1: the sample email in GENERA's brand, and «Enviarme una prueba».
+ * Correos, release 1: the sample email in the host's brand, and «Enviarme una prueba».
  *
  * Admins only, and reachable only by typing the address: no sidebar entry, no menu entry, no link. The email
  * is drawn by `/api/admin/correos/vista-previa` (GET) inside a sandboxed frame; the test goes to the signed-in

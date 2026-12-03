@@ -1,0 +1,213 @@
+// @vitest-environment node
+/**
+ * The kit's assembly tool (`kit/correos/tools/build-kit.mjs`, release 5). It is run for real into temporary folders
+ * (never into the repository): the refusals, what is copied and left out, the manifest, and its check on the result
+ * with planted bad files (a check that cannot be shown to catch each bad shape is no evidence).
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative, sep } from 'node:path';
+import {
+  buildKit,
+  checkKit,
+  EXCLUDED,
+  KitRefusal,
+  KNOWN_CORE_LINES,
+  NEVER_IN_KIT,
+  prepareTarget,
+  REPO_ROOT,
+} from '../../kit/correos/tools/build-kit.mjs';
+import { thinLayerFiles } from '../../scripts/ci/check-correos-kit.mjs';
+
+type Manifest = {
+  sourceCommit: string | null;
+  builtAt: string;
+  dependencies: Record<string, { range: string; installed: string | null }>;
+  devDependencies: Record<string, { range: string; installed: string | null }>;
+  files: { path: string; sha256: string; bytes: number }[];
+  findings: unknown[];
+};
+
+const scratch = mkdtempSync(join(tmpdir(), 'correos-kit-build-'));
+afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+
+function filesUnder(dir: string): string[] {
+  const out: string[] = [];
+  const walk = (d: string) => {
+    for (const entry of readdirSync(d, { withFileTypes: true })) {
+      const full = join(d, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else out.push(relative(dir, full).split(sep).join('/'));
+    }
+  };
+  walk(dir);
+  return out.sort();
+}
+
+describe('the target folder', () => {
+  it('refuses a folder that holds anything but .git, and writes nothing into it', () => {
+    const target = join(scratch, 'not-empty');
+    mkdirSync(target);
+    writeFileSync(join(target, 'README.md'), 'mine');
+    expect(() => buildKit(target)).toThrow(KitRefusal);
+    expect(readdirSync(target)).toEqual(['README.md']);
+  });
+
+  it('refuses a file in place of the folder, and no target at all', () => {
+    const file = join(scratch, 'a-file');
+    writeFileSync(file, 'x');
+    expect(() => prepareTarget(file)).toThrow(KitRefusal);
+    expect(() => prepareTarget('')).toThrow(KitRefusal);
+  });
+
+  it('accepts a folder that holds only .git (and keeps it)', () => {
+    const target = join(scratch, 'only-git');
+    mkdirSync(join(target, '.git'), { recursive: true });
+    writeFileSync(join(target, '.git', 'HEAD'), 'ref: refs/heads/main\n');
+    const result = buildKit(target);
+    expect(result.findings).toEqual([]);
+    expect(readFileSync(join(target, '.git', 'HEAD'), 'utf8')).toBe('ref: refs/heads/main\n');
+  });
+});
+
+describe('a built kit', () => {
+  const target = join(scratch, 'kit');
+  let manifest: Manifest;
+  let files: string[];
+
+  beforeAll(() => {
+    const result = buildKit(target, { now: new Date('2026-12-03T12:00:00Z') });
+    expect(result.findings).toEqual([]);
+    manifest = JSON.parse(readFileSync(join(target, 'MANIFEST.json'), 'utf8'));
+    files = filesUnder(target).filter((file) => file !== 'MANIFEST.json');
+  });
+
+  it('holds the core with its unit tests, the screens, the UI kit, the database and the Tailwind files', () => {
+    for (const file of ['lib/correos/engine.ts', 'lib/correos/__tests__/engine.test.ts', 'components/correos/CorreosNav.tsx', 'components/ui/kit/index.ts']) {
+      expect(files).toContain(file);
+    }
+    expect(files.filter((file) => file.startsWith('kit/correos/supabase/migrations/')).length).toBeGreaterThanOrEqual(13);
+    expect(files).toContain('kit/correos/supabase/README.md');
+    expect(files).toContain('kit/correos/tailwind/correos-preset.js');
+    expect(files).toContain('kit/correos/tailwind/correos-tokens.css');
+    expect(files.some((file) => file.startsWith('kit/correos/host-sample/') || file.startsWith('kit/correos/tools/'))).toBe(false);
+  });
+
+  it('holds every thin-layer page and route of the repository except the excluded ones', () => {
+    const thin = thinLayerFiles(REPO_ROOT)
+      .map((file: string) => relative(REPO_ROOT, file).split(sep).join('/'))
+      .filter((file: string) => !EXCLUDED.includes(file));
+    for (const file of thin) expect(files).toContain(file);
+  });
+
+  it('leaves out the GENERA-only pages, routes and adapters, and has the neutral webhook in place of GENERA\'s', () => {
+    for (const file of NEVER_IN_KIT) expect(files).not.toContain(file);
+    expect(files.some((file) => /usuarios|pasantias/.test(file))).toBe(false);
+    const webhook = readFileSync(join(target, 'pages/api/webhooks/resend.ts'), 'utf8');
+    expect(webhook).toBe(readFileSync(join(REPO_ROOT, 'kit/correos/host-sample/pages/api/webhooks/resend.ts'), 'utf8'));
+    expect(webhook).not.toMatch(/record_password_recovery_delivery|record_notification_email_bounce/);
+  });
+
+  it('has the sample host as lib/correos-host, its pages and its public files at the root', () => {
+    const host = files.filter((file) => file.startsWith('lib/correos-host/'));
+    expect(host).toEqual(
+      readdirSync(join(REPO_ROOT, 'kit/correos/host-sample'))
+        .filter((name) => statSync(join(REPO_ROOT, 'kit/correos/host-sample', name)).isFile())
+        .map((name) => `lib/correos-host/${name}`)
+        .sort()
+    );
+    expect(readFileSync(join(target, 'lib/correos-host/host.ts'), 'utf8')).toBe(readFileSync(join(REPO_ROOT, 'kit/correos/host-sample/host.ts'), 'utf8'));
+    expect(files).toContain('pages/correos-login.tsx');
+    expect(files).toContain('public/correos/logo.png');
+  });
+
+  it('lists in the manifest exactly the files copied, each with its sha256 and size', () => {
+    expect(manifest.files.map((file) => file.path).sort()).toEqual(files);
+    for (const entry of manifest.files) {
+      const buffer = readFileSync(join(target, entry.path));
+      expect(entry.sha256).toBe(createHash('sha256').update(buffer).digest('hex'));
+      expect(entry.bytes).toBe(buffer.length);
+    }
+    expect(manifest.builtAt).toBe('2026-12-03T12:00:00.000Z');
+    expect(manifest.sourceCommit).toMatch(/^[0-9a-f]{40}$/);
+    expect(manifest.findings).toEqual([]);
+  });
+
+  it("names GENERA's version of every package the copied files import", () => {
+    const declared = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'));
+    const all = { ...declared.devDependencies, ...declared.dependencies };
+    for (const name of ['next', 'react', 'react-dom', '@supabase/supabase-js', '@supabase/auth-helpers-nextjs', '@react-email/components', '@react-email/render', 'lucide-react', '@radix-ui/react-dialog', 'svix', 'formidable', 'file-type']) {
+      expect(manifest.dependencies[name]?.range).toBe(all[name]);
+    }
+    for (const name of ['tailwindcss', 'typescript', 'vitest']) expect(manifest.devDependencies[name]?.range).toBe(all[name]);
+  });
+
+  it('finds the known core lines and nothing else of GENERA', () => {
+    const result = checkKit(target, [...Object.keys(manifest.dependencies), ...Object.keys(manifest.devDependencies)]);
+    expect(result.findings).toEqual([]);
+    expect(result.knownMet).toHaveLength(KNOWN_CORE_LINES.length);
+  });
+
+  describe('its check catches', () => {
+    const packages = () => [...Object.keys(manifest.dependencies), ...Object.keys(manifest.devDependencies)];
+    const plant = (file: string, text: string) => {
+      const path = join(target, file);
+      mkdirSync(join(path, '..'), { recursive: true });
+      writeFileSync(path, text);
+      return () => rmSync(path);
+    };
+    const findingsOf = () => checkKit(target, packages()).findings as { file: string; rule: string; message: string }[];
+
+    it('an import of a file the kit does not hold', () => {
+      const undo = plant('components/correos/Bad.tsx', "import { x } from '../layout/MainLayout';\nexport const y = x;\n");
+      try {
+        expect(findingsOf()).toEqual([expect.objectContaining({ file: 'components/correos/Bad.tsx', rule: 'imports' })]);
+      } finally {
+        undo();
+      }
+    });
+
+    it('a package that is not in the manifest, and a path alias', () => {
+      const undo = plant('lib/correos-host/bad.ts', "import a from 'left-pad';\nimport b from '@/lib/api-auth';\nexport { a, b };\n");
+      try {
+        expect(findingsOf().map((f) => f.message)).toEqual([expect.stringContaining('left-pad'), expect.stringContaining('@/lib/api-auth')]);
+      } finally {
+        undo();
+      }
+    });
+
+    it('each GENERA word, in code, comments and other text files', () => {
+      const words = ['Genera', 'Nueva Educación', 'nuevaeducacion.org', '--fne-black', 'pasantías', 'tractor_signups', 'generaBrand', 'GENERA_LOGO_PATH'];
+      const undos = words.map((word, index) => plant(`lib/correos-host/word-${index}.${index % 2 ? 'md' : 'ts'}`, `// ${word}\n`));
+      try {
+        const found = findingsOf();
+        expect(found).toHaveLength(words.length);
+        expect(found.every((f) => f.rule === 'brand')).toBe(true);
+      } finally {
+        undos.forEach((undo) => undo());
+      }
+    });
+
+    it('a GENERA-only file put back', () => {
+      const undo = plant('lib/correos-host/staff.ts', 'export const x = 1;\n');
+      try {
+        expect(findingsOf()).toEqual([expect.objectContaining({ file: 'lib/correos-host/staff.ts', rule: 'excluded' })]);
+      } finally {
+        undo();
+      }
+    });
+
+    it('a known core line that no longer matches (the list can only shrink)', () => {
+      const stale = [...KNOWN_CORE_LINES, { file: 'lib/correos/labels.ts', text: "gone_source: 'Ya no existe'," }];
+      const found = checkKit(target, packages(), stale).findings as { message: string }[];
+      expect(found).toEqual([expect.objectContaining({ message: expect.stringContaining('no longer matches') })]);
+    });
+  });
+
+  it('the scratch kit folder is not the repository', () => {
+    expect(existsSync(join(target, '.git'))).toBe(false);
+    expect(target.startsWith(REPO_ROOT)).toBe(false);
+  });
+});

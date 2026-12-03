@@ -158,7 +158,7 @@ export interface ContactRowInput {
   first_name?: string | null;
   last_name?: string | null;
   organization?: string | null;
-  /** A row's own permission time and notice version (pasantías leads: the tick's). */
+  /** A row's own permission time and notice version (a host source's rows: the tick's on that source). */
   basis_recorded_at?: string;
   consent_notice_version?: string;
 }
@@ -191,7 +191,7 @@ const COUNT_KEYS: (keyof AddCounts)[] = [
 
 /**
  * A row cleaned the way the database cleans it (hidden characters off both ends of every cell; an empty name or
- * organisation is null), whatever way it was built (by hand, CSV, users, pasantías). The database does the same
+ * organisation is null), whatever way it was built (by hand, CSV, or a host source). The database does the same
  * again and stays the authority; this keeps what is sent equal to what is stored.
  */
 export function cleanRow(row: ContactRowInput): ContactRowInput {

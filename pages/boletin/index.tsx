@@ -134,7 +134,7 @@ export default function BoletinPage() {
         </Field>
 
         {/*
-          The trap field, as the pasantías form has it: off screen rather than hidden, so a bot that skips hidden
+          The trap field, as the host's other public forms have it: off screen rather than hidden, so a bot that skips hidden
           inputs still fills it; out of the tab order and of the accessibility tree, so nobody filling the form
           honestly can reach it. A filled one gets the same answer and stores nothing (S5).
         */}

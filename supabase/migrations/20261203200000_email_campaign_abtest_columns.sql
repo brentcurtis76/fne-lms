@@ -139,7 +139,8 @@ ALTER TABLE public.email_campaign_sends
     CHECK ((abtest_slice IS NULL) OR (abtest_slice::text = ANY (ARRAY['test_a'::text, 'test_b'::text, 'rest'::text])));
 
 -- A test row carries its slice's version from the start; a rest row carries
--- none until the decision; a row without a slice carries none.
+-- none until the decision; a row without a slice carries none. Every branch
+-- names which column is empty and which is not, so the rule never yields NULL.
 ALTER TABLE public.email_campaign_sends
   ADD COLUMN IF NOT EXISTS abtest_version text
     CONSTRAINT email_campaign_sends_abtest_version_check
@@ -147,9 +148,11 @@ ALTER TABLE public.email_campaign_sends
     CONSTRAINT email_campaign_sends_abtest_shape_check
     CHECK (
       ((abtest_slice IS NULL) AND (abtest_version IS NULL))
-      OR ((abtest_slice::text = 'test_a'::text) AND (abtest_version::text = 'A'::text))
-      OR ((abtest_slice::text = 'test_b'::text) AND (abtest_version::text = 'B'::text))
-      OR (abtest_slice::text = 'rest'::text)
+      OR ((NOT (abtest_slice IS NULL)) AND (abtest_slice::text = 'test_a'::text)
+        AND (NOT (abtest_version IS NULL)) AND (abtest_version::text = 'A'::text))
+      OR ((NOT (abtest_slice IS NULL)) AND (abtest_slice::text = 'test_b'::text)
+        AND (NOT (abtest_version IS NULL)) AND (abtest_version::text = 'B'::text))
+      OR ((NOT (abtest_slice IS NULL)) AND (abtest_slice::text = 'rest'::text))
     );
 
 -- The claim of an A/B campaign: pending rows that carry a version (test rows,
@@ -197,6 +200,19 @@ LANGUAGE plpgsql
 SET search_path = public, pg_temp
 AS $$
 BEGIN
+  -- A new rest row never carries a version: only the decision and the hand
+  -- pick give a rest row its version, by UPDATE.
+  IF TG_OP = 'INSERT' THEN
+    IF NOT (NEW.abtest_slice IS NULL) AND NEW.abtest_slice::text = 'rest'::text
+       AND NOT (NEW.abtest_version IS NULL) THEN
+      RAISE EXCEPTION 'email_campaign_sends: abtest_slice_final' USING ERRCODE = '22023';
+    END IF;
+    RETURN NEW;
+  END IF;
+  -- A send row never moves to another campaign.
+  IF NEW.campaign_id IS DISTINCT FROM OLD.campaign_id THEN
+    RAISE EXCEPTION 'email_campaign_sends: abtest_slice_final' USING ERRCODE = '22023';
+  END IF;
   IF NEW.abtest_slice IS DISTINCT FROM OLD.abtest_slice
      OR (NOT (OLD.abtest_version IS NULL) AND NEW.abtest_version IS DISTINCT FROM OLD.abtest_version) THEN
     RAISE EXCEPTION 'email_campaign_sends: abtest_slice_final' USING ERRCODE = '22023';
@@ -212,9 +228,10 @@ $$;
 
 REVOKE ALL ON FUNCTION public.email_campaign_sends_abtest_guard() FROM PUBLIC, anon, authenticated;
 
--- Fires only for writes that name one of the two columns.
+-- Fires for every insert, and for updates that name a slice, a version or the
+-- campaign.
 CREATE OR REPLACE TRIGGER trg_email_campaign_sends_abtest_guard
-  BEFORE UPDATE OF abtest_slice, abtest_version ON public.email_campaign_sends
+  BEFORE INSERT OR UPDATE OF abtest_slice, abtest_version, campaign_id ON public.email_campaign_sends
   FOR EACH ROW EXECUTE FUNCTION public.email_campaign_sends_abtest_guard();
 
 
@@ -250,4 +267,4 @@ COMMENT ON COLUMN public.email_campaign_sends.abtest_version IS
 COMMENT ON FUNCTION public.email_campaigns_abtest_guard() IS
   'Correos (trigger): refuses (22023, email_campaigns: abtest_locked) any change of an A/B field once the campaign is not draft or scheduled, and (email_campaigns: abtest_decision_final) any change of a decision once a winner exists.';
 COMMENT ON FUNCTION public.email_campaign_sends_abtest_guard() IS
-  'Correos (trigger): refuses (22023, email_campaign_sends: abtest_slice_final) a change of a send row''s slice, a change of its version once set, and a version other than the campaign''s winner.';
+  'Correos (trigger): refuses (22023, email_campaign_sends: abtest_slice_final) a change of a send row''s slice, a change of its version once set, a version other than the campaign''s winner, a change of a send row''s campaign, and a rest row inserted with a version (only the decision or the hand pick gives a rest row its version).';

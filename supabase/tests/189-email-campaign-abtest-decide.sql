@@ -37,7 +37,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap;
 
-SELECT plan(95);
+SELECT plan(96);
 
 \set admin_uid '''00000000-0000-0000-0000-0000000189aa'''
 
@@ -374,6 +374,9 @@ SELECT pg_temp.ab(pg_temp.kid(11), pg_temp.lid(1), 25, 4, '2026-12-11 10:00+00')
 SELECT pg_temp.send_all(pg_temp.kid(11), '2026-12-11 10:00+00');
 SELECT is((public.email_campaign_abtest_pick(pg_temp.kid(11), 'A', :admin_uid::uuid, '2026-12-11 12:00+00'))->>'rest_released', '40',
   'C8: picked A during the wait');
+SELECT throws_ok(format($q$ INSERT INTO public.email_campaign_sends (campaign_id, contact_id, abtest_slice, abtest_version)
+                            VALUES (%L, %L, 'rest', 'A') $q$, pg_temp.kid(11), pg_temp.cid(999)),
+  '22023', 'email_campaign_sends: abtest_slice_final', 'the guard refuses a rest row inserted with a version, also the winner''s (A)');
 CREATE TEMP TABLE g11 AS SELECT public.email_campaign_claim('2026-12-11 12:01+00', 100, interval '5 minutes') AS c;
 SELECT is((SELECT right(c->>'campaign_id', 2) || '|' || (c->>'version') || '|' || jsonb_array_length(c->'rows') FROM g11), '11|A|40',
   'C8: the next run sends the rest as A without waiting further');

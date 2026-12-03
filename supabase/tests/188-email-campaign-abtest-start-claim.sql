@@ -36,7 +36,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap;
 
-SELECT plan(68);
+SELECT plan(69);
 
 -- -----------------------------------------------------------------------------
 -- Helpers (as postgres)
@@ -277,10 +277,19 @@ SELECT is((SELECT count(*)::int FROM public.email_campaign_sends WHERE campaign_
 SELECT isnt(pg_temp.fingerprint(pg_temp.kid(7)), pg_temp.fingerprint(pg_temp.kid(2)),
   'B3: another campaign on the same list and share gets other test people (the campaign id is in the hash)');
 
-SELECT is((SELECT count(*)::int FROM (
-  SELECT public.email_campaign_stop(id, '2026-12-01 16:01+00') FROM public.email_campaigns
-   WHERE id IN (pg_temp.kid(2), pg_temp.kid(3), pg_temp.kid(4), pg_temp.kid(6), pg_temp.kid(7))) x), 5,
-  'the campaigns of the size checks are stopped');
+CREATE TEMP TABLE stop188 AS
+SELECT k.n, public.email_campaign_stop(pg_temp.kid(k.n), '2026-12-01 16:01+00') AS a
+  FROM unnest(ARRAY[2, 3, 4, 6, 7]) AS k(n);
+SELECT is((SELECT string_agg(n || ':' || (a->>'ok') || '|' || (a->>'state') || '|' || (a->>'already') || '|' || (a->>'cancelled'),
+                             ',' ORDER BY n) FROM stop188),
+  '2:true|stopped|false|37,3:true|stopped|false|2,4:true|stopped|false|1,6:true|stopped|false|37,7:true|stopped|false|37',
+  'each campaign of the size checks answers stopped, with every waiting row cancelled');
+SELECT is((SELECT string_agg(right(c.id::text, 2) || ':' || c.state || '|'
+                             || (SELECT count(*) FROM public.email_campaign_sends s WHERE s.campaign_id = c.id AND s.status = 'pending'),
+                             ',' ORDER BY c.id) FROM public.email_campaigns c
+            WHERE c.id IN (pg_temp.kid(2), pg_temp.kid(3), pg_temp.kid(4), pg_temp.kid(6), pg_temp.kid(7))),
+  '02:stopped|0,03:stopped|0,04:stopped|0,06:stopped|0,07:stopped|0',
+  '... and each is stopped with nothing left waiting');
 
 -- =============================================================================
 -- [C1, B5, D1-D3] The claim

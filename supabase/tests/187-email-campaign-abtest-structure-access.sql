@@ -23,7 +23,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap;
 
-SELECT plan(143);
+SELECT plan(149);
 
 \set admin_uid   '''00000000-0000-0000-0000-0000000187aa'''
 \set docente_uid '''00000000-0000-0000-0000-0000000187dd'''
@@ -219,6 +219,21 @@ SELECT throws_ok($$ UPDATE public.email_campaign_sends SET abtest_version = 'A'
 SELECT throws_ok($$ INSERT INTO public.email_campaign_sends (campaign_id, contact_id, abtest_slice, abtest_version)
                      VALUES ('18700000-0000-4000-8000-0000000000e1', '18700000-0000-4000-8000-000000000999', 'test_a', 'B') $$,
   '23514', NULL, 'a test_a row cannot carry version B');
+SELECT throws_ok($$ INSERT INTO public.email_campaign_sends (campaign_id, contact_id, abtest_slice, abtest_version)
+                     VALUES ('18700000-0000-4000-8000-0000000000e1', '18700000-0000-4000-8000-000000000999', 'test_a', NULL) $$,
+  '23514', NULL, 'the shape rule refuses a test_a row without a version');
+SELECT throws_ok($$ INSERT INTO public.email_campaign_sends (campaign_id, contact_id, abtest_slice, abtest_version)
+                     VALUES ('18700000-0000-4000-8000-0000000000e1', '18700000-0000-4000-8000-000000000999', 'test_b', NULL) $$,
+  '23514', NULL, 'the shape rule refuses a test_b row without a version');
+SELECT throws_ok($$ UPDATE public.email_campaign_sends SET abtest_version = NULL
+                     WHERE campaign_id = '18700000-0000-4000-8000-0000000000e1' AND abtest_slice = 'test_a' $$,
+  '22023', 'email_campaign_sends: abtest_slice_final', 'the guard refuses taking a test row''s version away');
+SELECT throws_ok($$ INSERT INTO public.email_campaign_sends (campaign_id, contact_id, abtest_slice, abtest_version)
+                     VALUES ('18700000-0000-4000-8000-0000000000e1', '18700000-0000-4000-8000-000000000999', 'rest', 'B') $$,
+  '22023', 'email_campaign_sends: abtest_slice_final', 'the guard refuses a rest row inserted with a version before any decision');
+SELECT throws_ok($$ UPDATE public.email_campaign_sends SET campaign_id = '18700000-0000-4000-8000-0000000000e9'
+                     WHERE campaign_id = '18700000-0000-4000-8000-0000000000e1' AND abtest_slice = 'rest' $$,
+  '22023', 'email_campaign_sends: abtest_slice_final', 'the guard refuses moving a send row of an A/B campaign to another campaign');
 
 -- =============================================================================
 -- C7: a decision is never changed
@@ -251,6 +266,9 @@ SELECT is(public.email_campaign_start('18700000-0000-4000-8000-0000000000e2', '2
 SELECT is((SELECT count(*)::int FROM public.email_campaign_sends
             WHERE campaign_id = '18700000-0000-4000-8000-0000000000e2' AND (abtest_slice IS NOT NULL OR abtest_version IS NOT NULL)),
   0, 'no A/B: no row carries a slice or a version');
+SELECT throws_ok($$ UPDATE public.email_campaign_sends SET campaign_id = '18700000-0000-4000-8000-0000000000e1'
+                     WHERE campaign_id = '18700000-0000-4000-8000-0000000000e2' $$,
+  '22023', 'email_campaign_sends: abtest_slice_final', 'no A/B: the guard refuses moving a send row to another campaign');
 
 CREATE TEMP TABLE c187 (step text, c jsonb);
 INSERT INTO c187 SELECT 'first', public.email_campaign_claim('2026-12-10 13:01+00', 4, interval '5 minutes');

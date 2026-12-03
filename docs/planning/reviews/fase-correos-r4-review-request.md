@@ -1,6 +1,6 @@
 # GENERA correos, release 4: the A/B test of a campaign («Prueba A/B»)
 
-Branch: `correos/r4`. Base: main `fc664b19e` (2 Dec 2026, pull request 222: release 3 of correos live). A straight line of commits on main, no merge commits, 17 before this release commit:
+Branch: `correos/r4`. Base: main `fc664b19e` (2 Dec 2026, pull request 222: release 3 of correos live). A straight line of commits on main, no merge commits, 17 before the two release commits (the request first, then the project state and the declaration):
 
 - `2b1e76bb7` feat(correos): release 4 database: the A/B test
 - `5528ed71f` fix(correos): release 4 database: tighter send row rules and stop assertion

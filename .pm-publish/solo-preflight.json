@@ -1,13 +1,3 @@
 {
-  "checks": [
-    {
-      "path": "supabase/migrations/20261125200000_email_campaign_sending_columns.sql",
-      "line": 262,
-      "code": "UNIQUE_INDEX",
-      "fn": "duplicate_count",
-      "table": "public.email_campaign_sends",
-      "columns": ["resend_email_id"],
-      "label": "No two campaign send rows share one Resend email id (rows without an id are not compared)"
-    }
-  ]
+  "checks": []
 }

@@ -18,6 +18,9 @@
  *     `abtestOn: false` every B field is cleared and share and wait go back to 10 and 4. With `abtestOn: true`
  *     subject B is required, `blocksB` null means "same body as A", share is a whole 1..50 and wait a whole 1..72.
  *     A refusal stores nothing. A campaign that has started cannot change its A/B (nor anything else).
+ *   - A scheduled campaign whose stored A/B is off cannot get one (`abtest_scheduled`, 409): its schedule must be
+ *     cancelled first. Like the "has started" refusal, this is a condition of the update itself (the row must be a
+ *     draft or already have A/B on), so a schedule that lands just before the save cannot be overtaken.
  *   - Starting now with an audience too small for two versions is refused (`ab_too_small`): nothing is sent.
  *   - The hand pick (`pickWinner`) calls `email_campaign_abtest_pick` with the admin's profile id.
  *   - The test send and the preview take a version (A by default); B is refused for a campaign without A/B.
@@ -79,6 +82,8 @@ export const CAMPAIGN_MESSAGES = {
   abtestShareInvalid: `El porcentaje de cada versión debe ser un número entero entre ${ABTEST_SHARE.min} y ${ABTEST_SHARE.max}.`,
   abtestWaitInvalid: `La espera debe ser un número entero de horas entre ${ABTEST_WAIT_HOURS.min} y ${ABTEST_WAIT_HOURS.max}.`,
   abtestLocked: 'No se puede cambiar el A/B de una campaña que ya empezó.',
+  // The same sentence as the screens' AB_MESSAGES.scheduledNoAdd (a test keeps the two equal).
+  abtestScheduledNoAdd: 'Esta campaña ya está programada. Para agregar una prueba A/B, cancela primero la programación.',
   abTooSmall: 'La audiencia es demasiado pequeña para una prueba A/B: cada versión necesita al menos una persona. Puedes enviarla sin A/B. No se envió nada.',
   versionInvalid: 'Elige la versión A o la versión B.',
   notAbtest: 'Esta campaña no tiene prueba A/B.',
@@ -405,24 +410,35 @@ export async function createCampaign(db: SupabaseClient, input: CampaignInput, a
   return { ok: true, id: (data as { id: string }).id };
 }
 
-/** Save a draft or a scheduled campaign; a campaign that has started is refused (409) and nothing changes. */
+/**
+ * Save a draft or a scheduled campaign; a campaign that has started is refused (409) and nothing changes. A save
+ * that turns the A/B test on matches only a draft or a campaign whose A/B is already on: a scheduled campaign
+ * without A/B is refused (409, `abtest_scheduled`) and nothing changes.
+ */
 export async function saveCampaign(db: SupabaseClient, id: unknown, input: CampaignInput): Promise<{ ok: true } | Failure> {
   if (!isUuid(id)) return fail(404, CAMPAIGN_MESSAGES.notFound);
   const usable = await listsUsable(db, input.listIds);
   if (usable !== true) return usable;
-  const { data, error } = await db
+  let update = db
     .from('email_campaigns')
     .update(columns(input))
     .eq('id', id)
-    .in('state', [...EDITABLE_STATES])
-    .select('id');
+    .in('state', [...EDITABLE_STATES]);
+  // Part of the update's own filter, so it holds against a schedule made in between (another tab, another admin).
+  if (input.abtestOn === true) update = update.or('state.eq.draft,abtest_on.is.true');
+  const { data, error } = await update.select('id');
   if (error && abtestLockedError(error)) return fail(409, CAMPAIGN_MESSAGES.abtestLocked, 'abtest_locked');
   if (error) return fail(500, GENERIC_FAILURE);
   if (Array.isArray(data) && data.length === 1) return { ok: true };
-  const columnsRead = input.abtestOn === undefined ? 'id' : 'id, abtest_on, subject_b, preheader_b, content_b, abtest_share, abtest_wait_hours';
+  const columnsRead = input.abtestOn === undefined ? 'id, state' : 'id, state, abtest_on, subject_b, preheader_b, content_b, abtest_share, abtest_wait_hours';
   const exists = await db.from('email_campaigns').select(columnsRead).eq('id', id).maybeSingle();
   if (exists.error) return fail(500, GENERIC_FAILURE);
   if (!exists.data) return fail(404, CAMPAIGN_MESSAGES.notFound);
+  // Still editable, so the row was left out by the A/B condition: it was scheduled without A/B when the save ran.
+  const state = (exists.data as { state?: unknown }).state;
+  if (input.abtestOn === true && (EDITABLE_STATES as readonly unknown[]).includes(state)) {
+    return fail(409, CAMPAIGN_MESSAGES.abtestScheduledNoAdd, 'abtest_scheduled');
+  }
   // Started: nothing changes. When the request also changes the A/B, the refusal says so (A3).
   if (abtestDiffers(input, exists.data as Record<string, any>)) return fail(409, CAMPAIGN_MESSAGES.abtestLocked, 'abtest_locked');
   return fail(409, CAMPAIGN_MESSAGES.notEditable, 'not_editable');

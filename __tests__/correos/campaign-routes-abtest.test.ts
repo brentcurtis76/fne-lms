@@ -107,6 +107,8 @@ function campaignDb(row: Record<string, unknown> = ROW, rpcAnswer: (name: string
     const state = row.state as string;
     if (record.table === 'email_campaigns' && has(record, 'update')) {
       if (updateError) return { data: null, error: updateError };
+      // The A/B condition of a save that turns A/B on (`or`): the row must be a draft or already have A/B on.
+      if (has(record, 'or') && arg(record, 'or') === 'state.eq.draft,abtest_on.is.true' && !(state === 'draft' || row.abtest_on === true)) return { data: [], error: null };
       return { data: state === 'draft' || state === 'scheduled' ? [{ id: CAMPAIGN_ID }] : [], error: null };
     }
     if (record.table === 'email_campaigns' && has(record, 'insert')) return { data: { id: CAMPAIGN_ID }, error: null };
@@ -224,6 +226,24 @@ describe('A3: writing the A/B part', () => {
     const same = await call(campana, 'PATCH', { query: Q, body: { ...DRAFT, ...AB } });
     expect(same.status).toBe(409);
     expect(same.json.error).toBe(CAMPAIGN_MESSAGES.notEditable);
+  });
+
+  it('turning A/B on for a scheduled campaign without it: 409 with its plain sentence; the update carried the condition', async () => {
+    auth.db = campaignDb({ ...ROW, state: 'scheduled' });
+    const result = await call(campana, 'PATCH', { query: Q, body: { ...DRAFT, ...AB } });
+    expect(result.status).toBe(409);
+    expect(result.json.error).toBe('Esta campaña ya está programada. Para agregar una prueba A/B, cancela primero la programación.');
+    expect(result.json.error).toBe(CAMPAIGN_MESSAGES.abtestScheduledNoAdd);
+    const update = auth.db.queries.find((q: any) => has(q, 'update'));
+    expect(arg(update!, 'or')).toBe('state.eq.draft,abtest_on.is.true');
+    expect(arg(update!, 'in', 1)).toEqual(['draft', 'scheduled']);
+
+    // A scheduled campaign that already has A/B on is still saved; so is one saved without A/B.
+    auth.db = campaignDb({ ...AB_ROW, state: 'scheduled' });
+    expect((await call(campana, 'PATCH', { query: Q, body: { ...DRAFT, ...AB, subjectB: 'Otro asunto B inventado' } })).status).toBe(200);
+    auth.db = campaignDb({ ...ROW, state: 'scheduled' });
+    expect((await call(campana, 'PATCH', { query: Q, body: DRAFT })).status).toBe(200);
+    expect(has(auth.db.queries.find((q: any) => has(q, 'update')), 'or')).toBe(false);
   });
 
   it('the database\'s own guard (abtest_locked) is answered with the same plain message', async () => {

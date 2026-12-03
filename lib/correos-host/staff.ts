@@ -99,3 +99,21 @@ export async function checkStaffIds(
   if (verdicts.some((allowed) => !allowed)) return { ok: false, reason: 'not_allowed' };
   return { ok: true, users: (found as ProfileRow[]).map(toCandidate) };
 }
+
+/**
+ * Release 4: the name of the admin who picked an A/B winner by hand, for the campaign's report and progress
+ * (`decided_by` is a profile id). First and last name, else the full name; null when the profile is missing, has
+ * no name, the name looks like an address, or the lookup fails. Never an address.
+ */
+export async function adminDisplayName(db: SupabaseClient, profileId: string): Promise<string | null> {
+  try {
+    const { data, error } = await db.from('profiles').select('first_name, last_name, name').eq('id', profileId).maybeSingle();
+    if (error || !data) return null;
+    const row = data as Pick<ProfileRow, 'first_name' | 'last_name' | 'name'>;
+    const joined = [cleanCell(row.first_name), cleanCell(row.last_name)].filter(Boolean).join(' ') || cleanCell(row.name);
+    if (!joined || joined.includes('@')) return null;
+    return joined;
+  } catch {
+    return null;
+  }
+}

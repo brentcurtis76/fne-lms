@@ -425,3 +425,79 @@ describe('E: the report passes the database\'s abtest object on unchanged', () =
     expect(result.json).toEqual({ report });
   });
 });
+
+describe('E2 (release 4, screens part): the name of who picked by hand, added by the report route', () => {
+  beforeEach(asAdminForName);
+
+  function asAdminForName() {
+    auth.checkIsAdmin.mockResolvedValue({ user: ADMIN, isAdmin: true, error: null });
+  }
+
+  const PICKER = '44444444-4444-4444-8444-444444444444';
+  const handReport = (decidedBy: string | null) => ({
+    ok: true,
+    campaign_id: CAMPAIGN_ID,
+    state: 'sending',
+    counts: { people: 30, sent: 6 },
+    abtest: { share: 10, wait_hours: 4, phase: 'decided', decision_due_at: null, winner: 'B', decided_how: 'hand', decided_at: '2026-12-03T20:00:00Z', decided_by: decidedBy, numbers: null, slices: {} },
+    went_today: 6,
+    daily_limit: 500,
+  });
+
+  function nameDb(report: unknown, profile: { data: unknown; error: unknown }) {
+    const db = campaignDb(AB_ROW, () => ({ data: report }));
+    const lookups: { columns: string; id: unknown }[] = [];
+    const base = db.client.from;
+    db.client.from = (table: string) => {
+      if (table === 'profiles') {
+        return {
+          select: (columns: string) => ({
+            eq: (_column: string, id: unknown) => ({
+              maybeSingle: async () => {
+                lookups.push({ columns, id });
+                return profile;
+              },
+            }),
+          }),
+        };
+      }
+      return base(table);
+    };
+    return { db, lookups };
+  }
+
+  it('a hand pick: the report unchanged, plus decided_by_name (first and last name); never the address', async () => {
+    const report = handReport(PICKER);
+    const { db, lookups } = nameDb(report, { data: { first_name: 'Ana', last_name: 'Inventada', name: null }, error: null });
+    auth.db = db;
+    const result = await call(informe, 'GET', { query: Q });
+    expect(result.status).toBe(200);
+    expect(result.json).toEqual({ report, decided_by_name: 'Ana Inventada' });
+    expect(lookups).toEqual([{ columns: 'first_name, last_name, name', id: PICKER }]);
+    expect(lookups[0].columns).not.toContain('email');
+  });
+
+  it('only the full name known: that; a missing profile, a failed lookup or a name that is an address: null', async () => {
+    for (const [profile, expected] of [
+      [{ data: { first_name: null, last_name: null, name: 'Ana Inventada' }, error: null }, 'Ana Inventada'],
+      [{ data: null, error: null }, null],
+      [{ data: null, error: { message: 'falla inventada' } }, null],
+      [{ data: { first_name: 'ana@example.test', last_name: null, name: null }, error: null }, null],
+    ] as const) {
+      const report = handReport(PICKER);
+      auth.db = nameDb(report, profile as { data: unknown; error: unknown }).db;
+      const result = await call(informe, 'GET', { query: Q });
+      expect(result.status).toBe(200);
+      expect(result.json).toEqual({ report, decided_by_name: expected });
+    }
+  });
+
+  it('no hand pick: no lookup and no extra key', async () => {
+    const report = { ...handReport(null), abtest: { ...handReport(null).abtest, decided_how: 'clicks' } };
+    const { db, lookups } = nameDb(report, { data: { first_name: 'Ana' }, error: null });
+    auth.db = db;
+    const result = await call(informe, 'GET', { query: Q });
+    expect(result.json).toEqual({ report });
+    expect(lookups).toHaveLength(0);
+  });
+});

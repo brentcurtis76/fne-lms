@@ -30,14 +30,13 @@ import { createClient } from '@supabase/supabase-js';
 import pg from 'pg';
 import { runCampaignEngine, type EngineSummary } from '../../lib/correos/engine';
 import type { Brand, CampaignGroupResult, CampaignHost, CampaignMessage } from '../../lib/correos/types';
-
-const ALLOWED_API = 'http://127.0.0.1:57721';
-const ALLOWED_DB_HOST = '127.0.0.1';
-const ALLOWED_DB_PORT = '57722';
+import { guardSelfCheck, localStandOrExit } from './local-only';
 
 // ---------------------------------------------------------------------------------------------------------
-// Where: the local stand only
+// Where: the local stand only (the shared guard, `local-only.ts`, since release 5)
 // ---------------------------------------------------------------------------------------------------------
+
+guardSelfCheck();
 
 const [envPath, summaryPath] = process.argv.slice(2);
 if (!envPath || !summaryPath || !/ground-correos\/ci\.env$/.test(envPath)) {
@@ -50,20 +49,7 @@ const env = Object.fromEntries(
     .filter((line) => /^[A-Z_]+=/.test(line))
     .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)])
 );
-const API = env.NEXT_PUBLIC_SUPABASE_URL;
-const SERVICE_KEY = env.SUPABASE_SERVICE_ROLE_KEY;
-const DB_URL = env.SUPABASE_DB_URL;
-const dbUrl = (() => {
-  try {
-    return new URL(DB_URL);
-  } catch {
-    return null;
-  }
-})();
-if (API !== ALLOWED_API || !dbUrl || dbUrl.hostname !== ALLOWED_DB_HOST || dbUrl.port !== ALLOWED_DB_PORT || !SERVICE_KEY) {
-  console.error('Refusing: this proof runs only against the local stand "correos" (127.0.0.1:57721 / :57722).');
-  process.exit(2);
-}
+const { api: API, serviceKey: SERVICE_KEY, db: DB } = localStandOrExit(env);
 
 // ---------------------------------------------------------------------------------------------------------
 // The in-process fake mail service, the brand, the host
@@ -148,9 +134,9 @@ function hostFor(mail: FakeMail, now: () => Date): CampaignHost {
 
 const clientA = createClient(API, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 const clientB = createClient(API, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-const admin = new pg.Client({ connectionString: DB_URL });
-const connA = new pg.Client({ connectionString: DB_URL });
-const connB = new pg.Client({ connectionString: DB_URL });
+const admin = new pg.Client({ ...DB });
+const connA = new pg.Client({ ...DB });
+const connB = new pg.Client({ ...DB });
 
 const RUN = Date.now().toString(36);
 const summary: Record<string, unknown> = { run: RUN, startedAt: new Date().toISOString(), steps: {} };

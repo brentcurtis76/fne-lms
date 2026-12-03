@@ -1,6 +1,7 @@
 /**
  * Correos release 4: the proof of the A/B test against a REAL local database (stand "correos" only), beside
- * release 3's `prueba-envio.ts` (unchanged). Kept out of the unit suite.
+ * release 3's `prueba-envio.ts` (the two share one local-only guard, `local-only.ts`, since release 5). Kept
+ * out of the unit suite.
  *
  *   npx tsx scripts/correos/prueba-abtest.ts <the stand's ci.env> <summary.json>
  *
@@ -32,57 +33,13 @@ import { campaignLinks, campaignOneClickUrl } from '../../lib/correos/campaign-m
 import { runCampaignEngine, type EngineSummary } from '../../lib/correos/engine';
 import type { Brand, CampaignGroupResult, CampaignHost, CampaignMessage } from '../../lib/correos/types';
 import { recordCampaignEvent } from '../../lib/correos/webhook';
-
-const ALLOWED_API = 'http://127.0.0.1:57721';
-const ALLOWED_DB_HOST = '127.0.0.1';
-const ALLOWED_DB_PORT = '57722';
+import { guardSelfCheck, localStandOrExit } from './local-only';
 
 // ---------------------------------------------------------------------------------------------------------
-// Where: the local stand only
+// Where: the local stand only (the shared guard, `local-only.ts`)
 // ---------------------------------------------------------------------------------------------------------
 
-type DbParams = { host: string; port: number; user: string; password: string; database: string };
-
-/**
- * The database URL's connection fields, or null when the URL is not plainly the local stand. A URL that carries a
- * query string or a fragment is refused outright (a query can override the host or the port the client connects
- * to), and the clients are built from these explicit fields, never from the string.
- */
-function localDbParams(url: string | undefined): DbParams | null {
-  if (!url) return null;
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return null;
-  }
-  if (parsed.protocol !== 'postgresql:' && parsed.protocol !== 'postgres:') return null;
-  if (url.includes('?') || url.includes('#') || parsed.search !== '' || parsed.hash !== '') return null;
-  if (parsed.hostname !== ALLOWED_DB_HOST || parsed.port !== ALLOWED_DB_PORT) return null;
-  const database = decodeURIComponent(parsed.pathname.replace(/^\//, ''));
-  const user = decodeURIComponent(parsed.username);
-  if (!database || database.includes('/') || !user) return null;
-  return { host: ALLOWED_DB_HOST, port: Number(ALLOWED_DB_PORT), user, password: decodeURIComponent(parsed.password), database };
-}
-
-// The guard's self-check, before anything is read or connected: these must all be refused. The samples carry a
-// user but no password (the guard accepts an empty password), so no credential appears in this file.
-{
-  const mustRefuse = [
-    'postgresql://postgres@127.0.0.1:57722/postgres?host=otro.example.invalid&port=5432',
-    'postgresql://postgres@otro.example.invalid:57722/postgres',
-    'postgresql://postgres@127.0.0.1:5432/postgres',
-    'postgresql://postgres@127.0.0.1:57722/postgres?hostaddr=192.0.2.1',
-    'postgresql://postgres@127.0.0.1:57722/postgres?service=otro',
-  ];
-  const accepted = mustRefuse.filter((url) => localDbParams(url) !== null);
-  const plain = localDbParams('postgresql://postgres@127.0.0.1:57722/postgres');
-  if (accepted.length > 0 || !plain || plain.host !== ALLOWED_DB_HOST || plain.port !== Number(ALLOWED_DB_PORT)) {
-    console.error(`Guard self-check failed: ${accepted.length} URL(s) that are not the local stand were accepted.`);
-    process.exit(2);
-  }
-  console.log(`Guard self-check: ${mustRefuse.length} URLs that are not plainly the local stand refused (query override, other host, other port, hostaddr, service).`);
-}
+guardSelfCheck();
 
 const [envPath, summaryPath] = process.argv.slice(2);
 if (!envPath || !summaryPath || !/ground-correos\/ci\.env$/.test(envPath)) {
@@ -95,13 +52,7 @@ const env = Object.fromEntries(
     .filter((line) => /^[A-Z_]+=/.test(line))
     .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)])
 );
-const API = env.NEXT_PUBLIC_SUPABASE_URL;
-const SERVICE_KEY = env.SUPABASE_SERVICE_ROLE_KEY;
-const DB = localDbParams(env.SUPABASE_DB_URL);
-if (API !== ALLOWED_API || !DB || !SERVICE_KEY) {
-  console.error('Refusing: this proof runs only against the local stand "correos" (127.0.0.1:57721 / :57722).');
-  process.exit(2);
-}
+const { api: API, serviceKey: SERVICE_KEY, db: DB } = localStandOrExit(env);
 
 // ---------------------------------------------------------------------------------------------------------
 // The in-process fake mail service, the brand, the host

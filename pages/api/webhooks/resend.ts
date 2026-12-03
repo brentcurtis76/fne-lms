@@ -20,12 +20,18 @@
  * address, for a bounce whether it is permanent): applied, kept and repeat
  * answer 200, an error 500 so that Resend tries again. Everything else goes
  * down the branches above exactly as before.
+ *
+ * Correos release 4: a click on the campaign's own unsubscribe or preferences
+ * link (Resend's `data.click.link`, compared by origin and path with the
+ * addresses the engine draws) reaches the database as `{ link: 'unsubscribe' }`
+ * or `{ link: 'preferences' }` only; the address itself is never passed on.
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Webhook } from 'svix';
 import { createServiceRoleClient } from '../../../lib/api-auth';
 import { campaignEventType, hasCampaignTag, recordCampaignEvent, resendEmailId, type ResendWebhookEvent } from '../../../lib/correos/webhook';
+import { campaignLinkHost } from '../../../lib/correos-host/host';
 
 export const config = { api: { bodyParser: false } };
 export const MAX_RESEND_WEBHOOK_BYTES = 256 * 1024;
@@ -236,7 +242,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const campaign = await isCampaignMail(admin, event);
     if (campaign === 'failed') return res.status(500).json({ error: 'Error interno del servidor' });
     if (campaign) {
-      const verdict = await recordCampaignEvent(admin, header(req.headers['svix-id']) ?? '', event as ResendWebhookEvent, new Date());
+      // A click on the campaign's own unsubscribe or preferences link is passed as that kind only (release 4).
+      const verdict = await recordCampaignEvent(admin, header(req.headers['svix-id']) ?? '', event as ResendWebhookEvent, new Date(), campaignLinkHost(req));
       if (verdict === 'failed') {
         console.error('[resend-webhook] campaign event not recorded');
         return res.status(500).json({ error: 'Error interno del servidor' });

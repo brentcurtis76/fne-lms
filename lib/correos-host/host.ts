@@ -346,6 +346,19 @@ export const BOLETIN_PATHS: Readonly<PublicPaths> = Object.freeze({
   oneClick: '/api/boletin/baja',
 });
 
+/**
+ * Release 4: where GENERA's campaign links live, for the webhook to tell a click on the unsubscribe or
+ * preferences link (`clickedLinkKind` in the kit). The same base address and paths the engine draws the links
+ * with. When the base address cannot be resolved: null (every click is then an ordinary click).
+ */
+export function campaignLinkHost(req: NextApiRequest): { baseUrl: string; paths: PublicPaths } | null {
+  try {
+    return { baseUrl: getAppBaseUrl(req), paths: BOLETIN_PATHS };
+  } catch {
+    return null;
+  }
+}
+
 /** The list the public form joins (seeded public by migration 20261124200300). */
 export const BOLETIN_LIST_NAME = 'Boletín general';
 

@@ -15,6 +15,9 @@
  *   - `kit/correos/host-sample/` as the host: its top-level files go to `lib/correos-host/`, its `pages/` folder to
  *     `pages/` (the neutral Resend webhook and the optional sign-in page), its `public/` folder to `public/`;
  *   - `kit/correos/supabase/**` and `kit/correos/tailwind/**`;
+ *   - the kit's browser tests: `kit/correos/tests/e2e/**` to `tests/correos-e2e/**`, and
+ *     `kit/correos/tests/playwright.correos.config.ts` to the target's root (run with
+ *     `npx playwright test -c playwright.correos.config.ts`);
  *   - `kit/correos/INSTALL.md` to `INSTALL.md` at the target's root, when it exists;
  *   - and writes `MANIFEST.json` at the target's root: the source commit, the date, every copied file with its
  *     sha256 and size, and the npm packages the copied files import, with GENERA's declared range and installed
@@ -68,6 +71,11 @@ export const NEVER_IN_KIT = [...EXCLUDED.filter((file) => !file.startsWith('page
 export const WHOLE_FOLDERS = ['lib/correos', 'components/correos', 'components/ui/kit', 'kit/correos/supabase', 'kit/correos/tailwind'];
 
 export const HOST_SAMPLE_DIR = 'kit/correos/host-sample';
+/** The kit's browser tests and their config, and where they go in the target. */
+export const E2E_SOURCE_DIR = 'kit/correos/tests/e2e';
+export const E2E_TARGET_DIR = 'tests/correos-e2e';
+export const E2E_CONFIG_SOURCE = 'kit/correos/tests/playwright.correos.config.ts';
+export const E2E_CONFIG_TARGET = 'playwright.correos.config.ts';
 export const INSTALL_SOURCE = 'kit/correos/INSTALL.md';
 
 /**
@@ -108,7 +116,8 @@ const TEXT_EXT = new Set([...SOURCE_EXT, '.json', '.md', '.sql', '.css', '.txt',
 const builtins = new Set(builtinModules);
 
 const isSource = (file) => SOURCE_EXT.includes(extname(file)) && !file.endsWith('.d.ts');
-const isTestPath = (rel) => rel.split('/').includes('__tests__') || /\.test\.[cm]?[jt]sx?$/.test(rel);
+const isTestPath = (rel) =>
+  rel.split('/').includes('__tests__') || /\.test\.[cm]?[jt]sx?$/.test(rel) || rel.startsWith(`${E2E_TARGET_DIR}/`) || rel === E2E_CONFIG_TARGET;
 
 function walkFiles(dir, out = []) {
   if (!existsSync(dir)) return out;
@@ -173,6 +182,13 @@ export function planCopy(root = REPO_ROOT) {
     else if (!inner.includes('/')) add(rel, `lib/correos-host/${inner}`);
     else throw new KitRefusal(`a sample host file in an unknown folder: ${rel}`);
   }
+  const e2eAbs = join(root, E2E_SOURCE_DIR);
+  if (!existsSync(e2eAbs)) throw new KitRefusal(`the kit's browser tests are missing: ${E2E_SOURCE_DIR}`);
+  for (const file of walkFiles(e2eAbs)) {
+    add(toPosix(relative(root, file)), `${E2E_TARGET_DIR}/${toPosix(relative(e2eAbs, file))}`);
+  }
+  if (!existsSync(join(root, E2E_CONFIG_SOURCE))) throw new KitRefusal(`the browser tests' config is missing: ${E2E_CONFIG_SOURCE}`);
+  add(E2E_CONFIG_SOURCE, E2E_CONFIG_TARGET);
   if (existsSync(join(root, INSTALL_SOURCE))) add(INSTALL_SOURCE, 'INSTALL.md');
   return [...plan.entries()].map(([to, from]) => ({ from, to })).sort((a, b) => a.to.localeCompare(b.to));
 }

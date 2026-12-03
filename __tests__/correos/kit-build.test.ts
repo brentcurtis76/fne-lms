@@ -123,6 +123,17 @@ describe('a built kit', () => {
     expect(files).toContain('public/correos/logo.png');
   });
 
+  it('has the browser tests under tests/correos-e2e, their config and INSTALL.md at the root, and Playwright as a dev package', () => {
+    const e2eSource = readdirSync(join(REPO_ROOT, 'kit/correos/tests/e2e')).sort();
+    expect(files.filter((file) => file.startsWith('tests/correos-e2e/')).map((file) => file.slice('tests/correos-e2e/'.length))).toEqual(e2eSource);
+    expect(e2eSource.filter((name) => name.endsWith('.spec.ts'))).toEqual(['boletin.spec.ts', 'campanas.spec.ts', 'importar.spec.ts', 'listas-contactos.spec.ts']);
+    expect(readFileSync(join(target, 'playwright.correos.config.ts'), 'utf8')).toBe(readFileSync(join(REPO_ROOT, 'kit/correos/tests/playwright.correos.config.ts'), 'utf8'));
+    expect(readFileSync(join(target, 'INSTALL.md'), 'utf8')).toBe(readFileSync(join(REPO_ROOT, 'kit/correos/INSTALL.md'), 'utf8'));
+    expect(files.some((file) => file.startsWith('kit/correos/tests/'))).toBe(false);
+    expect(manifest.devDependencies['@playwright/test']?.range).toBeTruthy();
+    expect(manifest.dependencies['@playwright/test']).toBeUndefined();
+  });
+
   it('lists in the manifest exactly the files copied, each with its sha256 and size', () => {
     expect(manifest.files.map((file) => file.path).sort()).toEqual(files);
     for (const entry of manifest.files) {

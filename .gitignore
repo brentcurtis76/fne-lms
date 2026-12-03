@@ -119,6 +119,7 @@ run-*.mjs
 !docs/tutorials/guiones/*.md  # Tutorial script skeletons
 !docs/qa-system/*.md  # QA system documentation
 !kit/correos/supabase/README.md
+!kit/correos/INSTALL.md
 !docs/qa-system/*.sql  # QA seed data scripts
 *.json
 # Config files that must be tracked

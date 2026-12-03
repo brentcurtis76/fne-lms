@@ -433,7 +433,12 @@ export class FakeCampaignDb {
   }
 }
 
-export type SenderAnswer = 'yes' | 'refuse' | '409' | '429' | 'throw' | 'bad_ids' | { status: '429'; retryAfterSeconds: number };
+/**
+ * How the fake mail service answers a call whose key it has not accepted before. 'accept_then_die': the service
+ * accepts and delivers, then the answer never reaches the engine (the sender throws, as a run that dies after the
+ * yes and before its note).
+ */
+export type SenderAnswer = 'yes' | 'refuse' | '409' | '429' | 'throw' | 'bad_ids' | 'accept_then_die' | { status: '429'; retryAfterSeconds: number };
 
 export interface SenderCall {
   key: string;
@@ -442,12 +447,27 @@ export interface SenderCall {
   payload: string;
 }
 
-/** The recording fake of the group sender, and a stepping clock. */
+/**
+ * The recording fake of the group sender, and a stepping clock.
+ *
+ * The fake keeps the mail service's idempotency rule (Resend's): a key whose request was ACCEPTED answers, for the
+ * same payload, its stored result and delivers nothing again, and for any other payload a conflict (409); a key
+ * whose request was not accepted (try later, refused, a throw before acceptance) is free, and its next request is
+ * a first delivery. Such a replay or conflict takes no scripted answer. `calls` holds every request; `delivered`
+ * holds every message the service actually delivered, once per delivery.
+ */
 export function fakeHost(options: { refused?: (addresses: string[]) => string[] | Promise<string[]>; ready?: boolean; callMs?: number } = {}) {
   const clock = { now: Date.parse('2026-11-25T15:00:00.000Z') };
   const calls: SenderCall[] = [];
+  const delivered: { key: string; to: string }[] = [];
+  const acceptedByKey = new Map<string, { payload: string; result: CampaignGroupResult }>();
   const answers: SenderAnswer[] = [];
   const policyAsked: string[][] = [];
+  const accept = (key: string, payload: string, messages: CampaignMessage[], result: CampaignGroupResult) => {
+    acceptedByKey.set(key, { payload, result });
+    for (const message of messages) delivered.push({ key, to: message.to });
+    return result;
+  };
   const host: CampaignHost = {
     brand: AURORA,
     baseUrl: BASE,
@@ -455,11 +475,19 @@ export function fakeHost(options: { refused?: (addresses: string[]) => string[] 
     campaignSender: {
       ready: () => options.ready ?? true,
       async sendGroup(messages, key): Promise<CampaignGroupResult> {
-        calls.push({ key, messages, at: clock.now, payload: JSON.stringify(messages) });
+        const payload = JSON.stringify(messages);
+        calls.push({ key, messages, at: clock.now, payload });
         clock.now += options.callMs ?? 50;
+        const held = acceptedByKey.get(key);
+        if (held) return held.payload === payload ? held.result : { status: 'conflict' };
         const answer = answers.length > 0 ? answers.shift() : 'yes';
-        if (answer === 'yes') return { status: 'accepted', ids: messages.map((_, i) => `re_${key.slice(-6)}_${calls.length}_${i}`) };
-        if (answer === 'bad_ids') return { status: 'accepted', ids: messages.slice(1).map((_, i) => `re_short_${i}`) };
+        const ids = messages.map((_, i) => `re_${key.slice(-6)}_${calls.length}_${i}`);
+        if (answer === 'yes') return accept(key, payload, messages, { status: 'accepted', ids });
+        if (answer === 'accept_then_die') {
+          accept(key, payload, messages, { status: 'accepted', ids });
+          throw new Error('the run dies after the yes');
+        }
+        if (answer === 'bad_ids') return accept(key, payload, messages, { status: 'accepted', ids: messages.slice(1).map((_, i) => `re_short_${i}`) });
         if (answer === 'refuse') return { status: 'refused', code: 'validation_error' };
         if (answer === '409') return { status: 'conflict' };
         if (answer === '429') return { status: 'try_later' };
@@ -478,7 +506,7 @@ export function fakeHost(options: { refused?: (addresses: string[]) => string[] 
     sleeps.push(ms);
     clock.now += ms;
   };
-  return { host, calls, answers, clock, sleep, sleeps, policyAsked };
+  return { host, calls, delivered, answers, clock, sleep, sleeps, policyAsked };
 }
 
 /** Every address the fake was handed, over all calls. */

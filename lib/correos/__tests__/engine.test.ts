@@ -412,6 +412,90 @@ describe('release 5: after a "try later" the group is never sent again in the sa
   });
 });
 
+describe('release 5: a re-claimed group under its old key, against the mail service\'s idempotency', () => {
+  it('(i) "try later", one person unsubscribes, re-claim: the smaller group is a first delivery; the others are mailed exactly once, that person never', async () => {
+    const db = new FakeCampaignDb();
+    const audience = people(5);
+    const campaign = db.addSending(audience);
+    const { host, answers, calls, delivered, clock, sleep } = fakeHost();
+    answers.push('429');
+
+    const first = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(first).toMatchObject({ ended: 'try_later', calls: 1, accepted: 0 });
+    expect(delivered).toEqual([]);
+
+    db.unmailable.add(audience[1].address);
+    clock.now += 6 * 60_000;
+    const later = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(later).toMatchObject({ retries: 1, closedUnknown: 1, calls: 1, accepted: 4, unknown: 0 });
+    expect(calls[1].key).toBe(calls[0].key);
+    expect(calls[1].payload).not.toBe(calls[0].payload);
+
+    const mailed = delivered.map((d) => d.to);
+    expect(mailed).not.toContain(audience[1].address);
+    expect([...mailed].sort()).toEqual(audience.filter((_, i) => i !== 1).map((p) => p.address).sort());
+    const rows = db.rowsOf(campaign.id);
+    expect(rows.find((s) => s.address === audience[1].address)?.state).toBe('unknown');
+    expect(rows.filter((s) => s.state === 'sent')).toHaveLength(4);
+  });
+
+  it('(ii) the first run dies after the service accepted (no note), one person unsubscribes, re-claim: a conflict; nobody is mailed again and the rows close as unknown', async () => {
+    const db = new FakeCampaignDb();
+    const audience = people(5);
+    const campaign = db.addSending(audience);
+    const { host, answers, calls, delivered, clock, sleep } = fakeHost();
+    answers.push('accept_then_die');
+
+    const first = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(first).toMatchObject({ ended: 'try_later', calls: 1, accepted: 0 });
+    expect(db.rpcs.some((r) => r.name === 'email_campaign_note')).toBe(false);
+    expect(delivered).toHaveLength(5);
+
+    db.unmailable.add(audience[1].address);
+    clock.now += 6 * 60_000;
+    const later = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(later).toMatchObject({ retries: 1, closedUnknown: 1, calls: 1, accepted: 0, unknown: 4 });
+    expect(calls[1].key).toBe(calls[0].key);
+    expect(calls[1].messages).toHaveLength(4);
+
+    // Nobody mailed a second time: the deliveries are still the five of the first request.
+    expect(delivered).toHaveLength(5);
+    expect(new Set(delivered.map((d) => d.to)).size).toBe(5);
+    const rows = db.rowsOf(campaign.id);
+    expect(rows.every((s) => s.state === 'unknown' && s.resend_email_id === null)).toBe(true);
+
+    // Never tried again: a later run finds nothing to send.
+    clock.now += 6 * 60_000;
+    const after = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(after).toMatchObject({ calls: 0, retries: 0, ended: 'nothing_pending' });
+    expect(calls).toHaveLength(2);
+  });
+
+  it('(iii) the first run dies after the service accepted, nobody unsubscribes, re-claim: same key, same payload, the stored answer; nobody is mailed twice', async () => {
+    const db = new FakeCampaignDb();
+    const campaign = db.addSending(people(5));
+    const { host, answers, calls, delivered, clock, sleep } = fakeHost();
+    answers.push('accept_then_die');
+
+    const first = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(first).toMatchObject({ ended: 'try_later', calls: 1, accepted: 0 });
+    expect(delivered).toHaveLength(5);
+
+    clock.now += 6 * 60_000;
+    const later = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(later).toMatchObject({ retries: 1, closedUnknown: 0, calls: 1, accepted: 5, unknown: 0 });
+    expect(calls[1].key).toBe(calls[0].key);
+    expect(calls[1].payload).toBe(calls[0].payload);
+
+    expect(delivered).toHaveLength(5);
+    expect(new Set(delivered.map((d) => d.to)).size).toBe(5);
+    // The rows carry the ids of the first (and only) delivery.
+    const firstIds = calls[0].messages.map((_, i) => `re_${calls[0].key.slice(-6)}_1_${i}`);
+    expect(db.rowsOf(campaign.id).map((s) => s.resend_email_id).sort()).toEqual([...firstIds].sort());
+    expect(campaign.state).toBe('sent');
+  });
+});
+
 describe('ends without sending', () => {
   it('a readiness check that throws: nothing is started, claimed or sent', async () => {
     const db = new FakeCampaignDb();

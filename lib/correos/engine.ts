@@ -48,9 +48,19 @@
  *     lists (the view `email_mailable_members`: unsubscribed, suppressed, erased, left the list, unconfirmed),
  *     and closes the whole group as unknown once its first try is 12 hours old;
  *   - the engine then reads the campaign's state (stopped: noted unknown, not sent) and asks the host's
- *     outbound rule again, as for any group.
- *   The key does not change, so the mail service can never deliver one group twice; the messages are drawn
- *   again from the same rows and the same stored content, so the bytes are the same. The daily limit counts a
+ *     outbound rule again, as for any group (rows it now refuses are noted `policy` and left out).
+ *   The key never changes. The payload sent under it may: the claim may have removed people, the outbound rule
+ *   may refuse some, and the messages are drawn again (the stored content cannot change once started, but the
+ *   rows' details and the host's brand are read again). The mail service's idempotency decides what happens:
+ *     - the first request was NOT accepted (try later: 429, 5xx, 401/403, a timeout or transport error that
+ *       never reached it, a sender that threw before it): the key is free, so the later request, smaller or not,
+ *       is a first delivery: the people still mailable are mailed once, the people removed are not mailed;
+ *     - the first request WAS accepted (the run died, or the answer was lost, before the note): the same payload
+ *       gets the stored answer (accepted, the first ids, nothing delivered again); any other payload gets 409,
+ *       which the engine notes `unknown` for every row still in flight. Nobody is mailed a second time, and
+ *       those rows are closed: never `sent`, never tried again.
+ *   The mail service keeps a key for 24 hours; the claim closes a group as unknown once its first try is 12
+ *   hours old, so a retry never comes after the key is forgotten. The daily limit counts a
  *   row by its first try (set once, at the first claim), so a retry adds nothing to the day's count and is
  *   handed back even when the limit is reached. `tryLater` counts "try later" answers, now at most one per run;
  *   `calls` counts one call per group per run.

@@ -107,6 +107,54 @@ async function expectNoSidewaysScroll(page: Page) {
 }
 
 /**
+ * The A/B part of the report fits its boxes: in each version's box (and the rest's), neither the box nor any
+ * scrolling wrapper inside it is wider than it shows, and every drawn heading and cell lies inside its box and
+ * inside the window. At desktop width the three column headings of both versions are drawn and checked by name.
+ */
+async function expectAbReportFits(page: Page, headingsShown: boolean) {
+  const found = await page.evaluate(() => {
+    const viewport = document.documentElement.clientWidth;
+    const problems: string[] = [];
+    const headings: Record<string, string[]> = {};
+    const widths: string[] = [];
+    for (const id of ['correos-informe-version-a', 'correos-informe-version-b', 'correos-informe-resto']) {
+      const box = document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+      if (!box) {
+        problems.push(`${id}: missing`);
+        continue;
+      }
+      const boxRect = box.getBoundingClientRect();
+      widths.push(`${id}: box ${box.clientWidth}, table ${box.querySelector('table')?.scrollWidth ?? 0}`);
+      if (box.scrollWidth > box.clientWidth + 1) problems.push(`${id}: box ${box.scrollWidth} > ${box.clientWidth}`);
+      if (boxRect.right > viewport + 1) problems.push(`${id}: box ends at ${boxRect.right} beyond ${viewport}`);
+      box.querySelectorAll<HTMLElement>('*').forEach((inner) => {
+        const style = getComputedStyle(inner);
+        if ((style.overflowX === 'auto' || style.overflowX === 'scroll') && inner.scrollWidth > inner.clientWidth + 1) {
+          problems.push(`${id}: scrolling wrapper ${inner.scrollWidth} > ${inner.clientWidth}`);
+        }
+      });
+      headings[id] = [];
+      box.querySelectorAll<HTMLElement>('th, td').forEach((cell) => {
+        const rect = cell.getBoundingClientRect();
+        if (rect.width <= 1 || rect.height <= 1) return; // not drawn (the headings on a phone are for screen readers)
+        if (cell.tagName === 'TH') headings[id].push((cell.textContent ?? '').trim().toLowerCase());
+        if (rect.left < boxRect.left - 1 || rect.right > boxRect.right + 1 || rect.right > viewport + 1) {
+          problems.push(`${id}: «${(cell.textContent ?? '').trim().slice(0, 30)}» at ${Math.round(rect.left)}–${Math.round(rect.right)}, box ${Math.round(boxRect.left)}–${Math.round(boxRect.right)}`);
+        }
+      });
+    }
+    return { problems, headings, widths: `window ${viewport}: ${widths.join('; ')}` };
+  });
+  console.log(`[correos-campanas] A/B report widths, ${found.widths}`);
+  expect(found.problems, 'the A/B report is wider than its boxes').toEqual([]);
+  if (headingsShown) {
+    for (const id of ['correos-informe-version-a', 'correos-informe-version-b']) {
+      expect(found.headings[id], `the column headings of ${id}`).toEqual(['qué', 'cantidad', 'porcentaje']);
+    }
+  }
+}
+
+/**
  * The sidebar's «Correos» links, after opening the group that holds it («Comunicación» since release 4, G1) when
  * it is closed. It first waits for that group to be drawn: right after the page loads the groups are not there
  * yet, and a closed group draws none of its entries, so deciding before then would leave the group closed.
@@ -469,10 +517,18 @@ test.describe('Correos campaigns — admin', () => {
     await expect(page.getByTestId('correos-informe-resto')).toContainText('Resto de las personas, versión B');
     await expect(page.getByTestId('correos-informe-version-b')).toContainText('Ganadora');
 
-    // 390 wide: the report never scrolls sideways.
+    // 1280 wide: both versions' three columns are readable without scrolling sideways inside their boxes.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.reload();
+    await expect(cell('correos-informe-b-sent')).toHaveText('3', { timeout: 30_000 });
+    await expectAbReportFits(page, true);
+    await expectNoSidewaysScroll(page);
+
+    // 390 wide: the report never scrolls sideways, and the versions stack and fit.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await expect(cell('correos-informe-b-sent')).toHaveText('3', { timeout: 30_000 });
+    await expectAbReportFits(page, false);
     await expectNoSidewaysScroll(page);
     await page.setViewportSize({ width: 1280, height: 900 });
 

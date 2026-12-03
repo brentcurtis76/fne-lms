@@ -25,16 +25,21 @@ import { correosAdminPage } from '../../../../../lib/correos-host/page-guard';
  * The report of one campaign (R6): every count is the route's (the database counts the rows); the page only
  * works out the percentages, and one with nothing to divide by is «—». Admins only.
  *
- * Release 4 (E1 to E5): an A/B campaign also shows the two test groups side by side (one under the other on a
- * phone), with the same rows and percentage rules; which version won and why (or, without a decision, what is
- * awaited and when, or that none was chosen); the hint below 1,000 people per version; and the people who got the
+ * Release 4 (E1 to E5): an A/B campaign also shows the two test groups side by side from 1280 px (one under the
+ * other below that, where two boxes are too narrow for three columns), with the same rows and percentage rules;
+ * which version won and why (or, without a decision, what is awaited and when, or that none was chosen); the hint below 1,000 people per version; and the people who got the
  * winner afterwards, apart. The whole-campaign rows stay and equal the three groups together. A campaign without
  * A/B (no `abtest` key) shows the release 3 report unchanged.
  */
 
 export const getServerSideProps: GetServerSideProps = (context) => correosAdminPage(context);
 
-function Rows({ rows, label, testPrefix }: { rows: ReportRow[]; label: string; testPrefix: string }) {
+/**
+ * `wrap`: the words of «Qué» may break into lines (the kit's cells keep one line in today's look), so a table in a
+ * narrow box (each A/B version's) keeps all three columns in view. Without it, the release 3 report as it was.
+ */
+function Rows({ rows, label, testPrefix, wrap = false }: { rows: ReportRow[]; label: string; testPrefix: string; wrap?: boolean }) {
+  const wrapping = wrap ? ' whitespace-normal' : '';
   return (
     <Table stackOnPhone aria-label={label}>
       <TableHead>
@@ -48,8 +53,8 @@ function Rows({ rows, label, testPrefix }: { rows: ReportRow[]; label: string; t
         {rows.map((row) => (
           <TableRow key={row.key} data-testid={`${testPrefix}-${row.key}`}>
             <TableCell primary label="Qué">
-              <span className="font-semibold">{row.label}</span>
-              {row.note ? <span className="block text-xs text-gray-600">{row.note}</span> : null}
+              <span className={`font-semibold${wrapping}`}>{row.label}</span>
+              {row.note ? <span className={`block text-xs text-gray-600${wrapping}`}>{row.note}</span> : null}
             </TableCell>
             <TableCell label="Cantidad" align="right">
               <span data-testid="correos-informe-cantidad">{formatWhole(row.count)}</span>
@@ -86,7 +91,7 @@ function AbtestPart({ report, pickerName }: { report: CampaignReport; pickerName
           {hint}
         </Notice>
       ) : null}
-      <div className="grid min-w-0 grid-cols-1 gap-6 md:grid-cols-2">
+      <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-2">
         {(['A', 'B'] as AbtestVersion[]).map((version) => (
           <section key={version} aria-labelledby={`correos-informe-ab-${version}`} className="flex min-w-0 flex-col gap-2" data-testid={`correos-informe-version-${version.toLowerCase()}`}>
             <h3 id={`correos-informe-ab-${version}`} className="flex flex-wrap items-center gap-2 font-semibold text-brand_primary">
@@ -94,7 +99,7 @@ function AbtestPart({ report, pickerName }: { report: CampaignReport; pickerName
               <span className="text-sm font-normal text-gray-600">(grupo de prueba, {countPeople(abtest.slices[VERSION_SLICE[version]].people)})</span>
               {abtest.winner === version ? <Badge tone="success">Ganadora</Badge> : null}
             </h3>
-            <Rows rows={groupRows(abtest.slices[VERSION_SLICE[version]])} label={`Versión ${version}, grupo de prueba`} testPrefix={`correos-informe-${version.toLowerCase()}`} />
+            <Rows rows={groupRows(abtest.slices[VERSION_SLICE[version]])} label={`Versión ${version}, grupo de prueba`} testPrefix={`correos-informe-${version.toLowerCase()}`} wrap />
           </section>
         ))}
       </div>
@@ -103,7 +108,7 @@ function AbtestPart({ report, pickerName }: { report: CampaignReport; pickerName
           {abtest.winner ? `Resto de las personas, versión ${abtest.winner}` : 'Resto de las personas (esperan la versión ganadora)'}
           <span className="ml-2 text-sm font-normal text-gray-600">({countPeople(abtest.slices.rest.people)})</span>
         </h3>
-        <Rows rows={groupRows(abtest.slices.rest)} label="Resto de las personas" testPrefix="correos-informe-resto" />
+        <Rows rows={groupRows(abtest.slices.rest)} label="Resto de las personas" testPrefix="correos-informe-resto" wrap />
       </section>
     </section>
   );

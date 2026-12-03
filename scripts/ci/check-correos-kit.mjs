@@ -32,8 +32,9 @@
  *                  outside the tests; no brand word outside the tests.
  *   b. thin layer  only the allowed set above.
  *   c. ui kit     `components/ui/kit/**`: npm packages from UI_KIT_PACKAGES and files inside the folder.
- *   d. migrations (for a later part) the kit's own migrations name no GENERA table: `checkKitMigrations`, skipped
- *                  while KIT_MIGRATIONS_DIR does not exist.
+ *   d. migrations the kit's own database files (KIT_SQL_DIRS: its migrations and its pgTAP tests) name no GENERA
+ *                  table or other GENERA object (GENERA_NAMES): `checkKitMigrations`. Switched on: each folder
+ *                  must exist, so deleting one cannot turn the rule off.
  *
  * USAGE
  *   node scripts/ci/check-correos-kit.mjs [--json]
@@ -70,8 +71,10 @@ export const THIN_ALLOWED_DIRS = ['lib/correos', 'lib/correos-host', 'components
 
 export const BRAND_WORDS = [/\bgenera\b/i, /nueva\s+educaci[oó]n/i, /nuevaeducacion/i];
 
-/** Rule d: where the kit's own migrations will live (a later part may move it), and GENERA's tables. */
-export const KIT_MIGRATIONS_DIR = 'lib/correos/migrations';
+/** Rule d: where the kit's own database files live, and the GENERA names they must not contain. */
+export const KIT_MIGRATIONS_DIR = 'kit/correos/supabase/migrations';
+export const KIT_TESTS_DIR = 'kit/correos/supabase/tests';
+export const KIT_SQL_DIRS = [KIT_MIGRATIONS_DIR, KIT_TESTS_DIR];
 export const GENERA_TABLES = [
   'profiles',
   'user_roles',
@@ -80,6 +83,30 @@ export const GENERA_TABLES = [
   'pasantias_leads',
   'tractor_signups',
 ];
+/**
+ * Other GENERA objects found while deriving the kit (release 5, part 3): the role type and helpers behind GENERA's
+ * admin check, the password-change guard, GENERA's updated_at trigger function, its storage buckets, a tenant
+ * column, and the brand words. The kit asks `correos_is_admin` and uses `email_set_updated_at` instead.
+ */
+export const GENERA_OBJECTS = [
+  'user_role_type',
+  'school_id',
+  'is_admin',
+  'auth_is_admin',
+  'is_global_admin',
+  'auth_is_superadmin',
+  'auth_get_user_role',
+  'get_user_admin_status',
+  'apply_forced_password_change_guard',
+  'forced_password_change_guard',
+  'password_change_gate_ok',
+  'set_updated_at',
+  'pasantias-documents',
+  'meeting-documents',
+  'genera',
+  'fne',
+];
+export const GENERA_NAMES = [...GENERA_TABLES, ...GENERA_OBJECTS];
 
 const builtins = new Set(builtinModules);
 const VI_MODULE_CALLS = new Set(['mock', 'doMock', 'unmock', 'doUnmock', 'importActual', 'importMock']);
@@ -279,14 +306,14 @@ function stripSqlComments(sql) {
 }
 
 /**
- * RULE d (for a later part): the kit's own migrations name no GENERA table. Every `.sql` file under `dir`
+ * RULE d: the kit's own database files name no GENERA table or object. Every `.sql` file under `dir`
  * (absolute, or relative to the working directory); a forbidden name counts as a whole identifier, optionally
  * schema-qualified or quoted, in the SQL with its comments removed. Returns `{ skipped: true }` while the folder
  * does not exist.
  */
-export function checkKitMigrations(dir, forbiddenNames = GENERA_TABLES, root = process.cwd()) {
+export function checkKitMigrations(dir, forbiddenNames = GENERA_NAMES, root = process.cwd()) {
   const abs = resolve(root, dir);
-  if (!existsSync(abs) || !statSync(abs).isDirectory()) return { skipped: true, findings: [] };
+  if (!existsSync(abs) || !statSync(abs).isDirectory()) return { skipped: true, files: 0, findings: [] };
   const files = [];
   const collect = (d) => {
     for (const entry of readdirSync(d, { withFileTypes: true })) {
@@ -302,12 +329,13 @@ export function checkKitMigrations(dir, forbiddenNames = GENERA_TABLES, root = p
     lines.forEach((text, index) => {
       for (const name of forbiddenNames) {
         if (new RegExp(`(?<![A-Za-z0-9_$])"?${name}"?(?![A-Za-z0-9_$])`, 'i').test(text)) {
-          findings.push({ file: toPosix(relative(root, file)), line: index + 1, rule: 'migrations', message: `names the GENERA table ${name}` });
+          const kind = GENERA_TABLES.includes(name) ? 'table' : 'object';
+          findings.push({ file: toPosix(relative(root, file)), line: index + 1, rule: 'migrations', message: `names the GENERA ${kind} ${name}` });
         }
       }
     });
   }
-  return { skipped: false, findings };
+  return { skipped: false, files: files.length, findings };
 }
 
 /** The whole check over a repository root. */
@@ -321,11 +349,16 @@ export function run(root = process.cwd()) {
     ...thinFiles.flatMap((file) => scanFile(root, file, 'thin', declared)),
     ...uiKitFiles.flatMap((file) => scanFile(root, file, 'uikit', declared)),
   ];
-  const migrations = checkKitMigrations(KIT_MIGRATIONS_DIR, GENERA_TABLES, root);
-  findings.push(...migrations.findings);
+  let sqlFiles = 0;
+  for (const dir of KIT_SQL_DIRS) {
+    const sql = checkKitMigrations(dir, GENERA_NAMES, root);
+    if (sql.skipped) findings.push({ file: dir, line: 0, rule: 'migrations', message: 'the kit folder is missing (rule d is switched on)' });
+    else sqlFiles += sql.files;
+    findings.push(...sql.findings);
+  }
   return {
     findings,
-    stats: { core: coreFiles.length, thin: thinFiles.length, uiKit: uiKitFiles.length, migrationsSkipped: migrations.skipped },
+    stats: { core: coreFiles.length, thin: thinFiles.length, uiKit: uiKitFiles.length, sql: sqlFiles },
   };
 }
 
@@ -341,9 +374,9 @@ export function main(argv, root = process.cwd()) {
     console.log(JSON.stringify(result, null, 2));
     return result.findings.length ? 1 : 0;
   }
-  const { core, thin, uiKit, migrationsSkipped } = result.stats;
-  if (core < 10 || thin < 20 || uiKit < 5) {
-    console.error(`::error::The Correos kit check found suspiciously little to scan (${core} core, ${thin} thin-layer, ${uiKit} UI-kit files). Refusing to report success on an empty walk.`);
+  const { core, thin, uiKit, sql } = result.stats;
+  if (core < 10 || thin < 20 || uiKit < 5 || sql < 10) {
+    console.error(`::error::The Correos kit check found suspiciously little to scan (${core} core, ${thin} thin-layer, ${uiKit} UI-kit, ${sql} kit SQL files). Refusing to report success on an empty walk.`);
     return 2;
   }
   if (result.findings.length) {
@@ -352,7 +385,7 @@ export function main(argv, root = process.cwd()) {
     return 1;
   }
   console.log(
-    `OK: Correos kit boundary holds (${core} core, ${thin} thin-layer, ${uiKit} UI-kit files; kit migrations ${migrationsSkipped ? 'not present yet, skipped' : 'checked'}).`
+    `OK: Correos kit boundary holds (${core} core, ${thin} thin-layer, ${uiKit} UI-kit files; ${sql} kit SQL files name nothing of GENERA).`
   );
   return 0;
 }

@@ -14,7 +14,9 @@ import { dirname, join } from 'node:path';
 import {
   brandHits,
   checkKitMigrations,
+  GENERA_NAMES,
   globToRegExp,
+  KIT_SQL_DIRS,
   main,
   run,
   thinLayerFiles,
@@ -31,6 +33,7 @@ describe('this repository', () => {
     expect(result.stats.core).toBeGreaterThanOrEqual(10);
     expect(result.stats.thin).toBeGreaterThanOrEqual(20);
     expect(result.stats.uiKit).toBeGreaterThanOrEqual(5);
+    expect(result.stats.sql).toBeGreaterThanOrEqual(10);
   });
 
   it('holds the Correos kit boundary (L4 no brand, L5 nothing of the host app)', () => {
@@ -66,6 +69,8 @@ function cleanRepo() {
   put('pages/api/cron/correos-envios.ts', "import { createServiceRoleClient } from '../../../lib/correos-host/host';\nimport { randomUUID } from 'crypto';\nexport default function h() {}\n");
   put('pages/api/webhooks/resend.ts', "import { Webhook } from 'svix';\nexport default function h() {}\n");
   put('pages/boletin/index.tsx', "import Link from 'next/link';\nexport default function B() { return null; }\n");
+  put('kit/correos/supabase/migrations/0001_hooks.sql', 'create function public.correos_is_admin(uid uuid) returns boolean language sql as $$ select false $$;\n');
+  put('kit/correos/supabase/tests/001-hooks.sql', 'select plan(1);\n');
 }
 
 const messages = () => run(root).findings.map((f: Finding) => `${f.rule} ${f.file}:${f.line} ${f.message}`);
@@ -179,10 +184,32 @@ describe('the Correos kit check', () => {
     });
   });
 
-  describe('rule d (for a later part): the kit migrations name no GENERA table', () => {
-    it('is skipped while the folder does not exist', () => {
-      expect(checkKitMigrations('lib/correos/migrations', ['profiles'], root)).toEqual({ skipped: true, findings: [] });
-      expect(run(root).stats.migrationsSkipped).toBe(true);
+  describe('rule d: the kit database files name no GENERA table or object', () => {
+    it('is switched on for the kit migrations and tests, and a missing folder is a breach', () => {
+      expect(KIT_SQL_DIRS).toEqual(['kit/correos/supabase/migrations', 'kit/correos/supabase/tests']);
+      expect(checkKitMigrations('kit/correos/nowhere', ['profiles'], root)).toEqual({ skipped: true, files: 0, findings: [] });
+      expect(run(root).stats.sql).toBe(2);
+      rmSync(join(root, 'kit/correos/supabase/tests'), { recursive: true, force: true });
+      expect(messages()).toEqual(['migrations kit/correos/supabase/tests:0 the kit folder is missing (rule d is switched on)']);
+    });
+
+    it('forbids the GENERA objects found while deriving the kit, by default', () => {
+      for (const name of ['user_role_type', 'set_updated_at', 'apply_forced_password_change_guard', 'is_admin', 'genera']) {
+        expect(GENERA_NAMES).toContain(name);
+      }
+      put(
+        'kit/correos/supabase/tests/002-admin.sql',
+        [
+          "select 'admin'::public.user_role_type;",
+          'create trigger t before update on email_lists for each row execute function public.set_updated_at();',
+          'create trigger u before update on email_lists for each row execute function public.email_set_updated_at();',
+          'select public.correos_is_admin(auth.uid());',
+        ].join('\n')
+      );
+      expect(messages()).toEqual([
+        'migrations kit/correos/supabase/tests/002-admin.sql:1 names the GENERA object user_role_type',
+        'migrations kit/correos/supabase/tests/002-admin.sql:2 names the GENERA object set_updated_at',
+      ]);
     });
 
     it('catches a forbidden table, quoted or schema-qualified, but not in a comment or inside a longer name', () => {
@@ -206,9 +233,12 @@ describe('the Correos kit check', () => {
       ]);
     });
 
-    it('fails the run when the kit migrations folder exists and names one', () => {
-      put('lib/correos/migrations/001.sql', 'select * from tractor_signups;\n');
-      expect(messages()).toEqual(['migrations lib/correos/migrations/001.sql:1 names the GENERA table tractor_signups']);
+    it('fails the run when a kit migration names one', () => {
+      put('kit/correos/supabase/migrations/0002.sql', "select * from tractor_signups where source = 'profiles';\n");
+      expect(messages()).toEqual([
+        'migrations kit/correos/supabase/migrations/0002.sql:1 names the GENERA table profiles',
+        'migrations kit/correos/supabase/migrations/0002.sql:1 names the GENERA table tractor_signups',
+      ]);
     });
   });
 

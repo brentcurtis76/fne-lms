@@ -10,8 +10,10 @@
  *          under the group's key;
  *        - accepted with exactly one id per message: noted `accepted` with each row's id; any other accepted answer
  *          is noted `unknown`. Definitely refused: `refused` with the short code. 409 on the key: `unknown` (those
- *          rows are never tried under another key). Try later: no note, the group is left (a later claim hands
- *          back the very same group and key); the run ends unless the wait asked for fits in what is left of it.
+ *          rows are never tried under another key). Try later (429, a transport error, a timeout, a sender that
+ *          throws), whatever wait the service asks for: no note, no wait, and the run ends. The group is never
+ *          sent a second time in the same run (release 5); it stays claimed and comes back only as a retry (see
+ *          "A retried group" below).
  *        - a note that fails ends the run: the group comes back later as a retry with the same key.
  *   4. Bounds: claiming stops after `maxMillis` (40 s) or `maxGroups` (30) groups, whichever first; at least
  *      `minGapMs` (150 ms) between the starts of two calls to the mail service; a claim that answers nothing
@@ -38,8 +40,23 @@
  *     campaign's `state` first. For a stopped campaign the mail service is not called and the group is noted
  *     `unknown` (the first try may have gone out; release 3's outcome for "cannot tell"), never sent or failed.
  *
- * The time comes from the host's clock (or `options.now`), and waits go through `options.sleep`, so a test
- * waits for nothing. Server only (it is handed the service-role client).
+ * Release 5, a retried group (one left by "try later", `no_time_to_send`, `not_configured`, a failed note or a
+ * run that died) is sent again only after it was checked again, never straight away in the same run:
+ *   - it comes back only through `email_campaign_claim` once stale (5 minutes after its last claim), as
+ *     `retry: true`, under the very same key, with the very same rows that are still in flight;
+ *   - that claim first closes as unknown every row whose person may no longer be mailed through the campaign's
+ *     lists (the view `email_mailable_members`: unsubscribed, suppressed, erased, left the list, unconfirmed),
+ *     and closes the whole group as unknown once its first try is 12 hours old;
+ *   - the engine then reads the campaign's state (stopped: noted unknown, not sent) and asks the host's
+ *     outbound rule again, as for any group.
+ *   The key does not change, so the mail service can never deliver one group twice; the messages are drawn
+ *   again from the same rows and the same stored content, so the bytes are the same. The daily limit counts a
+ *   row by its first try (set once, at the first claim), so a retry adds nothing to the day's count and is
+ *   handed back even when the limit is reached. `tryLater` counts "try later" answers, now at most one per run;
+ *   `calls` counts one call per group per run.
+ *
+ * The time comes from the host's clock (or `options.now`), and the pace's waits go through `options.sleep`, so
+ * a test waits for nothing. Server only (it is handed the service-role client).
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { campaignMessage, campaignVersionContent, readVersion, type CampaignVersion, type GroupRow, type StoredCampaignVersions } from './campaign-message';
@@ -52,8 +69,6 @@ export const ENGINE_DEFAULTS = Object.freeze({
   maxMillis: 40_000,
   maxGroups: 30,
   minGapMs: 150,
-  /** How often one group may be sent again inside one run after a "try later" whose wait fits. */
-  maxAttemptsPerGroup: 3,
   /** The most due scheduled campaigns started in one run. */
   maxStarts: 20,
   /** The hard limit of the run (the timer route's 60 s): no call to the mail service may end past it. */
@@ -70,14 +85,13 @@ export interface EngineOptions {
   maxMillis?: number;
   maxGroups?: number;
   minGapMs?: number;
-  maxAttemptsPerGroup?: number;
   maxStarts?: number;
   runLimitMs?: number;
   sendTimeoutMs?: number;
   noteMarginMs?: number;
   /** The clock; defaults to the host's. */
   now?: () => Date;
-  /** How the run waits (pace, a short Retry-After). Defaults to a timer. */
+  /** How the run waits for the pace between two calls (`minGapMs`). Defaults to a timer. */
   sleep?: (ms: number) => Promise<void>;
 }
 
@@ -416,49 +430,36 @@ export async function runCampaignEngine(db: Rpc, host: CampaignHost, options: En
       break;
     }
 
+    // One call per group per run (release 5): whatever the answer, this group is not sent again in this run.
     let stop: EngineEnd | null = null;
-    for (let attempt = 1; ; attempt += 1) {
-      const result = await send(messages, key);
-      if (result === null) {
-        // Not called: the group is left as a "try later" leaves it (no note), and comes back stale, same key.
-        stop = 'no_time_to_send';
-        break;
-      }
-      if (result.status === 'accepted') {
-        const noted = idsHold(result, toSend.length)
-          ? await note(key, 'accepted', toSend.map((row, index) => ({ send_id: row.send_id, resend_email_id: result.ids[index].trim() })), null)
-          : await note(key, 'unknown', null, null);
-        if (!noted) stop = 'note_failed';
-        else if (idsHold(result, toSend.length)) summary.accepted += Number(noted.changed) || 0;
-        else summary.unknown += Number(noted.changed) || 0;
-        break;
-      }
-      if (result.status === 'refused') {
-        const noted = await note(key, 'refused', null, shortCode(result.code));
-        if (!noted) stop = 'note_failed';
-        else summary.refused += Number(noted.changed) || 0;
-        break;
-      }
-      if (result.status === 'conflict') {
-        const noted = await note(key, 'unknown', null, null);
-        if (!noted) stop = 'note_failed';
-        else summary.unknown += Number(noted.changed) || 0;
-        break;
-      }
-      if (result.status === 'not_configured') {
-        // The group is left as it is: a later run hands it back under the same key.
-        stop = 'not_configured';
-        break;
-      }
-      // Try later: no note. Wait only when the mail service said how long and it fits in this run.
+    const result = await send(messages, key);
+    if (result === null) {
+      // Not called: the group is left as a "try later" leaves it (no note), and comes back stale, same key.
+      stop = 'no_time_to_send';
+    } else if (result.status === 'accepted') {
+      const noted = idsHold(result, toSend.length)
+        ? await note(key, 'accepted', toSend.map((row, index) => ({ send_id: row.send_id, resend_email_id: result.ids[index].trim() })), null)
+        : await note(key, 'unknown', null, null);
+      if (!noted) stop = 'note_failed';
+      else if (idsHold(result, toSend.length)) summary.accepted += Number(noted.changed) || 0;
+      else summary.unknown += Number(noted.changed) || 0;
+    } else if (result.status === 'refused') {
+      const noted = await note(key, 'refused', null, shortCode(result.code));
+      if (!noted) stop = 'note_failed';
+      else summary.refused += Number(noted.changed) || 0;
+    } else if (result.status === 'conflict') {
+      const noted = await note(key, 'unknown', null, null);
+      if (!noted) stop = 'note_failed';
+      else summary.unknown += Number(noted.changed) || 0;
+    } else if (result.status === 'not_configured') {
+      // The group is left as it is: a later run hands it back under the same key.
+      stop = 'not_configured';
+    } else {
+      // Try later, whatever wait the mail service asked for: no note, no wait, no second call in this run. The
+      // group stays claimed under its key and comes back only through the stale re-claim, which checks every
+      // person of it again (and the engine then checks the campaign's state, above) before anything is sent.
       summary.tryLater += 1;
-      const waitMs = typeof result.retryAfterSeconds === 'number' && result.retryAfterSeconds >= 0 ? result.retryAfterSeconds * 1000 : null;
-      const fits = waitMs !== null && attempt < settings.maxAttemptsPerGroup && elapsed() + waitMs + settings.minGapMs < settings.maxMillis;
-      if (!fits) {
-        stop = 'try_later';
-        break;
-      }
-      if (waitMs > 0) await sleep(waitMs);
+      stop = 'try_later';
     }
     if (stop) {
       summary.ended = stop;

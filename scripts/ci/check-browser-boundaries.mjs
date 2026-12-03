@@ -46,7 +46,7 @@
  * Exit 0 = clean, 1 = at least one violation, 2 = the scan could not run.
  */
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
 
 const ROOT = resolve(process.cwd());
@@ -103,9 +103,65 @@ export function isTestOrTooling(file) {
  */
 export const PRODUCT_IMPORT_FORBIDDEN_DIRS = ['kit/correos/tests/'];
 
-function isProductImportForbidden(target) {
-  const rel = relative(ROOT, target).split(sep).join('/');
+/** A path that is one of the folders above, or lies inside one. */
+function isProductImportForbidden(path) {
+  const rel = `${relative(ROOT, path).split(sep).join('/')}/`;
   return PRODUCT_IMPORT_FORBIDDEN_DIRS.some((dir) => rel.startsWith(dir));
+}
+
+/**
+ * The project's own module aliases, read from tsconfig.json (and anything it
+ * extends) rather than assumed: `baseUrl` lets a bare specifier name a project
+ * path, and `paths` maps patterns such as `@/*`. Only the rule above uses this;
+ * the shared `resolveSpecifier` is unchanged.
+ */
+const PROJECT_ALIASES = (() => {
+  const configPath = join(ROOT, 'tsconfig.json');
+  if (!existsSync(configPath)) return { baseUrl: null, pathsBase: ROOT, paths: {} };
+  const { config, error } = ts.readConfigFile(configPath, ts.sys.readFile);
+  if (error) throw new Error(`tsconfig.json could not be read: ${ts.flattenDiagnosticMessageText(error.messageText, '\n')}`);
+  const host = { ...ts.sys, readDirectory: () => [] };
+  const { options } = ts.parseJsonConfigFileContent(config, host, ROOT, undefined, configPath);
+  return {
+    baseUrl: options.baseUrl ?? null,
+    pathsBase: options.pathsBasePath ?? options.baseUrl ?? ROOT,
+    paths: options.paths ?? {},
+  };
+})();
+
+/**
+ * Every project path a specifier can name, before extensions or `/index` are
+ * tried: the relative form, each matching `paths` pattern, and `baseUrl`. A
+ * candidate need not exist, so a specifier that names a folder is covered too.
+ */
+function projectSpecifierCandidates(fromFile, spec) {
+  if (spec.startsWith('.')) return [resolve(dirname(fromFile), spec)];
+  if (isAbsolute(spec)) return [spec];
+  const out = [];
+  for (const [pattern, targets] of Object.entries(PROJECT_ALIASES.paths)) {
+    const star = pattern.indexOf('*');
+    let captured = null;
+    if (star === -1) {
+      if (spec === pattern) captured = '';
+    } else {
+      const prefix = pattern.slice(0, star);
+      const suffix = pattern.slice(star + 1);
+      if (spec.length >= prefix.length + suffix.length && spec.startsWith(prefix) && spec.endsWith(suffix)) {
+        captured = spec.slice(prefix.length, spec.length - suffix.length);
+      }
+    }
+    if (captured === null) continue;
+    for (const target of targets) out.push(resolve(PROJECT_ALIASES.pathsBase, target.replace('*', captured)));
+  }
+  if (PROJECT_ALIASES.baseUrl) out.push(resolve(PROJECT_ALIASES.baseUrl, spec));
+  return out;
+}
+
+/** Whether a specifier names a forbidden folder or a file inside it, in any project alias form. */
+function namesForbiddenProductImport(fromFile, spec) {
+  const resolved = resolveSpecifier(fromFile, spec);
+  if (resolved && isProductImportForbidden(resolved)) return resolved;
+  return projectSpecifierCandidates(fromFile, spec).find(isProductImportForbidden) ?? null;
 }
 
 /** The module a declaration or call names: import, export-from, import() or require(). */
@@ -695,8 +751,8 @@ export function scanSource(file, source, { browser }) {
     // --- Imports ------------------------------------------------------------
     const reference = isProduct ? moduleReference(node) : null;
     if (reference) {
-      const target = resolveSpecifier(file, reference);
-      if (target && isProductImportForbidden(target)) {
+      const target = namesForbiddenProductImport(file, reference);
+      if (target) {
         add(node, 'PRODUCT_IMPORTS_TEST_TOOLING',
           `Product code imports ${relative(ROOT, target).split(sep).join('/')}, a test or tooling file. Product code may not import test or tooling files.`);
       }

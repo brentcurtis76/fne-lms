@@ -258,28 +258,54 @@ describe('the Correos kit test-folder exemption is exactly kit/correos/tests/', 
     expect(PRODUCT_IMPORT_FORBIDDEN_DIRS).toEqual(['kit/correos/tests/']);
   });
 
-  it('reports a product file that imports a file under kit/correos/tests/, in every import form', () => {
+  it('reports a product file that imports a file under kit/correos/tests/, in every import and alias form', () => {
     const source = [
+      // Import forms.
       "import { localSupabaseOrThrow } from '@/kit/correos/tests/e2e/local-only';",
       "import { USERS } from '../../kit/correos/tests/e2e/support';",
       "import type { OutboxEntry } from '@/kit/correos/tests/e2e/support';",
       "export { makeCorreosAdmin } from '@/kit/correos/tests/e2e/host-admin';",
       "export const later = () => import('@/kit/correos/tests/e2e/support');",
       "export const legacy = () => require('@/kit/correos/tests/e2e/local-only');",
+      // Bare project-root specifiers, as tsconfig.json's baseUrl allows.
+      "import { makeCorreosAdmin as a } from 'kit/correos/tests/e2e/host-admin';",
+      "import { USERS as b } from 'kit/correos/tests/e2e/support.ts';",
+      "import * as c from 'kit/correos/tests/e2e/index';",
+      "import 'kit/correos/tests';",
+      "export const d = () => import('kit/correos/tests/e2e/local-only');",
+      "export const e = () => require('kit/correos/tests/e2e/local-only');",
+      // With extension, with /index, and the folder itself, through the other forms.
+      "import { USERS as f } from '@/kit/correos/tests/e2e/support.ts';",
+      "import * as g from '@/kit/correos/tests/index';",
+      "import '@/kit/correos/tests';",
+      "import '../../kit/correos/tests';",
+      "import '../../kit/correos/tests/';",
     ].join('\n');
-    const at = (n: number) => `components/correos/uses-kit-tests.tsx:${n}`;
-    expect(importFindings('components/correos/uses-kit-tests.tsx', source, true)).toEqual(
-      [1, 2, 3, 4, 5, 6].map(at)
-    );
-    // Server code is product code too.
-    expect(importFindings('pages/api/correos/uses-kit-tests.ts', source.split('\n')[0], false)).toEqual([
-      'pages/api/correos/uses-kit-tests.ts:1',
-    ]);
+    const lines = source.split('\n').map((_, i) => i + 1).filter((n) => !source.split('\n')[n - 1].startsWith('//'));
+    for (const [rel, browser] of [
+      ['components/correos/uses-kit-tests.tsx', true],
+      ['pages/api/uses-kit-tests.ts', false], // Server code is product code too (same depth, so relative forms land alike).
+    ] as const) {
+      expect(importFindings(rel, source, browser)).toEqual(lines.map((n) => `${rel}:${n}`));
+    }
   });
 
-  it('does not report product imports of the rest of the kit', () => {
-    const source = "import { x } from '@/kit/correos/host-sample/auth';\n";
-    expect(importFindings('components/correos/uses-host-sample.tsx', source, true)).toEqual([]);
+  it('does not report product imports of the rest of the kit, or of look-alike packages', () => {
+    const source = [
+      "import { x } from '@/kit/correos/host-sample/auth';",
+      "import { y } from 'kit/correos/host-sample/auth';",
+      "import { z } from 'kit-correos-tests';",
+      "import { w } from 'kit/other';",
+      "import { v } from 'kit/correos/testsuite/x';",
+      "import { u } from '@/kit/correos/tests-helpers';",
+      "import React from 'react';",
+    ].join('\n');
+    for (const [rel, browser] of [
+      ['components/correos/uses-host-sample.tsx', true],
+      ['pages/api/uses-host-sample.ts', false],
+    ] as const) {
+      expect(importFindings(rel, source, browser)).toEqual([]);
+    }
   });
 
   it("does not report the kit's own test files importing each other", () => {

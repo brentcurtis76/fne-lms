@@ -11,10 +11,14 @@
  * cannot be shown to refuse is no guard.
  *
  * `testRunEnvironmentOrThrow` is the Playwright config's check before it starts any server: no deployment flag
- * (`VERCEL`, `VERCEL_ENV=production`, `NODE_ENV=production`) and a local Supabase address. `testServerEnvironment`
- * builds the app's environment for the test run: no deployment flag, no Resend key (an empty `RESEND_API_KEY`
- * is «no key» to the sample host), the test outbox switched on.
+ * (`VERCEL`, `VERCEL_ENV=production`, `NODE_ENV=production`) and a local Supabase address. `loadAppEnvFiles` reads,
+ * before that check, the same env files `next dev` reads, in its order of precedence (NEXT_DEV_ENV_FILES), so that
+ * a setting the app would see is seen by the check too. `testServerEnvironment` builds the app's environment for the
+ * test run: no deployment flag, no Resend key (an empty `RESEND_API_KEY` is «no key» to the sample host), the test
+ * outbox switched on, and one trusted proxy hop for the public form's limiter (see there).
  */
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost']);
 
@@ -89,7 +93,7 @@ const DEPLOYMENT_FLAG = /^VERCEL($|_)/;
  */
 export function testRunEnvironmentProblem(env: Record<string, string | undefined>): string | null {
   if (typeof env.VERCEL === 'string' && env.VERCEL !== '') {
-    return 'VERCEL is set (in the environment or in .env.local / .env): the browser tests never run with deployment settings. Remove it and run again.';
+    return 'VERCEL is set (in the environment or in one of the env files of the app: .env.development.local, .env.local, .env.development, .env): the browser tests never run with deployment settings. Remove it and run again.';
   }
   if (env.VERCEL_ENV === 'production') return 'VERCEL_ENV is production: the browser tests never run with production settings. Remove it and run again.';
   if (env.NODE_ENV === 'production') return 'NODE_ENV is production: the browser tests never run with production settings. Remove it and run again.';
@@ -112,9 +116,49 @@ export function removeDeploymentFlags(env: Record<string, string | undefined>): 
 }
 
 /**
+ * The env files `next dev` loads, highest precedence first (`.env.development.local`, `.env.local`,
+ * `.env.development`, `.env`). A value already in the environment wins over all of them, and an earlier file wins
+ * over a later one, as in Next.
+ */
+export const NEXT_DEV_ENV_FILES = ['.env.development.local', '.env.local', '.env.development', '.env'];
+
+/** KEY=VALUE lines of one env file's text (comments, blank lines and other lines skipped; one pair of quotes taken off). */
+export function parseEnvText(text: string): [string, string][] {
+  const out: [string, string][] = [];
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const match = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
+    if (!match) continue;
+    let value = match[2].trim();
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
+    out.push([match[1], value]);
+  }
+  return out;
+}
+
+/**
+ * Loads the app's env files from `root` into `env` in `next dev`'s order of precedence (NEXT_DEV_ENV_FILES), never
+ * overriding a value already set. Returns the files it read.
+ */
+export function loadAppEnvFiles(root: string, env: Record<string, string | undefined>): string[] {
+  const read: string[] = [];
+  for (const name of NEXT_DEV_ENV_FILES) {
+    const path = join(root, name);
+    if (!existsSync(path)) continue;
+    read.push(name);
+    for (const [key, value] of parseEnvText(readFileSync(path, 'utf8'))) {
+      if (env[key] === undefined) env[key] = value;
+    }
+  }
+  return read;
+}
+
+/**
  * The app's environment for a test run, built from `env`: every deployment flag and `NODE_ENV` left out, `RESEND_API_KEY` empty
  * (the sample host reads an empty key as «no key», and `next dev` does not replace a variable that is already
- * set, even to an empty value, with the one in `.env.local`), the outbox, the site address and the timer secret.
+ * set, even to an empty value, with the one in `.env.local`), `CORREOS_TRUSTED_PROXY_HOPS` 1, the outbox, the site
+ * address and the timer secret.
  */
 export function testServerEnvironment(
   env: Record<string, string | undefined>,
@@ -126,6 +170,13 @@ export function testServerEnvironment(
     if (typeof value === 'string' && !DEPLOYMENT_FLAG.test(name) && name !== 'NODE_ENV') out[name] = value;
   }
   out.RESEND_API_KEY = '';
+  // The tests give each test its own origin through `X-Forwarded-For` (one entry), so that no test counts against
+  // another's five sign-ups a minute; the sample host's limiter reads that header only when it trusts a proxy hop,
+  // and then takes the rightmost entry, the tests' own. Set to 1 whatever the env files say. Safe ONLY because this
+  // environment is for a local run: the config refuses to start (testRunEnvironmentOrThrow, before any server)
+  // unless the Supabase is local and no deployment flag is set, and `next dev` answers on this machine. Never a
+  // setting for the real site unless a proxy stands in front (INSTALL.md, «Behind a proxy»).
+  out.CORREOS_TRUSTED_PROXY_HOPS = '1';
   out.E2E_MAIL_OUTBOX = run.outbox;
   out.CORREOS_SITE_URL = run.siteUrl;
   out.CRON_SECRET = run.cronSecret;

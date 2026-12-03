@@ -89,7 +89,8 @@ Expected: 16 files, 1533 tests, all passing.
 
 ## Proving "the same"
 
-`kit/correos/tools/compare-schema.sh UPSTREAM_URL KIT_URL` compares the email objects of a local database built
-from the upstream migrations with one built from these, ignoring only differences 1 to 6 above (and object
-comments). It refuses any address whose host is not `127.0.0.1` or `localhost`, and exits 1 on any other
-difference.
+The upstream app proved it before the kit was assembled: its maintainers compared the email objects of a local
+database built from the upstream migrations with one built from these, ignoring only differences 1 to 6 above (and
+object comments), and found no other difference. That comparison needs the upstream app's own migrations, so its
+tool stays with the upstream app and is not part of the kit. What you can run is the kit's own database tests
+(«How to run the tests» above).

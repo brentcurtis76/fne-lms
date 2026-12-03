@@ -4,7 +4,9 @@
  *   npx playwright test -c playwright.correos.config.ts
  *
  * What it does:
- *   - reads `.env.local` (and `.env`) for the names the tests need, without overriding a value already set;
+ *   - reads the app's env files for the names the tests need, the same four `next dev` reads and in its order of
+ *     precedence (`.env.development.local`, `.env.local`, `.env.development`, `.env`), never overriding a value
+ *     already set, so the check below sees what the app would see;
  *   - refuses to start (a thrown error, before any server starts) when `VERCEL` is set, `VERCEL_ENV` or `NODE_ENV`
  *     is `production`, or `NEXT_PUBLIC_SUPABASE_URL` is not a LOCAL Supabase (127.0.0.1 or localhost): the tests
  *     write invented users and contacts with the service-role key, and must never reach a real mail service;
@@ -13,38 +15,25 @@
  *     the test mail outbox switched on (`E2E_MAIL_OUTBOX`, a file under `.correos-e2e/`: every message is written
  *     there instead of being sent), `CORREOS_SITE_URL` set to that address, and `CRON_SECRET` (yours, or a local test
  *     value) so the tests can call the per-minute timer route themselves. `next dev` because the outbox refuses to
- *     work in a production build (and a refused outbox sends nothing at all);
+ *     work in a production build (and a refused outbox sends nothing at all); and `CORREOS_TRUSTED_PROXY_HOPS=1`,
+ *     because each test names its own origin in `X-Forwarded-For` (safe only because this run is refused unless local);
  *   - never reuses a server already running on the port (`reuseExistingServer: false`): such a server could hold a
  *     real Resend key and no outbox; Playwright stops with «already used» instead;
  *   - runs `setup` first (the seed and the two sign-ins, `tests/correos-e2e/seed-and-sign-in.setup.ts`), then the
  *     specs, one at a time in one browser (Chromium).
  * Nothing here is used by the app itself. `.correos-e2e/` holds the sign-in states and the outbox: keep it out of git.
  */
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 // In the built kit this file sits at the app's root and the guard at `./tests/correos-e2e/local-only` (the kit's
 // assembly tool rewrites this one import line accordingly).
-import { removeDeploymentFlags, testRunEnvironmentOrThrow, testServerEnvironment } from './e2e/local-only';
+import { loadAppEnvFiles, removeDeploymentFlags, testRunEnvironmentOrThrow, testServerEnvironment } from './e2e/local-only';
 
 const ROOT = resolve(__dirname);
 
-/** Loads KEY=VALUE lines of the app's env files into process.env, never overriding a value already set. */
-function loadEnvFile(name: string) {
-  const path = join(ROOT, name);
-  if (!existsSync(path)) return;
-  for (const raw of readFileSync(path, 'utf8').split('\n')) {
-    const line = raw.trim();
-    if (!line || line.startsWith('#')) continue;
-    const match = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
-    if (!match) continue;
-    let value = match[2].trim();
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
-    if (process.env[match[1]] === undefined) process.env[match[1]] = value;
-  }
-}
-loadEnvFile('.env.local');
-loadEnvFile('.env');
+// `.env.development.local`, `.env.local`, `.env.development`, `.env`: what `next dev` loads, in its order.
+loadAppEnvFiles(ROOT, process.env);
 
 // The guard of tests/correos-e2e/local-only.ts, before any server starts: deployment flags or a Supabase that is
 // not local stop the run here with a plain sentence.
@@ -90,6 +79,9 @@ export default defineConfig({
     timeout: 240_000,
     stdout: 'ignore',
     stderr: 'pipe',
+    // Built explicitly: no deployment flag, an empty Resend key, the outbox, and CORREOS_TRUSTED_PROXY_HOPS=1 so that
+    // each test's own `X-Forwarded-For` origin counts (the rightmost entry). Trusting a hop is safe here ONLY because
+    // the check above refuses to start anything that is not local; never a setting for the real site without a proxy.
     env: testServerEnvironment(process.env, { outbox: process.env.E2E_MAIL_OUTBOX, siteUrl: BASE_URL, cronSecret: process.env.CRON_SECRET }),
   },
 });

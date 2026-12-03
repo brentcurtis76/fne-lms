@@ -22,11 +22,18 @@
  * HOW. Every file is parsed with the TypeScript compiler's own parser and walked as a syntax tree. A specifier
  * is the string of an `import … from`, `import '…'`, `export … from`, `import x = require('…')`, a dynamic
  * `import('…')`, a `require('…')`, or a vitest `vi.mock('…')`-style call. Type-only imports count too: a type
- * taken from GENERA ties the kit to GENERA just the same. A dynamic `import()`, a `require()` or a `vi.mock()`-style
- * call whose first argument is NOT a plain string (a variable, a template with `${…}`, a joined path) is itself a
- * breach, named by file and line (`computedLoads`): the scan cannot see what such a call loads, so it may not
- * pass silently. An environment read is a real `process.env` or
- * `import.meta.env` expression. Brand words are matched in the file's text (comments and strings included:
+ * taken from GENERA ties the kit to GENERA just the same. A parenthesised callee (`(require)('…')`, `(vi.mock)('…')`)
+ * and a vitest method named by bracket access with a string (`vi['mock']('…')`) are seen as the plain calls
+ * (`moduleLoadOf`). A dynamic `import()`, a `require()` or a `vi.mock()`-style call whose first argument is NOT a
+ * plain string (a variable, a template with `${…}`, a joined path), or a `vi[name](…)` whose method is computed, is
+ * itself a breach, named by file and line (`computedLoads`): the scan cannot see what such a call loads, so it may
+ * not pass silently. An environment read is a real `process.env` or `import.meta.env` expression.
+ *
+ * KNOWN LIMIT. The scan recognises a loader by how it is written at the call, not by following values. A loader
+ * reached through another name is not seen: an alias (`const r = require; r('x')`, `const { mock } = vi`), a comma
+ * expression (`(0, require)('x')`), `module.require`, `globalThis.require`, `createRequire(…)`, an alias of `vi`
+ * (`import { vi as v }`), or `vi` reached through another object. These are deliberate disguises, not the way the
+ * kit is written; review catches them, this scan does not try to. Brand words are matched in the file's text (comments and strings included:
  * a brand name in a comment is still a brand name in the kit).
  *
  * RULES
@@ -177,16 +184,9 @@ export function moduleSpecifiers(sourceFile) {
       out.push({ specifier: node.moduleReference.expression.text, line: lineOf(sourceFile, node) });
     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteralLike(node.argument.literal)) {
       out.push({ specifier: node.argument.literal.text, line: lineOf(sourceFile, node) });
-    } else if (ts.isCallExpression(node) && node.arguments.length && ts.isStringLiteralLike(node.arguments[0])) {
-      const callee = node.expression;
-      const isImport = callee.kind === ts.SyntaxKind.ImportKeyword;
-      const isRequire = ts.isIdentifier(callee) && callee.text === 'require';
-      const isViModule =
-        ts.isPropertyAccessExpression(callee) &&
-        ts.isIdentifier(callee.expression) &&
-        callee.expression.text === 'vi' &&
-        VI_MODULE_CALLS.has(callee.name.text);
-      if (isImport || isRequire || isViModule) out.push({ specifier: node.arguments[0].text, line: lineOf(sourceFile, node) });
+    } else if (ts.isCallExpression(node)) {
+      const load = moduleLoadOf(node);
+      if (load?.specifier !== undefined) out.push({ specifier: load.specifier, line: lineOf(sourceFile, node) });
     }
     ts.forEachChild(node, visit);
   };
@@ -194,23 +194,54 @@ export function moduleSpecifiers(sourceFile) {
   return out;
 }
 
-/** The callee of a call that loads a module by name: `import(…)`, `require(…)`, `vi.mock(…)` and its kin. */
-function isModuleLoadCall(node) {
-  const callee = node.expression;
-  if (callee.kind === ts.SyntaxKind.ImportKeyword) return true;
-  if (ts.isIdentifier(callee) && callee.text === 'require') return true;
-  return ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression) && callee.expression.text === 'vi' && VI_MODULE_CALLS.has(callee.name.text);
+/** An expression without the parentheses around it: `((require))` is `require`. */
+function unwrapParens(node) {
+  let out = node;
+  while (ts.isParenthesizedExpression(out)) out = out.expression;
+  return out;
+}
+
+/**
+ * What a call loads, when it is a module load: `import(…)`, `require(…)`, `vi.mock(…)` and its kin (VI_MODULE_CALLS).
+ * The callee may be in parentheses (`(require)(…)`, `(vi.mock)(…)`, `(vi)['mock'](…)`) and the vitest method may be
+ * named by bracket access with a string (`vi['mock'](…)`, `` vi[`mock`](…) ``): the same call as the plain one.
+ * Returns `{ specifier }` when the first argument is a plain string literal, `{ computed: true }` when it is not (a
+ * variable, a template with `${…}`, a joined path, no argument at all) or when the vitest method itself is named by
+ * a computed key (`vi[method]('x')`: it may be a module load, so it is reported, never passed), and null when the
+ * call loads no module.
+ */
+export function moduleLoadOf(node) {
+  const callee = unwrapParens(node.expression);
+  let computedCallee = false;
+  if (callee.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(callee) && callee.text === 'require')) {
+    // a module load
+  } else if (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee)) {
+    const object = unwrapParens(callee.expression);
+    if (!(ts.isIdentifier(object) && object.text === 'vi')) return null;
+    if (ts.isPropertyAccessExpression(callee)) {
+      if (!VI_MODULE_CALLS.has(callee.name.text)) return null;
+    } else if (ts.isStringLiteralLike(callee.argumentExpression)) {
+      if (!VI_MODULE_CALLS.has(callee.argumentExpression.text)) return null;
+    } else {
+      computedCallee = true;
+    }
+  } else {
+    return null;
+  }
+  const first = node.arguments[0];
+  if (!computedCallee && first && ts.isStringLiteralLike(first)) return { specifier: first.text };
+  return { computed: true };
 }
 
 /**
  * Every module load whose name is computed (not a plain string literal): `import(name)`, `require(dir + '/x')`,
- * `` import(`./${x}`) ``, `vi.mock(path)`, or such a call with no argument. Each is a finding: what it loads
- * cannot be checked.
+ * `` import(`./${x}`) ``, `vi.mock(path)`, `(require)(name)`, `vi['mock'](path)`, `vi[method]('x')`, or such a call
+ * with no argument. Each is a finding: what it loads cannot be checked.
  */
 export function computedLoads(sourceFile) {
   const out = [];
   const visit = (node) => {
-    if (ts.isCallExpression(node) && isModuleLoadCall(node) && !(node.arguments.length && ts.isStringLiteralLike(node.arguments[0]))) {
+    if (ts.isCallExpression(node) && moduleLoadOf(node)?.computed) {
       out.push({ line: lineOf(sourceFile, node), text: node.getText(sourceFile).slice(0, 80) });
     }
     ts.forEachChild(node, visit);

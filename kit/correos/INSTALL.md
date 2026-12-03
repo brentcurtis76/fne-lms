@@ -500,7 +500,8 @@ connection's address when the header is shorter. `X-Real-IP` is never read.
 - On **Vercel**: `CORREOS_TRUSTED_PROXY_HOPS=1` in the project's environment variables (Vercel sets
   `X-Forwarded-For` itself; without the setting the limiter counts the address of Vercel's own connection to your
   function, which many visitors may share).
-- With **no proxy** (the app answers the internet directly, or locally): set nothing.
+- With **no proxy** (the app answers the internet directly, or locally): set nothing. (The kit's browser tests set
+  `1` for their own test server only, step 14.)
 - Behind your own load balancer or reverse proxy that appends to `X-Forwarded-For`: the number of such proxies
   (usually `1`). One that overwrites the header instead of appending also works with `1`.
 
@@ -617,6 +618,12 @@ Send the first days to your most engaged people (recent sign-ups, people who ope
         mkdir -p .correos-e2e
         E2E_MAIL_OUTBOX="$PWD/.correos-e2e/outbox.jsonl" npm run dev
 
+   On another port than 3000 (when 3000 is taken), pass the port to `next dev` and set the same address in
+   `.env.local` as `CORREOS_SITE_URL=http://localhost:<port>` (every link is built from it), then use that port
+   instead of 3000 in steps 3 to 9:
+
+        E2E_MAIL_OUTBOX="$PWD/.correos-e2e/outbox.jsonl" npm run dev -- -p <port>
+
 2. Make yourself a local user and admin (in another terminal; use your local `service_role key` and an invented
    address and password):
 
@@ -693,7 +700,8 @@ What they need from your app:
 
 - the local database with the kit's migrations and your admin rule (step 4), started;
 - `.env.local` with `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`
-  (the config reads it; `CRON_SECRET` is used if set, else a local test value);
+  (the config reads the same env files `next dev` reads, `.env.development.local`, `.env.local`, `.env.development`
+  and `.env`, in that order of precedence; `CRON_SECRET` is used if set, else a local test value);
 - the sign-in page `/correos-login`, `SIGN_IN_PATH = '/correos-login'` and `REFUSED_PATH = '/'`, and a home page `/`;
 - how the seed makes its invented admin an admin: `tests/correos-e2e/host-admin.ts` writes the worked example's
   table `public.correos_admins`. If your admin rule is different, change that one function. The seed then asks
@@ -713,9 +721,19 @@ for another port), so **stop your own `npm run dev` first**: it never reuses a s
 (such a server could hold a real Resend key without the outbox), and stops with «already used» instead. The first
 run compiles every page and takes several minutes.
 
+The test server trusts one proxy hop (`CORREOS_TRUSTED_PROXY_HOPS=1`, set by the config itself) because each test
+names its own visitor address in `X-Forwarded-For`, so that no test counts against another's five sign-ups a minute;
+this is safe only because the config refuses anything that is not local, and it is **not** a setting for your real
+site unless a proxy stands in front of it (step 6, «Behind a proxy»).
+
+Each run sends its sign-ups through the public form, and the confirmation emails among them (about six) count toward the
+form's limit of 60 confirmation emails an hour for everybody together (troubleshooting 7), as does any trying of the
+form by hand in the same hour. So run the browser tests **at most three times an hour**, or `supabase db reset --local`
+between runs (the setup seeds again by itself).
+
 The browser tests can never send real mail: the config refuses to start (before any server starts, with a sentence
 beginning `[correos-e2e] refusing to start:`) when `VERCEL` is set, `VERCEL_ENV` or `NODE_ENV` is `production`, or
-the Supabase address is not local, in your shell or in `.env.local` / `.env` (a `.env.local` written by
+the Supabase address is not local, in your shell or in one of the env files above (a `.env.local` written by
 `vercel env pull` holds `VERCEL="1"`: remove that line, or keep the test settings in a separate checkout). It starts
 the app with `RESEND_API_KEY` empty, whatever `.env.local` holds, with the outbox on and without any `VERCEL…`
 setting.
@@ -726,6 +744,8 @@ shows them.
 
 The kit's unit tests run with `npx vitest run lib/correos` (no settings needed; the name matches both
 `lib/correos/` and the sample host's tests in `lib/correos-host/__tests__/`).
+
+**Check:** the summary's `Test Files` and `Tests` lines say only `passed`: every file passed and none failed.
 
 ## 15. Troubleshooting
 
@@ -751,5 +771,9 @@ The kit's unit tests run with `npx vitest run lib/correos` (no settings needed; 
    «refusing to run» means `NEXT_PUBLIC_SUPABASE_URL` is not a local address; «correos_is_admin must answer true» means `tests/correos-e2e/host-admin.ts` does not match your admin
    rule; «the list «Boletín general»» means the seed migration `0006` was left out; a port already in use means your
    own `npm run dev` still runs.
-7. **The public form answers «too many» during many test runs**: the form allows 60 confirmation emails an hour for
-   everybody together (a protection against abuse). Wait an hour, or `supabase db reset --local` the local database.
+7. **The public form answers «too many» during many test runs**: the form allows 60 confirmation emails an hour (and
+   300 a day) for everybody together (a protection against abuse), and each browser-test run claims about six of them.
+   Run the browser tests at most three times an hour, or `supabase db reset --local` the local database
+   between runs; once it has happened, wait an hour or reset. The same words («Hemos recibido muchos intentos») on
+   the first run after a reset mean the five a minute from one address instead: the test server is not trusting the
+   tests' `X-Forwarded-For` (step 14).

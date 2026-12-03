@@ -109,6 +109,12 @@ describe('the Correos kit check', () => {
       ['a require out of the folder', "const m = require('../api-auth');"],
       ['an import-equals require', "import m = require('../api-auth');"],
       ['a vi.mock of a host module', "vi.mock('../../api-auth');"],
+      ['a require with its callee in parentheses', "const m = (require)('../api-auth');"],
+      ['a require with its callee in double parentheses', "const m = ((require))('../api-auth');"],
+      ["a vi['mock'] (bracket access with a string)", "vi['mock']('../../api-auth');"],
+      ['a vi[`doMock`] (bracket access with a template without ${})', 'vi[`doMock`](`../../api-auth`);'],
+      ['a (vi.mock) in parentheses', "(vi.mock)('../../api-auth');"],
+      ["a (vi)['importActual'] with the object in parentheses", "const m = (vi)['importActual']('../api-auth');"],
       ['the @/ alias', "import { x } from '@/lib/api-auth';"],
       ['a package off the allow-list', "import { Webhook } from 'svix';"],
       ['an undeclared package', "import x from 'not-a-real-package-xyz';"],
@@ -193,6 +199,11 @@ describe('the Correos kit check', () => {
       ['lib/correos/bad.ts', 'core', '// nothing\nexport const m = require();'],
       ['pages/admin/correos/listas.tsx', 'thin', "const where = '../../../utils/roleUtils';\nexport const m = () => import(where);"],
       ['components/ui/kit/Card.tsx', 'uikit', "const p = './cx';\nexport const m = require(p);"],
+      ['lib/correos/bad.ts', 'core', "const p = '../api-auth';\nexport const m = (require)(p);"],
+      ['lib/correos/__tests__/bad.test.ts', 'core', "const p = '../../api-auth';\nvi['mock'](p);"],
+      ['lib/correos/__tests__/bad.test.ts', 'core', "const p = '../../api-auth';\n(vi.doMock)(p);"],
+      ['lib/correos/__tests__/bad.test.ts', 'core', "const method = 'mock';\nvi[method]('../engine');"],
+      ['pages/admin/correos/listas.tsx', 'thin', "const where = '../../../utils/roleUtils';\nexport const m = ((require))(where);"],
     ])('is a finding in %s (%s), named by file and line', (file, rule, code) => {
       put(file, code);
       expect(messages()).toEqual([expect.stringMatching(new RegExp(`^${rule} ${file.replace(/[.[\]]/g, '\\$&')}:2 loads a module by a computed name`))]);
@@ -200,6 +211,14 @@ describe('the Correos kit check', () => {
 
     it('a plain string, also as a template without ${}, is not', () => {
       put('lib/correos/ok.ts', "export const a = () => import('./engine');\nexport const b = () => import(`./types`);\nexport const r = require.resolve;\n");
+      expect(messages()).toEqual([]);
+    });
+
+    it('the disguised forms with a literal inside the folder pass, and other vi methods are not module loads', () => {
+      put(
+        'lib/correos/__tests__/ok.test.ts',
+        "import { vi } from 'vitest';\nconst a = (require)('../engine');\nvi['mock']('../engine');\n(vi.unmock)('../engine');\nvi['fn']();\nvi.spyOn(console, 'log');\nconst other = { mock: (x: unknown) => x };\nother['mock'](a);\n"
+      );
       expect(messages()).toEqual([]);
     });
   });

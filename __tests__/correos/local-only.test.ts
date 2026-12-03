@@ -8,13 +8,15 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { guardSelfCheck, localDbParams, localStandOrExit } from '../../scripts/correos/local-only';
 import {
   guardSelfCheck as e2eGuardSelfCheck,
+  loadAppEnvFiles,
   localSupabaseOrigin,
+  NEXT_DEV_ENV_FILES,
   removeDeploymentFlags,
   testRunEnvironmentOrThrow,
   testRunEnvironmentProblem,
@@ -117,12 +119,53 @@ describe("the kit's browser tests: the local-only guard and the run's environmen
       NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321',
       OTHER: 'kept',
       RESEND_API_KEY: '',
+      CORREOS_TRUSTED_PROXY_HOPS: '1',
       E2E_MAIL_OUTBOX: '/tmp/outbox.jsonl',
       CORREOS_SITE_URL: 'http://localhost:3000',
       CRON_SECRET: 'secreto-de-prueba',
     });
     removeDeploymentFlags(env);
     expect(Object.keys(env).sort()).toEqual(['NEXT_PUBLIC_SUPABASE_URL', 'NODE_ENV', 'OTHER', 'RESEND_API_KEY']);
+  });
+
+  it("trusts exactly one proxy hop in the app's environment, whatever the env files say, so each test's own X-Forwarded-For origin counts", () => {
+    const run = { outbox: '/tmp/outbox.jsonl', siteUrl: 'http://localhost:3460', cronSecret: 'secreto-de-prueba' };
+    for (const hops of [undefined, '', '0', '2', '10']) {
+      const env: Record<string, string | undefined> = { ...local, CORREOS_TRUSTED_PROXY_HOPS: hops };
+      expect(testServerEnvironment(env, run).CORREOS_TRUSTED_PROXY_HOPS).toBe('1');
+      // The runner's own environment is not changed.
+      expect(env.CORREOS_TRUSTED_PROXY_HOPS).toBe(hops);
+    }
+  });
+
+  it("reads the four env files next dev reads, in its order of precedence, never over a value already set", () => {
+    expect(NEXT_DEV_ENV_FILES).toEqual(['.env.development.local', '.env.local', '.env.development', '.env']);
+    const dir = mkdtempSync(join(tmpdir(), 'correos-e2e-env-'));
+    try {
+      expect(loadAppEnvFiles(dir, {})).toEqual([]);
+      writeFileSync(join(dir, '.env'), 'A=from-env\nB=from-env\nC=from-env\nD=from-env\nE=from-env\n');
+      writeFileSync(join(dir, '.env.development'), 'A=from-development\nB=from-development\nC=from-development\n');
+      writeFileSync(join(dir, '.env.local'), '# a comment\nA=from-local\nexport B="from-local"\n');
+      writeFileSync(join(dir, '.env.development.local'), "A='from-development-local'\nnot a pair\n");
+      const env: Record<string, string | undefined> = { E: 'from-shell' };
+      expect(loadAppEnvFiles(dir, env)).toEqual(['.env.development.local', '.env.local', '.env.development', '.env']);
+      expect(env).toEqual({ A: 'from-development-local', B: 'from-local', C: 'from-development', D: 'from-env', E: 'from-shell' });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('a VERCEL flag only in .env.development (which next dev loads) stops the run before any server starts', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'correos-e2e-env-'));
+    try {
+      writeFileSync(join(dir, '.env.local'), 'NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321\n');
+      writeFileSync(join(dir, '.env.development'), 'VERCEL="1"\n');
+      const env: Record<string, string | undefined> = {};
+      loadAppEnvFiles(dir, env);
+      expect(() => testRunEnvironmentOrThrow(env)).toThrow(/refusing to start: VERCEL is set/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

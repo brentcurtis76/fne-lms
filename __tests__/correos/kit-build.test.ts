@@ -178,6 +178,28 @@ describe('a built kit', () => {
     expect(paths).toContain('pages/api/webhooks/resend.ts');
   });
 
+  it('ships no document that names a kit file the kit does not hold (the schema comparison tool stays upstream)', () => {
+    const documents = files.filter((file) => file.endsWith('.md'));
+    expect(documents).toEqual(expect.arrayContaining(['INSTALL.md', 'kit/correos/supabase/README.md']));
+    // A path into the kit's own folders, as a document writes it (a `*` is a wildcard, a trailing `/` a folder).
+    const KIT_PATH = /(?:kit\/correos|lib\/correos-host|lib\/correos|components\/correos|tests\/correos-e2e)\/[A-Za-z0-9_.*/-]*/g;
+    const missing: string[] = [];
+    let named = 0;
+    for (const document of documents) {
+      const text = readFileSync(join(target, document), 'utf8');
+      expect(text).not.toMatch(/compare-schema/);
+      for (const match of text.matchAll(KIT_PATH)) {
+        const path = match[0].replace(/[.]+$/, '');
+        const pattern = new RegExp(`^${path.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')}${path.endsWith('/') ? '' : '(?:$|/)'}`);
+        named += 1;
+        if (!files.some((file) => pattern.test(file))) missing.push(`${document}: ${path}`);
+      }
+    }
+    expect(named).toBeGreaterThan(10);
+    expect(missing).toEqual([]);
+    expect(files.some((file) => file.includes('compare-schema'))).toBe(false);
+  });
+
   it("names GENERA's version of every package the copied files import", () => {
     const declared = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'));
     const all = { ...declared.devDependencies, ...declared.dependencies };

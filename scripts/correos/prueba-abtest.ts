@@ -65,17 +65,18 @@ function localDbParams(url: string | undefined): DbParams | null {
   return { host: ALLOWED_DB_HOST, port: Number(ALLOWED_DB_PORT), user, password: decodeURIComponent(parsed.password), database };
 }
 
-// The guard's self-check, before anything is read or connected: these must all be refused.
+// The guard's self-check, before anything is read or connected: these must all be refused. The samples carry a
+// user but no password (the guard accepts an empty password), so no credential appears in this file.
 {
   const mustRefuse = [
-    'postgresql://postgres:inventada@127.0.0.1:57722/postgres?host=otro.example.invalid&port=5432',
-    'postgresql://postgres:inventada@otro.example.invalid:57722/postgres',
-    'postgresql://postgres:inventada@127.0.0.1:5432/postgres',
-    'postgresql://postgres:inventada@127.0.0.1:57722/postgres?hostaddr=192.0.2.1',
-    'postgresql://postgres:inventada@127.0.0.1:57722/postgres?service=otro',
+    'postgresql://postgres@127.0.0.1:57722/postgres?host=otro.example.invalid&port=5432',
+    'postgresql://postgres@otro.example.invalid:57722/postgres',
+    'postgresql://postgres@127.0.0.1:5432/postgres',
+    'postgresql://postgres@127.0.0.1:57722/postgres?hostaddr=192.0.2.1',
+    'postgresql://postgres@127.0.0.1:57722/postgres?service=otro',
   ];
   const accepted = mustRefuse.filter((url) => localDbParams(url) !== null);
-  const plain = localDbParams('postgresql://postgres:inventada@127.0.0.1:57722/postgres');
+  const plain = localDbParams('postgresql://postgres@127.0.0.1:57722/postgres');
   if (accepted.length > 0 || !plain || plain.host !== ALLOWED_DB_HOST || plain.port !== Number(ALLOWED_DB_PORT)) {
     console.error(`Guard self-check failed: ${accepted.length} URL(s) that are not the local stand were accepted.`);
     process.exit(2);

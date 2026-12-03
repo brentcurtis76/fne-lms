@@ -19,7 +19,8 @@ describe('step 1: a host that cannot send', () => {
     const { host, calls, sleep } = fakeHost({ ready: false });
     const summary = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
     expect(summary).toMatchObject({ configured: false, ended: 'not_configured', groups: 0, calls: 0 });
-    expect(db.rpcs).toEqual([]);
+    // Release 4: the only call is the A/B decision (taken in the database; it sends nothing).
+    expect(db.rpcs.map((r) => r.name)).toEqual(['email_campaign_abtest_decide']);
     expect(db.reads).toEqual([]);
     expect(calls).toEqual([]);
   });

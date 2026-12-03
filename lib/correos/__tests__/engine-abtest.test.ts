@@ -159,6 +159,77 @@ describe('the decision on every timer run (C1, C4 at the engine, D1, D2)', () =>
     expect(later.decided).toEqual([]);
     expect(addressesSeen(calls)).toHaveLength(100);
   });
+
+  it('with the mail sender unavailable the run still decides, once, with its own clock; it starts, claims and sends nothing', async () => {
+    const db = new FakeCampaignDb();
+    const campaign = db.addAbSending(people(100), { wouldWin: { winner: 'B', how: 'clicks' } });
+    const { host, calls, clock, sleep } = fakeHost();
+    await runCampaignEngine(db.client as any, host, { sleep });
+    expect(addressesSeen(calls)).toHaveLength(20);
+    // A scheduled campaign that is due during the outage.
+    const due = db.addCampaign({ audience: people(2, 200), state: 'scheduled', scheduled_at: '2026-11-25T16:00:00.000Z' });
+
+    // The outage, after the wait: the sender is not configured.
+    const down = fakeHost({ ready: false });
+    down.clock.now = clock.now + 5 * HOUR;
+    const at = new Date(down.clock.now).toISOString();
+    db.rpcs = [];
+    db.reads = [];
+    const outage = await runCampaignEngine(db.client as any, down.host, { sleep: down.sleep });
+    expect(outage).toMatchObject({
+      configured: false,
+      ended: 'not_configured',
+      started: 0,
+      groups: 0,
+      calls: 0,
+      accepted: 0,
+      decideFailed: false,
+      decided: [{ campaign_id: campaign.id, winner: 'B', how: 'clicks' }],
+    });
+    expect(db.rpcs).toEqual([{ name: 'email_campaign_abtest_decide', args: { p_now: at } }]);
+    expect(db.reads).toEqual([]);
+    expect(down.calls).toEqual([]);
+    expect(due.state).toBe('scheduled');
+    expect(db.rowsOf(campaign.id).filter((r) => r.slice === 'rest').every((r) => r.state === 'pending')).toBe(true);
+    expect(addressesSeen(calls)).toHaveLength(20);
+
+    // Back up: the run does not decide again; the rest gets only the winner.
+    clock.now = down.clock.now;
+    const before = calls.length;
+    const back = await runCampaignEngine(db.client as any, host, { sleep });
+    expect(back.decided).toEqual([]);
+    expect(db.rpcs.filter((r) => r.name === 'email_campaign_abtest_decide')).toHaveLength(2);
+    const dueAddresses = new Set(due.audience.map((p) => p.address));
+    const rest = calls.slice(before).flatMap((c) => c.messages).filter((m) => !dueAddresses.has(m.to));
+    expect(rest).toHaveLength(80);
+    expect(rest.every((m) => m.subject === 'Asunto B inventado')).toBe(true);
+    const seen = addressesSeen(calls).filter((a) => !dueAddresses.has(a));
+    expect(seen).toHaveLength(100);
+    expect(new Set(seen).size).toBe(100);
+  });
+
+  it('with the mail sender unavailable a failed decide call is reported, asked once, and nothing else is done', async () => {
+    const db = new FakeCampaignDb();
+    db.addSending(people(5));
+    db.failDecide = true;
+    const { host, calls, sleep } = fakeHost({ ready: false });
+    const summary = await runCampaignEngine(db.client as any, host, { sleep });
+    expect(summary).toMatchObject({ configured: false, ended: 'not_configured', decideFailed: true, decided: [], calls: 0 });
+    expect(db.rpcs.map((r) => r.name)).toEqual(['email_campaign_abtest_decide']);
+    expect(db.reads).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
+  it('a normal run (sender ready) calls decide exactly once, also when there is nothing to send', async () => {
+    for (const fill of [(db: FakeCampaignDb) => db.addAbSending(people(40)), (_db: FakeCampaignDb) => undefined]) {
+      const db = new FakeCampaignDb();
+      fill(db);
+      const { host, sleep } = fakeHost();
+      const summary = await runCampaignEngine(db.client as any, host, { sleep });
+      expect(summary.configured).toBe(true);
+      expect(db.rpcs.filter((r) => r.name === 'email_campaign_abtest_decide')).toHaveLength(1);
+    }
+  });
 });
 
 describe('point 3: a due scheduled A/B campaign too small for A/B', () => {

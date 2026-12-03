@@ -199,14 +199,30 @@ export async function runCampaignEngine(db: Rpc, host: CampaignHost, options: En
     stoppedRetries: 0,
   };
 
-  // 1. Not configured: nothing at all.
+  // The A/B decisions that are due, with the run's own clock: asked once per run. The decision is taken in the
+  // database and sends nothing, so it is asked also when the mail sender is unavailable. A failure does not stop the run.
+  const decide = async () => {
+    const decided = await safely(() => db.rpc('email_campaign_abtest_decide', { p_now: iso() }));
+    if (decided.error || !decided.data || decided.data.ok !== true) summary.decideFailed = true;
+    else if (Array.isArray(decided.data.decided)) {
+      for (const d of decided.data.decided as Record<string, unknown>[]) {
+        const winner = readVersion(d?.winner);
+        if (d && typeof d.campaign_id === 'string' && winner) summary.decided.push({ campaign_id: d.campaign_id, winner, how: String(d.how ?? '') });
+      }
+    }
+  };
+
+  // 1. Not configured: only the due A/B decisions; no start, no claim, no send.
   let ready = false;
   try {
     ready = host.campaignSender.ready();
   } catch {
     ready = false;
   }
-  if (!ready) return summary;
+  if (!ready) {
+    await decide();
+    return summary;
+  }
   summary.configured = true;
 
   // 2. Due scheduled campaigns.
@@ -236,17 +252,8 @@ export async function runCampaignEngine(db: Rpc, host: CampaignHost, options: En
     summary.startFailures += 1;
   }
 
-  // 2b. A/B: the decisions that are due, with the run's own clock. A failure does not stop the run.
-  {
-    const decided = await safely(() => db.rpc('email_campaign_abtest_decide', { p_now: iso() }));
-    if (decided.error || !decided.data || decided.data.ok !== true) summary.decideFailed = true;
-    else if (Array.isArray(decided.data.decided)) {
-      for (const d of decided.data.decided as Record<string, unknown>[]) {
-        const winner = readVersion(d?.winner);
-        if (d && typeof d.campaign_id === 'string' && winner) summary.decided.push({ campaign_id: d.campaign_id, winner, how: String(d.how ?? '') });
-      }
-    }
-  }
+  // 2b. A/B: the decisions that are due (the run's one decide call when the sender is ready).
+  await decide();
 
   // 3. Group by group.
   const campaignRows = new Map<string, StoredCampaignVersions>();

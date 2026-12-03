@@ -41,6 +41,48 @@ const ALLOWED_DB_PORT = '57722';
 // Where: the local stand only
 // ---------------------------------------------------------------------------------------------------------
 
+type DbParams = { host: string; port: number; user: string; password: string; database: string };
+
+/**
+ * The database URL's connection fields, or null when the URL is not plainly the local stand. A URL that carries a
+ * query string or a fragment is refused outright (a query can override the host or the port the client connects
+ * to), and the clients are built from these explicit fields, never from the string.
+ */
+function localDbParams(url: string | undefined): DbParams | null {
+  if (!url) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'postgresql:' && parsed.protocol !== 'postgres:') return null;
+  if (url.includes('?') || url.includes('#') || parsed.search !== '' || parsed.hash !== '') return null;
+  if (parsed.hostname !== ALLOWED_DB_HOST || parsed.port !== ALLOWED_DB_PORT) return null;
+  const database = decodeURIComponent(parsed.pathname.replace(/^\//, ''));
+  const user = decodeURIComponent(parsed.username);
+  if (!database || database.includes('/') || !user) return null;
+  return { host: ALLOWED_DB_HOST, port: Number(ALLOWED_DB_PORT), user, password: decodeURIComponent(parsed.password), database };
+}
+
+// The guard's self-check, before anything is read or connected: these must all be refused.
+{
+  const mustRefuse = [
+    'postgresql://postgres:inventada@127.0.0.1:57722/postgres?host=otro.example.invalid&port=5432',
+    'postgresql://postgres:inventada@otro.example.invalid:57722/postgres',
+    'postgresql://postgres:inventada@127.0.0.1:5432/postgres',
+    'postgresql://postgres:inventada@127.0.0.1:57722/postgres?hostaddr=192.0.2.1',
+    'postgresql://postgres:inventada@127.0.0.1:57722/postgres?service=otro',
+  ];
+  const accepted = mustRefuse.filter((url) => localDbParams(url) !== null);
+  const plain = localDbParams('postgresql://postgres:inventada@127.0.0.1:57722/postgres');
+  if (accepted.length > 0 || !plain || plain.host !== ALLOWED_DB_HOST || plain.port !== Number(ALLOWED_DB_PORT)) {
+    console.error(`Guard self-check failed: ${accepted.length} URL(s) that are not the local stand were accepted.`);
+    process.exit(2);
+  }
+  console.log(`Guard self-check: ${mustRefuse.length} URLs that are not plainly the local stand refused (query override, other host, other port, hostaddr, service).`);
+}
+
 const [envPath, summaryPath] = process.argv.slice(2);
 if (!envPath || !summaryPath || !/ground-correos\/ci\.env$/.test(envPath)) {
   console.error('Usage: npx tsx scripts/correos/prueba-abtest.ts <ground-correos/ci.env> <summary.json>');
@@ -54,15 +96,8 @@ const env = Object.fromEntries(
 );
 const API = env.NEXT_PUBLIC_SUPABASE_URL;
 const SERVICE_KEY = env.SUPABASE_SERVICE_ROLE_KEY;
-const DB_URL = env.SUPABASE_DB_URL;
-const dbUrl = (() => {
-  try {
-    return new URL(DB_URL);
-  } catch {
-    return null;
-  }
-})();
-if (API !== ALLOWED_API || !dbUrl || dbUrl.hostname !== ALLOWED_DB_HOST || dbUrl.port !== ALLOWED_DB_PORT || !SERVICE_KEY) {
+const DB = localDbParams(env.SUPABASE_DB_URL);
+if (API !== ALLOWED_API || !DB || !SERVICE_KEY) {
   console.error('Refusing: this proof runs only against the local stand "correos" (127.0.0.1:57721 / :57722).');
   process.exit(2);
 }
@@ -142,9 +177,10 @@ function hostFor(mail: FakeMail, now: () => Date): CampaignHost {
 // ---------------------------------------------------------------------------------------------------------
 
 const clientA = createClient(API, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
-const admin = new pg.Client({ connectionString: DB_URL });
-const connA = new pg.Client({ connectionString: DB_URL });
-const connB = new pg.Client({ connectionString: DB_URL });
+// Explicit fields only (host 127.0.0.1, port 57722): nothing in a connection string can redirect the client.
+const admin = new pg.Client({ ...DB });
+const connA = new pg.Client({ ...DB });
+const connB = new pg.Client({ ...DB });
 
 const RUN = Date.now().toString(36);
 const summary: Record<string, unknown> = { run: RUN, startedAt: new Date().toISOString(), steps: {} };
@@ -609,8 +645,16 @@ async function main() {
   try {
     for (const [name, step] of [['1', step1], ['2', step2], ['3', step3], ['4', step4], ['5', step5], ['6', step6]] as const) {
       const started = Date.now();
-      await step();
-      seconds[name] = Math.round((Date.now() - started) / 1000);
+      try {
+        await step();
+      } catch (error) {
+        // A step that throws is a failed step: the summary says FAIL, never PASS.
+        failures.push(`step ${name}: threw`);
+        console.log(`FAIL step ${name}: threw`);
+        throw error;
+      } finally {
+        seconds[name] = Math.round((Date.now() - started) / 1000);
+      }
     }
   } finally {
     await rpcA('email_settings_set_daily_limit', { p_daily_limit: original, p_now: new Date().toISOString() });

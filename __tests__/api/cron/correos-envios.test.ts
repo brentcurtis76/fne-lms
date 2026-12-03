@@ -131,7 +131,8 @@ describe('/api/cron/correos-envios', () => {
     const res = await invoke('POST', BEARER);
     expect(res._getStatusCode()).toBe(200);
     expect(res._getJSONData()).toMatchObject({ ok: true, configured: false, ended: 'not_configured', groups: 0, calls: 0 });
-    expect(db.rpcs).toEqual([]);
+    // Release 4: the only call is the A/B decision (taken in the database; it sends nothing).
+    expect(db.rpcs.map((r) => r.name)).toEqual(['email_campaign_abtest_decide']);
     expect(db.tables).toEqual([]);
   });
 

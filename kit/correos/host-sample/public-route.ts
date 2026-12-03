@@ -4,9 +4,11 @@
  *   1. Every answer carries `Cache-Control: no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex`
  *      (a token can be in the address).
  *   2. A method the route does not accept: 405, nothing else done.
- *   3. Optionally a best-effort per-origin limiter (`originLimit`): in memory, per server instance, so on a host
- *      that runs many instances it limits each one separately. Only on a route whose address holds no token. Over
- *      the limit: 429 with `Retry-After`, nothing else done, nothing logged.
+ *   3. Optionally a best-effort per-origin limiter (`originLimit`, `origin-limit.ts`): in memory, per server
+ *      instance, so on a host that runs many instances it limits each one separately. The origin is the socket's
+ *      address; a forwarding header counts only through `CORREOS_TRUSTED_PROXY_HOPS` (1 on Vercel, unset behind no
+ *      proxy). Only on a route whose address holds no token. Over the limit: 429 with `Retry-After`, nothing else
+ *      done, nothing logged.
  *   4. The handler runs with the service-role client and the kit's public host, and returns the kit's answer.
  *
  * A failure answers 500 with a plain body. The log line names the route and nothing of the request: no address,
@@ -17,6 +19,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { PublicDatabaseError, type PublicAnswer, type PublicCorreosHost } from '../correos';
 import { createServiceRoleClient } from './db';
 import { buildPublicCorreosHost, type PublicHostOptions } from './host';
+import { originLimiter } from './origin-limit';
 
 export interface CorreosPublicContext {
   db: SupabaseClient;
@@ -42,44 +45,9 @@ export function sendAnswer(res: NextApiResponse, answer: PublicAnswer) {
   return res.status(answer.status).json(answer.body);
 }
 
-/** The most origins one limiter remembers; the oldest is forgotten first. */
-const MAX_TRACKED_ORIGINS = 10_000;
-
-/** The request's origin: the first `X-Forwarded-For` entry, else `X-Real-IP`, else the socket's address. */
-function originOf(req: NextApiRequest): string {
-  const forwarded = req.headers['x-forwarded-for'];
-  const first = Array.isArray(forwarded) ? forwarded[0] : forwarded;
-  if (first) return first.split(',')[0].trim();
-  const realIp = req.headers['x-real-ip'];
-  if (realIp) return Array.isArray(realIp) ? realIp[0] : realIp;
-  return req.socket?.remoteAddress || 'unknown';
-}
-
-/** A fixed-window counter per origin, in memory. Returns false (and has sent 429) when over the limit. */
-export function originLimiter(config: { limit: number; windowMs: number }) {
-  const windows = new Map<string, { count: number; resetAt: number }>();
-  return function allow(req: NextApiRequest, res: NextApiResponse): boolean {
-    const now = Date.now();
-    const origin = originOf(req);
-    const current = windows.get(origin);
-    if (!current || now > current.resetAt) {
-      windows.delete(origin);
-      if (windows.size >= MAX_TRACKED_ORIGINS) {
-        const oldest = windows.keys().next().value;
-        if (oldest !== undefined) windows.delete(oldest);
-      }
-      windows.set(origin, { count: 1, resetAt: now + config.windowMs });
-      return true;
-    }
-    if (current.count + 1 > config.limit) {
-      res.setHeader('Retry-After', Math.max(1, Math.ceil((current.resetAt - now) / 1000)));
-      res.status(429).json({ ok: false, error: 'too_many' });
-      return false;
-    }
-    current.count += 1;
-    return true;
-  };
-}
+// The limiter and how it finds a request's origin (the socket's address unless CORREOS_TRUSTED_PROXY_HOPS names
+// trusted proxies) live in `origin-limit.ts`.
+export { originLimiter } from './origin-limit';
 
 export function correosPublicRoute(
   name: string,

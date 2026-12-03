@@ -8,7 +8,8 @@ troubleshooting list at the end covers the faults met so far.
 Words used here:
 
 - **the kit folder**: the folder you were given (it holds `MANIFEST.json`, `INSTALL.md`, `lib/`, `components/`,
-  `pages/`, `public/`, `kit/`, `tests/` and `playwright.correos.config.ts`);
+  `pages/`, `public/`, `kit/`, `tests/` and `playwright.correos.config.ts`, and it may also hold its own `.git/`
+  folder, which is never copied into your app);
 - **your app**: the Next.js app you are adding Correos to;
 - **admin**: a signed-in person your app allows to use Correos.
 
@@ -30,8 +31,9 @@ Correos is an email newsletter and campaign tool for a Next.js app. It adds:
   `email_list_members`, `email_campaigns`, `email_campaign_sends`, `email_suppression`, `email_settings` and the
   webhook ledger, their functions, row-security policies, a storage bucket `email-campaign-images` for campaign
   pictures, and two starting lists, «Boletín general» (public) and «Directivos»;
-- its own **unit tests** (`lib/correos/__tests__/`, vitest), **database tests** (`kit/correos/supabase/tests/`,
-  pgTAP) and **browser tests** (`tests/correos-e2e/`, Playwright).
+- its own **unit tests** (`lib/correos/__tests__/` and the sample host's `lib/correos-host/__tests__/`, vitest),
+  **database tests** (`kit/correos/supabase/tests/`, pgTAP) and **browser tests** (`tests/correos-e2e/`,
+  Playwright).
 
 The screens and the emails are in **Spanish** only, and the daily limit counts the day in **Chile's time zone**
 (`America/Santiago`); see step 4.6. The admin screens' breadcrumbs start with «Administración». Two labels of
@@ -42,9 +44,12 @@ Your app must already be:
 
 - a **Next.js app with the pages router** (`pages/`, not `app/`), in TypeScript. The kit was proven on
   Next 14.2.35 with React 18.3.1;
+- run with **Node.js 18.17 or later** (Next 14's minimum; the kit was proven on Node 26.8.1 with npm 11.19.0. npm 11
+  may warn that esbuild's install script is not approved under `allowScripts`; vitest still runs);
 - styled with **Tailwind CSS 3** (proven on 3.4.19);
 - using **Supabase** for sign-in (email and password) and the database, with the **Supabase CLI** (`supabase`,
   proven on 3.2.0) and Docker for a local database;
+- with the **`psql` client** installed (any recent PostgreSQL client; proven on 18.7): steps 4.4 and 11 run it;
 - able to call one address **every minute** (a scheduler: Vercel Cron, a system timer, any cron service);
 - sending mail with **Resend** (an account and a domain you can add DNS records to).
 
@@ -68,14 +73,25 @@ file first.
 
 ### 2.2 Copy
 
-Replace `/path/to/correos-kit` with the kit folder:
+Copy everything **except the kit folder's own `.git/`** (the kit folder may be a git repository of its own; copied
+along, it would merge the kit's history into your app's repository, or make your app a clone of it), never
+overwriting a file you already have. Replace `/path/to/correos-kit` with the kit folder:
 
-    cp -rn /path/to/correos-kit/. .
+    rsync -a --ignore-existing --exclude .git /path/to/correos-kit/ ./
+
+Where `rsync` is missing, the same with `tar`:
+
+    tar -C /path/to/correos-kit --exclude=./.git -cf - . | tar -xkf -
+
+(`tar -k` reports each file it did not overwrite; after the check of 2.1 there should be none.)
 
 **Check:** `ls lib/correos lib/correos-host components/correos components/ui/kit pages/admin/correos tests/correos-e2e`
-lists files in each, and `ls playwright.correos.config.ts MANIFEST.json` finds both.
+lists files in each, and `ls playwright.correos.config.ts MANIFEST.json` finds both. If your app uses git,
+`git log -1 --oneline` still shows your own last commit.
 
-Keep `MANIFEST.json`: it names the source of the kit, every file with its checksum, and the packages below.
+Keep `MANIFEST.json`: it names the source of the kit, every file with its checksum, and the packages below. Its
+`excluded` list names the source app's files that were left out (none of them is in the kit); `replaced` names the
+one path the kit holds with its own neutral file instead of the source app's: `pages/api/webhooks/resend.ts`.
 
 ### 2.3 Install the packages
 
@@ -204,9 +220,11 @@ Add this line to `.gitignore` (the browser tests keep their sign-in states and t
 
 3. Your brand's colours: `kit/correos/tailwind/correos-tokens.css` holds every colour of the screens as CSS
    variables (each `--color-brand-*` is three numbers, red green blue, so Tailwind can add opacity). Replace the
-   sample's values with yours; keep the names. `accent-text` must read on white (contrast 4.5:1 or more). The
-   **emails** cannot read CSS variables: their colours are in `lib/correos-host/brand.ts` (step 5.1); keep the two
-   files' colours equal.
+   sample's values with yours; keep the names. `accent-text` must read on white (contrast 4.5:1 or more). The file
+   also sets `--correos-gold-light` and `--correos-gold-dark`, two plain colours (`#rrggbb`, not three numbers) of a
+   decorative gradient; the sample sets them equal to `accent-light` and `accent-text`, and so may you. The
+   **emails** cannot read CSS variables: their colours are in `lib/correos-host/brand.ts` (step 5.1, which lists
+   which email colour matches which variable); keep the two files' colours equal.
 
 4. Optional: `data-look="nuevo"` on `<html>` (in `pages/_document.tsx`) switches every Correos screen to its second
    look.
@@ -227,6 +245,13 @@ If your app has no `supabase/` folder yet:
 
     supabase init
 
+If other Supabase projects run on this machine, give this one its own `project_id` (at the top of
+`supabase/config.toml`; by default it is the folder's name) and its own ports there, so the stacks do not clash:
+`[api] port`, `[db] port` and `shadow_port`, `[db.pooler] port`, `[studio] port`, `[local_smtp] port` (the mail
+catcher), `[edge_runtime] inspector_port` and `[analytics] port`. The kit
+needs only the database, auth, the REST API and storage: to save memory you may set `enabled = false` under
+`[studio]`, `[analytics]` and `[edge_runtime]` (the kit's tests all pass without them).
+
 Then start it (the first start downloads images and takes some minutes):
 
     supabase start
@@ -240,8 +265,10 @@ this file writes those two addresses, use yours.
 ### 4.2 Add the kit's migrations
 
 The kit's migrations are numbered `0001` to `0013`. Copy them into `supabase/migrations/` in that order, each with a
-version later than your newest migration (here: today's date and time, plus the file's position):
+version later than your newest migration (here: today's date and time, plus the file's position). `supabase init`
+does not create the `migrations/` folder, so the first line makes it:
 
+    mkdir -p supabase/migrations
     base=$(date -u +%Y%m%d%H%M)
     n=0
     for f in kit/correos/supabase/migrations/0*.sql; do
@@ -317,7 +344,8 @@ unless you changed the ports):
 
     psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -c "select public.correos_is_admin(null), public.correos_is_admin(gen_random_uuid());"
 
-prints `f | f`.
+prints a small table: a header line, then one data row that shows `f` in both columns (`f | f`: both answers are
+false), then `(1 row)`.
 
 ### 4.5 Optional: your own contact sources
 
@@ -366,7 +394,14 @@ Every value marked `REPLACE` is a placeholder. The fields of `sampleBrand(baseUr
 - `accentColor`, `onAccentColor`: the buttons and the top rule, and the text colour that reads on them (`#rrggbb`);
 - `textColor`, `mutedTextColor`, `pageBackgroundColor`, `sheetBackgroundColor`, `ruleColor`: body text, small text
   (footer, list links), the background around the 600 px sheet, the sheet, and the rule above the footer. Keep
-  them equal to `correos-tokens.css` (step 3);
+  them equal to `correos-tokens.css` (step 3), one to one:
+  - `accentColor` = `--color-brand-accent`;
+  - `onAccentColor` = `--color-brand-primary`;
+  - `textColor` = `--color-brand-gray-dark`;
+  - `mutedTextColor` = `--color-brand-gray-medium`;
+  - `pageBackgroundColor`, `sheetBackgroundColor` and `ruleColor` are email-only (no variable matches them);
+  - the variables are three numbers (`56 189 248`), the brand file wants `#rrggbb` (`#38bdf8`): the same colour,
+    written two ways;
 - `fontStack`: one CSS font stack ending in fonts every reader has (no web font is loaded);
 - `footerLines`: the legal footer, one line each, legal name first; the second line is built from the wording
   file's legal name and postal address (5.2);
@@ -377,6 +412,15 @@ Every value marked `REPLACE` is a placeholder. The fields of `sampleBrand(baseUr
 
 `SAMPLE_PICTURE_PATH` is the picture of the preview's sample email (`public/correos/sample.png`); keep it or replace
 it.
+
+**Your organisation's name** (the sample's placeholder is `[Su organización]`) goes in every one of these places:
+
+- `lib/correos-host/brand.ts`: `name`, `logo.description`, the first of the `footerLines`, and `sender.name`;
+- `lib/correos-host/shell.tsx`: `SITE_NAME` (the frames' top bar and the admin screens' browser-tab title);
+- `lib/correos-host/boletin-wording.ts`: `BOLETIN_WORDING.pages.titleSuffix` (the public pages' browser-tab title)
+  and `BOLETIN_PRIVACY_LEGAL_NAME` (your legal name, in the privacy paragraph and the footer's second line).
+
+`grep -rn "Su organización" lib/correos-host` finds every one you have not replaced yet.
 
 ### 5.2 `boletin-wording.ts`: every word of the public pages and the confirmation email
 
@@ -392,6 +436,8 @@ on its own: no default text may.** Until they are written, the public form shows
   real sends (confirmations, tests) fail until you replace it.**
 - `BOLETIN_WORDING.form.privacyHref`: the address of your privacy policy page (`/privacidad` in the sample). The
   kit does not create that page.
+- `BOLETIN_WORDING.pages.titleSuffix`: ` · ` followed by your organisation's name (the end of every public page's
+  browser-tab title, «Boletín · Su organización» in the sample).
 - The rest (labels, buttons, the messages after an action) is plain neutral Spanish you may keep or change.
 
 ### 5.3 The adapters
@@ -411,7 +457,9 @@ on its own: no default text may.** Until they are written, the public form shows
 - **The frames**: `shell.tsx` holds `AdminShell` (the admin screens' frame: top bar, breadcrumbs) and `PublicShell`
   (the public pages' frame). Replace them with your app's layouts, keeping the two names and their props.
   `SITE_NAME` there is a placeholder.
-- **Mail**: `host.ts` sends through Resend's HTTP API; `outbox.ts` is the test-only outbox (step 6).
+- **Mail**: `host.ts` sends through Resend's HTTP API; `outbox.ts` is the test-only outbox (step 6). When the
+  outbox is asked for in a production setting, nothing is sent at all.
+- **The public form's limiter**: `origin-limit.ts` (step 6, «Behind a proxy»).
 - **The cron guard and uploads**: `server.ts` (the `CRON_SECRET` check; the picture upload of the campaign editor).
 
 ### 5.4 The optional sign-in page `pages/correos-login.tsx`
@@ -436,9 +484,29 @@ Put these in `.env.local` for your machine (never commit it), and in your host's
 | `RESEND_API_KEY` | Resend's API key (step 7) | Mail is «not configured»: nothing is sent, the timer claims no campaign |
 | `RESEND_WEBHOOK_SECRET` | The signing secret of your Resend webhook (step 8) | The webhook answers 404 and records nothing |
 | `CRON_SECRET` | A long random text; the timer sends it as `Authorization: Bearer <CRON_SECRET>` (step 9) | The timer is refused, campaigns never go out |
-| `E2E_MAIL_OUTBOX` | **Tests and local trials only.** A file path: every message is written there as one JSON line instead of being sent. Refused (one log line, mail goes the normal way) when `NODE_ENV` or `VERCEL_ENV` is `production` or `VERCEL` is `1`, so it only works under `next dev` | Mail goes to Resend as normal |
+| `E2E_MAIL_OUTBOX` | **Tests and local trials only.** A file path: every message is written there as one JSON line instead of being sent. Refused when `NODE_ENV` or `VERCEL_ENV` is `production` or `VERCEL` is `1`, so it only works under `next dev`; refused, **no mail is sent at all** (one log line per attempt, mail is «not configured», the timer claims no campaign), never a quiet fall-through to Resend | Mail goes to Resend as normal |
+| `CORREOS_TRUSTED_PROXY_HOPS` | How many proxies in front of your app **append** the address they saw to `X-Forwarded-For`: `1` on Vercel; leave it unset with no proxy. See «Behind a proxy» below | No forwarding header is trusted: the limiter counts the connection's own address |
 
 Never set `E2E_MAIL_OUTBOX` in a hosted environment.
+
+**Behind a proxy (the public form's limiter).** The sign-up route `/api/boletin/suscribir` lets one address make at
+most five requests a minute (`lib/correos-host/origin-limit.ts`). By default the address is the connection's own
+(the socket's); the `X-Forwarded-For` and `X-Real-IP` headers are NOT trusted, because a visitor can write them and
+would pass the limit by changing them on every request. Set `CORREOS_TRUSTED_PROXY_HOPS` to the number of proxies
+in front of your app that append to `X-Forwarded-For`; the limiter then takes the entry that many places from the
+**right** of that header (what the outermost trusted proxy saw), never the leftmost, and falls back to the
+connection's address when the header is shorter. `X-Real-IP` is never read.
+
+- On **Vercel**: `CORREOS_TRUSTED_PROXY_HOPS=1` in the project's environment variables (Vercel sets
+  `X-Forwarded-For` itself; without the setting the limiter counts the address of Vercel's own connection to your
+  function, which many visitors may share).
+- With **no proxy** (the app answers the internet directly, or locally): set nothing.
+- Behind your own load balancer or reverse proxy that appends to `X-Forwarded-For`: the number of such proxies
+  (usually `1`). One that overwrites the header instead of appending also works with `1`.
+
+The counter is kept in memory, **per server instance**: a host that runs several instances (Vercel's functions
+included) counts each one separately, so the limit is a brake, not a guarantee. The 60 confirmation emails an hour
+for everybody together (troubleshooting 7) are counted in the database and hold across instances.
 
 A local `.env.local` (values from `supabase status`; make your own `CRON_SECRET` with `openssl rand -hex 32`):
 
@@ -611,6 +679,7 @@ Tick every line:
 - [ ] The webhook is set with the five events and its secret (step 8), and the timer runs every minute (step 9).
 - [ ] The daily limit is set for your domain's warm-up (step 10).
 - [ ] `E2E_MAIL_OUTBOX` is not set anywhere in the hosted app's settings.
+- [ ] `CORREOS_TRUSTED_PROXY_HOPS` is set for your host (`1` on Vercel; unset with no proxy), step 6.
 
 ## 14. The kit's browser tests
 
@@ -633,20 +702,30 @@ What they need from your app:
 The seed also raises the local daily limit to 100 000 (each run mails about forty invented addresses into the
 outbox) and leaves its invented rows in the local database.
 
-Run them (the first command once, to download the browser):
+Run them (the first command once, to download the browser; on a Linux distribution Playwright does not support
+directly it downloads a «fallback build» for a similar one, for example ubuntu24.04-arm64, which works):
 
     npx playwright install chromium
     npx playwright test -c playwright.correos.config.ts
 
 The config starts the app itself with `next dev` on port 3000 (set `CORREOS_E2E_PORT=3460` in front of the command
-for another port), so **stop your own `npm run dev` first**. The first run compiles every page and takes several
-minutes.
+for another port), so **stop your own `npm run dev` first**: it never reuses a server already running on the port
+(such a server could hold a real Resend key without the outbox), and stops with «already used» instead. The first
+run compiles every page and takes several minutes.
+
+The browser tests can never send real mail: the config refuses to start (before any server starts, with a sentence
+beginning `[correos-e2e] refusing to start:`) when `VERCEL` is set, `VERCEL_ENV` or `NODE_ENV` is `production`, or
+the Supabase address is not local, in your shell or in `.env.local` / `.env` (a `.env.local` written by
+`vercel env pull` holds `VERCEL="1"`: remove that line, or keep the test settings in a separate checkout). It starts
+the app with `RESEND_API_KEY` empty, whatever `.env.local` holds, with the outbox on and without any `VERCEL…`
+setting.
 
 **Check:** the summary says `33 passed` (the 30 tests and the 3 steps of the setup: the seed and the two sign-ins). A failure
 leaves a trace and a screenshot in `.correos-e2e/test-results/`; `npx playwright show-report .correos-e2e/report`
 shows them.
 
-The kit's unit tests run with `npx vitest run lib/correos` (no settings needed).
+The kit's unit tests run with `npx vitest run lib/correos` (no settings needed; the name matches both
+`lib/correos/` and the sample host's tests in `lib/correos-host/__tests__/`).
 
 ## 15. Troubleshooting
 
@@ -663,11 +742,13 @@ The kit's unit tests run with `npx vitest run lib/correos` (no settings needed).
    after adding your migration). Every Correos route answering 500 instead means `CORREOS_SITE_URL` or
    `SUPABASE_SERVICE_ROLE_KEY` is not set.
 5. **«Enviar prueba» says mail is not configured, or the timer sends nothing**: neither `RESEND_API_KEY` nor the test
-   outbox is active. The outbox works only under `next dev` (it is refused in a production build), and only when
+   outbox is active. The outbox works only under `next dev` (it is refused in a production build, and then nothing
+   is sent, not even with a Resend key: unset `E2E_MAIL_OUTBOX` to send through Resend), and only when
    `E2E_MAIL_OUTBOX` is set in the process that runs the app. With Resend, a refusal usually means the sender is not
    on a verified domain or the reply-to is still the bracketed placeholder (step 5.2).
-6. **The browser tests stop in the setup**: «refusing to run» means `NEXT_PUBLIC_SUPABASE_URL` is not a local
-   address; «correos_is_admin must answer true» means `tests/correos-e2e/host-admin.ts` does not match your admin
+6. **The browser tests do not start, or stop in the setup**: «refusing to start» names the setting to remove
+   (`VERCEL`, `VERCEL_ENV=production`, `NODE_ENV=production`) or says `NEXT_PUBLIC_SUPABASE_URL` is not local;
+   «refusing to run» means `NEXT_PUBLIC_SUPABASE_URL` is not a local address; «correos_is_admin must answer true» means `tests/correos-e2e/host-admin.ts` does not match your admin
    rule; «the list «Boletín general»» means the seed migration `0006` was left out; a port already in use means your
    own `npm run dev` still runs.
 7. **The public form answers «too many» during many test runs**: the form allows 60 confirmation emails an hour for

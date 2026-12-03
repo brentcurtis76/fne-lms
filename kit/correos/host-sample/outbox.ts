@@ -10,8 +10,12 @@
  *   2. the app does not run in production: `NODE_ENV` is not `production`, `VERCEL_ENV` is not `production`, and
  *      `VERCEL` is not `1` (any hosted deployment on that platform refuses it, preview included).
  * So a test run must use the development server (`next dev`): a production build started with `next start`
- * runs with `NODE_ENV=production` and refuses the outbox. When the file name is set but refused, one line is
- * logged and mail goes the normal way.
+ * runs with `NODE_ENV=production` and refuses the outbox.
+ *
+ * WHEN IT IS ASKED FOR BUT REFUSED, NOTHING IS SENT (fail closed). `E2E_MAIL_OUTBOX` set in production means a
+ * test setting leaked into a real deployment, or a test run is pointed at production flags; neither may fall
+ * through to the real mail service. `mailDelivery()` then answers `refused`, the host answers «not configured» for
+ * every message (the engine claims no campaign group), and one line is logged per attempt.
  */
 import { appendFileSync } from 'node:fs';
 
@@ -34,15 +38,28 @@ function runsInProduction(): boolean {
   return process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production' || process.env.VERCEL === '1';
 }
 
-/** The outbox file when capture is active, else null. Evaluated on every call, never cached. */
-export function outboxPath(): string | null {
+/**
+ * How the host may deliver mail right now. Evaluated on every call, never cached.
+ *   outbox    the outbox is asked for and allowed: write to `path`, never the network;
+ *   refused   the outbox is asked for but this process runs in production: send NOTHING;
+ *   provider  the outbox is not asked for: the mail service, if a key is set.
+ */
+export type MailDelivery = { kind: 'outbox'; path: string } | { kind: 'refused' } | { kind: 'provider' };
+
+export function mailDelivery(): MailDelivery {
   const path = process.env.E2E_MAIL_OUTBOX;
-  if (!path) return null;
+  if (!path) return { kind: 'provider' };
   if (runsInProduction()) {
-    console.error('[correos-outbox] E2E_MAIL_OUTBOX is set in production; refused, mail is not captured');
-    return null;
+    console.error('[correos-outbox] E2E_MAIL_OUTBOX is set in production; refused, and no mail is sent at all');
+    return { kind: 'refused' };
   }
-  return path;
+  return { kind: 'outbox', path };
+}
+
+/** The outbox file when capture is active, else null (refused or not asked for). */
+export function outboxPath(): string | null {
+  const delivery = mailDelivery();
+  return delivery.kind === 'outbox' ? delivery.path : null;
 }
 
 /**

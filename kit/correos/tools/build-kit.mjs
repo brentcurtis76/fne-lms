@@ -12,16 +12,20 @@
  *   - `components/correos/**` and `components/ui/kit/**`;
  *   - the thin layer's pages and API routes, found by the same globs as the boundary check
  *     (`THIN_LAYER` of `scripts/ci/check-correos-kit.mjs`), minus EXCLUDED below;
- *   - `kit/correos/host-sample/` as the host: its top-level files go to `lib/correos-host/`, its `pages/` folder to
- *     `pages/` (the neutral Resend webhook and the optional sign-in page), its `public/` folder to `public/`;
+ *   - `kit/correos/host-sample/` as the host: its top-level files go to `lib/correos-host/`, its `__tests__/`
+ *     folder (the sample host's unit tests) to `lib/correos-host/__tests__/`, its `pages/` folder to `pages/` (the
+ *     neutral Resend webhook and the optional sign-in page), its `public/` folder to `public/`;
  *   - `kit/correos/supabase/**` and `kit/correos/tailwind/**`;
  *   - the kit's browser tests: `kit/correos/tests/e2e/**` to `tests/correos-e2e/**`, and
  *     `kit/correos/tests/playwright.correos.config.ts` to the target's root (run with
- *     `npx playwright test -c playwright.correos.config.ts`);
+ *     `npx playwright test -c playwright.correos.config.ts`). The config imports its guard from the tests' folder;
+ *     that ONE import line (E2E_CONFIG_IMPORT) is rewritten from the repository's layout to the kit's, and the copy is
+ *     refused when the line is not there exactly once. Every other file is copied byte for byte;
  *   - `kit/correos/INSTALL.md` to `INSTALL.md` at the target's root, when it exists;
  *   - and writes `MANIFEST.json` at the target's root: the source commit, the date, every copied file with its
- *     sha256 and size, and the npm packages the copied files import, with GENERA's declared range and installed
- *     version of each.
+ *     sha256 and size, the npm packages the copied files import, with GENERA's declared range and installed
+ *     version of each, `excluded` (the repository's files left out, none of which is in the kit) and `replaced`
+ *     (a path the kit holds with the sample's own file instead of the repository's: the Resend webhook).
  *
  * EXCLUDED (GENERA's alone): the «usuarios» and «pasantías» import pages and their API routes (their adapters,
  * `lib/correos-host/staff.ts` and `pasantias.ts`, are never copied: the host folder comes from the sample), and
@@ -30,7 +34,8 @@
  *
  * THE CHECK ON THE RESULT (after copying; exit 1 on any finding, the target is left for inspection)
  *   a. every import of every source file resolves: a relative one to a file inside the target, a bare one to a
- *      node builtin or to a package of the manifest; no `@/` alias, no absolute path;
+ *      node builtin or to a package of the manifest; no `@/` alias, no absolute path; and no `import()`, `require()`
+ *      or `vi.mock()`-style call loads a module by a computed name (what it loads cannot be checked);
  *   b. no file contains a GENERA brand word: the check script's `BRAND_WORDS` plus `fne`, `pasant` and `tractor`.
  *      KNOWN_CORE_LINES lists the few lines of the core that still hold such a word as DATA (a source value of
  *      GENERA's database, `lib/correos/` behaviour, owned by the core): each is matched by its exact text, reported
@@ -47,7 +52,7 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSy
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import { BRAND_WORDS, moduleSpecifiers, packageName, THIN_LAYER, thinLayerFiles } from '../../../scripts/ci/check-correos-kit.mjs';
+import { BRAND_WORDS, computedLoads, moduleSpecifiers, packageName, THIN_LAYER, thinLayerFiles } from '../../../scripts/ci/check-correos-kit.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 /** The repository root this tool lives in. */
@@ -77,6 +82,10 @@ export const E2E_TARGET_DIR = 'tests/correos-e2e';
 export const E2E_CONFIG_SOURCE = 'kit/correos/tests/playwright.correos.config.ts';
 export const E2E_CONFIG_TARGET = 'playwright.correos.config.ts';
 export const INSTALL_SOURCE = 'kit/correos/INSTALL.md';
+/** The one line of the browser tests' config that differs between the repository's layout and the kit's. */
+export const E2E_CONFIG_IMPORT = { from: "from './e2e/local-only';", to: `from './${E2E_TARGET_DIR}/local-only';` };
+/** The sample host's unit tests, and where they go in the target. */
+export const HOST_TESTS_DIR = '__tests__';
 
 /**
  * Brand words: the check script's, plus three more names of GENERA's own products, plus an identifier that starts
@@ -179,7 +188,7 @@ export function planCopy(root = REPO_ROOT) {
     const inner = toPosix(relative(hostAbs, file));
     const rel = toPosix(relative(root, file));
     if (inner.startsWith('pages/') || inner.startsWith('public/')) add(rel, inner);
-    else if (!inner.includes('/')) add(rel, `lib/correos-host/${inner}`);
+    else if (!inner.includes('/') || inner.startsWith(`${HOST_TESTS_DIR}/`)) add(rel, `lib/correos-host/${inner}`);
     else throw new KitRefusal(`a sample host file in an unknown folder: ${rel}`);
   }
   const e2eAbs = join(root, E2E_SOURCE_DIR);
@@ -188,9 +197,17 @@ export function planCopy(root = REPO_ROOT) {
     add(toPosix(relative(root, file)), `${E2E_TARGET_DIR}/${toPosix(relative(e2eAbs, file))}`);
   }
   if (!existsSync(join(root, E2E_CONFIG_SOURCE))) throw new KitRefusal(`the browser tests' config is missing: ${E2E_CONFIG_SOURCE}`);
+  configForKit(readFileSync(join(root, E2E_CONFIG_SOURCE), 'utf8'));
   add(E2E_CONFIG_SOURCE, E2E_CONFIG_TARGET);
   if (existsSync(join(root, INSTALL_SOURCE))) add(INSTALL_SOURCE, 'INSTALL.md');
   return [...plan.entries()].map(([to, from]) => ({ from, to })).sort((a, b) => a.to.localeCompare(b.to));
+}
+
+/** The browser tests' config as the kit holds it: E2E_CONFIG_IMPORT rewritten. Refuses unless the line is there once. */
+export function configForKit(source) {
+  const count = source.split(E2E_CONFIG_IMPORT.from).length - 1;
+  if (count !== 1) throw new KitRefusal(`the browser tests' config must hold the line ${E2E_CONFIG_IMPORT.from} exactly once (found ${count})`);
+  return source.replace(E2E_CONFIG_IMPORT.from, E2E_CONFIG_IMPORT.to);
 }
 
 function readPackageJson(root) {
@@ -280,8 +297,8 @@ export function checkKit(target, packages, knownLines = KNOWN_CORE_LINES) {
     if (rel === 'MANIFEST.json') continue;
     const ext = extname(file);
     if (isSource(rel)) {
-      const source = readFileSync(file, 'utf8');
-      for (const { specifier, line } of moduleSpecifiers(parse(file, source))) {
+      const parsed = parse(file, readFileSync(file, 'utf8'));
+      for (const { specifier, line } of moduleSpecifiers(parsed)) {
         if (specifier.startsWith('.')) {
           if (!resolveInside(abs, file, specifier)) findings.push({ file: rel, line, rule: 'imports', message: `imports a path that is not in the kit: ${specifier}` });
         } else if (specifier.startsWith('@/') || specifier.startsWith('/') || specifier.startsWith('~')) {
@@ -289,6 +306,9 @@ export function checkKit(target, packages, knownLines = KNOWN_CORE_LINES) {
         } else if (!(specifier.startsWith('node:') || builtins.has(specifier) || allowed.has(packageName(specifier)))) {
           findings.push({ file: rel, line, rule: 'imports', message: `imports a package that is not in the manifest: ${specifier}` });
         }
+      }
+      for (const { line, text } of computedLoads(parsed)) {
+        findings.push({ file: rel, line, rule: 'imports', message: `loads a module by a computed name, which cannot be checked: ${text}` });
       }
     }
     if (TEXT_EXT.has(ext)) {
@@ -328,7 +348,8 @@ export function buildKit(target, { root = REPO_ROOT, now = new Date() } = {}) {
     const src = join(root, from);
     const dest = join(abs, to);
     mkdirSync(dirname(dest), { recursive: true });
-    copyFileSync(src, dest);
+    if (to === E2E_CONFIG_TARGET) writeFileSync(dest, configForKit(readFileSync(src, 'utf8')));
+    else copyFileSync(src, dest);
     chmodSync(dest, statSync(src).mode & 0o777);
     const buffer = readFileSync(dest);
     files.push({ path: to, from, sha256: sha256(buffer), bytes: buffer.length });
@@ -345,7 +366,13 @@ export function buildKit(target, { root = REPO_ROOT, now = new Date() } = {}) {
     sourceTreeDirty: dirty,
     builtAt: now.toISOString(),
     thinLayerGlobs: THIN_LAYER,
-    excluded: EXCLUDED,
+    // Only what the kit does not hold: a path the sample fills with its own file is under `replaced`.
+    excluded: EXCLUDED.filter((path) => !files.some((file) => file.path === path)),
+    replaced: EXCLUDED.filter((path) => files.some((file) => file.path === path)).map((path) => ({
+      path,
+      from: files.find((file) => file.path === path).from,
+      note: "the repository's own file is left out; the kit holds the sample host's neutral version at the same path",
+    })),
     dependencies: packages.dependencies,
     devDependencies: packages.devDependencies,
     knownCoreLines: check.knownMet,

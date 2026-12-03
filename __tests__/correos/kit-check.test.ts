@@ -184,6 +184,26 @@ describe('the Correos kit check', () => {
     });
   });
 
+  describe('a module loaded by a computed name (every rule)', () => {
+    it.each([
+      ['lib/correos/bad.ts', 'core', "const name = '../api-auth';\nexport const m = () => import(name);"],
+      ['lib/correos/bad.ts', 'core', "const dir = '..';\nexport const m = require(dir + '/api-auth');"],
+      ['lib/correos/bad.ts', 'core', "const n = 'api-auth';\nexport const m = () => import(`../${n}`);"],
+      ['lib/correos/__tests__/bad.test.ts', 'core', "const p = '../../api-auth';\nvi.mock(p);"],
+      ['lib/correos/bad.ts', 'core', '// nothing\nexport const m = require();'],
+      ['pages/admin/correos/listas.tsx', 'thin', "const where = '../../../utils/roleUtils';\nexport const m = () => import(where);"],
+      ['components/ui/kit/Card.tsx', 'uikit', "const p = './cx';\nexport const m = require(p);"],
+    ])('is a finding in %s (%s), named by file and line', (file, rule, code) => {
+      put(file, code);
+      expect(messages()).toEqual([expect.stringMatching(new RegExp(`^${rule} ${file.replace(/[.[\]]/g, '\\$&')}:2 loads a module by a computed name`))]);
+    });
+
+    it('a plain string, also as a template without ${}, is not', () => {
+      put('lib/correos/ok.ts', "export const a = () => import('./engine');\nexport const b = () => import(`./types`);\nexport const r = require.resolve;\n");
+      expect(messages()).toEqual([]);
+    });
+  });
+
   describe('rule d: the kit database files name no GENERA table or object', () => {
     it('is switched on for the kit migrations and tests, and a missing folder is a breach', () => {
       expect(KIT_SQL_DIRS).toEqual(['kit/correos/supabase/migrations', 'kit/correos/supabase/tests']);

@@ -7,8 +7,9 @@
 # UPSTREAM_URL is a database built from the upstream host's migrations (the
 # app the kit was derived from); KIT_URL is one built from the kit's own
 # migrations (kit/correos/supabase/migrations). Both must be LOCAL: the host of
-# each address must be 127.0.0.1 or localhost, anything else is refused before
-# a connection is made. Read-only: it runs SELECTs only.
+# each address must be exactly 127.0.0.1 or localhost, with no query string,
+# and PGHOST, PGHOSTADDR and PGSERVICE must be unset; anything else is refused
+# before a connection is made. Read-only: it runs SELECTs only.
 #
 # What it compares (the "email objects"):
 #   rel     every table and view in public named email_*: kind, row security
@@ -75,34 +76,41 @@ UPSTREAM_URL="$1"
 KIT_URL="$2"
 
 # --- Refuse anything that is not local -----------------------------------------
-# Accepts postgres:// or postgresql:// URLs only, so the host is unambiguous.
+# An address is accepted only when it is plainly local, judged on its raw text:
+#   postgres:// or postgresql://, optional user[:password]@, the host exactly
+#   127.0.0.1 or localhost, an optional port, an optional plain database name
+#   (letters, digits, _ and -), and NOTHING else. Any query string (a "?") is
+#   refused outright: libpq decodes percent-encoded parameter names, so
+#   "?%68ost=elsewhere" selects another host while no text check sees "host=".
+#   A "%" in the host, port or database is refused for the same reason.
+# Environment overrides are refused too: PGHOST, PGHOSTADDR or PGSERVICE set
+# (a hostaddr, from the environment or a service file, wins over the host
+# written in the address). The check runs before any connection is made.
 url_host() {
   local url="$1" rest hostport
   case "$url" in
     postgres://*|postgresql://*) ;;
     *) return 1 ;;
   esac
-  rest="${url#*://}"          # user:pass@host:port/db?params
+  rest="${url#*://}"          # user:pass@host:port/db
   rest="${rest%%/*}"          # user:pass@host:port
-  rest="${rest%%\?*}"
   hostport="${rest##*@}"      # host:port (the last @ ends the credentials)
-  case "$hostport" in
-    \[*\]*) return 1 ;;       # bracketed IPv6: not on the allow-list
-    *,*) return 1 ;;          # several hosts: libpq would try each one
-  esac
   printf '%s' "${hostport%%:*}"
 }
 check_local() {
-  local url="$1" host
-  if ! host="$(url_host "$url")"; then
-    echo "compare-schema: refused: not a postgres:// or postgresql:// address with a plain host" >&2
-    return 1
-  fi
+  local url="$1" name
+  for name in PGHOST PGHOSTADDR PGSERVICE; do
+    if [ -n "${!name+set}" ]; then
+      echo "compare-schema: refused: ${name} is set in the environment (it can steer psql to another server); unset it and run again" >&2
+      return 1
+    fi
+  done
   case "$url" in
-    *host=*|*hostaddr=*|*service=*) echo "compare-schema: refused: host or service given as a parameter" >&2; return 1 ;;
+    *\?*) echo "compare-schema: refused: the address has a query string (no parameters are accepted)" >&2; return 1 ;;
+    *\#*) echo "compare-schema: refused: the address has a fragment" >&2; return 1 ;;
   esac
-  if [ "$host" != "127.0.0.1" ] && [ "$host" != "localhost" ]; then
-    echo "compare-schema: refused: the host must be 127.0.0.1 or localhost (got '${host}')" >&2
+  if ! [[ "$url" =~ ^postgres(ql)?://([^@/]*@)?(127\.0\.0\.1|localhost)(:[0-9]{1,5})?(/[A-Za-z0-9_-]*)?$ ]]; then
+    echo "compare-schema: refused: not a postgres:// or postgresql:// address whose host is exactly 127.0.0.1 or localhost (with at most a port and a plain database name)" >&2
     return 1
   fi
 }

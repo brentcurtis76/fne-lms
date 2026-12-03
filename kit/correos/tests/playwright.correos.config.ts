@@ -5,12 +5,17 @@
  *
  * What it does:
  *   - reads `.env.local` (and `.env`) for the names the tests need, without overriding a value already set;
- *   - refuses to start unless `NEXT_PUBLIC_SUPABASE_URL` is a LOCAL Supabase (127.0.0.1 or localhost): the tests
- *     write invented users and contacts with the service-role key;
- *   - starts the app with `next dev` on `CORREOS_E2E_PORT` (default 3000) with the test mail outbox switched on
- *     (`E2E_MAIL_OUTBOX`, a file under `.correos-e2e/`: every message is written there instead of being sent),
- *     `CORREOS_SITE_URL` set to that address, and `CRON_SECRET` (yours, or a local test value) so the tests can call
- *     the per-minute timer route themselves. `next dev` because the outbox refuses to work in a production build;
+ *   - refuses to start (a thrown error, before any server starts) when `VERCEL` is set, `VERCEL_ENV` or `NODE_ENV`
+ *     is `production`, or `NEXT_PUBLIC_SUPABASE_URL` is not a LOCAL Supabase (127.0.0.1 or localhost): the tests
+ *     write invented users and contacts with the service-role key, and must never reach a real mail service;
+ *   - starts the app with `next dev` on `CORREOS_E2E_PORT` (default 3000) with an environment built here: no
+ *     deployment flag, `RESEND_API_KEY` EMPTY (whatever `.env.local` holds: the sample host reads it as «no key»),
+ *     the test mail outbox switched on (`E2E_MAIL_OUTBOX`, a file under `.correos-e2e/`: every message is written
+ *     there instead of being sent), `CORREOS_SITE_URL` set to that address, and `CRON_SECRET` (yours, or a local test
+ *     value) so the tests can call the per-minute timer route themselves. `next dev` because the outbox refuses to
+ *     work in a production build (and a refused outbox sends nothing at all);
+ *   - never reuses a server already running on the port (`reuseExistingServer: false`): such a server could hold a
+ *     real Resend key and no outbox; Playwright stops with «already used» instead;
  *   - runs `setup` first (the seed and the two sign-ins, `tests/correos-e2e/seed-and-sign-in.setup.ts`), then the
  *     specs, one at a time in one browser (Chromium).
  * Nothing here is used by the app itself. `.correos-e2e/` holds the sign-in states and the outbox: keep it out of git.
@@ -18,6 +23,9 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+// In the built kit this file sits at the app's root and the guard at `./tests/correos-e2e/local-only` (the kit's
+// assembly tool rewrites this one import line accordingly).
+import { removeDeploymentFlags, testRunEnvironmentOrThrow, testServerEnvironment } from './e2e/local-only';
 
 const ROOT = resolve(__dirname);
 
@@ -38,11 +46,11 @@ function loadEnvFile(name: string) {
 loadEnvFile('.env.local');
 loadEnvFile('.env');
 
-// The same refusal as tests/correos-e2e/local-only.ts, before the app is even started.
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
-if (!/^http:\/\/(127\.0\.0\.1|localhost):\d{2,5}\/?$/.test(supabaseUrl)) {
-  throw new Error('[correos-e2e] NEXT_PUBLIC_SUPABASE_URL must be a local Supabase (http://127.0.0.1:<port>); these tests never run against a hosted project.');
-}
+// The guard of tests/correos-e2e/local-only.ts, before any server starts: deployment flags or a Supabase that is
+// not local stop the run here with a plain sentence.
+testRunEnvironmentOrThrow(process.env);
+// Playwright passes its own environment on to the app; nothing of a deployment goes with it.
+removeDeploymentFlags(process.env);
 
 const PORT = Number(process.env.CORREOS_E2E_PORT || 3000);
 const BASE_URL = `http://localhost:${PORT}`;
@@ -53,6 +61,8 @@ mkdirSync(E2E_DIR, { recursive: true });
 process.env.CORREOS_E2E_DIR = E2E_DIR;
 process.env.E2E_MAIL_OUTBOX = join(E2E_DIR, 'outbox.jsonl');
 process.env.CRON_SECRET = process.env.CRON_SECRET || 'correos-e2e-local-timer-secret';
+// The test processes never send mail either.
+process.env.RESEND_API_KEY = '';
 
 export default defineConfig({
   testDir: './tests/correos-e2e',
@@ -80,11 +90,6 @@ export default defineConfig({
     timeout: 240_000,
     stdout: 'ignore',
     stderr: 'pipe',
-    env: {
-      ...(process.env as Record<string, string>),
-      E2E_MAIL_OUTBOX: process.env.E2E_MAIL_OUTBOX,
-      CORREOS_SITE_URL: BASE_URL,
-      CRON_SECRET: process.env.CRON_SECRET,
-    },
+    env: testServerEnvironment(process.env, { outbox: process.env.E2E_MAIL_OUTBOX, siteUrl: BASE_URL, cronSecret: process.env.CRON_SECRET }),
   },
 });

@@ -11,7 +11,8 @@
  *   * one campaign group (`sendCampaignGroup`): ONE call to Resend's batch address with `Idempotency-Key` = the
  *     group's key; how each answer maps to accepted / conflict / try later / refused is written above the function.
  *   With the test outbox active (`outbox.ts`), every message is written to the outbox file instead and the mail
- *   service is never called. Without a key and without the outbox: not configured.
+ *   service is never called. With the outbox asked for but refused (production flags): not configured, and the
+ *   mail service is never called either (fail closed). Without a key and without the outbox: not configured.
  * - May these addresses be mailed (`refusedAddresses`): the sample host has no rule of its own and answers that
  *   every address may be mailed (the kit itself still leaves out blocked, erased and unsubscribed people). Put
  *   your app's own rule there if it has one (a fail-closed one: a failed lookup refuses).
@@ -35,7 +36,7 @@ import type {
 import { isCorreosAdmin, signedInUser } from './auth';
 import { sampleBrand } from './brand';
 import { boletinPublicWording } from './boletin-wording';
-import { captureOutboundEmail, linksIn, outboxPath } from './outbox';
+import { captureOutboundEmail, linksIn, mailDelivery } from './outbox';
 
 export interface SampleHostOptions {
   /** Tests only: the `fetch` every mail call uses (a recording fake; never the network in a test). */
@@ -182,7 +183,10 @@ async function sendOne(brand: Brand, message: OneMessage, options: SampleHostOpt
     const from = campaignSender(brand);
     if (!from) return { status: 'not_configured' };
 
-    if (outboxPath() !== null) {
+    const delivery = mailDelivery();
+    // The outbox asked for in production: nothing goes out, the mail service is never called.
+    if (delivery.kind === 'refused') return { status: 'not_configured' };
+    if (delivery.kind === 'outbox') {
       const written = captureOutboundEmail({
         to: message.to,
         subject: message.subject,
@@ -235,10 +239,12 @@ export async function sendToVisitor(brand: Brand, message: VisitorMessage, optio
 // Campaign mail
 // ---------------------------------------------------------------------------------------------------------
 
-/** Whether `sendCampaignGroup` can send at all: a valid sender, and the outbox or a Resend key. */
+/** Whether `sendCampaignGroup` can send at all: a valid sender, and the outbox or a Resend key (never a refused outbox). */
 export function campaignSenderReady(brand: Brand): boolean {
   if (!campaignSender(brand)) return false;
-  return outboxPath() !== null || Boolean(process.env.RESEND_API_KEY);
+  const delivery = mailDelivery();
+  if (delivery.kind === 'refused') return false;
+  return delivery.kind === 'outbox' || Boolean(process.env.RESEND_API_KEY);
 }
 
 /**
@@ -265,7 +271,10 @@ export async function sendCampaignGroup(
     if (!from) return { status: 'not_configured' };
     if (messages.length === 0) return { status: 'accepted', ids: [] };
 
-    if (outboxPath() !== null) {
+    const delivery = mailDelivery();
+    // The outbox asked for in production: nothing goes out, the mail service is never called.
+    if (delivery.kind === 'refused') return { status: 'not_configured' };
+    if (delivery.kind === 'outbox') {
       // The test outbox: every message recorded, invented ids, never the network.
       for (const message of messages) {
         const written = captureOutboundEmail({

@@ -6,6 +6,12 @@
  * A proof runs only against the local stand "correos" (API http://127.0.0.1:57721, database 127.0.0.1:57722).
  * The database clients are built from the explicit fields `localDbParams` returns, never from the address string.
  * Each script calls `guardSelfCheck()` before it reads or connects to anything, then `localStandOrExit(env, ...)`.
+ *
+ * Release 5, send-back 1: the same closing as the kit's `compare-schema.sh`. A `%` after the credentials (in the
+ * host, port or database) is refused, the database name must be plain (letters, digits, `_`, `-`), and the stand
+ * check refuses to go on while `PGHOST`, `PGHOSTADDR` or `PGSERVICE` is set in the process environment (the `pg`
+ * client is given the host explicitly and does not read the last two, but a psql or libpq tool started from the
+ * same shell would, and a hostaddr wins over the host).
  */
 
 export const ALLOWED_API = 'http://127.0.0.1:57721';
@@ -29,10 +35,12 @@ export function localDbParams(url: string | undefined): DbParams | null {
   }
   if (parsed.protocol !== 'postgresql:' && parsed.protocol !== 'postgres:') return null;
   if (url.includes('?') || url.includes('#') || parsed.search !== '' || parsed.hash !== '') return null;
+  // After the credentials (which may hold an encoded password), no percent sign: a plain local address needs none.
+  if (url.slice(url.lastIndexOf('@') + 1).includes('%')) return null;
   if (parsed.hostname !== ALLOWED_DB_HOST || parsed.port !== ALLOWED_DB_PORT) return null;
   const database = decodeURIComponent(parsed.pathname.replace(/^\//, ''));
   const user = decodeURIComponent(parsed.username);
-  if (!database || database.includes('/') || !user) return null;
+  if (!/^[A-Za-z0-9_-]+$/.test(database) || !user) return null;
   return { host: ALLOWED_DB_HOST, port: Number(ALLOWED_DB_PORT), user, password: decodeURIComponent(parsed.password), database };
 }
 
@@ -48,6 +56,9 @@ export function guardSelfCheck(): void {
     'postgresql://postgres@127.0.0.1:5432/postgres',
     'postgresql://postgres@127.0.0.1:57722/postgres?hostaddr=192.0.2.1',
     'postgresql://postgres@127.0.0.1:57722/postgres?service=otro',
+    'postgresql://postgres@127.0.0.1:57722/postgres?%68ost=otro.example.invalid',
+    'postgresql://postgres@%31%32%37.0.0.1:57722/postgres',
+    'postgresql://postgres@127.0.0.1:57722/postgres%3Fhost%3Dotro.example.invalid',
   ];
   const accepted = mustRefuse.filter((url) => localDbParams(url) !== null);
   const plain = localDbParams('postgresql://postgres@127.0.0.1:57722/postgres');
@@ -55,14 +66,26 @@ export function guardSelfCheck(): void {
     console.error(`Guard self-check failed: ${accepted.length} URL(s) that are not the local stand were accepted.`);
     process.exit(2);
   }
-  console.log(`Guard self-check: ${mustRefuse.length} URLs that are not plainly the local stand refused (query override, other host, other port, hostaddr, service).`);
+  console.log(`Guard self-check: ${mustRefuse.length} URLs that are not plainly the local stand refused (query override, encoded parameter, encoded host or database, other host, other port, hostaddr, service).`);
 }
+
+/** Connection settings of the environment that can steer a libpq client away from the host it was given. */
+export const PG_OVERRIDES = ['PGHOST', 'PGHOSTADDR', 'PGSERVICE'] as const;
 
 /**
  * The stand's API address, service-role key and database fields from its `ci.env` values; anything that is not
- * plainly the local stand ends the process (exit 2) before a client is made.
+ * plainly the local stand, or a libpq override in the process environment, ends the process (exit 2) before a
+ * client is made.
  */
-export function localStandOrExit(env: Record<string, string | undefined>): { api: string; serviceKey: string; db: DbParams } {
+export function localStandOrExit(
+  env: Record<string, string | undefined>,
+  processEnv: Record<string, string | undefined> = process.env
+): { api: string; serviceKey: string; db: DbParams } {
+  const override = PG_OVERRIDES.find((name) => processEnv[name] !== undefined);
+  if (override) {
+    console.error(`Refusing: ${override} is set in the environment; unset it (it can steer a database client to another server).`);
+    process.exit(2);
+  }
   const api = env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
   const db = localDbParams(env.SUPABASE_DB_URL);

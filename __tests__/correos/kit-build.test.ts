@@ -12,6 +12,8 @@ import { join, relative, sep } from 'node:path';
 import {
   buildKit,
   checkKit,
+  configForKit,
+  E2E_CONFIG_IMPORT,
   EXCLUDED,
   KitRefusal,
   KNOWN_CORE_LINES,
@@ -23,6 +25,8 @@ import { thinLayerFiles } from '../../scripts/ci/check-correos-kit.mjs';
 
 type Manifest = {
   sourceCommit: string | null;
+  excluded: string[];
+  replaced: { path: string; from: string; note: string }[];
   builtAt: string;
   dependencies: Record<string, { range: string; installed: string | null }>;
   devDependencies: Record<string, { range: string; installed: string | null }>;
@@ -110,14 +114,20 @@ describe('a built kit', () => {
     expect(webhook).not.toMatch(/record_password_recovery_delivery|record_notification_email_bounce/);
   });
 
-  it('has the sample host as lib/correos-host, its pages and its public files at the root', () => {
+  it('has the sample host as lib/correos-host (with its unit tests), its pages and its public files at the root', () => {
     const host = files.filter((file) => file.startsWith('lib/correos-host/'));
+    const sample = join(REPO_ROOT, 'kit/correos/host-sample');
     expect(host).toEqual(
-      readdirSync(join(REPO_ROOT, 'kit/correos/host-sample'))
-        .filter((name) => statSync(join(REPO_ROOT, 'kit/correos/host-sample', name)).isFile())
-        .map((name) => `lib/correos-host/${name}`)
-        .sort()
+      [
+        ...readdirSync(sample)
+          .filter((name) => statSync(join(sample, name)).isFile())
+          .map((name) => `lib/correos-host/${name}`),
+        ...readdirSync(join(sample, '__tests__')).map((name) => `lib/correos-host/__tests__/${name}`),
+      ].sort()
     );
+    expect(host).toContain('lib/correos-host/origin-limit.ts');
+    expect(host).toContain('lib/correos-host/__tests__/origin-limit.test.ts');
+    expect(host).toContain('lib/correos-host/__tests__/outbox.test.ts');
     expect(readFileSync(join(target, 'lib/correos-host/host.ts'), 'utf8')).toBe(readFileSync(join(REPO_ROOT, 'kit/correos/host-sample/host.ts'), 'utf8'));
     expect(files).toContain('pages/correos-login.tsx');
     expect(files).toContain('public/correos/logo.png');
@@ -127,7 +137,15 @@ describe('a built kit', () => {
     const e2eSource = readdirSync(join(REPO_ROOT, 'kit/correos/tests/e2e')).sort();
     expect(files.filter((file) => file.startsWith('tests/correos-e2e/')).map((file) => file.slice('tests/correos-e2e/'.length))).toEqual(e2eSource);
     expect(e2eSource.filter((name) => name.endsWith('.spec.ts'))).toEqual(['boletin.spec.ts', 'campanas.spec.ts', 'importar.spec.ts', 'listas-contactos.spec.ts']);
-    expect(readFileSync(join(target, 'playwright.correos.config.ts'), 'utf8')).toBe(readFileSync(join(REPO_ROOT, 'kit/correos/tests/playwright.correos.config.ts'), 'utf8'));
+    // Byte for byte except its one import line, rewritten to the kit's layout (and that import resolves: the check passed).
+    const configSource = readFileSync(join(REPO_ROOT, 'kit/correos/tests/playwright.correos.config.ts'), 'utf8');
+    const configInKit = readFileSync(join(target, 'playwright.correos.config.ts'), 'utf8');
+    expect(configInKit).toBe(configForKit(configSource));
+    expect(configInKit).toContain("from './tests/correos-e2e/local-only';");
+    expect(configInKit).not.toContain(E2E_CONFIG_IMPORT.from);
+    const changed = configInKit.split('\n').filter((line, i) => line !== configSource.split('\n')[i]);
+    expect(changed).toHaveLength(1);
+    expect(changed[0].endsWith(E2E_CONFIG_IMPORT.to)).toBe(true);
     expect(readFileSync(join(target, 'INSTALL.md'), 'utf8')).toBe(readFileSync(join(REPO_ROOT, 'kit/correos/INSTALL.md'), 'utf8'));
     expect(files.some((file) => file.startsWith('kit/correos/tests/'))).toBe(false);
     expect(manifest.devDependencies['@playwright/test']?.range).toBeTruthy();
@@ -144,6 +162,20 @@ describe('a built kit', () => {
     expect(manifest.builtAt).toBe('2026-12-03T12:00:00.000Z');
     expect(manifest.sourceCommit).toMatch(/^[0-9a-f]{40}$/);
     expect(manifest.findings).toEqual([]);
+  });
+
+  it('tells the truth about what it left out: nothing under excluded is in the kit, the webhook is under replaced', () => {
+    const paths = manifest.files.map((file) => file.path);
+    for (const path of manifest.excluded) {
+      expect(paths).not.toContain(path);
+      expect(existsSync(join(target, path))).toBe(false);
+    }
+    expect(manifest.excluded).not.toContain('pages/api/webhooks/resend.ts');
+    expect([...manifest.excluded, ...manifest.replaced.map((entry) => entry.path)].sort()).toEqual([...EXCLUDED].sort());
+    expect(manifest.replaced).toEqual([
+      expect.objectContaining({ path: 'pages/api/webhooks/resend.ts', from: 'kit/correos/host-sample/pages/api/webhooks/resend.ts' }),
+    ]);
+    expect(paths).toContain('pages/api/webhooks/resend.ts');
   });
 
   it("names GENERA's version of every package the copied files import", () => {
@@ -201,6 +233,18 @@ describe('a built kit', () => {
       }
     });
 
+    it('a module loaded by a computed name, with its line', () => {
+      const undo = plant('lib/correos-host/dynamic.ts', "const name = './db';\nexport const load = () => import(name);\nexport const old = (p: string) => require(p);\n");
+      try {
+        expect(findingsOf()).toEqual([
+          expect.objectContaining({ file: 'lib/correos-host/dynamic.ts', line: 2, rule: 'imports', message: expect.stringContaining('computed name') }),
+          expect.objectContaining({ file: 'lib/correos-host/dynamic.ts', line: 3, rule: 'imports', message: expect.stringContaining('computed name') }),
+        ]);
+      } finally {
+        undo();
+      }
+    });
+
     it('a GENERA-only file put back', () => {
       const undo = plant('lib/correos-host/staff.ts', 'export const x = 1;\n');
       try {
@@ -215,6 +259,12 @@ describe('a built kit', () => {
       const found = checkKit(target, packages(), stale).findings as { message: string }[];
       expect(found).toEqual([expect.objectContaining({ message: expect.stringContaining('no longer matches') })]);
     });
+  });
+
+  it("refuses a config whose guard import line is missing or doubled (nothing else is rewritten)", () => {
+    expect(() => configForKit('export default {};\n')).toThrow(KitRefusal);
+    expect(() => configForKit(`import a ${E2E_CONFIG_IMPORT.from}\nimport b ${E2E_CONFIG_IMPORT.from}\n`)).toThrow(KitRefusal);
+    expect(configForKit(`// note\nimport a ${E2E_CONFIG_IMPORT.from}\n`)).toBe(`// note\nimport a ${E2E_CONFIG_IMPORT.to}\n`);
   });
 
   it('the scratch kit folder is not the repository', () => {

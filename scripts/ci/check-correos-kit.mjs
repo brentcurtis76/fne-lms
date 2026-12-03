@@ -22,7 +22,10 @@
  * HOW. Every file is parsed with the TypeScript compiler's own parser and walked as a syntax tree. A specifier
  * is the string of an `import … from`, `import '…'`, `export … from`, `import x = require('…')`, a dynamic
  * `import('…')`, a `require('…')`, or a vitest `vi.mock('…')`-style call. Type-only imports count too: a type
- * taken from GENERA ties the kit to GENERA just the same. An environment read is a real `process.env` or
+ * taken from GENERA ties the kit to GENERA just the same. A dynamic `import()`, a `require()` or a `vi.mock()`-style
+ * call whose first argument is NOT a plain string (a variable, a template with `${…}`, a joined path) is itself a
+ * breach, named by file and line (`computedLoads`): the scan cannot see what such a call loads, so it may not
+ * pass silently. An environment read is a real `process.env` or
  * `import.meta.env` expression. Brand words are matched in the file's text (comments and strings included:
  * a brand name in a comment is still a brand name in the kit).
  *
@@ -191,6 +194,31 @@ export function moduleSpecifiers(sourceFile) {
   return out;
 }
 
+/** The callee of a call that loads a module by name: `import(…)`, `require(…)`, `vi.mock(…)` and its kin. */
+function isModuleLoadCall(node) {
+  const callee = node.expression;
+  if (callee.kind === ts.SyntaxKind.ImportKeyword) return true;
+  if (ts.isIdentifier(callee) && callee.text === 'require') return true;
+  return ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression) && callee.expression.text === 'vi' && VI_MODULE_CALLS.has(callee.name.text);
+}
+
+/**
+ * Every module load whose name is computed (not a plain string literal): `import(name)`, `require(dir + '/x')`,
+ * `` import(`./${x}`) ``, `vi.mock(path)`, or such a call with no argument. Each is a finding: what it loads
+ * cannot be checked.
+ */
+export function computedLoads(sourceFile) {
+  const out = [];
+  const visit = (node) => {
+    if (ts.isCallExpression(node) && isModuleLoadCall(node) && !(node.arguments.length && ts.isStringLiteralLike(node.arguments[0]))) {
+      out.push({ line: lineOf(sourceFile, node), text: node.getText(sourceFile).slice(0, 80) });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return out;
+}
+
 /** Every real environment read: `process.env…` or `import.meta.env…`. */
 export function environmentReads(sourceFile) {
   const out = [];
@@ -292,6 +320,9 @@ export function scanFile(root, file, rule, declared = declaredPackages(root)) {
   for (const { specifier, line } of moduleSpecifiers(sourceFile)) {
     const problem = judge(root, file, specifier, declared);
     if (problem) findings.push({ file: rel, line, rule, message: problem });
+  }
+  for (const { line, text } of computedLoads(sourceFile)) {
+    findings.push({ file: rel, line, rule, message: `loads a module by a computed name, which cannot be checked: ${text}` });
   }
   if (rule === 'core' && !isTestFile(file)) {
     for (const { line } of environmentReads(sourceFile)) findings.push({ file: rel, line, rule, message: 'reads the environment (the host passes settings in)' });

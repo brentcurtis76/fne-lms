@@ -18,6 +18,7 @@ vi.mock('next/router', () => ({ useRouter: () => router }));
 vi.mock('../../lib/correos-host/page-guard', () => ({ correosAdminPage: vi.fn() }));
 
 import {
+  AB_MESSAGES,
   AB_REPORT_HINT,
   abtestGroups,
   abtestPlanSentence,
@@ -393,10 +394,89 @@ describe('A2: on, version B’s fields, the defaults and its own content', () =>
   });
 });
 
+describe('A scheduled campaign without A/B cannot get one in the editor', () => {
+  const saveOk = () => fakeFetch((url, init) => (url === CAMPAIGN_URL && init?.method === 'PATCH' ? { status: 200, body: { ok: true } } : undefined));
+  const SCHEDULED: Partial<CampaignDetail> = { state: 'scheduled', scheduled_at: '2026-12-10T12:00:00Z' };
+
+  it('scheduled, A/B off: the switch is disabled and says why; a forced save sends no request', async () => {
+    const calls = saveOk();
+    render(<CampaignEditor campaign={campaignOf({ ...SCHEDULED })} />);
+    const toggle = screen.getByRole('switch', { name: /Prueba A\/B/ });
+    expect(toggle).toBeDisabled();
+    expect(toggle).not.toBeChecked();
+    expect(screen.getByTestId('correos-editor-ab-programada')).toHaveTextContent(AB_MESSAGES.scheduledNoAdd);
+    expect(toggle).toHaveAccessibleDescription(expect.stringContaining(AB_MESSAGES.scheduledNoAdd));
+    expect(screen.queryByTestId('correos-editor-asunto-b')).toBeNull();
+
+    // A page opened while the campaign was a draft, with A/B turned on, and then given the scheduled campaign:
+    // its save is refused by the form itself, and nothing reaches the route.
+    cleanup();
+    const stale = render(<CampaignEditor key="same" campaign={campaignOf()} />);
+    fireEvent.click(screen.getByRole('switch', { name: /Prueba A\/B/ }));
+    fireEvent.change(screen.getByTestId('correos-editor-asunto-b'), { target: { value: 'B inventado' } });
+    stale.rerender(<CampaignEditor key="same" campaign={campaignOf({ ...SCHEDULED })} />);
+    fireEvent.click(screen.getByTestId('correos-editor-guardar'));
+    await waitFor(() => expect(screen.getByTestId('correos-editor-resultado')).toHaveTextContent(AB_MESSAGES.scheduledNoAdd));
+    expect(screen.getByTestId('correos-editor-resultado')).toHaveTextContent('No se guardó.');
+    // While it is on there, it can still be turned off (but not on again).
+    const onToggle = screen.getByRole('switch', { name: /Prueba A\/B/ });
+    expect(onToggle).toBeEnabled();
+    fireEvent.click(onToggle);
+    expect(screen.getByRole('switch', { name: /Prueba A\/B/ })).toBeDisabled();
+    expect(calls).toHaveLength(0);
+  });
+
+  it('scheduled, A/B off: saving the content without A/B still works as today', async () => {
+    const calls = saveOk();
+    render(<CampaignEditor campaign={campaignOf({ ...SCHEDULED })} />);
+    fireEvent.click(screen.getByTestId('correos-editor-guardar'));
+    await screen.findByText('Cambios guardados.');
+    expect(patches(calls)).toEqual([{ subject: 'Asunto A inventado', previewLine: 'Línea A', blocks: BLOCKS, listIds: [LIST_A] }]);
+  });
+
+  it('scheduled, A/B on: version B can still be edited, and the test turned off', async () => {
+    const calls = saveOk();
+    render(<CampaignEditor campaign={campaignOf({ ...SCHEDULED, ...AB_FIELDS })} />);
+    const toggle = screen.getByRole('switch', { name: /Prueba A\/B/ });
+    expect(toggle).toBeEnabled();
+    expect(toggle).toBeChecked();
+    expect(screen.queryByTestId('correos-editor-ab-programada')).toBeNull();
+    fireEvent.change(screen.getByTestId('correos-editor-asunto-b'), { target: { value: 'Asunto B cambiado' } });
+    fireEvent.click(screen.getByTestId('correos-editor-guardar'));
+    await screen.findByText('Cambios guardados.');
+    expect(patches(calls)[0]).toMatchObject({ abtestOn: true, subjectB: 'Asunto B cambiado' });
+
+    fireEvent.click(screen.getByRole('switch', { name: /Prueba A\/B/ }));
+    // Switched off but not saved yet: it can still be switched on again.
+    expect(screen.getByRole('switch', { name: /Prueba A\/B/ })).toBeEnabled();
+    fireEvent.click(screen.getByTestId('correos-editor-guardar'));
+    await waitFor(() => expect(patches(calls)).toHaveLength(2));
+    expect(patches(calls)[1]).toEqual({ subject: 'Asunto A inventado', previewLine: 'Línea A', blocks: BLOCKS, listIds: [LIST_A], abtestOn: false });
+  });
+
+  it('a draft: unchanged, the switch is free and nothing is said about a schedule', async () => {
+    const calls = saveOk();
+    render(<CampaignEditor campaign={campaignOf()} />);
+    const toggle = screen.getByRole('switch', { name: /Prueba A\/B/ });
+    expect(toggle).toBeEnabled();
+    expect(screen.queryByTestId('correos-editor-ab-programada')).toBeNull();
+    fireEvent.click(toggle);
+    fireEvent.change(screen.getByTestId('correos-editor-asunto-b'), { target: { value: 'B inventado' } });
+    fireEvent.click(screen.getByTestId('correos-editor-guardar'));
+    await screen.findByText('Cambios guardados.');
+    expect(patches(calls)[0]).toMatchObject({ abtestOn: true, subjectB: 'B inventado' });
+  });
+});
+
 // ---------------------------------------------------------------------------------------------------------
 
-function envioRoutes(people: number, initial: CampaignDetail, options: { startAnswer?: Answer } = {}) {
+function envioRoutes(
+  people: number | (() => number | Promise<number>),
+  initial: CampaignDetail,
+  options: { startAnswer?: Answer | (() => Answer); scheduleAnswer?: Answer } = {}
+) {
   let current = initial;
+  const count = async () => (typeof people === 'function' ? people() : people);
   const calls = fakeFetch(async (url, init) => {
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
     const method = init?.method ?? 'GET';
@@ -406,9 +486,9 @@ function envioRoutes(people: number, initial: CampaignDetail, options: { startAn
       return { status: 200, body: { ok: true } };
     }
     if (url === '/api/admin/correos/listas') return { status: 200, body: { lists: [{ id: LIST_A, name: 'Lista inventada A', archived_at: null }] } };
-    if (url === '/api/admin/correos/campanas/destinatarios') return { status: 200, body: { people } };
-    if (url === `${CAMPAIGN_URL}/enviar`) return options.startAnswer ?? { status: 200, body: { ok: true, people, already: false } };
-    if (url === `${CAMPAIGN_URL}/programar`) return { status: 200, body: { ok: true } };
+    if (url === '/api/admin/correos/campanas/destinatarios') return { status: 200, body: { people: await count() } };
+    if (url === `${CAMPAIGN_URL}/enviar`) return (typeof options.startAnswer === 'function' ? options.startAnswer() : options.startAnswer) ?? { status: 200, body: { ok: true, people: await count(), already: false } };
+    if (url === `${CAMPAIGN_URL}/programar`) return options.scheduleAnswer ?? { status: 200, body: { ok: true } };
     return undefined;
   });
   return calls;
@@ -499,7 +579,8 @@ describe('A5: an audience too small for A/B: no send, no schedule, the offer to 
     // Nothing was sent or scheduled meanwhile.
     expect(calls.some((call) => call.url.endsWith('/enviar') || call.url.endsWith('/programar'))).toBe(false);
 
-    // The usual step asks as today.
+    // The usual step asks as today, once the people have been counted again.
+    await waitFor(() => expect(screen.getByTestId('correos-envio-enviar')).toBeEnabled());
     fireEvent.click(screen.getByTestId('correos-envio-enviar'));
     expect(await screen.findByText('¿Enviar ahora a 1 persona?')).toBeInTheDocument();
   });
@@ -529,6 +610,76 @@ describe('A5: an audience too small for A/B: no send, no schedule, the offer to 
     expect(screen.queryByTestId('correos-envio-modo-programar')).toBeNull();
     expect(router.push).not.toHaveBeenCalled();
     expect(calls.filter((call) => call.url.endsWith('/programar'))).toHaveLength(0);
+  });
+
+  it('after the server’s ab_too_small, «Enviar sin prueba A/B» counts again and only the new number can be confirmed', async () => {
+    // 30 people when the step opens; the audience then shrinks to one.
+    let now = 30;
+    let release: () => void = () => undefined;
+    let held = false;
+    let starts = 0;
+    const calls = envioRoutes(
+      () => (held ? new Promise<number>((resolve) => (release = () => resolve(now))) : now),
+      campaignOf({ ...AB_FIELDS }),
+      // The first start is refused as too small; once A/B is removed, the start goes through.
+      { startAnswer: () => (starts++ === 0 ? { status: 422, body: { error: CAMPAIGN_MESSAGES.abTooSmall, code: 'ab_too_small' } } : undefined) }
+    );
+    const counts = () => calls.filter((call) => call.url === '/api/admin/correos/campanas/destinatarios');
+    render(<CorreosCampanaEnvio />);
+    await openConfirmStep();
+    expect(screen.getByTestId('correos-envio-numero')).toHaveTextContent('Se enviará a 30 personas.');
+    expect(counts()).toHaveLength(1);
+    now = 1;
+    fireEvent.click(screen.getByTestId('correos-envio-enviar'));
+    expect(await screen.findByText('¿Enviar ahora a 30 personas?')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('correos-envio-confirmar-confirm'));
+    await screen.findByTestId('correos-envio-ab-pequena');
+    // The refusal itself already throws the 30 away and counts again.
+    await waitFor(() => expect(screen.getByTestId('correos-envio-numero')).toHaveTextContent('Se enviará a 1 persona.'));
+    expect(counts()).toHaveLength(2);
+
+    held = true;
+    fireEvent.click(screen.getByTestId('correos-envio-sin-ab'));
+    fireEvent.click(await screen.findByTestId('correos-envio-confirmar-confirm'));
+    // While the new count is not there, nothing can be sent or scheduled.
+    await waitFor(() => expect(counts()).toHaveLength(3));
+    expect(screen.getByTestId('correos-envio-numero')).toHaveTextContent('Contando a las personas…');
+    expect(screen.getByTestId('correos-envio-enviar')).toBeDisabled();
+    expect(counts()[2].body).toEqual({ listIds: [LIST_A] });
+    held = false;
+    release();
+    await waitFor(() => expect(screen.getByTestId('correos-envio-numero')).toHaveTextContent('Se enviará a 1 persona.'));
+    await waitFor(() => expect(screen.getByTestId('correos-envio-enviar')).toBeEnabled());
+
+    fireEvent.click(screen.getByTestId('correos-envio-enviar'));
+    expect(await screen.findByText('¿Enviar ahora a 1 persona?')).toBeInTheDocument();
+    expect(screen.queryByText('¿Enviar ahora a 30 personas?')).toBeNull();
+    fireEvent.click(screen.getByTestId('correos-envio-confirmar-confirm'));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/admin/correos/campanas/${ID}/progreso`));
+    // Two send requests: the refused one and the one confirmed with the new number; none after a stale count.
+    const sends = calls.filter((call) => call.url.endsWith('/enviar'));
+    expect(sends).toHaveLength(2);
+    expect(sends.every((call) => JSON.stringify(call.body) === JSON.stringify({ listIds: [LIST_A] }))).toBe(true);
+    expect(calls.findIndex((call) => call === sends[1])).toBeGreaterThan(calls.indexOf(counts()[2]));
+  });
+
+  it('a refusal of «Programar» that is not about the time counts the people again', async () => {
+    let now = 30;
+    const calls = envioRoutes(() => now, campaignOf(), {
+      scheduleAnswer: { status: 422, body: { error: CAMPAIGN_MESSAGES.nobody } },
+    });
+    render(<CorreosCampanaEnvio />);
+    await openConfirmStep();
+    fireEvent.click(screen.getByTestId('correos-envio-modo-programar'));
+    fireEvent.change(screen.getByTestId('correos-envio-fecha'), { target: { value: '2099-01-02' } });
+    fireEvent.change(screen.getByTestId('correos-envio-hora'), { target: { value: '10:00' } });
+    now = 0;
+    fireEvent.click(screen.getByTestId('correos-envio-enviar'));
+    fireEvent.click(await screen.findByTestId('correos-envio-confirmar-confirm'));
+    await waitFor(() => expect(screen.getByTestId('correos-envio-resultado')).toHaveTextContent(CAMPAIGN_MESSAGES.nobody));
+    await waitFor(() => expect(screen.getByTestId('correos-envio-numero')).toHaveTextContent('Se enviará a 0 personas.'));
+    expect(screen.getByTestId('correos-envio-enviar')).toBeDisabled();
+    expect(calls.filter((call) => call.url === '/api/admin/correos/campanas/destinatarios')).toHaveLength(2);
   });
 });
 

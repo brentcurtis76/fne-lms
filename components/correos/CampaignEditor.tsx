@@ -45,7 +45,9 @@ type BlockErrors = Record<number, Partial<Record<FieldName, string>>>;
  * on and is switched off is saved with `abtestOn: false` (the server then clears version B). On: version B's
  * subject (required), its preview line, and either the same content as version A or its own, which starts as a
  * copy of A's blocks at that moment and is edited with the same block editor; the share per version and the hours
- * of the wait, with one sentence that says what will happen.
+ * of the wait, with one sentence that says what will happen. A scheduled campaign whose stored A/B test is off
+ * cannot have it turned on (the switch is off and says why; `save` refuses it too); one whose test is on can still
+ * edit version B or turn the test off.
  */
 export function CampaignEditor({ campaign, onSaved }: { campaign: CampaignDetail | null; onSaved?: () => void }) {
   const router = useRouter();
@@ -63,6 +65,9 @@ export function CampaignEditor({ campaign, onSaved }: { campaign: CampaignDetail
   const [waitText, setWaitText] = useState(String(campaign?.abtestWaitHours ?? AB_WAIT_HOURS.default));
   // Whether the server holds A/B on for this campaign: only then does switching it off need saying.
   const storedOn = useRef(campaign?.abtestOn === true);
+  // A scheduled campaign whose stored A/B test is off cannot get one here: at its hour the audience is not checked
+  // for the test, so it could stay scheduled and never go out. Its schedule must be cancelled first.
+  const abAddLocked = campaign !== null && campaign.state === 'scheduled' && (!storedOn.current || campaign.abtestOn !== true);
   const [errors, setErrors] = useState<FieldErrors>(NO_ERRORS);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
@@ -99,6 +104,11 @@ export function CampaignEditor({ campaign, onSaved }: { campaign: CampaignDetail
     if (readOnly) return;
     setErrors(NO_ERRORS);
     setResult(null);
+    if (abOn && abAddLocked) {
+      // Also refused here, so that a page left open from before the schedule cannot add the test either.
+      show({ tone: 'error', title: 'No se guardó.', text: AB_MESSAGES.scheduledNoAdd });
+      return;
+    }
     if (abOn) {
       // The form's own checks of version B: nothing is sent without its subject or with a number out of range.
       const own: FieldErrors = { general: [], blocks: {} };
@@ -271,9 +281,16 @@ export function CampaignEditor({ campaign, onSaved }: { campaign: CampaignDetail
               label="Prueba A/B"
               help="Envía dos versiones a una parte de las personas y, después de la espera, la que tenga más clics al resto."
               checked={abOn}
+              disabled={abAddLocked && !abOn}
+              aria-describedby={abAddLocked ? 'correos-editor-ab-programada' : undefined}
               onChange={(event) => setAbOn(event.currentTarget.checked)}
               data-testid="correos-editor-ab-activar"
             />
+            {abAddLocked ? (
+              <p id="correos-editor-ab-programada" className="text-sm text-gray-600" data-testid="correos-editor-ab-programada">
+                {AB_MESSAGES.scheduledNoAdd}
+              </p>
+            ) : null}
             {abOn ? (
               <div className="flex min-w-0 flex-col gap-4" data-testid="correos-editor-ab-campos">
                 <Field label="Asunto de la versión B" required error={errors.subjectB} help="Obligatorio con la prueba A/B. Lo que ven primero quienes reciben la versión B.">

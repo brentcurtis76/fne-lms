@@ -42,7 +42,9 @@ import { correosAdminPage } from '../../../../../lib/correos-host/page-guard';
  * 100))), and warns below 1,000 people per version (a hint, it blocks nothing). An audience too small for an A/B
  * test (one person) is never sent or scheduled from here: the screen says so and offers «Enviar sin prueba A/B»,
  * which asks once, saves the campaign without A/B and comes back to the usual step. If the server still answers
- * `ab_too_small` to «Enviar ahora» (the audience changed), the same message and the same offer appear.
+ * `ab_too_small` to «Enviar ahora» (the audience changed), the same message and the same offer appear. After that
+ * answer, after any other refusal of «Enviar ahora» or «Programar» (except a time to fix), and after «Enviar sin
+ * prueba A/B», the old number is thrown away and the people are counted again before anything can be confirmed.
  */
 
 export const getServerSideProps: GetServerSideProps = (context) => correosAdminPage(context);
@@ -178,6 +180,29 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
     fail(title, text, 'warning');
   };
 
+  // After a refusal that may mean the audience changed (or after the A/B test was removed), the number on screen is
+  // thrown away at once and the people are counted again exactly as when the step opens, so nothing can be sent or
+  // scheduled until the current number is shown and confirmed. If the campaign now holds other lists than the
+  // confirmed ones, the screen goes back to the lists step instead (only «Continuar» opens the confirmation).
+  const countAgain = async (confirmed: string[]) => {
+    setPeople(null);
+    const fresh = await reload();
+    const now = fresh ? fresh.target_list_ids : confirmed;
+    const same = now.length === confirmed.length && now.every((listId) => confirmed.includes(listId));
+    if (!same) {
+      setListIds(now);
+      setStored(null);
+      setPeople(null);
+      setServerTooSmall(false);
+      setStep('lists');
+      return;
+    }
+    // A new array, so the count of the step runs again even for the same lists.
+    setPeople(null);
+    setStored([...now]);
+    setStep('confirm');
+  };
+
   const sendNow = async () => {
     if (busy || sending.current || stored === null || people === null || people <= 0 || tooSmall) return;
     const confirmed = stored;
@@ -207,11 +232,11 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
     if (answer.status === 422 && answer.body?.code === 'ab_too_small') {
       setServerTooSmall(true);
       fail('No se envió.', AB_MESSAGES.tooSmall, 'warning');
-      reload();
+      await countAgain(confirmed);
       return;
     }
     fail('No se envió.', failureText(answer));
-    reload();
+    await countAgain(confirmed);
   };
 
   // «Enviar sin prueba A/B»: asked once, then the campaign is saved without A/B (the whole draft, as the route
@@ -239,14 +264,22 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
       fail('No se quitó la prueba A/B.', failureText(answer));
       return;
     }
+    // The old number is thrown away now: the audience may have changed since it was counted.
+    setPeople(null);
     const fresh = await reload();
     setBusy(false);
     if (!fresh || fresh.abtestOn) {
+      setStored(null);
+      setStep('lists');
       fail('No se pudo leer la campaña guardada.', 'Vuelve a intentarlo.');
       return;
     }
     setServerTooSmall(false);
     setOutcome(null);
+    // Counted again exactly as when the step opens (a new array runs the count), on the lists the server holds.
+    setListIds(fresh.target_list_ids);
+    setStored([...fresh.target_list_ids]);
+    setStep('confirm');
   };
 
   const schedule = async () => {
@@ -287,9 +320,15 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
     }
     sending.current = false;
     setBusy(false);
-    if (answer.status === 422 && /fecha|hora/i.test(failureText(answer))) setTimeError(failureText(answer));
-    else fail('No se programó.', failureText(answer));
-    reload();
+    // Whole words only: «ahora» in the refusal for nobody left is not about the time.
+    if (answer.status === 422 && /\b(fecha|hora)\b/i.test(failureText(answer))) {
+      setTimeError(failureText(answer));
+      reload();
+      return;
+    }
+    // Any other refusal (for example nobody left on the lists) may mean the audience changed: count again.
+    fail('No se programó.', failureText(answer));
+    await countAgain(confirmed);
   };
 
   return (

@@ -597,6 +597,7 @@ export const AB_MESSAGES = {
   shareInvalid: `Escribe un número entero entre ${AB_SHARE.min} y ${AB_SHARE.max}.`,
   waitInvalid: `Escribe un número entero de horas entre ${AB_WAIT_HOURS.min} y ${AB_WAIT_HOURS.max}.`,
   tooSmall: 'Estas listas tienen muy pocas personas para una prueba A/B.',
+  scheduledNoAdd: 'Esta campaña ya está programada. Para agregar una prueba A/B, cancela primero la programación.',
 } as const;
 
 /** A whole number typed in a field, within its limits; anything else null. */

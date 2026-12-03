@@ -158,7 +158,8 @@ export interface CampaignMessage {
  *   refused         the service definitely refused the group (nothing went out); `code` is short and holds no address.
  *   conflict        HTTP 409 on the key: the service holds this key for another payload or is still busy with it.
  *   try_later       429, a transport error or a timeout: it is open whether anything went out. `retryAfterSeconds`
- *                   when the service said how long to wait.
+ *                   when the service said how long to wait (the engine does not wait for it: since release 5 a
+ *                   group is never sent twice in one run; it comes back through the stale re-claim).
  *   not_configured  the host cannot send campaign mail at all (no key, no valid sender).
  */
 export type CampaignGroupResult =

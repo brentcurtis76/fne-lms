@@ -63,3 +63,6 @@ export function generaBrand(baseUrl: string): Brand {
 export function generaSamplePictureUrl(baseUrl: string): string {
   return absolute(baseUrl, GENERA_SAMPLE_PICTURE_PATH);
 }
+
+/** The same function under the neutral name the preview route imports (release 5: the kit's routes name no brand). */
+export const samplePictureUrl = generaSamplePictureUrl;

@@ -299,18 +299,7 @@ describe('S11: bounded work and pace', () => {
     expect(new Set(seen).size).toBe(seen.length);
   });
 
-  it('429 with a short Retry-After that fits: waited out inside the run and sent again under the same key', async () => {
-    const db = new FakeCampaignDb();
-    db.addSending(people(10));
-    const { host, answers, calls, sleep, sleeps } = fakeHost();
-    answers.push({ status: '429', retryAfterSeconds: 2 });
-    const summary = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
-    expect(summary).toMatchObject({ tryLater: 1, accepted: 10, calls: 2, ended: 'nothing_pending' });
-    expect(sleeps).toContain(2000);
-    expect(calls[1].key).toBe(calls[0].key);
-  });
-
-  it('429 with a Retry-After longer than what is left: the run ends, nothing noted', async () => {
+  it('429 with a long Retry-After: the run ends, nothing noted', async () => {
     const db = new FakeCampaignDb();
     db.addSending(people(10));
     const { host, answers, sleep } = fakeHost();
@@ -339,6 +328,230 @@ describe('S11: bounded work and pace', () => {
     expect(summary.ended).toBe('claim_failed');
     expect(calls).toEqual([]);
   });
+});
+
+describe('release 5: after a "try later" the group is never sent again in the same run', () => {
+  it('a short Retry-After that would fit: exactly ONE call for the group in this run; the group is left in flight for the stale re-claim, same key', async () => {
+    const db = new FakeCampaignDb();
+    const campaign = db.addSending(people(10));
+    const { host, answers, calls, clock, sleep, sleeps } = fakeHost();
+    answers.push({ status: '429', retryAfterSeconds: 2 });
+    const first = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(first).toMatchObject({ ended: 'try_later', tryLater: 1, calls: 1, accepted: 0 });
+    expect(calls).toHaveLength(1);
+    expect(sleeps).not.toContain(2000);
+    expect(db.rpcs.filter((r) => r.name === 'email_campaign_note')).toEqual([]);
+    const held = db.rowsOf(campaign.id);
+    expect(held.every((s) => s.state === 'sending' && s.key === calls[0].key)).toBe(true);
+
+    // Within the five minutes the group in flight is not touched.
+    clock.now += 60_000;
+    const early = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(early).toMatchObject({ calls: 0, retries: 0 });
+    expect(calls).toHaveLength(1);
+
+    // Once stale: the same group under the same key and the same bytes, once.
+    clock.now += 5 * 60_000;
+    const later = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(later).toMatchObject({ retries: 1, calls: 1, accepted: 10 });
+    expect(calls.map((c) => c.key)).toEqual([calls[0].key, calls[0].key]);
+    expect(calls[1].payload).toBe(calls[0].payload);
+    expect(campaign.state).toBe('sent');
+  });
+
+  it('a person who leaves between the "try later" and the next run is not handed to the mail service again', async () => {
+    const db = new FakeCampaignDb();
+    const audience = people(5);
+    const campaign = db.addSending(audience);
+    const fake = fakeHost();
+    fake.answers.push({ status: '429', retryAfterSeconds: 2 });
+    const sendGroup = fake.host.campaignSender.sendGroup.bind(fake.host.campaignSender);
+    fake.host.campaignSender.sendGroup = async (messages, key) => {
+      const answer = await sendGroup(messages, key);
+      // The person unsubscribes right after the mail service answered "try later".
+      if (fake.calls.length === 1) db.unmailable.add(audience[1].address);
+      return answer;
+    };
+    const { host, calls, clock, sleep } = fake;
+
+    const first = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(first).toMatchObject({ ended: 'try_later', calls: 1 });
+    expect(calls).toHaveLength(1);
+
+    clock.now += 6 * 60_000;
+    const later = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(later).toMatchObject({ retries: 1, closedUnknown: 1, accepted: 4 });
+    expect(addressesSeen(calls.slice(1))).not.toContain(audience[1].address);
+    expect(calls[1].key).toBe(calls[0].key);
+    const left = db.rowsOf(campaign.id).find((s) => s.address === audience[1].address);
+    expect(left?.state).toBe('unknown');
+  });
+
+  it('a campaign stopped between the "try later" and the next run: the group is not sent again, it is noted unknown', async () => {
+    const db = new FakeCampaignDb();
+    const campaign = db.addSending(people(5));
+    const fake = fakeHost();
+    fake.answers.push({ status: '429', retryAfterSeconds: 2 });
+    const sendGroup = fake.host.campaignSender.sendGroup.bind(fake.host.campaignSender);
+    fake.host.campaignSender.sendGroup = async (messages, key) => {
+      const answer = await sendGroup(messages, key);
+      if (fake.calls.length === 1) db.stop(campaign.id);
+      return answer;
+    };
+    const { host, calls, clock, sleep } = fake;
+
+    const first = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(first).toMatchObject({ ended: 'try_later', calls: 1 });
+    expect(calls).toHaveLength(1);
+
+    clock.now += 6 * 60_000;
+    const later = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(later).toMatchObject({ retries: 1, stoppedRetries: 1, calls: 0, unknown: 5 });
+    expect(calls).toHaveLength(1);
+    expect(db.rowsOf(campaign.id).every((s) => s.state === 'unknown')).toBe(true);
+  });
+});
+
+describe('release 5: a re-claimed group under its old key, against the mail service\'s idempotency', () => {
+  it('(i) "try later", one person unsubscribes, re-claim: the smaller group is a first delivery; the others are mailed exactly once, that person never', async () => {
+    const db = new FakeCampaignDb();
+    const audience = people(5);
+    const campaign = db.addSending(audience);
+    const { host, answers, calls, delivered, clock, sleep } = fakeHost();
+    answers.push('429');
+
+    const first = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(first).toMatchObject({ ended: 'try_later', calls: 1, accepted: 0 });
+    expect(delivered).toEqual([]);
+
+    db.unmailable.add(audience[1].address);
+    clock.now += 6 * 60_000;
+    const later = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(later).toMatchObject({ retries: 1, closedUnknown: 1, calls: 1, accepted: 4, unknown: 0 });
+    expect(calls[1].key).toBe(calls[0].key);
+    expect(calls[1].payload).not.toBe(calls[0].payload);
+
+    const mailed = delivered.map((d) => d.to);
+    expect(mailed).not.toContain(audience[1].address);
+    expect([...mailed].sort()).toEqual(audience.filter((_, i) => i !== 1).map((p) => p.address).sort());
+    const rows = db.rowsOf(campaign.id);
+    expect(rows.find((s) => s.address === audience[1].address)?.state).toBe('unknown');
+    expect(rows.filter((s) => s.state === 'sent')).toHaveLength(4);
+  });
+
+  it('(ii) the first run dies after the service accepted (no note), one person unsubscribes, re-claim: a conflict; nobody is mailed again and the rows close as unknown', async () => {
+    const db = new FakeCampaignDb();
+    const audience = people(5);
+    const campaign = db.addSending(audience);
+    const { host, answers, calls, delivered, clock, sleep } = fakeHost();
+    answers.push('accept_then_die');
+
+    const first = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(first).toMatchObject({ ended: 'try_later', calls: 1, accepted: 0 });
+    expect(db.rpcs.some((r) => r.name === 'email_campaign_note')).toBe(false);
+    expect(delivered).toHaveLength(5);
+
+    db.unmailable.add(audience[1].address);
+    clock.now += 6 * 60_000;
+    const later = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(later).toMatchObject({ retries: 1, closedUnknown: 1, calls: 1, accepted: 0, unknown: 4 });
+    expect(calls[1].key).toBe(calls[0].key);
+    expect(calls[1].messages).toHaveLength(4);
+
+    // Nobody mailed a second time: the deliveries are still the five of the first request.
+    expect(delivered).toHaveLength(5);
+    expect(new Set(delivered.map((d) => d.to)).size).toBe(5);
+    const rows = db.rowsOf(campaign.id);
+    expect(rows.every((s) => s.state === 'unknown' && s.resend_email_id === null)).toBe(true);
+
+    // Never tried again: a later run finds nothing to send.
+    clock.now += 6 * 60_000;
+    const after = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(after).toMatchObject({ calls: 0, retries: 0, ended: 'nothing_pending' });
+    expect(calls).toHaveLength(2);
+  });
+
+  it('(iii) the first run dies after the service accepted, nobody unsubscribes, re-claim: same key, same payload, the stored answer; nobody is mailed twice', async () => {
+    const db = new FakeCampaignDb();
+    const campaign = db.addSending(people(5));
+    const { host, answers, calls, delivered, clock, sleep } = fakeHost();
+    answers.push('accept_then_die');
+
+    const first = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(first).toMatchObject({ ended: 'try_later', calls: 1, accepted: 0 });
+    expect(delivered).toHaveLength(5);
+
+    clock.now += 6 * 60_000;
+    const later = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(later).toMatchObject({ retries: 1, closedUnknown: 0, calls: 1, accepted: 5, unknown: 0 });
+    expect(calls[1].key).toBe(calls[0].key);
+    expect(calls[1].payload).toBe(calls[0].payload);
+
+    expect(delivered).toHaveLength(5);
+    expect(new Set(delivered.map((d) => d.to)).size).toBe(5);
+    // The rows carry the ids of the first (and only) delivery.
+    const firstIds = calls[0].messages.map((_, i) => `re_${calls[0].key.slice(-6)}_1_${i}`);
+    expect(db.rowsOf(campaign.id).map((s) => s.resend_email_id).sort()).toEqual([...firstIds].sort());
+    expect(campaign.state).toBe('sent');
+  });
+});
+
+describe('ends without sending', () => {
+  it('a readiness check that throws: nothing is started, claimed or sent', async () => {
+    const db = new FakeCampaignDb();
+    db.addSending(people(3));
+    const due = db.addCampaign({ audience: people(2, 50), state: 'scheduled', scheduled_at: '2026-11-25T14:00:00.000Z' });
+    const { host, calls, sleep } = fakeHost();
+    host.campaignSender.ready = () => {
+      throw new Error('the check itself fails');
+    };
+    const summary = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(summary).toMatchObject({ configured: false, ended: 'not_configured', groups: 0, calls: 0 });
+    expect(db.rpcs.map((r) => r.name)).toEqual(['email_campaign_abtest_decide']);
+    expect(db.reads).toEqual([]);
+    expect(calls).toEqual([]);
+    expect(due.state).toBe('scheduled');
+    expect(db.count('pending')).toBe(3);
+  });
+
+  for (const failure of ['error', 'throw'] as const) {
+    it(`a read of the campaign's state that fails (${failure}) before the retried-group decision: the run ends, nothing is sent or noted`, async () => {
+      const db = new FakeCampaignDb();
+      const campaign = db.addSending(people(3));
+      const { host, answers, calls, clock, sleep } = fakeHost();
+      answers.push('429');
+      expect((await runCampaignEngine(db.client as any, host, OPTIONS(sleep))).ended).toBe('try_later');
+      const key = calls[0].key;
+      const notesBefore = db.rpcs.filter((r) => r.name === 'email_campaign_note').length;
+
+      const client = db.client;
+      const broken = {
+        ...client,
+        // Only the read of the campaign's state fails; the read of its content would still work.
+        from: (table: string) => {
+          const chain = client.from(table);
+          const maybeSingle = chain.maybeSingle;
+          let columns = '';
+          chain.select = (selected: string) => {
+            columns = selected;
+            return chain;
+          };
+          chain.maybeSingle = async () => {
+            if (columns !== 'id, state') return maybeSingle();
+            if (failure === 'throw') throw new Error('connection lost');
+            return { data: null, error: { message: 'connection lost' } };
+          };
+          return chain;
+        },
+      };
+      clock.now += 6 * 60_000;
+      const summary = await runCampaignEngine(broken as any, host, OPTIONS(sleep));
+      expect(summary).toMatchObject({ ended: 'content_failed', retries: 1, calls: 0 });
+      expect(calls).toHaveLength(1);
+      expect(db.rpcs.filter((r) => r.name === 'email_campaign_note')).toHaveLength(notesBefore);
+      expect(db.rowsOf(campaign.id).every((s) => s.state === 'sending' && s.key === key)).toBe(true);
+    });
+  }
 });
 
 describe('a slow preparation: no call to the mail service that, with its note, could end past the route\'s 60 s', () => {
@@ -470,5 +683,110 @@ describe('S10: headers, sender, links, tag', () => {
     expect(calls).toEqual([]);
     expect(summary.refused).toBe(2);
     expect(db.rpcs.find((r) => r.name === 'email_campaign_note')?.args.p_error).toBe('content_invalid');
+  });
+});
+
+describe('release 5: a retried group with a policy refusal is not sent, it closes whole as unknown (the stricter reading)', () => {
+  it('daily limit 5, the first run dies after the service accepted five, one person is now policy-refused: the day still holds five and another campaign cannot deliver a sixth', async () => {
+    const db = new FakeCampaignDb();
+    db.dailyLimit = 5;
+    const audience = people(5);
+    const campaign = db.addSending(audience);
+    const nowRefused = new Set<string>();
+    const { host, answers, calls, delivered, clock, sleep } = fakeHost({ refused: (addresses) => addresses.filter((a) => nowRefused.has(a)) });
+    answers.push('accept_then_die');
+
+    const first = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(first).toMatchObject({ ended: 'try_later', calls: 1, accepted: 0 });
+    expect(delivered).toHaveLength(5);
+
+    nowRefused.add(audience[2].address);
+    const other = db.addSending(people(3, 10));
+    clock.now += 6 * 60_000;
+    const later = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(later).toMatchObject({ retries: 1, calls: 0, policy: 0, accepted: 0, unknown: 5, ended: 'daily_limit_reached' });
+    expect(calls).toHaveLength(1);
+    const rows = db.rowsOf(campaign.id);
+    expect(rows.every((s) => s.state === 'unknown')).toBe(true);
+    expect(rows.some((s) => s.state === 'skipped')).toBe(false);
+
+    // The day's count still holds five: the other campaign delivers nothing.
+    expect(delivered).toHaveLength(5);
+    expect(db.rowsOf(other.id).every((s) => s.state === 'pending')).toBe(true);
+    const again = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(again).toMatchObject({ calls: 0, ended: 'daily_limit_reached' });
+    expect(delivered).toHaveLength(5);
+  });
+
+  it('the first request was refused with "try later", one person is now policy-refused: nothing is submitted, the whole group closes as unknown', async () => {
+    const db = new FakeCampaignDb();
+    const audience = people(5);
+    const campaign = db.addSending(audience);
+    const nowRefused = new Set<string>();
+    const { host, answers, calls, delivered, clock, sleep } = fakeHost({ refused: (addresses) => addresses.filter((a) => nowRefused.has(a)) });
+    answers.push('429');
+
+    const first = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(first).toMatchObject({ ended: 'try_later', calls: 1 });
+
+    nowRefused.add(audience[3].address);
+    clock.now += 6 * 60_000;
+    const later = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(later).toMatchObject({ retries: 1, calls: 0, policy: 0, accepted: 0, unknown: 5 });
+    expect(calls).toHaveLength(1);
+    expect(delivered).toEqual([]);
+    expect(db.rowsOf(campaign.id).every((s) => s.state === 'unknown')).toBe(true);
+    expect(db.rpcs.filter((r) => r.name === 'email_campaign_note').map((r) => r.args.p_outcome)).toEqual(['unknown']);
+  });
+
+  it('a retried group whose policy lookup fails: nothing is submitted, the whole group closes as unknown', async () => {
+    const db = new FakeCampaignDb();
+    const campaign = db.addSending(people(4));
+    let lookupFails = false;
+    const { host, answers, calls, delivered, clock, sleep } = fakeHost({
+      refused: () => {
+        if (lookupFails) throw new Error('lookup failed');
+        return [];
+      },
+    });
+    answers.push('429');
+
+    const first = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(first).toMatchObject({ ended: 'try_later', calls: 1 });
+
+    lookupFails = true;
+    clock.now += 6 * 60_000;
+    const later = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(later).toMatchObject({ retries: 1, calls: 0, policy: 0, accepted: 0, unknown: 4 });
+    expect(calls).toHaveLength(1);
+    expect(delivered).toEqual([]);
+    expect(db.rowsOf(campaign.id).every((s) => s.state === 'unknown')).toBe(true);
+    expect(db.count('skipped')).toBe(0);
+  });
+
+  it('a fresh group with a policy refusal is unchanged (that person skipped, the others mailed), in the same run as a retried group that closes as unknown', async () => {
+    const db = new FakeCampaignDb();
+    const audience = people(3);
+    const retried = db.addSending(audience);
+    const nowRefused = new Set<string>();
+    const { host, answers, calls, delivered, clock, sleep } = fakeHost({ refused: (addresses) => addresses.filter((a) => nowRefused.has(a)) });
+    answers.push('429');
+
+    const first = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(first).toMatchObject({ ended: 'try_later', calls: 1 });
+
+    const freshAudience = people(4, 10);
+    const fresh = db.addSending(freshAudience);
+    nowRefused.add(audience[0].address);
+    nowRefused.add(freshAudience[1].address);
+    clock.now += 6 * 60_000;
+    const later = await runCampaignEngine(db.client as any, host, OPTIONS(sleep));
+    expect(later).toMatchObject({ retries: 1, calls: 1, policy: 1, accepted: 3, unknown: 3 });
+    expect(db.rowsOf(retried.id).every((s) => s.state === 'unknown')).toBe(true);
+    const freshRows = db.rowsOf(fresh.id);
+    expect(freshRows.find((s) => s.address === freshAudience[1].address)).toMatchObject({ state: 'skipped', skip_reason: 'policy' });
+    expect(freshRows.filter((s) => s.state === 'sent')).toHaveLength(3);
+    expect(addressesSeen(calls.slice(1))).not.toContain(freshAudience[1].address);
+    expect(delivered.map((d) => d.to).sort()).toEqual(freshAudience.filter((_, i) => i !== 1).map((p) => p.address).sort());
   });
 });

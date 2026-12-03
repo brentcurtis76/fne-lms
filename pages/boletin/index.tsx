@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Button, Checkbox, Field, Input, Notice } from '../../components/ui/kit';
-import { BoletinShell } from '../../components/boletin/BoletinShell';
+import { PublicShell } from '../../lib/correos-host/shell';
 import {
   emptySignup,
   signupBody,
@@ -10,7 +10,7 @@ import {
   signupProblemText,
   type SignupFields,
   type SignupProblem,
-} from '../../components/boletin/logic';
+} from '../../components/correos/boletin/logic';
 import { BOLETIN_WORDING } from '../../lib/correos-host/boletin-wording';
 
 /**
@@ -92,7 +92,7 @@ export default function BoletinPage() {
 
   if (received) {
     return (
-      <BoletinShell
+      <PublicShell
         title={W.received.title}
         documentTitle={W.received.title}
         description={W.form.lead}
@@ -101,12 +101,12 @@ export default function BoletinPage() {
         <div role="status" data-testid="boletin-recibido">
           <p className="text-base text-gray-900">{W.received.text}</p>
         </div>
-      </BoletinShell>
+      </PublicShell>
     );
   }
 
   return (
-    <BoletinShell title={W.form.title} lead={W.form.lead} documentTitle={W.form.title} description={W.form.lead} testId="boletin">
+    <PublicShell title={W.form.title} lead={W.form.lead} documentTitle={W.form.title} description={W.form.lead} testId="boletin">
       <form onSubmit={send} noValidate className="flex flex-col gap-5" data-testid="boletin-formulario">
         <Field label={W.form.emailLabel} required error={problem === 'address' ? W.form.errors.invalidAddress : undefined}>
           <Input
@@ -134,7 +134,7 @@ export default function BoletinPage() {
         </Field>
 
         {/*
-          The trap field, as the pasantías form has it: off screen rather than hidden, so a bot that skips hidden
+          The trap field, as the host's other public forms have it: off screen rather than hidden, so a bot that skips hidden
           inputs still fills it; out of the tab order and of the accessibility tree, so nobody filling the form
           honestly can reach it. A filled one gets the same answer and stores nothing (S5).
         */}
@@ -186,6 +186,6 @@ export default function BoletinPage() {
           </Button>
         </div>
       </form>
-    </BoletinShell>
+    </PublicShell>
   );
 }

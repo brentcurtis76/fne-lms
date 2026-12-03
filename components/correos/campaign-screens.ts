@@ -598,6 +598,8 @@ export const AB_MESSAGES = {
   waitInvalid: `Escribe un número entero de horas entre ${AB_WAIT_HOURS.min} y ${AB_WAIT_HOURS.max}.`,
   tooSmall: 'Estas listas tienen muy pocas personas para una prueba A/B.',
   scheduledNoAdd: 'Esta campaña ya está programada. Para agregar una prueba A/B, cancela primero la programación.',
+  // Release 5: said under the switch when a test the server holds is switched off; saving then deletes version B.
+  removeB: 'Al guardar se eliminará la versión B (su asunto y su contenido). Esta acción no se puede deshacer.',
 } as const;
 
 /** A whole number typed in a field, within its limits; anything else null. */

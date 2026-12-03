@@ -28,6 +28,6 @@ export default correosPublicRoute(
       return result.answer;
     },
   },
-  // As the pasantías form: 5 a minute from one origin (in memory, per server instance).
+  // As the host's other public forms: 5 a minute from one origin (in memory, per server instance).
   { originLimit: { limit: 5, windowMs: 60 * 1000 } }
 );

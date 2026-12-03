@@ -22,6 +22,7 @@
  *     cancelled first. Like the "has started" refusal, this is a condition of the update itself (the row must be a
  *     draft or already have A/B on), so a schedule that lands just before the save cannot be overtaken.
  *   - Starting now with an audience too small for two versions is refused (`ab_too_small`): nothing is sent.
+ *     Release 5: scheduling such a campaign is refused the same way, counted before the schedule.
  *   - The hand pick (`pickWinner`) calls `email_campaign_abtest_pick` with the admin's profile id.
  *   - The test send and the preview take a version (A by default); B is refused for a campaign without A/B.
  */
@@ -45,6 +46,13 @@ export const MAX_DAILY_LIMIT = 1_000_000;
 /** A/B (release 4): the share of the audience per test version (whole percent) and the wait in hours. */
 export const ABTEST_SHARE = Object.freeze({ min: 1, max: 50, default: 10 });
 export const ABTEST_WAIT_HOURS = Object.freeze({ min: 1, max: 72, default: 4 });
+/**
+ * The fewest people an A/B campaign can start with: two versions need at least one person each. The database's
+ * own rule, kept equal by hand: `email_campaign_start` in
+ * supabase/migrations/20261203200100_email_campaign_abtest_functions.sql:456 refuses `IF v_n = 1` with
+ * `ab_too_small` (nobody at all, 0, is its separate `nobody` refusal). Used before a schedule (release 5).
+ */
+export const ABTEST_MIN_PEOPLE = 2;
 
 /** The states in which a campaign can still be changed. */
 export const EDITABLE_STATES = ['draft', 'scheduled'] as const;
@@ -456,6 +464,12 @@ export async function audienceCount(db: SupabaseClient, listIds: string[], now: 
 }
 
 async function storedContentFailure(db: SupabaseClient, id: string): Promise<Failure | null> {
+  const checked = await checkStoredContent(db, id);
+  return checked.ok === false ? checked : null;
+}
+
+/** The stored content can be drawn (as `storedContentFailure`); answers whether the stored A/B test is on. */
+async function checkStoredContent(db: SupabaseClient, id: string): Promise<{ ok: true; abtestOn: boolean } | Failure> {
   const found = await getCampaign(db, id);
   if (found.ok === false) return found;
   const errors = validateContent({ subject: found.campaign.subject, previewLine: found.campaign.previewLine, blocks: found.campaign.blocks });
@@ -467,7 +481,7 @@ async function storedContentFailure(db: SupabaseClient, id: string): Promise<Fai
     const bErrors = validateContent(b);
     if (bErrors.length > 0) return { ...fail(422, `${CAMPAIGN_MESSAGES.abtestBlocksBPrefix}${bErrors[0]}`), code: 'content_invalid' };
   }
-  return null;
+  return { ok: true, abtestOn: found.campaign.abtestOn === true };
 }
 
 /**
@@ -511,7 +525,17 @@ export function readTime(value: unknown): Date | null {
   return Number.isNaN(at.getTime()) ? null : at;
 }
 
-/** Schedule a draft, only if the lists it holds are still exactly the confirmed ones (as `startCampaign`). */
+/**
+ * Schedule a draft, only if the lists it holds are still exactly the confirmed ones (as `startCampaign`).
+ *
+ * Release 5: a campaign whose stored A/B test is on is first counted the way the screen's recount does
+ * (`audienceCount` over the confirmed lists, as the `destinatarios` route), and refused with the start's own
+ * `ab_too_small` (422) when fewer than ABTEST_MIN_PEOPLE but somebody (nobody is the database's `nobody`). Without
+ * this, a direct request could schedule it and the timer would refuse it every minute while it stayed scheduled. A
+ * count that fails refuses too (the stricter reading). No database change: the schedule function itself does not
+ * know the A/B rule, so a test switched on between this count and the schedule is not covered here (the save path
+ * refuses turning A/B on for a scheduled campaign, `abtest_scheduled`).
+ */
 export async function scheduleCampaign(
   db: SupabaseClient,
   id: unknown,
@@ -524,8 +548,13 @@ export async function scheduleCampaign(
   if (!expected) return fail(400, CAMPAIGN_MESSAGES.listsNotConfirmed, 'lists_not_confirmed');
   const when = readTime(at);
   if (!when) return fail(422, CAMPAIGN_MESSAGES.timeInvalid, 'time_invalid');
-  const invalid = await storedContentFailure(db, id);
-  if (invalid) return invalid;
+  const stored = await checkStoredContent(db, id);
+  if (stored.ok === false) return stored;
+  if (stored.abtestOn) {
+    const counted = await audienceCount(db, expected, now);
+    if (counted.ok === false) return counted;
+    if (counted.people > 0 && counted.people < ABTEST_MIN_PEOPLE) return codeFailure('ab_too_small');
+  }
   const { data, error } = await db.rpc('email_campaign_schedule_confirmed', {
     p_campaign_id: id,
     p_expected_list_ids: expected,

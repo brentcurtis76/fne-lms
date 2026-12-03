@@ -33,7 +33,7 @@ import {
   signupOutcome,
   tokenFromQuery,
   type PreferencesAnswer,
-} from '../../components/boletin/logic';
+} from '../../components/correos/boletin/logic';
 import { BOLETIN_WORDING as W } from '../../lib/correos-host/boletin-wording';
 
 const TOKEN = '6f0c1f7e-3a52-4c1e-9d3b-1b2a3c4d5e6f';

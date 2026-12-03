@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import type { GetServerSideProps } from 'next';
 import { Button, Checkbox, LoadingBlock, Notice } from '../../components/ui/kit';
-import { BoletinShell } from '../../components/boletin/BoletinShell';
-import { InvalidLink } from '../../components/boletin/InvalidLink';
+import { PublicShell } from '../../lib/correos-host/shell';
+import { InvalidLink } from '../../components/correos/boletin/InvalidLink';
 import {
   changedChoices,
   initialTicks,
@@ -11,7 +11,7 @@ import {
   shownLists,
   tokenFromQuery,
   type PreferencesAnswer,
-} from '../../components/boletin/logic';
+} from '../../components/correos/boletin/logic';
 import { BOLETIN_WORDING } from '../../lib/correos-host/boletin-wording';
 
 /**
@@ -90,9 +90,9 @@ export default function BoletinPreferencias({ token, sendId }: Props) {
   }, [answer]);
 
   const shell = (title: string, lead: string | undefined, children: React.ReactNode) => (
-    <BoletinShell title={title} lead={lead} documentTitle={W.preferencesPage.title} description={W.preferencesPage.text} private testId="boletin-preferencias">
+    <PublicShell title={title} lead={lead} documentTitle={W.preferencesPage.title} description={W.preferencesPage.text} private testId="boletin-preferencias">
       {children}
-    </BoletinShell>
+    </PublicShell>
   );
 
   if (answer === 'loading') return shell(W.preferencesPage.title, undefined, <LoadingBlock label={W.pages.loading} />);

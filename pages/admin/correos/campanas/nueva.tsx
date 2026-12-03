@@ -1,6 +1,6 @@
 import React from 'react';
 import type { GetServerSideProps } from 'next';
-import MainLayout from '../../../../components/layout/MainLayout';
+import { AdminShell } from '../../../../lib/correos-host/shell';
 import { PageHeader } from '../../../../components/ui/kit';
 import { CorreosNav } from '../../../../components/correos/CorreosNav';
 import { CampaignEditor } from '../../../../components/correos/CampaignEditor';
@@ -12,7 +12,7 @@ export const getServerSideProps: GetServerSideProps = (context) => correosAdminP
 
 export default function CorreosCampanaNueva() {
   return (
-    <MainLayout
+    <AdminShell
       currentPage="admin"
       pageTitle="Nueva campaña"
       breadcrumbs={[{ label: 'Administración' }, { label: 'Correos', href: '/admin/correos/campanas' }, { label: 'Nueva campaña' }]}
@@ -28,6 +28,6 @@ export default function CorreosCampanaNueva() {
           <CampaignEditor campaign={null} />
         </div>
       </div>
-    </MainLayout>
+    </AdminShell>
   );
 }

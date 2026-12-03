@@ -16,7 +16,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMocks } from 'node-mocks-http';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { arg, fakeDb, has } from './fake-db';
-import { CAMPAIGN_MESSAGES, parseCampaignInput, pickWinner } from '../../lib/correos/campaigns';
+import { ABTEST_MIN_PEOPLE, CAMPAIGN_MESSAGES, parseCampaignInput, pickWinner } from '../../lib/correos/campaigns';
 
 const { auth, sdkSend } = vi.hoisted(() => ({
   auth: { checkIsAdmin: vi.fn(), getForcedPasswordChangeVerdict: vi.fn(), db: null as any },
@@ -40,6 +40,7 @@ import campana from '../../pages/api/admin/correos/campanas/[id]/index';
 import vistaPrevia from '../../pages/api/admin/correos/campanas/[id]/vista-previa';
 import prueba from '../../pages/api/admin/correos/campanas/[id]/prueba';
 import enviar from '../../pages/api/admin/correos/campanas/[id]/enviar';
+import programar from '../../pages/api/admin/correos/campanas/[id]/programar';
 import informe from '../../pages/api/admin/correos/campanas/[id]/informe';
 import ganador from '../../pages/api/admin/correos/campanas/[id]/ganador';
 
@@ -292,6 +293,64 @@ describe('A5: starting now with an audience too small for A/B', () => {
     expect(result.status).toBe(422);
     expect(result.json.error).toMatch(/^Versión B: /);
     expect(auth.db.rpcs).toEqual([]);
+  });
+});
+
+describe('Release 5: scheduling an A/B campaign whose audience is too small is refused like the start', () => {
+  const AT = '2099-12-01T09:00:00-03:00';
+  const SCHEDULED = { data: { ok: true, scheduled_at: '2099-12-01T12:00:00.000Z', people: 2 } };
+  /** The count answers `people` (or fails), the schedule succeeds. */
+  const answers = (people: number | 'error') => (name: string) => {
+    if (name === 'email_campaign_audience_count') return people === 'error' ? { data: null, error: { message: 'x' } } : { data: people, error: null };
+    if (name === 'email_campaign_schedule_confirmed') return SCHEDULED;
+    return { error: { message: 'no rpc expected' } };
+  };
+  const rpcNames = () => auth.db.rpcs.map((r: any) => r.name);
+
+  it('the minimum is the database\'s: two people', () => {
+    expect(ABTEST_MIN_PEOPLE).toBe(2);
+  });
+
+  it('one person: 422 ab_too_small with the start\'s own message; nothing scheduled', async () => {
+    auth.db = campaignDb(AB_ROW, answers(1));
+    const result = await call(programar, 'POST', { query: Q, body: { at: AT, listIds: [LIST_ID] } });
+    expect(result.status).toBe(422);
+    expect(result.json).toEqual({ error: CAMPAIGN_MESSAGES.abTooSmall, code: 'ab_too_small' });
+    expect(rpcNames()).toEqual(['email_campaign_audience_count']);
+    expect(auth.db.rpcs[0].args.p_list_ids).toEqual([LIST_ID]);
+    expect(auth.db.writes()).toEqual([]);
+  });
+
+  it('at the minimum (two people): counted, then scheduled', async () => {
+    auth.db = campaignDb(AB_ROW, answers(ABTEST_MIN_PEOPLE));
+    const result = await call(programar, 'POST', { query: Q, body: { at: AT, listIds: [LIST_ID] } });
+    expect(result.status).toBe(200);
+    expect(result.json).toEqual({ ok: true, scheduled_at: '2099-12-01T12:00:00.000Z', people: 2 });
+    expect(rpcNames()).toEqual(['email_campaign_audience_count', 'email_campaign_schedule_confirmed']);
+  });
+
+  it('nobody at all is left to the database\'s own «nobody» refusal (not called too small)', async () => {
+    auth.db = campaignDb(AB_ROW, (name) =>
+      name === 'email_campaign_audience_count' ? { data: 0, error: null } : name === 'email_campaign_schedule_confirmed' ? { data: { ok: false, code: 'nobody' } } : { error: { message: 'x' } }
+    );
+    const result = await call(programar, 'POST', { query: Q, body: { at: AT, listIds: [LIST_ID] } });
+    expect(result.status).toBe(422);
+    expect(result.json).toEqual({ error: CAMPAIGN_MESSAGES.nobody });
+  });
+
+  it('a campaign without a test: no count is asked for, scheduled as before', async () => {
+    auth.db = campaignDb(ROW, answers(1));
+    const result = await call(programar, 'POST', { query: Q, body: { at: AT, listIds: [LIST_ID] } });
+    expect(result.status).toBe(200);
+    expect(rpcNames()).toEqual(['email_campaign_schedule_confirmed']);
+  });
+
+  it('a count that fails refuses (500), nothing scheduled', async () => {
+    auth.db = campaignDb(AB_ROW, answers('error'));
+    const result = await call(programar, 'POST', { query: Q, body: { at: AT, listIds: [LIST_ID] } });
+    expect(result.status).toBe(500);
+    expect(rpcNames()).toEqual(['email_campaign_audience_count']);
+    expect(auth.db.writes()).toEqual([]);
   });
 });
 

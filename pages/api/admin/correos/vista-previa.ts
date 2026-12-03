@@ -1,5 +1,5 @@
 /**
- * Correos, release 1: the sample email in GENERA's brand.
+ * Correos, release 1: the sample email in the host's brand.
  *
  *   GET   the rendered sample (subject, HTML, text), for an admin.
  *   POST  "send me a test": one message to the signed-in admin's own address, subject "[PRUEBA] …".
@@ -9,7 +9,7 @@
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { renderEmail, sampleContent, sendTestEmail } from '../../../../lib/correos';
-import { generaSamplePictureUrl } from '../../../../lib/correos-host/brand';
+import { samplePictureUrl } from '../../../../lib/correos-host/brand';
 import { buildCorreosHost } from '../../../../lib/correos-host/host';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -33,7 +33,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       : res.status(403).json({ error: 'Solo administradores' });
   }
 
-  const content = sampleContent({ baseUrl: host.baseUrl, pictureUrl: generaSamplePictureUrl(host.baseUrl) });
+  const content = sampleContent({ baseUrl: host.baseUrl, pictureUrl: samplePictureUrl(host.baseUrl) });
 
   try {
     if (req.method === 'GET') {

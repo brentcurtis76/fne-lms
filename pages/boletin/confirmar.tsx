@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import type { GetServerSideProps } from 'next';
 import { Button, LoadingBlock, Notice } from '../../components/ui/kit';
-import { BoletinShell } from '../../components/boletin/BoletinShell';
-import { InvalidLink } from '../../components/boletin/InvalidLink';
-import { confirmViewFor, tokenFromQuery, type ConfirmView } from '../../components/boletin/logic';
+import { PublicShell } from '../../lib/correos-host/shell';
+import { InvalidLink } from '../../components/correos/boletin/InvalidLink';
+import { confirmViewFor, tokenFromQuery, type ConfirmView } from '../../components/correos/boletin/logic';
 import { BOLETIN_WORDING } from '../../lib/correos-host/boletin-wording';
 
 /**
@@ -68,9 +68,9 @@ export default function BoletinConfirmar({ token }: Props) {
   };
 
   const shell = (title: string, lead: string | undefined, children: React.ReactNode) => (
-    <BoletinShell title={title} lead={lead} documentTitle={title} description={W.confirmPage.ready.text} private testId="boletin-confirmar">
+    <PublicShell title={title} lead={lead} documentTitle={title} description={W.confirmPage.ready.text} private testId="boletin-confirmar">
       {children}
-    </BoletinShell>
+    </PublicShell>
   );
 
   if (view === 'loading') {

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import MainLayout from '../layout/MainLayout';
+import { AdminShell } from '../../lib/correos-host/shell';
 import { Badge, LoadingBlock, Notice, PageHeader, TabLinks } from '../ui/kit';
 import type { Block } from '../../lib/correos/types';
 import { callApi, failureText } from './api';
@@ -89,7 +89,7 @@ export function CampaignFrame({
   children: (campaign: CampaignDetail) => React.ReactNode;
 }) {
   return (
-    <MainLayout
+    <AdminShell
       currentPage="admin"
       pageTitle={title}
       breadcrumbs={[{ label: 'Administración' }, { label: 'Correos', href: '/admin/correos/campanas' }, { label: title }]}
@@ -134,7 +134,7 @@ export function CampaignFrame({
           )}
         </div>
       </div>
-    </MainLayout>
+    </AdminShell>
   );
 }
 

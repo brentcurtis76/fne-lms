@@ -17,7 +17,7 @@
  */
 import { campaignReport } from '../../../../../../lib/correos/campaigns';
 import { correosAdminRoute, sendFailure } from '../../../../../../lib/correos-host/admin-route';
-import { adminDisplayName } from '../../../../../../lib/correos-host/staff';
+import { adminDisplayName } from '../../../../../../lib/correos-host/admin-name';
 
 export default correosAdminRoute('campanas/[id]/informe', {
   async GET(req, res, { db }) {

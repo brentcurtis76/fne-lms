@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { GetServerSideProps } from 'next';
-import MainLayout from '../../../components/layout/MainLayout';
+import { AdminShell } from '../../../lib/correos-host/shell';
 import { Button, Card, CardBody, Notice, PageHeader } from '../../../components/ui/kit';
 import { AddResult } from '../../../components/correos/AddResult';
 import { CorreosNav } from '../../../components/correos/CorreosNav';
@@ -86,7 +86,7 @@ export default function CorreosImportar() {
   };
 
   return (
-    <MainLayout
+    <AdminShell
       currentPage="admin"
       pageTitle="Importar contactos"
       breadcrumbs={[{ label: 'Administración' }, { label: 'Correos' }, { label: 'Importar archivo' }]}
@@ -146,6 +146,6 @@ export default function CorreosImportar() {
           </Card>
         )}
       </div>
-    </MainLayout>
+    </AdminShell>
   );
 }

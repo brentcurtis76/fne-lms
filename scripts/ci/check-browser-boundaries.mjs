@@ -46,7 +46,7 @@
  * Exit 0 = clean, 1 = at least one violation, 2 = the scan could not run.
  */
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
 
 const ROOT = resolve(process.cwd());
@@ -78,17 +78,111 @@ const SKIP_DIRS = new Set([
 ]);
 
 /** Files that are tests, fixtures or scripts rather than shipped code. */
-function isTestOrTooling(file) {
+export function isTestOrTooling(file) {
   const rel = relative(ROOT, file);
   return (
     rel.startsWith(`__tests__${sep}`) ||
     rel.startsWith(`tests${sep}`) ||
+    // The Correos kit's own local browser-test set-up (invented users, local Supabase); never part of the app.
+    rel.startsWith(`kit${sep}correos${sep}tests${sep}`) ||
     rel.startsWith(`e2e${sep}`) ||
     rel.startsWith(`scripts${sep}`) ||
     rel.startsWith(`supabase${sep}`) ||
     /\.(test|spec)\.[cm]?[jt]sx?$/.test(rel) ||
     rel.includes(`${sep}__mocks__${sep}`)
   );
+}
+
+/**
+ * Product code may not import test or tooling files. Every file outside
+ * `isTestOrTooling` that names a file under one of these folders (by import,
+ * export-from, dynamic import() or require(), type-only forms included) is a
+ * PRODUCT_IMPORTS_TEST_TOOLING finding. It covers the Correos kit's test folder;
+ * the older test and tooling folders are not listed yet, because the kit's
+ * build tool `kit/correos/tools/build-kit.mjs` imports `scripts/ci/`.
+ */
+export const PRODUCT_IMPORT_FORBIDDEN_DIRS = ['kit/correos/tests/'];
+
+/** A path that is one of the folders above, or lies inside one. */
+function isProductImportForbidden(path) {
+  const rel = `${relative(ROOT, path).split(sep).join('/')}/`;
+  return PRODUCT_IMPORT_FORBIDDEN_DIRS.some((dir) => rel.startsWith(dir));
+}
+
+/**
+ * The project's own module aliases, read from tsconfig.json (and anything it
+ * extends) rather than assumed: `baseUrl` lets a bare specifier name a project
+ * path, and `paths` maps patterns such as `@/*`. Only the rule above uses this;
+ * the shared `resolveSpecifier` is unchanged.
+ */
+const PROJECT_ALIASES = (() => {
+  const configPath = join(ROOT, 'tsconfig.json');
+  if (!existsSync(configPath)) return { baseUrl: null, pathsBase: ROOT, paths: {} };
+  const { config, error } = ts.readConfigFile(configPath, ts.sys.readFile);
+  if (error) throw new Error(`tsconfig.json could not be read: ${ts.flattenDiagnosticMessageText(error.messageText, '\n')}`);
+  const host = { ...ts.sys, readDirectory: () => [] };
+  const { options } = ts.parseJsonConfigFileContent(config, host, ROOT, undefined, configPath);
+  return {
+    baseUrl: options.baseUrl ?? null,
+    pathsBase: options.pathsBasePath ?? options.baseUrl ?? ROOT,
+    paths: options.paths ?? {},
+  };
+})();
+
+/**
+ * Every project path a specifier can name, before extensions or `/index` are
+ * tried: the relative form, each matching `paths` pattern, and `baseUrl`. A
+ * candidate need not exist, so a specifier that names a folder is covered too.
+ */
+function projectSpecifierCandidates(fromFile, spec) {
+  if (spec.startsWith('.')) return [resolve(dirname(fromFile), spec)];
+  if (isAbsolute(spec)) return [spec];
+  const out = [];
+  for (const [pattern, targets] of Object.entries(PROJECT_ALIASES.paths)) {
+    const star = pattern.indexOf('*');
+    let captured = null;
+    if (star === -1) {
+      if (spec === pattern) captured = '';
+    } else {
+      const prefix = pattern.slice(0, star);
+      const suffix = pattern.slice(star + 1);
+      if (spec.length >= prefix.length + suffix.length && spec.startsWith(prefix) && spec.endsWith(suffix)) {
+        captured = spec.slice(prefix.length, spec.length - suffix.length);
+      }
+    }
+    if (captured === null) continue;
+    for (const target of targets) out.push(resolve(PROJECT_ALIASES.pathsBase, target.replace('*', captured)));
+  }
+  if (PROJECT_ALIASES.baseUrl) out.push(resolve(PROJECT_ALIASES.baseUrl, spec));
+  return out;
+}
+
+/** Whether a specifier names a forbidden folder or a file inside it, in any project alias form. */
+function namesForbiddenProductImport(fromFile, spec) {
+  const resolved = resolveSpecifier(fromFile, spec);
+  if (resolved && isProductImportForbidden(resolved)) return resolved;
+  return projectSpecifierCandidates(fromFile, spec).find(isProductImportForbidden) ?? null;
+}
+
+/** The module a declaration or call names: import, export-from, import() or require(). */
+function moduleReference(node) {
+  if (
+    (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+    node.moduleSpecifier &&
+    ts.isStringLiteral(node.moduleSpecifier)
+  ) {
+    return node.moduleSpecifier.text;
+  }
+  if (
+    ts.isCallExpression(node) &&
+    (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+      (ts.isIdentifier(node.expression) && node.expression.text === 'require')) &&
+    node.arguments.length &&
+    ts.isStringLiteral(node.arguments[0])
+  ) {
+    return node.arguments[0].text;
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -513,6 +607,7 @@ export function scanSource(file, source, { browser }) {
   const findings = [];
   const contract = APPROVED_MODULE_CONTRACTS.get(rel);
   const seenCallees = new Set();
+  const isProduct = !isTestOrTooling(file);
 
   const add = (node, rule, message) =>
     findings.push({ file: rel, line: line(sf, node), rule, message });
@@ -654,6 +749,15 @@ export function scanSource(file, source, { browser }) {
     }
 
     // --- Imports ------------------------------------------------------------
+    const reference = isProduct ? moduleReference(node) : null;
+    if (reference) {
+      const target = namesForbiddenProductImport(file, reference);
+      if (target) {
+        add(node, 'PRODUCT_IMPORTS_TEST_TOOLING',
+          `Product code imports ${relative(ROOT, target).split(sep).join('/')}, a test or tooling file. Product code may not import test or tooling files.`);
+      }
+    }
+
     if (ts.isImportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
       const spec = node.moduleSpecifier.text;
       const target = resolveSpecifier(file, spec);

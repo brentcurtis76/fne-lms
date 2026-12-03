@@ -91,7 +91,7 @@ describe('GitHub Action runtime policy', () => {
   it('scans the real workflow non-vacuously and finds only reviewed actions', () => {
     const result = scanWorkflowDirectory('.github/workflows');
     expect(result.files).toEqual(['.github/workflows/ci.yml']);
-    expect(result.actions).toHaveLength(17);
+    expect(result.actions).toHaveLength(19);
     expect(new Set(result.actions.map((action) => action.repository)))
       .toEqual(new Set(ACTION_POLICY.keys()));
     expect(result.findings).toEqual([]);

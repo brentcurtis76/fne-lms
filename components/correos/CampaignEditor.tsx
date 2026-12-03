@@ -286,6 +286,11 @@ export function CampaignEditor({ campaign, onSaved }: { campaign: CampaignDetail
               onChange={(event) => setAbOn(event.currentTarget.checked)}
               data-testid="correos-editor-ab-activar"
             />
+            {storedOn.current && !abOn ? (
+              <Notice tone="warning" data-testid="correos-editor-ab-aviso-eliminar">
+                {AB_MESSAGES.removeB}
+              </Notice>
+            ) : null}
             {abAddLocked ? (
               <p id="correos-editor-ab-programada" className="text-sm text-gray-600" data-testid="correos-editor-ab-programada">
                 {AB_MESSAGES.scheduledNoAdd}

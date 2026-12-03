@@ -254,6 +254,56 @@ describe('A1: the A/B option is off by default; off stores nothing about it', ()
   });
 });
 
+describe('Release 5: a warning under the switch before version B is thrown away', () => {
+  const WARNING = 'correos-editor-ab-aviso-eliminar';
+
+  it('the sentence of the warning', () => {
+    expect(AB_MESSAGES.removeB).toBe('Al guardar se eliminará la versión B (su asunto y su contenido). Esta acción no se puede deshacer.');
+  });
+
+  it('a test stored on and switched off: the warning is shown under the switch, as a notice', () => {
+    render(<CampaignEditor campaign={campaignOf(AB_FIELDS)} />);
+    expect(screen.queryByTestId(WARNING)).toBeNull();
+    fireEvent.click(screen.getByRole('switch', { name: /Prueba A\/B/ }));
+    const warning = screen.getByTestId(WARNING);
+    expect(warning).toHaveTextContent(AB_MESSAGES.removeB);
+    expect(warning).toHaveAttribute('data-tone', 'warning');
+  });
+
+  it('switched on again: the warning is gone', () => {
+    render(<CampaignEditor campaign={campaignOf(AB_FIELDS)} />);
+    const toggle = screen.getByRole('switch', { name: /Prueba A\/B/ });
+    fireEvent.click(toggle);
+    expect(screen.getByTestId(WARNING)).toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(screen.queryByTestId(WARNING)).toBeNull();
+  });
+
+  it('a campaign that never had a test: no warning, off or switched on and off again', () => {
+    render(<CampaignEditor campaign={campaignOf()} />);
+    expect(screen.queryByTestId(WARNING)).toBeNull();
+    const toggle = screen.getByRole('switch', { name: /Prueba A\/B/ });
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+    expect(screen.queryByTestId(WARNING)).toBeNull();
+  });
+
+  it('a new campaign: no warning', () => {
+    render(<CampaignEditor campaign={null} />);
+    expect(screen.queryByTestId(WARNING)).toBeNull();
+  });
+
+  it('after the switch-off is saved, the test is no longer stored: the warning goes', async () => {
+    fakeFetch((url, init) => (url === CAMPAIGN_URL && init?.method === 'PATCH' ? { status: 200, body: { ok: true } } : undefined));
+    render(<CampaignEditor campaign={campaignOf(AB_FIELDS)} />);
+    fireEvent.click(screen.getByRole('switch', { name: /Prueba A\/B/ }));
+    expect(screen.getByTestId(WARNING)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('correos-editor-guardar'));
+    await screen.findByText('Cambios guardados.');
+    expect(screen.queryByTestId(WARNING)).toBeNull();
+  });
+});
+
 describe('A2: on, version B’s fields, the defaults and its own content', () => {
   it('defaults 10 and 4, and one sentence with the numbers chosen', () => {
     render(<CampaignEditor campaign={campaignOf()} />);

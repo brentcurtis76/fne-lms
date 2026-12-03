@@ -2,15 +2,19 @@
  * W2: the preview of a campaign, drawn by the same renderer the sending engine uses (`campaignPreview`), with
  * placeholder links where a person's own unsubscribe and preferences links go.
  *
- *   GET   the saved campaign: 200 { subject, html, text }.
- *   POST  content not saved yet: { subject, previewLine, blocks } -> 200 { subject, html, text }. Nothing stored.
+ *   GET   the saved campaign: 200 { subject, html, text }. Release 4: `?version=B` draws the saved version B (its
+ *         subject and preview line, its body or A's when "same body"); A when absent. B of a campaign without A/B:
+ *         409 { error, code: 'not_abtest' }; another value: 422 { error, code: 'version_invalid' }.
+ *   POST  content not saved yet: { subject, previewLine, blocks, version? } -> 200 { subject, html, text }. Nothing
+ *         stored. The content drawn is exactly the one sent (for version B the screen sends B's subject and preview
+ *         line, and B's blocks or A's for "same body"); `version`, when given, must be A or B (else 422).
  *   Content that cannot be drawn: 422 { error, errors }.
  *
  * Admins only (401 visitor, 403 non-admin, 405 other methods).
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { campaignPreview } from '../../../../../../lib/correos/campaign-message';
-import { getCampaignContent } from '../../../../../../lib/correos/campaigns';
+import { campaignPreview, readVersion } from '../../../../../../lib/correos/campaign-message';
+import { CAMPAIGN_MESSAGES, getCampaignContent } from '../../../../../../lib/correos/campaigns';
 import type { EmailContent } from '../../../../../../lib/correos/types';
 import { validateContent } from '../../../../../../lib/correos/validate';
 import { correosAdminRoute, sendFailure } from '../../../../../../lib/correos-host/admin-route';
@@ -25,8 +29,12 @@ async function draw(req: NextApiRequest, res: NextApiResponse, content: EmailCon
 
 export default correosAdminRoute('campanas/[id]/vista-previa', {
   async GET(req, res, { db }) {
-    const found = await getCampaignContent(db, req.query.id);
-    if (found.ok === false) return sendFailure(res, found);
+    const version = Array.isArray(req.query.version) ? req.query.version[0] : req.query.version;
+    const found = await getCampaignContent(db, req.query.id, version ?? 'A');
+    if (found.ok === false) {
+      if (found.code === 'not_abtest' || found.code === 'version_invalid') return res.status(found.status).json({ error: found.message, code: found.code });
+      return sendFailure(res, found);
+    }
     return draw(req, res, found.content);
   },
 
@@ -34,6 +42,9 @@ export default correosAdminRoute('campanas/[id]/vista-previa', {
     const found = await getCampaignContent(db, req.query.id);
     if (found.ok === false) return sendFailure(res, found);
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? (req.body as Record<string, unknown>) : {};
+    if (body.version !== undefined && body.version !== null && !readVersion(body.version)) {
+      return res.status(422).json({ error: CAMPAIGN_MESSAGES.versionInvalid, code: 'version_invalid' });
+    }
     const content = {
       subject: typeof body.subject === 'string' ? body.subject.trim() : body.subject,
       previewLine: body.previewLine === undefined || body.previewLine === null ? '' : body.previewLine,

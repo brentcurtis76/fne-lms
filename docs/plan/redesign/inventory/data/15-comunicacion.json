@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "c52637c5894959ab36839a449dc8a2f796455b5b",
-  "date": "2026-12-01T18:56:40-03:00"
+  "commit": "22738565da1c6b3930966896ab4f7cd7f46de5aa",
+  "date": "2026-12-03T00:47:09-03:00"
  },
  "screens": [
   {
@@ -1416,7 +1416,9 @@
     "tests": {
      "e2eCi": [],
      "e2e": [],
-     "unit": []
+     "unit": [
+      "__tests__/correos/campaign-screens.test.tsx"
+     ]
     }
    },
    "rows": [
@@ -1628,7 +1630,7 @@
   {
    "file": "pages/admin/correos/campanas/index.tsx",
    "route": "/admin/correos/campanas",
-   "lines": 203,
+   "lines": 205,
    "marks": {},
    "frame": "MainLayout",
    "server": "getServerSideProps",
@@ -1955,7 +1957,7 @@
     },
     {
      "kind": "hook",
-     "line": 176,
+     "line": 178,
      "in": "CorreosCampanas",
      "when": "!(error) && !(!data) && !(data.total === 0) && each data.campaigns",
      "text": "testid=correos-campana-fila-personas",
@@ -1964,7 +1966,7 @@
     },
     {
      "kind": "hook",
-     "line": 180,
+     "line": 182,
      "in": "CorreosCampanas",
      "when": "!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && people[row.id] === 'failed'",
      "text": "testid=correos-campana-fila-personas-error",
@@ -1973,14 +1975,14 @@
     },
     {
      "kind": "text",
-     "line": 181,
+     "line": 183,
      "in": "CorreosCampanas",
      "when": "!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && people[row.id] === 'failed'",
      "text": "No se pudo cargar"
     },
     {
      "kind": "text",
-     "line": 181,
+     "line": 183,
      "in": "CorreosCampanas",
      "when": "!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && people[row.id] === 'failed'",
      "screen": "sr-only",
@@ -1988,7 +1990,7 @@
     },
     {
      "kind": "text",
-     "line": 186,
+     "line": 188,
      "in": "CorreosCampanas",
      "when": "!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && !(people[row.id] === 'failed')",
      "screen": "sr-only",
@@ -1996,7 +1998,7 @@
     },
     {
      "kind": "piece",
-     "line": 195,
+     "line": 197,
      "in": "CorreosCampanas",
      "when": "!(error) && !(!data) && !(data.total === 0)",
      "text": "",
@@ -10006,8 +10008,21 @@
    "guards": [],
    "calledBy": [],
    "referencedIn": [
+    "__tests__/correos/campaign-routes-abtest.test.ts",
     "__tests__/correos/campaign-routes.test.ts",
-    "__tests__/correos/campaign-screens.test.tsx"
+    "__tests__/correos/campaign-screens.test.tsx",
+    "__tests__/correos/routes-access.test.ts"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/[id]/ganador.ts",
+   "route": "/api/admin/correos/campanas/[id]/ganador",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes-abtest.test.ts",
+    "__tests__/correos/routes-access.test.ts"
    ]
   },
   {
@@ -10034,8 +10049,10 @@
     "/admin/correos/campanas/nueva"
    ],
    "referencedIn": [
+    "__tests__/correos/campaign-routes-abtest.test.ts",
     "__tests__/correos/campaign-routes.test.ts",
     "__tests__/correos/campaign-screens.test.tsx",
+    "__tests__/correos/routes-access.test.ts",
     "components/correos/CampaignFrame.tsx"
    ]
   },
@@ -10046,8 +10063,10 @@
    "guards": [],
    "calledBy": [],
    "referencedIn": [
+    "__tests__/correos/campaign-routes-abtest.test.ts",
     "__tests__/correos/campaign-routes.test.ts",
     "__tests__/correos/campaign-screens.test.tsx",
+    "__tests__/correos/routes-access.test.ts",
     "tests/e2e/correos-campanas.spec.ts"
    ]
   },
@@ -10069,7 +10088,10 @@
    "guards": [],
    "calledBy": [],
    "referencedIn": [
-    "__tests__/correos/campaign-routes.test.ts"
+    "__tests__/correos/campaign-routes-abtest.test.ts",
+    "__tests__/correos/campaign-routes.test.ts",
+    "__tests__/correos/campaign-screens.test.tsx",
+    "__tests__/correos/routes-access.test.ts"
    ]
   },
   {
@@ -10079,7 +10101,10 @@
    "guards": [],
    "calledBy": [],
    "referencedIn": [
-    "__tests__/correos/campaign-routes.test.ts"
+    "__tests__/correos/campaign-routes-abtest.test.ts",
+    "__tests__/correos/campaign-routes.test.ts",
+    "__tests__/correos/campaign-screens.test.tsx",
+    "__tests__/correos/routes-access.test.ts"
    ]
   },
   {
@@ -10107,6 +10132,7 @@
     "/admin/correos/campanas/nueva"
    ],
    "referencedIn": [
+    "__tests__/correos/campaign-routes-abtest.test.ts",
     "__tests__/correos/campaign-routes.test.ts",
     "__tests__/correos/campaign-screens.test.tsx",
     "__tests__/correos/campaign-unsubscribe.test.ts",

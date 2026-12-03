@@ -9,6 +9,8 @@
  *         the stored lists are not the confirmed ones (nothing changed); 422 no list, nobody, no subject or
  *         content that cannot be drawn; 409 not startable (cancelled, stopped, sent) or scheduled for later;
  *         404 unknown.
+ *         Release 4: an A/B campaign whose audience is too small to give each version one person:
+ *         422 { error, code: 'ab_too_small' } (the screen offers to send without A/B); nothing is sent.
  *
  * Admins only (401 visitor, 403 non-admin, 405 other methods).
  */
@@ -22,6 +24,7 @@ export default correosAdminRoute('campanas/[id]/enviar', {
     if (result.ok === false) {
       // The screen reads the campaign again on this answer, so it says which refusal it is.
       if (result.code === 'lists_changed') return res.status(409).json({ error: result.message, code: result.code });
+      if (result.code === 'ab_too_small') return res.status(422).json({ error: result.message, code: result.code });
       return sendFailure(res, result);
     }
     return res.status(200).json({ ok: true, people: result.people, already: result.already });

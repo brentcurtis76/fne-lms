@@ -1,7 +1,7 @@
 # Notificaciones
 
 Area `16-notificaciones`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `c52637c58` (2026-12-01).
+Read from commit `22738565d` (2026-12-03).
 
 6 screen files, 10 API files, 20 pieces.
 
@@ -1462,5 +1462,5 @@ Used by: `/notifications`
 | `/api/notifications/unsubscribe` | `pages/api/notifications/unsubscribe.ts` | GET, POST | `/notificaciones/baja` | `__tests__/api/notifications/unsubscribe.test.ts`, `__tests__/lib/email/notification-unsubscribe.test.ts`, `__tests__/lib/email/outbox.test.ts`, `lib/email/notification-unsubscribe.ts`, `pages/notificaciones/baja.tsx` +1 |
 | `/api/user/look` | `pages/api/user/look.ts` | PUT | `/configuracion/apariencia` | `__tests__/api/user-look.test.ts`, `__tests__/pages/apariencia.test.tsx`, `pages/configuracion/apariencia.tsx`, `tests/e2e/look-switch.spec.ts` |
 | `/api/user/notification-preferences` | `pages/api/user/notification-preferences.ts` | GET, PUT | `/configuracion/notificaciones` | `__tests__/api/notification-preferences.test.ts`, `__tests__/notifications/entry-points.test.tsx`, `__tests__/pages/notification-settings.test.tsx`, `pages/configuracion/notificaciones.tsx`, `tests/e2e/notification-preferences-api.spec.ts` +1 |
-| `/api/webhooks/resend` | `pages/api/webhooks/resend.ts` | POST | **no screen** | `__tests__/api/webhooks/resend-campaign.test.ts`, `__tests__/api/webhooks/resend.test.ts`, `tests/e2e/notification-bounce.spec.ts` |
+| `/api/webhooks/resend` | `pages/api/webhooks/resend.ts` | POST | **no screen** | `__tests__/api/webhooks/resend-campaign-links.test.ts`, `__tests__/api/webhooks/resend-campaign.test.ts`, `__tests__/api/webhooks/resend.test.ts`, `tests/e2e/notification-bounce.spec.ts` |
 

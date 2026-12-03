@@ -151,13 +151,15 @@ test.describe('Correos lists and contacts — admin', () => {
   });
 
   // Since release 3 the admin sidebar has ONE «Correos» entry, and it leads to the campaigns list
-  // (tests/e2e/correos-campanas.spec.ts follows it). No other menu entry leads to a Correos screen.
+  // (tests/e2e/correos-campanas.spec.ts follows it). No other menu entry leads to a Correos screen. Since
+  // release 4 (G1) the entry is in the group «Comunicación», no longer in «Personas».
   test('the only sidebar entry to Correos leads to the campaigns list', async ({ page }) => {
     await page.goto('/dashboard');
     await expect(page.getByTestId('global-sidebar').first()).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('a[href^="/admin/correos"]:not([href="/admin/correos/campanas"])')).toHaveCount(0);
-    const personas = page.getByTestId('sidebar-item-personas').first();
-    if ((await page.locator('[data-testid="global-sidebar"] a[href="/admin/correos/campanas"]').count()) === 0) await personas.click();
+    const comunicacion = page.getByTestId('sidebar-item-comunicacion').first();
+    await expect(comunicacion).toBeVisible({ timeout: 30_000 });
+    if ((await page.locator('[data-testid="global-sidebar"] a[href="/admin/correos/campanas"]').count()) === 0) await comunicacion.click();
     await expect(page.locator('[data-testid="global-sidebar"] a[href="/admin/correos/campanas"]')).toHaveCount(1);
     await expect(page.locator('a[href^="/admin/correos"]:not([href="/admin/correos/campanas"])')).toHaveCount(0);
   });

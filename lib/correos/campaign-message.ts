@@ -48,6 +48,39 @@ export function campaignContent(row: StoredCampaignContent): EmailContent {
   };
 }
 
+/** The two versions of an A/B campaign. A campaign without A/B has only A. */
+export type CampaignVersion = 'A' | 'B';
+
+/** A campaign row with version B's fields (release 4). `content_b` null means "same body as A". */
+export interface StoredCampaignVersions extends StoredCampaignContent {
+  subject_b?: string | null;
+  preheader_b?: string | null;
+  content_b?: unknown;
+}
+
+/** Reads a version value: 'A' or 'B' (any case), else null. */
+export function readVersion(value: unknown): CampaignVersion | null {
+  if (typeof value !== 'string') return null;
+  const v = value.trim().toUpperCase();
+  return v === 'A' || v === 'B' ? v : null;
+}
+
+/**
+ * The `EmailContent` of one version of a stored campaign. A: `subject`, `preheader`, `content` (exactly
+ * `campaignContent`). B: `subject_b`, `preheader_b` and `content_b`, or A's `content` when `content_b` is null
+ * ("same body as A"). B without a subject of its own is null: such a version cannot be drawn, and is never
+ * replaced by A.
+ */
+export function campaignVersionContent(row: StoredCampaignVersions, version: CampaignVersion): EmailContent | null {
+  if (version === 'A') return campaignContent(row);
+  if (typeof row.subject_b !== 'string' || row.subject_b.trim() === '') return null;
+  return {
+    subject: row.subject_b,
+    previewLine: typeof row.preheader_b === 'string' ? row.preheader_b : '',
+    blocks: storedBlocks(row.content_b === null || row.content_b === undefined ? row.content : row.content_b),
+  };
+}
+
 function withSendId(url: string, sendId: string): string {
   if (!isUuid(sendId)) throw new Error('A send id must be a uuid.');
   return `${url}&${SEND_ID_PARAM}=${sendId.toLowerCase()}`;

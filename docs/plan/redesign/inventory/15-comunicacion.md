@@ -1,9 +1,9 @@
 # Comunicación (news and events)
 
 Area `15-comunicacion`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `c52637c58` (2026-12-01).
+Read from commit `22738565d` (2026-12-03).
 
-17 screen files, 25 API files, 34 pieces.
+17 screen files, 26 API files, 34 pieces.
 
 ## Screens
 
@@ -14,7 +14,7 @@ Read from commit `c52637c58` (2026-12-01).
 | `/admin/correos/campanas/[id]/informe` | `pages/admin/correos/campanas/[id]/informe.tsx` | 122 | — |  |
 | `/admin/correos/campanas/[id]/progreso` | `pages/admin/correos/campanas/[id]/progreso.tsx` | 203 | — |  |
 | `/admin/correos/campanas/[id]/vista-previa` | `pages/admin/correos/campanas/[id]/vista-previa.tsx` | 145 | — |  |
-| `/admin/correos/campanas` | `pages/admin/correos/campanas/index.tsx` | 203 | Personas › Correos |  |
+| `/admin/correos/campanas` | `pages/admin/correos/campanas/index.tsx` | 205 | Personas › Correos |  |
 | `/admin/correos/campanas/nueva` | `pages/admin/correos/campanas/nueva.tsx` | 34 | — |  |
 | `/admin/correos/contactos/[id]` | `pages/admin/correos/contactos/[id].tsx` | 105 | — |  |
 | `/admin/correos/contactos` | `pages/admin/correos/contactos/index.tsx` | 352 | — |  |
@@ -495,7 +495,7 @@ File `pages/admin/correos/campanas/[id]/vista-previa.tsx` · 145 lines · frame:
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
 - Linked from: nothing in the code (reached by typing the address, or from outside)
-- Tests: no browser test that CI runs.
+- Tests: no browser test that CI runs; unit tests of the page: `__tests__/correos/campaign-screens.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -601,7 +601,7 @@ File `pages/admin/correos/campanas/[id]/vista-previa.tsx` · 145 lines · frame:
 
 ## /admin/correos/campanas
 
-File `pages/admin/correos/campanas/index.tsx` · 203 lines · frame: MainLayout · getServerSideProps
+File `pages/admin/correos/campanas/index.tsx` · 205 lines · frame: MainLayout · getServerSideProps
 
 ### Who reaches it
 
@@ -667,15 +667,15 @@ File `pages/admin/correos/campanas/index.tsx` · 203 lines · frame: MainLayout 
 | `Badge` |  | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` | `testid=correos-campana-fila-estado` | CorreosCampanas · l.170 |
 | `TableCell` | label: Cuándo | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` |  | CorreosCampanas · l.174 |
 | `TableCell` | label: Personas | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` |  | CorreosCampanas · l.175 |
-| `Pager` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.195 |
+| `Pager` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.197 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
 
 | Kind | What | Where |
 |---|---|---|
 | mark | `testid=correos-campanas` | CorreosCampanas · l.124 |
-| mark | `testid=correos-campana-fila-personas` | CorreosCampanas · l.176 |
-| mark | `testid=correos-campana-fila-personas-error` | CorreosCampanas · l.180 |
+| mark | `testid=correos-campana-fila-personas` | CorreosCampanas · l.178 |
+| mark | `testid=correos-campana-fila-personas-error` | CorreosCampanas · l.182 |
 
 **Values shown from data** (3)
 
@@ -689,9 +689,9 @@ File `pages/admin/correos/campanas/index.tsx` · 203 lines · frame: MainLayout 
 - «Estado» — CorreosCampanas · l.156, when `!(error) && !(!data) && !(data.total === 0)`
 - «Cuándo» — CorreosCampanas · l.157, when `!(error) && !(!data) && !(data.total === 0)`
 - «Personas» — CorreosCampanas · l.158, when `!(error) && !(!data) && !(data.total === 0)`
-- «No se pudo cargar» — CorreosCampanas · l.181, when `!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && people[row.id] === 'failed'`
-- «el número de personas» — CorreosCampanas · l.181, when `!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && people[row.id] === 'failed'`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
-- «Todavía no se fija: se cuenta al enviar» — CorreosCampanas · l.186, when `!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && !(people[row.id] === 'failed')`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
+- «No se pudo cargar» — CorreosCampanas · l.183, when `!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && people[row.id] === 'failed'`
+- «el número de personas» — CorreosCampanas · l.183, when `!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && people[row.id] === 'failed'`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
+- «Todavía no se fija: se cuenta al enviar» — CorreosCampanas · l.188, when `!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && !(people[row.id] === 'failed')`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
@@ -3187,15 +3187,16 @@ Used by: `/admin/news`
 | `/api/admin/correos/ajustes` | `pages/api/admin/correos/ajustes.ts` |  | `/admin/correos/limite-diario` | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/routes-access.test.ts`, `pages/admin/correos/limite-diario.tsx`, `tests/e2e/correos-campanas.spec.ts` |
 | `/api/admin/correos/campanas/[id]/cancelar` | `pages/api/admin/correos/campanas/[id]/cancelar.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts` |
 | `/api/admin/correos/campanas/[id]/detener` | `pages/api/admin/correos/campanas/[id]/detener.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx` |
-| `/api/admin/correos/campanas/[id]/enviar` | `pages/api/admin/correos/campanas/[id]/enviar.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx` |
+| `/api/admin/correos/campanas/[id]/enviar` | `pages/api/admin/correos/campanas/[id]/enviar.ts` |  | **no screen** | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/routes-access.test.ts` |
+| `/api/admin/correos/campanas/[id]/ganador` | `pages/api/admin/correos/campanas/[id]/ganador.ts` |  | **no screen** | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/routes-access.test.ts` |
 | `/api/admin/correos/campanas/[id]/imagen` | `pages/api/admin/correos/campanas/[id]/imagen.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts` |
-| `/api/admin/correos/campanas/[id]` | `pages/api/admin/correos/campanas/[id]/index.ts` |  | `/admin/correos/campanas/[id]`, `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]/informe`, `/admin/correos/campanas/[id]/progreso`, `/admin/correos/campanas/[id]/vista-previa`, `/admin/correos/campanas/nueva` | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `components/correos/CampaignFrame.tsx` |
-| `/api/admin/correos/campanas/[id]/informe` | `pages/api/admin/correos/campanas/[id]/informe.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `tests/e2e/correos-campanas.spec.ts` |
+| `/api/admin/correos/campanas/[id]` | `pages/api/admin/correos/campanas/[id]/index.ts` |  | `/admin/correos/campanas/[id]`, `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]/informe`, `/admin/correos/campanas/[id]/progreso`, `/admin/correos/campanas/[id]/vista-previa`, `/admin/correos/campanas/nueva` | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/routes-access.test.ts`, `components/correos/CampaignFrame.tsx` |
+| `/api/admin/correos/campanas/[id]/informe` | `pages/api/admin/correos/campanas/[id]/informe.ts` |  | **no screen** | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/routes-access.test.ts`, `tests/e2e/correos-campanas.spec.ts` |
 | `/api/admin/correos/campanas/[id]/programar` | `pages/api/admin/correos/campanas/[id]/programar.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx` |
-| `/api/admin/correos/campanas/[id]/prueba` | `pages/api/admin/correos/campanas/[id]/prueba.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts` |
-| `/api/admin/correos/campanas/[id]/vista-previa` | `pages/api/admin/correos/campanas/[id]/vista-previa.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts` |
+| `/api/admin/correos/campanas/[id]/prueba` | `pages/api/admin/correos/campanas/[id]/prueba.ts` |  | **no screen** | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/routes-access.test.ts` |
+| `/api/admin/correos/campanas/[id]/vista-previa` | `pages/api/admin/correos/campanas/[id]/vista-previa.ts` |  | **no screen** | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/routes-access.test.ts` |
 | `/api/admin/correos/campanas/destinatarios` | `pages/api/admin/correos/campanas/destinatarios.ts` |  | `/admin/correos/campanas/[id]/envio` | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `pages/admin/correos/campanas/[id]/envio.tsx` |
-| `/api/admin/correos/campanas` | `pages/api/admin/correos/campanas/index.ts` |  | `/admin/correos/campanas`, `/admin/correos/campanas/[id]`, `/admin/correos/campanas/nueva` | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/campaign-unsubscribe.test.ts`, `components/correos/CampaignEditor.tsx`, `pages/admin/correos/campanas/index.tsx` +1 |
+| `/api/admin/correos/campanas` | `pages/api/admin/correos/campanas/index.ts` |  | `/admin/correos/campanas`, `/admin/correos/campanas/[id]`, `/admin/correos/campanas/nueva` | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/campaign-unsubscribe.test.ts`, `components/correos/CampaignEditor.tsx` +2 |
 | `/api/admin/correos/contactos/[id]` | `pages/api/admin/correos/contactos/[id].ts` |  | `/admin/correos/contactos/[id]` | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts`, `pages/admin/correos/contactos/[id].tsx` |
 | `/api/admin/correos/contactos/borrar` | `pages/api/admin/correos/contactos/borrar.ts` |  | `/admin/correos/contactos/[id]` | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts`, `pages/admin/correos/contactos/[id].tsx`, `tests/e2e/correos-listas-contactos.spec.ts` |
 | `/api/admin/correos/contactos` | `pages/api/admin/correos/contactos/index.ts` |  | `/admin/correos/contactos` | `pages/admin/correos/contactos/index.tsx`, `tests/e2e/correos-campanas.spec.ts`, `tests/e2e/correos-listas-contactos.spec.ts` |

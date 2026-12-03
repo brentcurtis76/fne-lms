@@ -2,6 +2,11 @@
 // stop) that follows the rules of migration 20261125200100 closely enough for the engine's decisions, a recording
 // fake of the group sender that can be told how to answer, and a stepping clock. Every person is invented; no
 // network, no database.
+//
+// Release 4 (A/B, migration 20261203200100, as far as the engine sees it): a campaign can be A/B (`addAbSending`):
+// its rows carry a slice (test_a, test_b, rest) and a version; rest rows are not claimable before a winner; a
+// group holds one version and the claim names it; `email_campaign_abtest_decide` decides (the winner the test
+// sets, else A by tie) once the test rows are final and the wait since the last sent test row is over.
 import type { CampaignGroupResult, CampaignHost, CampaignMessage } from '../types';
 import { AURORA } from './fixtures';
 
@@ -23,6 +28,10 @@ export interface FakeSend {
   resend_email_id: string | null;
   skip_reason: string | null;
   error: string | null;
+  /** Release 4: the slice and version (null without A/B; a rest row gets the winner's version when decided). */
+  slice?: 'test_a' | 'test_b' | 'rest' | null;
+  version?: 'A' | 'B' | null;
+  sent_at?: number | null;
 }
 
 export interface FakeCampaign {
@@ -35,6 +44,17 @@ export interface FakeCampaign {
   send_started_at: number | null;
   /** Who the start would create rows for. */
   audience: { address: string; token: string }[];
+  /** Release 4, A/B. */
+  abtest_on?: boolean;
+  subject_b?: string | null;
+  preheader_b?: string | null;
+  content_b?: unknown;
+  abtest_share?: number;
+  abtest_wait_hours?: number;
+  abtest_winner?: 'A' | 'B' | null;
+  abtest_decided_how?: string | null;
+  /** What the fake decide will answer for this campaign (the database's rule is tested in pgTAP). */
+  wouldWin?: { winner: 'A' | 'B'; how: string };
 }
 
 const uuid = (prefix: number, n: number) => `${String(prefix).padStart(8, '0')}-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -43,6 +63,14 @@ export const CONTENT = {
   blocks: [
     { kind: 'text', title: 'Novedades inventadas', body: 'Un texto **inventado** con [un enlace](https://aurora.example.test/x).' },
     { kind: 'button', label: 'Ver más', link: 'https://aurora.example.test/mas' },
+  ],
+};
+
+/** Version B's own body (release 4). */
+export const CONTENT_B = {
+  blocks: [
+    { kind: 'text', title: 'Otra versión inventada', body: 'El texto **B** inventado con [otro enlace](https://aurora.example.test/b).' },
+    { kind: 'button', label: 'Ver la B', link: 'https://aurora.example.test/mas-b' },
   ],
 };
 
@@ -62,6 +90,8 @@ export class FakeCampaignDb {
   failNotes: string[] = [];
   /** Called after each claim that hands out a group (to stop a campaign "while the group is in hand"). */
   afterClaim: ((db: FakeCampaignDb, claim: any) => void) | null = null;
+  /** Release 4: make the decide call answer an error. */
+  failDecide = false;
   private keys = 0;
   private sendIds = 0;
 
@@ -87,9 +117,37 @@ export class FakeCampaignDb {
     return campaign;
   }
 
+  /** Release 4: an A/B campaign already started: test slices of floor(N * share / 100) (at least 1), the rest waiting. */
+  addAbSending(audience: FakeCampaign['audience'], partial: Partial<FakeCampaign> = {}, startedAt = 0): FakeCampaign {
+    const campaign = this.addCampaign({
+      audience,
+      state: 'sending',
+      send_started_at: startedAt,
+      abtest_on: true,
+      subject_b: 'Asunto B inventado',
+      preheader_b: 'Línea B inventada',
+      content_b: CONTENT_B,
+      abtest_share: 10,
+      abtest_wait_hours: 4,
+      abtest_winner: null,
+      ...partial,
+    });
+    this.createRows(campaign);
+    return campaign;
+  }
+
   private createRows(campaign: FakeCampaign) {
-    for (const person of campaign.audience) {
+    const n = campaign.audience.length;
+    const slice = campaign.abtest_on ? Math.max(1, Math.floor((n * (campaign.abtest_share ?? 10)) / 100)) : 0;
+    campaign.audience.forEach((person, index) => {
       this.sendIds += 1;
+      const ab = !campaign.abtest_on
+        ? {}
+        : index < slice
+          ? { slice: 'test_a' as const, version: 'A' as const }
+          : index < 2 * slice
+            ? { slice: 'test_b' as const, version: 'B' as const }
+            : { slice: 'rest' as const, version: null };
       this.sends.push({
         id: uuid(5, this.sendIds),
         campaign_id: campaign.id,
@@ -103,13 +161,17 @@ export class FakeCampaignDb {
         resend_email_id: null,
         skip_reason: null,
         error: null,
+        sent_at: null,
+        ...ab,
       });
-    }
+    });
   }
 
   private finish(campaignId: string) {
     const campaign = this.campaigns.find((c) => c.id === campaignId);
     if (!campaign || campaign.state !== 'sending') return;
+    // Release 4: an A/B campaign without a winner is never closed.
+    if (campaign.abtest_on && !campaign.abtest_winner) return;
     const rows = this.sends.filter((s) => s.campaign_id === campaignId);
     if (rows.some((s) => s.state === 'pending' || s.state === 'sending')) return;
     campaign.state = rows.some((s) => s.state === 'failed' || s.state === 'unknown') ? 'sent_with_errors' : 'sent';
@@ -157,22 +219,27 @@ export class FakeCampaignDb {
       }
       const rows = this.groupRows(key);
       if (rows.length > 0) {
-        return { outcome: 'group', retry: true, batch_key: key, campaign_id: stale.campaign_id, rows, skipped: 0, closed_unknown: closed, daily_limit: this.dailyLimit, went_today: used };
+        return { outcome: 'group', retry: true, batch_key: key, campaign_id: stale.campaign_id, rows, skipped: 0, closed_unknown: closed, daily_limit: this.dailyLimit, went_today: used, ...this.versionOf(key) };
       }
     }
     let room = this.dailyLimit - used;
     let anyPending = false;
     let skipped = 0;
+    // Release 4: a rest row of an undecided A/B campaign is not claimable.
+    const claimable = (s: FakeSend) => s.state === 'pending' && !(s.slice === 'rest' && !s.version);
     const campaigns = this.campaigns
-      .filter((c) => c.state === 'sending' && this.sends.some((s) => s.campaign_id === c.id && s.state === 'pending'))
+      .filter((c) => c.state === 'sending' && this.sends.some((s) => s.campaign_id === c.id && claimable(s)))
       .sort((a, b) => (a.send_started_at as number) - (b.send_started_at as number));
     for (const campaign of campaigns) {
       anyPending = true;
       if (room <= 0) break;
-      const pending = this.sends.filter((s) => s.campaign_id === campaign.id && s.state === 'pending').sort((a, b) => (a.id < b.id ? -1 : 1));
+      const pending = this.sends.filter((s) => s.campaign_id === campaign.id && claimable(s)).sort((a, b) => (a.id < b.id ? -1 : 1));
       const taken: FakeSend[] = [];
+      // One version per group (release 4): the version of the first claimable row.
+      const groupVersion = pending.find((s) => !this.unmailable.has(s.address))?.version ?? null;
       for (const s of pending) {
         if (taken.length >= Math.min(size, room)) break;
+        if ((s.version ?? null) !== groupVersion) continue;
         if (this.unmailable.has(s.address)) {
           s.state = 'skipped';
           s.skip_reason = 'left_all';
@@ -191,14 +258,46 @@ export class FakeCampaignDb {
           s.first_try_at = now;
         }
         room -= taken.length;
-        return { outcome: 'group', retry: false, batch_key: key, campaign_id: campaign.id, rows: this.groupRows(key), skipped, closed_unknown: closed, daily_limit: this.dailyLimit, went_today: used + taken.length };
+        return { outcome: 'group', retry: false, batch_key: key, campaign_id: campaign.id, rows: this.groupRows(key), skipped, closed_unknown: closed, daily_limit: this.dailyLimit, went_today: used + taken.length, ...this.versionOf(key) };
       }
       this.finish(campaign.id);
     }
     return { outcome: anyPending && room <= 0 ? 'daily_limit_reached' : 'nothing_pending', skipped, closed_unknown: closed, daily_limit: this.dailyLimit, went_today: used };
   }
 
-  private note(key: string, outcome: string, rows: any, error: string | null) {
+  /** The claim's `version` key: only for a group of an A/B campaign (release 4). */
+  private versionOf(key: string): { version?: 'A' | 'B' } {
+    const row = this.sends.find((s) => s.key === key);
+    return row && row.version ? { version: row.version } : {};
+  }
+
+  /** email_campaign_abtest_decide, as far as the engine sees it (the rule itself is the database's, tested in pgTAP). */
+  private decide(nowIso: string) {
+    const now = Date.parse(nowIso);
+    const decided: { campaign_id: string; winner: 'A' | 'B'; how: string; rest_released: number }[] = [];
+    for (const campaign of this.campaigns) {
+      if (!campaign.abtest_on || campaign.state !== 'sending' || campaign.abtest_winner) continue;
+      const tests = this.sends.filter((s) => s.campaign_id === campaign.id && (s.slice === 'test_a' || s.slice === 'test_b'));
+      if (tests.some((s) => s.state === 'pending' || s.state === 'sending')) continue;
+      const lastSent = Math.max(0, ...tests.map((s) => s.sent_at ?? 0));
+      if (now < lastSent + (campaign.abtest_wait_hours ?? 4) * 3600_000) continue;
+      const { winner, how } = campaign.wouldWin ?? { winner: 'A' as const, how: 'tie' };
+      campaign.abtest_winner = winner;
+      campaign.abtest_decided_how = how;
+      let released = 0;
+      for (const s of this.sends) {
+        if (s.campaign_id === campaign.id && s.slice === 'rest' && !s.version) {
+          s.version = winner;
+          if (s.state === 'pending') released += 1;
+        }
+      }
+      decided.push({ campaign_id: campaign.id, winner, how, rest_released: released });
+      this.finish(campaign.id);
+    }
+    return { ok: true, decided };
+  }
+
+  private note(key: string, outcome: string, rows: any, error: string | null, nowIso?: string) {
     const group = this.sends.filter((s) => s.key === key);
     if (group.length === 0) return { ok: false, code: 'group_not_found' };
     let changed = 0;
@@ -208,6 +307,7 @@ export class FakeCampaignDb {
         if (s) {
           s.state = 'sent';
           s.resend_email_id = r.resend_email_id;
+          s.sent_at = nowIso ? Date.parse(nowIso) : null;
           changed += 1;
         }
       }
@@ -241,6 +341,8 @@ export class FakeCampaignDb {
       campaign.state = 'cancelled';
       return { ok: false, code: 'nobody', cancelled: true };
     }
+    // Release 4: an A/B campaign needs at least one person per version; a scheduled one stays scheduled.
+    if (campaign.abtest_on && campaign.audience.length < 2) return { ok: false, code: 'ab_too_small', people: campaign.audience.length };
     campaign.state = 'sending';
     campaign.send_started_at = Date.parse(nowIso);
     this.createRows(campaign);
@@ -276,7 +378,11 @@ export class FakeCampaignDb {
             self.failNotes.splice(index, 1);
             return { data: null, error: { message: 'connection lost' } };
           }
-          return { data: self.note(args.p_batch_key, args.p_outcome, args.p_rows, args.p_error), error: null };
+          return { data: self.note(args.p_batch_key, args.p_outcome, args.p_rows, args.p_error, args.p_now), error: null };
+        }
+        if (name === 'email_campaign_abtest_decide') {
+          if (self.failDecide) return { data: null, error: { message: 'connection lost' } };
+          return { data: self.decide(args.p_now), error: null };
         }
         if (name === 'email_campaign_start_due') return { data: self.startDue(args.p_campaign_id, args.p_now), error: null };
         return { data: null, error: { message: `unexpected rpc ${name}` } };
@@ -299,7 +405,10 @@ export class FakeCampaignDb {
           maybeSingle: async () => {
             self.reads.push(`${table}:one`);
             const c = self.campaigns.find((x) => x.id === filters.id);
-            return { data: c ? { id: c.id, subject: c.subject, preheader: c.preheader, content: c.content } : null, error: null };
+            if (!c) return { data: null, error: null };
+            // Release 4: the state (read before a retry) and version B's fields come with the row.
+            const ab = c.abtest_on === undefined ? {} : { subject_b: c.subject_b ?? null, preheader_b: c.preheader_b ?? null, content_b: c.content_b ?? null };
+            return { data: { id: c.id, state: c.state, subject: c.subject, preheader: c.preheader, content: c.content, ...ab }, error: null };
           },
           then: (resolve: (v: unknown) => unknown) => {
             self.reads.push(`${table}:due`);

@@ -30,7 +30,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // The engine never starts a call to the mail service that, with its note, could end past this route's limit.
     const summary = await runCampaignEngine(createServiceRoleClient(), buildCampaignHost(req), { runLimitMs: config.maxDuration * 1000 });
     const troubled = ['try_later', 'no_time_to_send', 'note_failed', 'claim_failed', 'content_failed', 'render_failed'].includes(summary.ended);
-    if (summary.groups > 0 || summary.started > 0 || summary.cancelledDue > 0 || summary.startFailures > 0 || troubled) {
+    // Release 4: an A/B decision, a failed decide call, a start refused as too small for A/B, a retried group of a
+    // stopped campaign are logged too (campaign ids and counts only).
+    const abtest = summary.decided.length > 0 || summary.decideFailed || summary.abTooSmall.length > 0 || summary.stoppedRetries > 0;
+    if (summary.groups > 0 || summary.started > 0 || summary.cancelledDue > 0 || summary.startFailures > 0 || troubled || abtest) {
       console.info('[correos-envios] run', JSON.stringify(summary));
     }
     return res.status(200).json({ ok: true, ...summary });

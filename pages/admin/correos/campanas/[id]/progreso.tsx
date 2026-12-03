@@ -5,14 +5,19 @@ import { Button, Card, CardBody, LoadingBlock, Notice, useConfirm } from '../../
 import { callApi, failureText } from '../../../../../components/correos/api';
 import { CampaignFrame, campaignApi, ResultNotice, useCampaign, type CampaignDetail } from '../../../../../components/correos/CampaignFrame';
 import {
+  canPickWinner,
   countPeople,
   formatChileDateTime,
   formatWhole,
+  phaseSentence,
+  pickRefusalSentence,
   PROGRESS_REFRESH_MS,
   progressRows,
   shouldRefresh,
   stateWord,
   UNKNOWN_EXPLANATION,
+  winnerSentence,
+  type AbtestVersion,
   type CampaignReport,
 } from '../../../../../components/correos/campaign-screens';
 import { correosAdminPage } from '../../../../../lib/correos-host/page-guard';
@@ -22,6 +27,11 @@ import { correosAdminPage } from '../../../../../lib/correos-host/page-guard';
  * number straight from the report route, refreshed on the page's own timer (every 12 seconds, stopped while the
  * page is hidden or once the campaign is finished). «Detener el resto» (S8) asks first and says it is final. A
  * scheduled campaign shows its time and «Cancelar programación» (S9). Admins only.
+ *
+ * Release 4 (C8, E2): an A/B campaign also shows the phase of the test in plain words, while waiting when the
+ * decision will be taken (Chile time), how many people still wait for the winner, and, while the campaign has
+ * started, is not stopped or closed and has no decision, «Elegir la versión A» / «Elegir la versión B» (asked once,
+ * final). Each refusal of the route has its own sentence. Without A/B the page is as in release 3.
  */
 
 export const getServerSideProps: GetServerSideProps = (context) => correosAdminPage(context);
@@ -30,6 +40,7 @@ type Outcome = { tone: 'success' | 'error' | 'neutral'; title: string; text: str
 
 function Progress({ campaign, reload }: { campaign: CampaignDetail; reload: () => Promise<CampaignDetail | null> }) {
   const [report, setReport] = useState<CampaignReport | null>(null);
+  const [pickerName, setPickerName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -43,9 +54,10 @@ function Progress({ campaign, reload }: { campaign: CampaignDetail; reload: () =
   };
 
   const load = useCallback(async () => {
-    const answer = await callApi<{ report: CampaignReport }>(campaignApi(campaign.id, 'informe'));
+    const answer = await callApi<{ report: CampaignReport; decided_by_name?: string | null }>(campaignApi(campaign.id, 'informe'));
     if (answer.status === 200 && answer.body?.report) {
       setReport(answer.body.report);
+      setPickerName(typeof answer.body.decided_by_name === 'string' ? answer.body.decided_by_name : null);
       setError(null);
       return answer.body.report;
     }
@@ -90,6 +102,30 @@ function Progress({ campaign, reload }: { campaign: CampaignDetail; reload: () =
       const cancelled = typeof answer.body.cancelled === 'number' ? answer.body.cancelled : 0;
       show({ tone: 'success', title: 'Envío detenido.', text: `${countPeople(cancelled)} no recibirán este correo.` });
     } else show({ tone: 'error', title: 'No se detuvo.', text: failureText(answer) });
+    await load();
+    reload();
+  };
+
+  // The hand pick (C8): asked once; final.
+  const pick = async (version: AbtestVersion) => {
+    const yes = await confirm({
+      title: `¿Elegir la versión ${version}?`,
+      message: `La versión ${version} se enviará al resto de las personas. Esta decisión no se puede cambiar.`,
+      confirmLabel: `Elegir la versión ${version}`,
+      cancelLabel: 'Volver',
+    });
+    if (!yes) return;
+    setBusy(true);
+    const answer = await callApi<{ ok?: boolean; winner?: string; code?: string }>(campaignApi(campaign.id, 'ganador'), {
+      method: 'POST',
+      body: { version },
+    });
+    setBusy(false);
+    if (answer.status === 200 && answer.body?.ok) {
+      show({ tone: 'success', title: `Elegiste la versión ${version}.`, text: 'El resto de las personas la recibe en los próximos minutos, dentro del límite diario.' });
+    } else {
+      show({ tone: 'error', title: 'No se eligió la versión.', text: pickRefusalSentence(answer.body?.code, answer.body?.winner) ?? failureText(answer) });
+    }
     await load();
     reload();
   };
@@ -173,6 +209,48 @@ function Progress({ campaign, reload }: { campaign: CampaignDetail; reload: () =
               ) : null}
             </CardBody>
           </Card>
+          {report.abtest ? (
+            <Card data-testid="correos-progreso-ab">
+              <CardBody className="flex flex-col gap-3">
+                <h2 className="text-lg font-semibold text-brand_primary">Prueba A/B</h2>
+                <p className="text-sm text-gray-700" data-testid="correos-progreso-ab-fase">
+                  {phaseSentence(report.state, report.abtest) ?? 'La prueba empieza cuando la campaña empiece a enviarse.'}
+                </p>
+                {report.abtest.phase === 'waiting' && !report.abtest.winner ? (
+                  <p className="text-sm text-gray-700" data-testid="correos-progreso-ab-decision">
+                    La versión ganadora se elige sola el {formatChileDateTime(report.abtest.decision_due_at)} (hora de Chile).
+                  </p>
+                ) : null}
+                {report.abtest.winner ? (
+                  <p className="text-sm text-gray-700" data-testid="correos-progreso-ab-ganador">
+                    {winnerSentence(report.abtest, pickerName)}
+                  </p>
+                ) : report.abtest.phase === 'testing' || report.abtest.phase === 'waiting' ? (
+                  <p className="text-sm text-gray-700" data-testid="correos-progreso-ab-resto">
+                    Esperan la versión ganadora: {countPeople(report.abtest.slices.rest.waiting)}.
+                  </p>
+                ) : null}
+                {canPickWinner(report) ? (
+                  <div className="flex flex-col gap-2">
+                    <p className="text-sm text-gray-600">Puedes elegir la versión ganadora a mano, sin esperar. Es definitivo.</p>
+                    <div className="flex flex-wrap gap-2">
+                      {(['A', 'B'] as AbtestVersion[]).map((version) => (
+                        <Button
+                          key={version}
+                          variant="outline"
+                          loading={busy}
+                          onClick={() => pick(version)}
+                          data-testid={`correos-progreso-elegir-${version.toLowerCase()}`}
+                        >
+                          Elegir la versión {version}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </CardBody>
+            </Card>
+          ) : null}
           {state === 'sending' ? (
             <div className="flex flex-col gap-2">
               <div>

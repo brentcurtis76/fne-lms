@@ -24,11 +24,25 @@
  *      5 s = 60 s: a call started before claiming stops still ends, with its note, inside the route's limit.
  *   5. The result holds counts only: no address, no token, no key.
  *
+ * Release 4, the A/B test:
+ *   - After starting due campaigns and before claiming, every run asks `email_campaign_abtest_decide` with the
+ *     run's own clock. A failing call does not stop the run: it is reported (`decideFailed`) and claiming goes
+ *     on. What was decided (campaign, winner, how) is in the summary.
+ *   - A due scheduled A/B campaign whose audience is too small for A/B (`ab_too_small`) stays scheduled; the run
+ *     names it in `abTooSmall` and counts it as a refused start (`startFailures`), as release 3 counts any other
+ *     refused start.
+ *   - A group of an A/B campaign carries `version`: 'B' is drawn with `subject_b`, `preheader_b` and
+ *     `content_b` (or A's body when null); 'A' or no version exactly as release 3. A 'B' group of a campaign
+ *     without a subject B is never drawn as A: it is refused (`version_b_missing`), nobody is mailed.
+ *   - A RETRIED group (`retry: true`) is sent again only if its campaign was not stopped: the engine reads the
+ *     campaign's `state` first. For a stopped campaign the mail service is not called and the group is noted
+ *     `unknown` (the first try may have gone out; release 3's outcome for "cannot tell"), never sent or failed.
+ *
  * The time comes from the host's clock (or `options.now`), and waits go through `options.sleep`, so a test
  * waits for nothing. Server only (it is handed the service-role client).
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { campaignContent, campaignMessage, type GroupRow } from './campaign-message';
+import { campaignMessage, campaignVersionContent, readVersion, type CampaignVersion, type GroupRow, type StoredCampaignVersions } from './campaign-message';
 import type { CampaignGroupResult, CampaignHost, CampaignMessage, EmailContent } from './types';
 import { validateContent } from './validate';
 
@@ -103,7 +117,17 @@ export interface EngineSummary {
   closedUnknown: number;
   /** "Try later" answers. */
   tryLater: number;
+  /** A/B (release 4): the decisions this run took, and whether the decide call failed (claiming went on). */
+  decided: { campaign_id: string; winner: CampaignVersion; how: string }[];
+  decideFailed: boolean;
+  /** A/B: due scheduled campaigns refused because the audience is too small for A/B (they stay scheduled). */
+  abTooSmall: string[];
+  /** Retried groups of a stopped campaign: not sent, noted unknown. */
+  stoppedRetries: number;
 }
+
+/** The engine's read of a campaign: content of both versions (fixed once started). */
+const CAMPAIGN_COLUMNS = 'id, subject, preheader, content, subject_b, preheader_b, content_b';
 
 type Rpc = Pick<SupabaseClient, 'rpc' | 'from'>;
 
@@ -169,16 +193,36 @@ export async function runCampaignEngine(db: Rpc, host: CampaignHost, options: En
     skippedAtClaim: 0,
     closedUnknown: 0,
     tryLater: 0,
+    decided: [],
+    decideFailed: false,
+    abTooSmall: [],
+    stoppedRetries: 0,
   };
 
-  // 1. Not configured: nothing at all.
+  // The A/B decisions that are due, with the run's own clock: asked once per run. The decision is taken in the
+  // database and sends nothing, so it is asked also when the mail sender is unavailable. A failure does not stop the run.
+  const decide = async () => {
+    const decided = await safely(() => db.rpc('email_campaign_abtest_decide', { p_now: iso() }));
+    if (decided.error || !decided.data || decided.data.ok !== true) summary.decideFailed = true;
+    else if (Array.isArray(decided.data.decided)) {
+      for (const d of decided.data.decided as Record<string, unknown>[]) {
+        const winner = readVersion(d?.winner);
+        if (d && typeof d.campaign_id === 'string' && winner) summary.decided.push({ campaign_id: d.campaign_id, winner, how: String(d.how ?? '') });
+      }
+    }
+  };
+
+  // 1. Not configured: only the due A/B decisions; no start, no claim, no send.
   let ready = false;
   try {
     ready = host.campaignSender.ready();
   } catch {
     ready = false;
   }
-  if (!ready) return summary;
+  if (!ready) {
+    await decide();
+    return summary;
+  }
   summary.configured = true;
 
   // 2. Due scheduled campaigns.
@@ -198,14 +242,21 @@ export async function runCampaignEngine(db: Rpc, host: CampaignHost, options: En
       else if (started.data.ok === true && started.data.started === true) summary.started += 1;
       else if (started.data.cancelled === true) summary.cancelledDue += 1;
       // No longer scheduled or not due any more (not_scheduled, not_due): left alone, not a failure.
-      else if (started.data.ok !== true && started.data.code !== 'not_scheduled' && started.data.code !== 'not_due') summary.startFailures += 1;
+      else if (started.data.ok !== true && started.data.code !== 'not_scheduled' && started.data.code !== 'not_due') {
+        summary.startFailures += 1;
+        // A/B with an audience too small for two versions: it stays scheduled; named once per run.
+        if (started.data.code === 'ab_too_small' && !summary.abTooSmall.includes(row.id)) summary.abTooSmall.push(row.id);
+      }
     }
   } catch {
     summary.startFailures += 1;
   }
 
+  // 2b. A/B: the decisions that are due (the run's one decide call when the sender is ready).
+  await decide();
+
   // 3. Group by group.
-  const contents = new Map<string, EmailContent>();
+  const campaignRows = new Map<string, StoredCampaignVersions>();
   let lastCallAt: number | null = null;
 
   const note = async (key: string, outcome: 'accepted' | 'refused' | 'policy' | 'unknown', rows: unknown, error: string | null) => {
@@ -267,21 +318,61 @@ export async function runCampaignEngine(db: Rpc, host: CampaignHost, options: En
     if (claim.retry === true) summary.retries += 1;
     if (rows.length === 0) continue;
 
-    // The campaign's content (it cannot change once the campaign has started).
-    let content = contents.get(campaignId);
-    if (!content) {
+    // A retried group goes out again only if its campaign was not stopped since (stop is final). Its first try
+    // may have gone out, so it is noted unknown: neither sent nor failed, and never tried again.
+    if (claim.retry === true) {
+      let state: unknown;
       try {
-        const { data, error } = await db.from('email_campaigns').select('id, subject, preheader, content').eq('id', campaignId).maybeSingle();
+        const { data, error } = await db.from('email_campaigns').select('id, state').eq('id', campaignId).maybeSingle();
         if (error || !data) {
           summary.ended = 'content_failed';
           break;
         }
-        content = campaignContent(data as { subject: string | null; preheader: string | null; content: unknown });
+        state = (data as { state?: unknown }).state;
       } catch {
         summary.ended = 'content_failed';
         break;
       }
-      contents.set(campaignId, content);
+      if (state === 'stopped') {
+        const noted = await note(key, 'unknown', null, null);
+        if (!noted) {
+          summary.ended = 'note_failed';
+          break;
+        }
+        summary.stoppedRetries += 1;
+        summary.unknown += Number(noted.changed) || 0;
+        continue;
+      }
+    }
+
+    // The campaign's content (it cannot change once the campaign has started), for the group's version.
+    let stored = campaignRows.get(campaignId);
+    if (!stored) {
+      try {
+        const { data, error } = await db.from('email_campaigns').select(CAMPAIGN_COLUMNS).eq('id', campaignId).maybeSingle();
+        if (error || !data) {
+          summary.ended = 'content_failed';
+          break;
+        }
+        stored = data as StoredCampaignVersions;
+      } catch {
+        summary.ended = 'content_failed';
+        break;
+      }
+      campaignRows.set(campaignId, stored);
+    }
+    // No version key (a campaign without A/B) or 'A': exactly release 3. Anything else than 'A' or 'B' is not drawn.
+    const version: CampaignVersion | null = claim.version === undefined || claim.version === null ? 'A' : readVersion(claim.version);
+    const content: EmailContent | null = version ? campaignVersionContent(stored, version) : null;
+    if (!content) {
+      // Version B without a subject of its own (or an unknown version): never sent, never replaced by A.
+      const noted = await note(key, 'refused', null, 'version_b_missing');
+      if (!noted) {
+        summary.ended = 'note_failed';
+        break;
+      }
+      summary.refused += Number(noted.changed) || 0;
+      continue;
     }
     if (validateContent(content).length > 0) {
       // Content that cannot be drawn is never sent: the group is definitely refused here.

@@ -1,7 +1,7 @@
 # Sitio público (nuevaeducacion.org pages; not part of the platform redesign)
 
 Area `20-sitio-publico`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `c52637c58` (2026-12-01).
+Read from commit `22738565d` (2026-12-03).
 
 Redesigned separately and live since 12 Nov 2026. Listed so that every file under pages/ has a place.
 
@@ -2653,7 +2653,7 @@ Used by: `/noticias`
 
 | Address | File | Methods | Screens that call it | Also named in |
 |---|---|---|---|---|
-| `/api/boletin/baja` | `pages/api/boletin/baja.ts` |  | **no screen** | `__tests__/api/cron/correos-envios.test.ts`, `__tests__/correos/boletin-routes.test.ts`, `__tests__/correos/campaign-host.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-unsubscribe.test.ts` +3 |
+| `/api/boletin/baja` | `pages/api/boletin/baja.ts` |  | **no screen** | `__tests__/api/cron/correos-envios.test.ts`, `__tests__/api/webhooks/resend-campaign-links.test.ts`, `__tests__/correos/boletin-routes.test.ts`, `__tests__/correos/campaign-host.test.ts`, `__tests__/correos/campaign-routes.test.ts` +5 |
 | `/api/boletin/confirmar` | `pages/api/boletin/confirmar.ts` |  | `/boletin/confirmar` | `__tests__/correos/boletin-pages.test.tsx`, `__tests__/correos/boletin-routes.test.ts`, `pages/boletin/confirmar.tsx` |
 | `/api/boletin/preferencias` | `pages/api/boletin/preferencias.ts` |  | `/boletin/preferencias` | `__tests__/correos/boletin-pages.test.tsx`, `__tests__/correos/boletin-routes.test.ts`, `__tests__/correos/campaign-unsubscribe.test.ts`, `pages/boletin/preferencias.tsx` |
 | `/api/boletin/suscribir` | `pages/api/boletin/suscribir.ts` |  | `/boletin` | `__tests__/correos/boletin-pages.test.tsx`, `__tests__/correos/boletin-routes.test.ts`, `pages/boletin/index.tsx`, `tests/e2e/correos-boletin.spec.ts` |

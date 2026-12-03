@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import type { GetServerSideProps } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import MainLayout from '../../../../components/layout/MainLayout';
+import { AdminShell } from '../../../../lib/correos-host/shell';
 import {
   Badge,
   EmptyState,
@@ -118,7 +118,7 @@ export default function CorreosCampanas() {
   }, [load, page]);
 
   return (
-    <MainLayout
+    <AdminShell
       currentPage="admin"
       pageTitle="Campañas de correo"
       breadcrumbs={[{ label: 'Administración' }, { label: 'Correos' }, { label: 'Campañas' }]}
@@ -207,6 +207,6 @@ export default function CorreosCampanas() {
           )}
         </div>
       </div>
-    </MainLayout>
+    </AdminShell>
   );
 }

@@ -1,6 +1,6 @@
 import React from 'react';
 import type { GetServerSideProps } from 'next';
-import MainLayout from '../../../components/layout/MainLayout';
+import { AdminShell } from '../../../lib/correos-host/shell';
 import { PageHeader } from '../../../components/ui/kit';
 import { CorreosNav } from '../../../components/correos/CorreosNav';
 import { AddressText } from '../../../components/correos/AddressText';
@@ -30,7 +30,7 @@ const nameOf = (row: LeadRow) => [row.first_name, row.last_name].filter(Boolean)
 
 export default function CorreosPasantias() {
   return (
-    <MainLayout
+    <AdminShell
       currentPage="admin"
       pageTitle="Agregar interesados en pasantías"
       breadcrumbs={[{ label: 'Administración' }, { label: 'Correos' }, { label: 'Interesados en pasantías' }]}
@@ -84,6 +84,6 @@ export default function CorreosPasantias() {
           ]}
         />
       </div>
-    </MainLayout>
+    </AdminShell>
   );
 }

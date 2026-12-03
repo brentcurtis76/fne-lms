@@ -1,10 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import type { GetServerSideProps } from 'next';
-import MainLayout from '../../../components/layout/MainLayout';
+import { AdminShell } from '../../../lib/correos-host/shell';
 import { Button, LoadingBlock, Notice, PageHeader } from '../../../components/ui/kit';
-import { createServiceRoleClient, getForcedPasswordChangeVerdict, getServerSideUser } from '../../../lib/api-auth';
-import { forcedChangeRedirectPath } from '../../../lib/auth/forced-password-change';
-import { isGlobalAdmin } from '../../../utils/roleUtils';
+import { correosAdminPage } from '../../../lib/correos-host/page-guard';
 
 /**
  * Correos, release 1: the sample email in GENERA's brand, and «Enviarme una prueba».
@@ -14,22 +12,8 @@ import { isGlobalAdmin } from '../../../utils/roleUtils';
  * admin's own address (POST), never to anyone else.
  */
 
-export const getServerSideProps: GetServerSideProps = async (context) => {
-  // The verified user (auth server), never the cookie's stored user.
-  const viewer = await getServerSideUser(context);
-  if (!viewer) {
-    return { redirect: { destination: `/login?next=${encodeURIComponent(context.resolvedUrl)}`, permanent: false } };
-  }
-  const service = createServiceRoleClient();
-  const verdict = await getForcedPasswordChangeVerdict(service, viewer.id);
-  if (verdict !== 'allowed') {
-    return { redirect: { destination: forcedChangeRedirectPath(verdict), permanent: false } };
-  }
-  if (!(await isGlobalAdmin(service, viewer.id))) {
-    return { redirect: { destination: '/dashboard', permanent: false } };
-  }
-  return { props: {} };
-};
+// The page protection of every Correos screen (verified user, forced password change, global admin).
+export const getServerSideProps: GetServerSideProps = (context) => correosAdminPage(context);
 
 const API = '/api/admin/correos/vista-previa';
 
@@ -122,7 +106,7 @@ export default function CorreosVistaPrevia() {
   const frameWidth = WIDTHS[width].px;
 
   return (
-    <MainLayout
+    <AdminShell
       currentPage="admin"
       pageTitle="Vista previa de correos"
       breadcrumbs={[{ label: 'Administración' }, { label: 'Correos' }, { label: 'Vista previa' }]}
@@ -186,6 +170,6 @@ export default function CorreosVistaPrevia() {
           )}
         </div>
       </div>
-    </MainLayout>
+    </AdminShell>
   );
 }

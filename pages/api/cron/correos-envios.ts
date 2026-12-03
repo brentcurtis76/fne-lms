@@ -1,8 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
-import { createServiceRoleClient } from '../../../lib/api-auth';
+import { authorizeCronRequest, createServiceRoleClient, isAllowedCronMethod } from '../../../lib/correos-host/server';
 import { runCampaignEngine } from '../../../lib/correos/engine';
 import { buildCampaignHost } from '../../../lib/correos-host/host';
-import { authorizeCronRequest, isAllowedCronMethod } from '../../../lib/zoom/cron-auth';
 
 /**
  * Correos campaign sending (release 3), scheduled every minute in vercel.json. Modelled on

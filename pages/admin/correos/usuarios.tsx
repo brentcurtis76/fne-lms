@@ -1,6 +1,6 @@
 import React from 'react';
 import type { GetServerSideProps } from 'next';
-import MainLayout from '../../../components/layout/MainLayout';
+import { AdminShell } from '../../../lib/correos-host/shell';
 import { PageHeader } from '../../../components/ui/kit';
 import { CorreosNav } from '../../../components/correos/CorreosNav';
 import { AddressText } from '../../../components/correos/AddressText';
@@ -26,7 +26,7 @@ const nameOf = (row: StaffRow) => [row.first_name, row.last_name].filter(Boolean
 
 export default function CorreosUsuarios() {
   return (
-    <MainLayout
+    <AdminShell
       currentPage="admin"
       pageTitle="Agregar usuarios de la plataforma"
       breadcrumbs={[{ label: 'Administración' }, { label: 'Correos' }, { label: 'Usuarios de la plataforma' }]}
@@ -53,6 +53,6 @@ export default function CorreosUsuarios() {
           ]}
         />
       </div>
-    </MainLayout>
+    </AdminShell>
   );
 }

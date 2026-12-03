@@ -66,6 +66,25 @@ jobs:
       - name: Enforce the browser/server security boundary
         run: node scripts/ci/check-browser-boundaries.mjs
 
+  correos-kit-guard:
+    name: Correos kit boundary guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Correos must be liftable as a kit: lib/correos imports only its own files and allow-listed packages (no
+      # brand, no environment read), the Correos pages, routes and components import only the kit, the host
+      # folder lib/correos-host and the redesign kit, and components/ui/kit imports nothing outside itself.
+      # Parsed with the TypeScript compiler, not a regex. `npm run build` runs the same check first.
+      # Negative controls: __tests__/correos/kit-check.test.ts
+      - name: Enforce the Correos kit boundary
+        run: npm run guard:correos-kit
+
   typecheck:
     name: Gate 1 — Typecheck
     runs-on: ubuntu-latest

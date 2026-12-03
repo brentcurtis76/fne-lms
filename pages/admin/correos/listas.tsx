@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import type { GetServerSideProps } from 'next';
-import MainLayout from '../../../components/layout/MainLayout';
+import { AdminShell } from '../../../lib/correos-host/shell';
 import {
   Badge,
   Button,
@@ -101,7 +101,7 @@ export default function CorreosListas() {
   };
 
   return (
-    <MainLayout
+    <AdminShell
       currentPage="admin"
       pageTitle="Listas de correo"
       breadcrumbs={[{ label: 'Administración' }, { label: 'Correos' }, { label: 'Listas' }]}
@@ -243,6 +243,6 @@ export default function CorreosListas() {
         ) : null}
       </Dialog>
       {confirmDialog}
-    </MainLayout>
+    </AdminShell>
   );
 }

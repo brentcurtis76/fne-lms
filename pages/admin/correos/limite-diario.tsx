@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { GetServerSideProps } from 'next';
-import MainLayout from '../../../components/layout/MainLayout';
+import { AdminShell } from '../../../lib/correos-host/shell';
 import { Button, Card, CardBody, Field, Input, LoadingBlock, Notice, PageHeader } from '../../../components/ui/kit';
 import { CorreosNav } from '../../../components/correos/CorreosNav';
 import { callApi, failureText } from '../../../components/correos/api';
@@ -58,7 +58,7 @@ export default function CorreosLimiteDiario() {
   };
 
   return (
-    <MainLayout
+    <AdminShell
       currentPage="admin"
       pageTitle="Límite diario de correos"
       breadcrumbs={[{ label: 'Administración' }, { label: 'Correos', href: '/admin/correos/campanas' }, { label: 'Límite diario' }]}
@@ -109,6 +109,6 @@ export default function CorreosLimiteDiario() {
           )}
         </div>
       </div>
-    </MainLayout>
+    </AdminShell>
   );
 }

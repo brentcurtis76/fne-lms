@@ -1,7 +1,7 @@
 /**
  * Correos: an email-marketing kit for a Next.js + Supabase + Resend app.
  *
- * Rules of the folder (checked by `lib/correos/__tests__/kit-boundary.test.ts`): it imports only installed
+ * Rules of the folder (checked by `scripts/ci/check-correos-kit.mjs`, run before every build): it imports only installed
  * packages and its own files, names no brand, and reads no environment variable. The host app hands in a
  * `CorreosHost` (see `types.ts`).
  */

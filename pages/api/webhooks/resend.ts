@@ -29,7 +29,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Webhook } from 'svix';
-import { createServiceRoleClient } from '../../../lib/api-auth';
+import { createServiceRoleClient } from '../../../lib/correos-host/server';
 import { campaignEventType, hasCampaignTag, recordCampaignEvent, resendEmailId, type ResendWebhookEvent } from '../../../lib/correos/webhook';
 import { campaignLinkHost } from '../../../lib/correos-host/host';
 

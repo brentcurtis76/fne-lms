@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import type { GetServerSideProps } from 'next';
 import Link from 'next/link';
-import MainLayout from '../../../../components/layout/MainLayout';
+import { AdminShell } from '../../../../lib/correos-host/shell';
 import { Button, LoadingBlock, Notice, PageHeader, useConfirm } from '../../../../components/ui/kit';
 import { CorreosNav } from '../../../../components/correos/CorreosNav';
 import { ContactDetails } from '../../../../components/correos/ContactDetails';
@@ -55,7 +55,7 @@ export default function CorreosPersona({ contactId }: { contactId: string }) {
   };
 
   return (
-    <MainLayout
+    <AdminShell
       currentPage="admin"
       pageTitle="Contacto de correo"
       breadcrumbs={[{ label: 'Administración' }, { label: 'Correos' }, { label: 'Contactos', href: '/admin/correos/contactos' }, { label: 'Persona' }]}
@@ -99,6 +99,6 @@ export default function CorreosPersona({ contactId }: { contactId: string }) {
         </div>
       </div>
       {confirmDialog}
-    </MainLayout>
+    </AdminShell>
   );
 }

@@ -13,7 +13,7 @@ import { fromBuffer } from 'file-type';
 import { getCampaign, CAMPAIGN_MESSAGES } from '../../../../../../lib/correos/campaigns';
 import { GENERIC_FAILURE } from '../../../../../../lib/correos/messages';
 import { correosAdminRoute, sendFailure } from '../../../../../../lib/correos-host/admin-route';
-import { parseSingleUpload } from '../../../../../../lib/pasantias/panel/documents';
+import { parseSingleUpload } from '../../../../../../lib/correos-host/server';
 
 export const config = { api: { bodyParser: false } };
 

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { GetServerSideProps } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import MainLayout from '../../../../components/layout/MainLayout';
+import { AdminShell } from '../../../../lib/correos-host/shell';
 import {
   Badge,
   Button,
@@ -177,7 +177,7 @@ export default function CorreosContactos() {
   };
 
   return (
-    <MainLayout
+    <AdminShell
       currentPage="admin"
       pageTitle="Contactos de correo"
       breadcrumbs={[{ label: 'Administración' }, { label: 'Correos' }, { label: 'Contactos' }]}
@@ -346,6 +346,6 @@ export default function CorreosContactos() {
           </form>
         ) : null}
       </Dialog>
-    </MainLayout>
+    </AdminShell>
   );
 }

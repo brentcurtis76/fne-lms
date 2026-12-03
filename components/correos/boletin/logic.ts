@@ -3,7 +3,7 @@
  * (`__tests__/correos/boletin-pages.test.tsx`, named by scenario id). Browser-safe: no server module, no token in
  * any log. All words come from `lib/correos-host/boletin-wording.ts`.
  */
-import { BOLETIN_WORDING } from '../../lib/correos-host/boletin-wording';
+import { BOLETIN_WORDING } from '../../../lib/correos-host/boletin-wording';
 
 const W = BOLETIN_WORDING;
 

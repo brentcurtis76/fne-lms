@@ -1,11 +1,11 @@
 # Screens and their tests
 
-Written by `scripts/redesign/inventory.mjs` from commit `c52637c58`. For phase 3 (the safety net). A browser test is counted for a screen when the test file names the screen's address; that is weaker than "the test checks the screen". CI runs 36 of 77 browser test files (`scripts/ci/e2e-mandatory.mjs`).
+Written by `scripts/redesign/inventory.mjs` from commit `22738565d`. For phase 3 (the safety net). A browser test is counted for a screen when the test file names the screen's address; that is weaker than "the test checks the screen". CI runs 36 of 77 browser test files (`scripts/ci/e2e-mandatory.mjs`).
 
 - 170 screens with an address.
 - 52 are named by a browser test that CI runs.
-- 58 are named only by tests CI skips, or have only unit tests.
-- 60 have no test at all.
+- 59 are named only by tests CI skips, or have only unit tests.
+- 59 have no test at all.
 
 ## No test at all
 
@@ -53,7 +53,6 @@ Written by `scripts/redesign/inventory.mjs` from commit `c52637c58`. For phase 3
 | 13-reportes | `/detailed-reports` | `pages/detailed-reports.tsx` |
 | 13-reportes | `/reporte-horas` | `pages/reporte-horas.tsx` |
 | 14-personas | `/admin/role-management` | `pages/admin/role-management.tsx` |
-| 15-comunicacion | `/admin/correos/campanas/[id]/vista-previa` | `pages/admin/correos/campanas/[id]/vista-previa.tsx` |
 | 15-comunicacion | `/admin/correos/contactos/[id]` | `pages/admin/correos/contactos/[id].tsx` |
 | 15-comunicacion | `/admin/correos/vista-previa` | `pages/admin/correos/vista-previa.tsx` |
 | 15-comunicacion | `/admin/events` | `pages/admin/events.tsx` |
@@ -122,6 +121,7 @@ Written by `scripts/redesign/inventory.mjs` from commit `c52637c58`. For phase 3
 | 15-comunicacion | `/admin/correos/campanas/[id]/envio` | — | 1 |
 | 15-comunicacion | `/admin/correos/campanas/[id]/informe` | — | 1 |
 | 15-comunicacion | `/admin/correos/campanas/[id]/progreso` | — | 1 |
+| 15-comunicacion | `/admin/correos/campanas/[id]/vista-previa` | — | 1 |
 | 15-comunicacion | `/admin/news` | `e2e/urgent-anonymous-boundaries.spec.ts`, `e2e/urgent-anonymous-current.spec.ts` | — |
 | 16-notificaciones | `/notificaciones/baja` | `e2e/notification-unsubscribe.spec.ts` | — |
 | 17-horas-gastos | `/expense-reports` | — | 3 |

@@ -1,6 +1,6 @@
 # API files that no screen calls
 
-Written by `scripts/redesign/inventory.mjs` from commit `c52637c58`. An API file is listed here when no screen, and no piece a screen draws, names its address. "Named in" shows where else the address appears (scheduled jobs in `vercel.json`, server code, tests). Nothing here is a verdict: an address can be called from outside the platform (a webhook, a link in an email).
+Written by `scripts/redesign/inventory.mjs` from commit `22738565d`. An API file is listed here when no screen, and no piece a screen draws, names its address. "Named in" shows where else the address appears (scheduled jobs in `vercel.json`, server code, tests). Nothing here is a verdict: an address can be called from outside the platform (a webhook, a link in an email).
 
 ## Marco (the frame around every screen)
 
@@ -126,12 +126,13 @@ Written by `scripts/redesign/inventory.mjs` from commit `c52637c58`. An API file
 |---|---|---|---|
 | `/api/admin/correos/campanas/[id]/cancelar` | `pages/api/admin/correos/campanas/[id]/cancelar.ts` |  | `__tests__/correos/campaign-routes.test.ts` |
 | `/api/admin/correos/campanas/[id]/detener` | `pages/api/admin/correos/campanas/[id]/detener.ts` |  | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx` |
-| `/api/admin/correos/campanas/[id]/enviar` | `pages/api/admin/correos/campanas/[id]/enviar.ts` |  | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx` |
+| `/api/admin/correos/campanas/[id]/enviar` | `pages/api/admin/correos/campanas/[id]/enviar.ts` |  | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/routes-access.test.ts` |
+| `/api/admin/correos/campanas/[id]/ganador` | `pages/api/admin/correos/campanas/[id]/ganador.ts` |  | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/routes-access.test.ts` |
 | `/api/admin/correos/campanas/[id]/imagen` | `pages/api/admin/correos/campanas/[id]/imagen.ts` |  | `__tests__/correos/campaign-routes.test.ts` |
-| `/api/admin/correos/campanas/[id]/informe` | `pages/api/admin/correos/campanas/[id]/informe.ts` |  | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `tests/e2e/correos-campanas.spec.ts` |
+| `/api/admin/correos/campanas/[id]/informe` | `pages/api/admin/correos/campanas/[id]/informe.ts` |  | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/routes-access.test.ts`, `tests/e2e/correos-campanas.spec.ts` |
 | `/api/admin/correos/campanas/[id]/programar` | `pages/api/admin/correos/campanas/[id]/programar.ts` |  | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx` |
-| `/api/admin/correos/campanas/[id]/prueba` | `pages/api/admin/correos/campanas/[id]/prueba.ts` |  | `__tests__/correos/campaign-routes.test.ts` |
-| `/api/admin/correos/campanas/[id]/vista-previa` | `pages/api/admin/correos/campanas/[id]/vista-previa.ts` |  | `__tests__/correos/campaign-routes.test.ts` |
+| `/api/admin/correos/campanas/[id]/prueba` | `pages/api/admin/correos/campanas/[id]/prueba.ts` |  | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/routes-access.test.ts` |
+| `/api/admin/correos/campanas/[id]/vista-previa` | `pages/api/admin/correos/campanas/[id]/vista-previa.ts` |  | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/routes-access.test.ts` |
 | `/api/admin/correos/listas/[id]` | `pages/api/admin/correos/listas/[id].ts` |  | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts` |
 | `/api/news/[slug]` | `pages/api/news/[slug].ts` | GET | **nothing** |
 
@@ -141,7 +142,7 @@ Written by `scripts/redesign/inventory.mjs` from commit `c52637c58`. An API file
 |---|---|---|---|
 | `/api/admin/notification-analytics` | `pages/api/admin/notification-analytics.ts` | GET | **nothing** |
 | `/api/notifications/mark-read` | `pages/api/notifications/mark-read.ts` | POST | **nothing** |
-| `/api/webhooks/resend` | `pages/api/webhooks/resend.ts` | POST | `__tests__/api/webhooks/resend-campaign.test.ts`, `__tests__/api/webhooks/resend.test.ts`, `tests/e2e/notification-bounce.spec.ts` |
+| `/api/webhooks/resend` | `pages/api/webhooks/resend.ts` | POST | `__tests__/api/webhooks/resend-campaign-links.test.ts`, `__tests__/api/webhooks/resend-campaign.test.ts`, `__tests__/api/webhooks/resend.test.ts`, `tests/e2e/notification-bounce.spec.ts` |
 
 ## Horas, tarifas y gastos
 
@@ -193,9 +194,9 @@ Written by `scripts/redesign/inventory.mjs` from commit `c52637c58`. An API file
 
 | Address | File | Methods | Named in |
 |---|---|---|---|
-| `/api/boletin/baja` | `pages/api/boletin/baja.ts` |  | `__tests__/api/cron/correos-envios.test.ts`, `__tests__/correos/boletin-routes.test.ts`, `__tests__/correos/campaign-host.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-unsubscribe.test.ts`, `lib/correos-host/host.ts` +2 |
+| `/api/boletin/baja` | `pages/api/boletin/baja.ts` |  | `__tests__/api/cron/correos-envios.test.ts`, `__tests__/api/webhooks/resend-campaign-links.test.ts`, `__tests__/correos/boletin-routes.test.ts`, `__tests__/correos/campaign-host.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-unsubscribe.test.ts` +4 |
 
-98 of 400 API files.
+99 of 401 API files.
 
 ## Addresses the code names that have no file
 

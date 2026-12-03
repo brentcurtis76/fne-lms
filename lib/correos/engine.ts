@@ -5,7 +5,8 @@
  *   2. Every scheduled campaign that is due is started (`email_campaign_start`; one that came due with nobody to
  *      mail is cancelled by that function). One campaign failing does not stop the others.
  *   3. Then, group by group (`email_campaign_claim`, at most 100 rows, stale after 5 minutes):
- *        - the host's outbound rule is asked; the rows it refuses are noted `policy` BEFORE the call and are not sent;
+ *        - the host's outbound rule is asked; on a fresh group (first try) the rows it refuses are noted `policy`
+ *          BEFORE the call and are not sent; a retried group with any refusal is not sent at all (release 5, below);
  *        - every other person's message is drawn (the same renderer as the preview) and the group is sent ONCE,
  *          under the group's key;
  *        - accepted with exactly one id per message: noted `accepted` with each row's id; any other accepted answer
@@ -48,10 +49,16 @@
  *     lists (the view `email_mailable_members`: unsubscribed, suppressed, erased, left the list, unconfirmed),
  *     and closes the whole group as unknown once its first try is 12 hours old;
  *   - the engine then reads the campaign's state (stopped: noted unknown, not sent) and asks the host's
- *     outbound rule again, as for any group (rows it now refuses are noted `policy` and left out).
- *   The key never changes. The payload sent under it may: the claim may have removed people, the outbound rule
- *   may refuse some, and the messages are drawn again (the stored content cannot change once started, but the
- *   rows' details and the host's brand are read again). The mail service's idempotency decides what happens:
+ *     outbound rule again. Unlike a fresh group, a retried group with ANY row the rule now refuses (or with a
+ *     failed lookup, which refuses everyone) is NOT submitted: the whole group is noted `unknown`, the note a
+ *     conflict gets. Its first request may already have been delivered (the run died after the mail service
+ *     accepted), and a `policy` skip would leave the day's count (skipped rows do not count) and report as
+ *     skipped a person possibly mailed. This is the price of the stricter reading: when the first request was
+ *     in fact never accepted ("try later"), these people are not mailed by this campaign at all, and the
+ *     report shows every one of them as unknown.
+ *   The key never changes. The payload sent under it may: the claim may have removed people, and the messages
+ *   are drawn again (the stored content cannot change once started, but the rows' details and the host's brand
+ *   are read again). The mail service's idempotency decides what happens:
  *     - the first request was NOT accepted (try later: 429, 5xx, 401/403, a timeout or transport error that
  *       never reached it, a sender that threw before it): the key is free, so the later request, smaller or not,
  *       is a first delivery: the people still mailable are mailed once, the people removed are not mailed;
@@ -62,7 +69,9 @@
  *   The mail service keeps a key for 24 hours; the claim closes a group as unknown once its first try is 12
  *   hours old, so a retry never comes after the key is forgotten. The daily limit counts a
  *   row by its first try (set once, at the first claim), so a retry adds nothing to the day's count and is
- *   handed back even when the limit is reached. `tryLater` counts "try later" answers, now at most one per run;
+ *   handed back even when the limit is reached. No row of a retried group leaves the day's count: the claim
+ *   closes rows as unknown (never skipped), and the engine never notes one `policy` (skipped), so every row it
+ *   closes keeps its daily charge. `tryLater` counts "try later" answers, now at most one per run;
  *   `calls` counts one call per group per run.
  *
  * The time comes from the host's clock (or `options.now`), and the pace's waits go through `options.sleep`, so
@@ -420,6 +429,18 @@ export async function runCampaignEngine(db: Rpc, host: CampaignHost, options: En
     }
     const policyRows = rows.filter((row) => refused.has(row.address.trim().toLowerCase()));
     const toSend = rows.filter((row) => !refused.has(row.address.trim().toLowerCase()));
+    if (policyRows.length > 0 && claim.retry === true) {
+      // A retried group whose first request may have gone out: a `policy` skip would release the day's charge of a
+      // message possibly delivered and report that person as skipped. The stricter reading: nothing is submitted,
+      // the whole group closes as unknown (as a conflict closes it), every row keeps its daily charge.
+      const noted = await note(key, 'unknown', null, null);
+      if (!noted) {
+        summary.ended = 'note_failed';
+        break;
+      }
+      summary.unknown += Number(noted.changed) || 0;
+      continue;
+    }
     if (policyRows.length > 0) {
       const noted = await note(key, 'policy', policyRows.map((row) => ({ send_id: row.send_id })), null);
       if (!noted) {

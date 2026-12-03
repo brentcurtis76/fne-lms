@@ -4,10 +4,2179 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "7da0f054b40bcd953e210612b01a0f4cd73c01b9",
-  "date": "2026-12-01T18:03:29-03:00"
+  "commit": "c52637c5894959ab36839a449dc8a2f796455b5b",
+  "date": "2026-12-01T18:56:40-03:00"
  },
  "screens": [
+  {
+   "file": "pages/admin/correos/campanas/[id]/envio.tsx",
+   "route": "/admin/correos/campanas/[id]/envio",
+   "lines": 329,
+   "marks": {},
+   "frame": "none",
+   "server": "getServerSideProps",
+   "reach": {
+    "menu": [],
+    "middleware": {
+     "rule": "the /admin rule",
+     "signedOut": "sent to /login",
+     "passwordChangeHold": true
+    },
+    "roles": {
+     "admin": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "consultor": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "equipo_directivo": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "lider_generacion": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "lider_comunidad": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "supervisor_de_red": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "community_manager": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "docente": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "encargado_licitacion": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     }
+    },
+    "inPage": [],
+    "linkedFrom": [
+     "components/correos/campaign-screens.ts:80"
+    ],
+    "qaScenarios": {},
+    "tests": {
+     "e2eCi": [],
+     "e2e": [],
+     "unit": [
+      "__tests__/correos/campaign-screens.test.tsx"
+     ]
+    }
+   },
+   "rows": [
+    {
+     "kind": "gate",
+     "line": 68,
+     "in": "SendStep",
+     "text": "step !== 'confirm' || stored === null"
+    },
+    {
+     "kind": "gate",
+     "line": 72,
+     "in": "SendStep",
+     "text": "!alive"
+    },
+    {
+     "kind": "piece",
+     "line": 86,
+     "in": "SendStep",
+     "when": "campaign.state !== 'draft'",
+     "text": "tone: neutral · title: Esta campaña ya no es un borrador.",
+     "tag": "Notice",
+     "hook": {
+      "testid": "correos-envio-no-borrador"
+     }
+    },
+    {
+     "kind": "text",
+     "line": 87,
+     "in": "SendStep",
+     "when": "campaign.state !== 'draft'",
+     "text": "Solo un borrador se envía o se programa."
+    },
+    {
+     "kind": "link",
+     "line": 87,
+     "in": "SendStep",
+     "when": "campaign.state !== 'draft'",
+     "text": "Ver su progreso",
+     "target": "/admin/correos/campanas/[*]/progreso"
+    },
+    {
+     "kind": "confirm",
+     "line": 165,
+     "in": "sendNow",
+     "text": "¿Enviar ahora a {countPeople(people)}? / El envío empieza de inmediato, por partes y dentro del límite diario. Una vez que empieza, el contenido ya no se puede cambiar. / Enviar ahora"
+    },
+    {
+     "kind": "nav",
+     "line": 183,
+     "in": "sendNow",
+     "when": "answer.status === 200 && answer.body?.ok",
+     "text": "/admin/correos/campanas/[*]/progreso",
+     "via": "router.push"
+    },
+    {
+     "kind": "confirm",
+     "line": 206,
+     "in": "schedule",
+     "text": "¿Programar el envío para el {when} (hora de Chile)? / Hoy serían {countPeople(people)}. Quién lo recibe se fija a esa hora. Puedes cancelar la programación hasta que empiece. / Programar"
+    },
+    {
+     "kind": "nav",
+     "line": 224,
+     "in": "schedule",
+     "when": "answer.status === 200 && answer.body?.ok",
+     "text": "/admin/correos/campanas/[*]/progreso",
+     "via": "router.push"
+    },
+    {
+     "kind": "piece",
+     "line": 237,
+     "in": "SendStep",
+     "when": "outcome",
+     "text": "",
+     "tag": "ResultNotice"
+    },
+    {
+     "kind": "value",
+     "line": 237,
+     "in": "SendStep",
+     "when": "outcome",
+     "text": "{outcome.text}"
+    },
+    {
+     "kind": "piece",
+     "line": 243,
+     "in": "SendStep",
+     "when": "step === 'lists'",
+     "text": "",
+     "tag": "Card"
+    },
+    {
+     "kind": "piece",
+     "line": 244,
+     "in": "SendStep",
+     "when": "step === 'lists'",
+     "text": "",
+     "tag": "CardBody"
+    },
+    {
+     "kind": "piece",
+     "line": 245,
+     "in": "SendStep",
+     "when": "step === 'lists'",
+     "text": "idPrefix: correos-envio · help: Elige una o más. Cada persona recibe el correo una sola vez, aunque esté en varias.",
+     "tag": "ListPicker"
+    },
+    {
+     "kind": "button",
+     "line": 247,
+     "in": "SendStep",
+     "when": "step === 'lists'",
+     "text": "Continuar",
+     "action": "{toConfirm}",
+     "disabled": "{listIds.length === 0 || busy}",
+     "hook": {
+      "testid": "correos-envio-continuar"
+     }
+    },
+    {
+     "kind": "hook",
+     "line": 258,
+     "in": "SendStep",
+     "when": "step === 'lists' && noListReason",
+     "text": "testid=correos-envio-por-que id=correos-envio-por-que",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
+     "kind": "value",
+     "line": 258,
+     "in": "SendStep",
+     "when": "step === 'lists' && noListReason",
+     "text": "{noListReason}"
+    },
+    {
+     "kind": "piece",
+     "line": 266,
+     "in": "SendStep",
+     "when": "!(step === 'lists')",
+     "text": "",
+     "tag": "Card"
+    },
+    {
+     "kind": "piece",
+     "line": 267,
+     "in": "SendStep",
+     "when": "!(step === 'lists')",
+     "text": "",
+     "tag": "CardBody"
+    },
+    {
+     "kind": "hook",
+     "line": 268,
+     "in": "SendStep",
+     "when": "!(step === 'lists')",
+     "text": "testid=correos-envio-numero",
+     "type": "mark",
+     "tag": "p"
+    },
+    {
+     "kind": "text",
+     "line": 268,
+     "in": "SendStep",
+     "when": "!(step === 'lists')",
+     "text": "Contando a las personas… / {peopleSentence(people)}."
+    },
+    {
+     "kind": "text",
+     "line": 272,
+     "in": "SendStep",
+     "when": "!(step === 'lists')",
+     "text": "Es el número de ahora: personas suscritas y confirmadas en las listas elegidas, cada una una sola vez, sin las bloqueadas."
+    },
+    {
+     "kind": "piece",
+     "line": 275,
+     "in": "SendStep",
+     "when": "!(step === 'lists')",
+     "text": "label: Cuándo",
+     "tag": "Field"
+    },
+    {
+     "kind": "piece",
+     "line": 276,
+     "in": "SendStep",
+     "when": "!(step === 'lists')",
+     "text": "label: Enviar ahora",
+     "tag": "Radio",
+     "hook": {
+      "testid": "correos-envio-modo-ahora"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 277,
+     "in": "SendStep",
+     "when": "!(step === 'lists')",
+     "text": "label: Programar",
+     "tag": "Radio",
+     "hook": {
+      "testid": "correos-envio-modo-programar"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 282,
+     "in": "SendStep",
+     "when": "!(step === 'lists') && mode === 'later'",
+     "text": "label: Fecha · help: En hora de Chile.",
+     "tag": "Field"
+    },
+    {
+     "kind": "field",
+     "line": 283,
+     "in": "SendStep",
+     "when": "!(step === 'lists') && mode === 'later'",
+     "text": "",
+     "type": "date",
+     "limits": "min={chileToday()}",
+     "action": "{(event) => setDate(event.currentTarget.value)}",
+     "hook": {
+      "testid": "correos-envio-fecha"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 285,
+     "in": "SendStep",
+     "when": "!(step === 'lists') && mode === 'later'",
+     "text": "label: Hora · help: En hora de Chile (24 horas).",
+     "tag": "Field"
+    },
+    {
+     "kind": "field",
+     "line": 286,
+     "in": "SendStep",
+     "when": "!(step === 'lists') && mode === 'later'",
+     "text": "",
+     "type": "time",
+     "action": "{(event) => setTime(event.currentTarget.value)}",
+     "hook": {
+      "testid": "correos-envio-hora"
+     }
+    },
+    {
+     "kind": "button",
+     "line": 292,
+     "in": "SendStep",
+     "when": "!(step === 'lists')",
+     "text": "Enviar ahora / Programar",
+     "action": "{mode === 'now' ? sendNow : schedule}",
+     "disabled": "{blocked !== null || busy}",
+     "hook": {
+      "testid": "correos-envio-enviar"
+     }
+    },
+    {
+     "kind": "button",
+     "line": 302,
+     "in": "SendStep",
+     "when": "!(step === 'lists')",
+     "text": "Cambiar las listas",
+     "action": "{backToLists}",
+     "disabled": "{busy}",
+     "hook": {
+      "testid": "correos-envio-volver"
+     }
+    },
+    {
+     "kind": "hook",
+     "line": 306,
+     "in": "SendStep",
+     "when": "!(step === 'lists') && blocked",
+     "text": "testid=correos-envio-bloqueado id=correos-envio-bloqueado",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
+     "kind": "value",
+     "line": 306,
+     "in": "SendStep",
+     "when": "!(step === 'lists') && blocked",
+     "text": "{blocked}"
+    },
+    {
+     "kind": "piece",
+     "line": 324,
+     "in": "CorreosCampanaEnvio",
+     "text": "current: envio · title: Listas y envío",
+     "tag": "CampaignFrame"
+    },
+    {
+     "kind": "string",
+     "line": 139,
+     "in": "SendStep",
+     "text": "No se pudo leer la campaña guardada."
+    },
+    {
+     "kind": "string",
+     "line": 139,
+     "in": "SendStep",
+     "text": "Vuelve a intentarlo con «Continuar»."
+    },
+    {
+     "kind": "string",
+     "line": 178,
+     "in": "SendStep",
+     "text": "No se envió."
+    },
+    {
+     "kind": "string",
+     "line": 219,
+     "in": "SendStep",
+     "text": "No se programó."
+    },
+    {
+     "kind": "hook",
+     "line": 1,
+     "text": "[id] (part of the address)",
+     "type": "address value"
+    }
+   ],
+   "db": [],
+   "pieces": [
+    "components/correos/CampaignFrame.tsx",
+    "components/correos/CorreosNav.tsx",
+    "components/correos/ListPicker.tsx",
+    "components/correos/api.ts",
+    "components/correos/campaign-screens.ts",
+    "components/ui/kit/Button.tsx",
+    "components/ui/kit/Card.tsx",
+    "components/ui/kit/ConfirmDialog.tsx",
+    "components/ui/kit/Dialog.tsx",
+    "components/ui/kit/Field.tsx",
+    "components/ui/kit/Loading.tsx",
+    "components/ui/kit/Notice.tsx",
+    "components/ui/kit/PageHeader.tsx",
+    "components/ui/kit/Tabs.tsx",
+    "lib/api-auth.ts",
+    "lib/auth/forced-password-change.ts",
+    "lib/correos-host/page-guard.ts",
+    "types/roles.ts",
+    "utils/roleUtils.ts"
+   ],
+   "api": [
+    {
+     "file": "pages/api/admin/correos/campanas/[id]/index.ts",
+     "route": "/api/admin/correos/campanas/[id]",
+     "methods": [],
+     "from": [
+      "components/correos/CampaignFrame.tsx:29"
+     ]
+    },
+    {
+     "file": "pages/api/admin/correos/campanas/destinatarios.ts",
+     "route": "/api/admin/correos/campanas/destinatarios",
+     "methods": [
+      "POST"
+     ],
+     "from": [
+      "pages/admin/correos/campanas/[id]/envio.tsx:71"
+     ]
+    },
+    {
+     "file": "pages/api/admin/correos/listas/index.ts",
+     "route": "/api/admin/correos/listas",
+     "methods": [],
+     "from": [
+      "components/correos/ListPicker.tsx:34"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "pages/admin/correos/campanas/[id]/index.tsx",
+   "route": "/admin/correos/campanas/[id]",
+   "lines": 22,
+   "marks": {},
+   "frame": "none",
+   "server": "getServerSideProps",
+   "reach": {
+    "menu": [],
+    "middleware": {
+     "rule": "the /admin rule",
+     "signedOut": "sent to /login",
+     "passwordChangeHold": true
+    },
+    "roles": {
+     "admin": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "consultor": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "equipo_directivo": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "lider_generacion": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "lider_comunidad": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "supervisor_de_red": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "community_manager": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "docente": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "encargado_licitacion": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     }
+    },
+    "inPage": [],
+    "linkedFrom": [
+     "components/correos/CampaignEditor.tsx:68",
+     "components/correos/campaign-screens.ts:55",
+     "components/correos/campaign-screens.ts:80"
+    ],
+    "qaScenarios": {},
+    "tests": {
+     "e2eCi": [
+      "tests/e2e/correos-campanas.spec.ts"
+     ],
+     "e2e": [],
+     "unit": []
+    }
+   },
+   "rows": [
+    {
+     "kind": "piece",
+     "line": 17,
+     "in": "CorreosCampanaContenido",
+     "text": "current: contenido · title: Contenido de la campaña",
+     "tag": "CampaignFrame"
+    },
+    {
+     "kind": "piece",
+     "line": 18,
+     "in": "CorreosCampanaContenido",
+     "text": "",
+     "tag": "CampaignEditor"
+    },
+    {
+     "kind": "hook",
+     "line": 1,
+     "text": "[id] (part of the address)",
+     "type": "address value"
+    }
+   ],
+   "db": [],
+   "pieces": [
+    "components/correos/CampaignEditor.tsx",
+    "components/correos/CampaignFrame.tsx",
+    "components/correos/CorreosNav.tsx",
+    "components/correos/api.ts",
+    "components/correos/campaign-screens.ts",
+    "components/ui/kit/Button.tsx",
+    "components/ui/kit/Card.tsx",
+    "components/ui/kit/Field.tsx",
+    "components/ui/kit/Loading.tsx",
+    "components/ui/kit/Notice.tsx",
+    "components/ui/kit/PageHeader.tsx",
+    "components/ui/kit/Tabs.tsx",
+    "lib/api-auth.ts",
+    "lib/auth/forced-password-change.ts",
+    "lib/correos-host/page-guard.ts",
+    "types/roles.ts",
+    "utils/roleUtils.ts"
+   ],
+   "api": [
+    {
+     "file": "pages/api/admin/correos/campanas/index.ts",
+     "route": "/api/admin/correos/campanas",
+     "methods": [
+      "POST"
+     ],
+     "from": [
+      "components/correos/CampaignEditor.tsx:65"
+     ]
+    },
+    {
+     "file": "pages/api/admin/correos/campanas/[id]/index.ts",
+     "route": "/api/admin/correos/campanas/[id]",
+     "methods": [],
+     "from": [
+      "components/correos/CampaignFrame.tsx:29"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "pages/admin/correos/campanas/[id]/informe.tsx",
+   "route": "/admin/correos/campanas/[id]/informe",
+   "lines": 122,
+   "marks": {},
+   "frame": "none",
+   "server": "getServerSideProps",
+   "reach": {
+    "menu": [],
+    "middleware": {
+     "rule": "the /admin rule",
+     "signedOut": "sent to /login",
+     "passwordChangeHold": true
+    },
+    "roles": {
+     "admin": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "consultor": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "equipo_directivo": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "lider_generacion": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "lider_comunidad": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "supervisor_de_red": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "community_manager": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "docente": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "encargado_licitacion": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     }
+    },
+    "inPage": [],
+    "linkedFrom": [],
+    "qaScenarios": {},
+    "tests": {
+     "e2eCi": [],
+     "e2e": [],
+     "unit": [
+      "__tests__/correos/campaign-screens.test.tsx"
+     ]
+    }
+   },
+   "rows": [
+    {
+     "kind": "piece",
+     "line": 28,
+     "in": "Rows",
+     "text": "",
+     "tag": "Table",
+     "aria": "{label}"
+    },
+    {
+     "kind": "piece",
+     "line": 29,
+     "in": "Rows",
+     "text": "",
+     "tag": "TableHead"
+    },
+    {
+     "kind": "piece",
+     "line": 30,
+     "in": "Rows",
+     "text": "",
+     "tag": "TableRow"
+    },
+    {
+     "kind": "piece",
+     "line": 31,
+     "in": "Rows",
+     "text": "",
+     "tag": "TableHeaderCell"
+    },
+    {
+     "kind": "text",
+     "line": 31,
+     "in": "Rows",
+     "text": "Qué"
+    },
+    {
+     "kind": "piece",
+     "line": 32,
+     "in": "Rows",
+     "text": "",
+     "tag": "TableHeaderCell"
+    },
+    {
+     "kind": "text",
+     "line": 32,
+     "in": "Rows",
+     "text": "Cantidad"
+    },
+    {
+     "kind": "piece",
+     "line": 33,
+     "in": "Rows",
+     "text": "",
+     "tag": "TableHeaderCell"
+    },
+    {
+     "kind": "text",
+     "line": 33,
+     "in": "Rows",
+     "text": "Porcentaje"
+    },
+    {
+     "kind": "piece",
+     "line": 36,
+     "in": "Rows",
+     "text": "",
+     "tag": "TableBody"
+    },
+    {
+     "kind": "piece",
+     "line": 38,
+     "in": "Rows",
+     "when": "each rows",
+     "text": "",
+     "tag": "TableRow",
+     "hook": {
+      "testid": "{testPrefix}-{row.key}"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 39,
+     "in": "Rows",
+     "when": "each rows",
+     "text": "label: Qué",
+     "tag": "TableCell"
+    },
+    {
+     "kind": "value",
+     "line": 40,
+     "in": "Rows",
+     "when": "each rows",
+     "text": "{row.label}"
+    },
+    {
+     "kind": "value",
+     "line": 41,
+     "in": "Rows",
+     "when": "each rows && row.note",
+     "text": "{row.note}"
+    },
+    {
+     "kind": "piece",
+     "line": 43,
+     "in": "Rows",
+     "when": "each rows",
+     "text": "label: Cantidad",
+     "tag": "TableCell"
+    },
+    {
+     "kind": "hook",
+     "line": 44,
+     "in": "Rows",
+     "when": "each rows",
+     "text": "testid=correos-informe-cantidad",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
+     "kind": "value",
+     "line": 44,
+     "in": "Rows",
+     "when": "each rows",
+     "text": "{formatWhole(row.count)}"
+    },
+    {
+     "kind": "piece",
+     "line": 46,
+     "in": "Rows",
+     "when": "each rows",
+     "text": "label: Porcentaje",
+     "tag": "TableCell"
+    },
+    {
+     "kind": "hook",
+     "line": 47,
+     "in": "Rows",
+     "when": "each rows",
+     "text": "testid=correos-informe-porcentaje",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
+     "kind": "value",
+     "line": 47,
+     "in": "Rows",
+     "when": "each rows",
+     "text": "{row.percent}"
+    },
+    {
+     "kind": "gate",
+     "line": 63,
+     "in": "Report",
+     "text": "!alive"
+    },
+    {
+     "kind": "piece",
+     "line": 74,
+     "in": "Report",
+     "when": "error",
+     "text": "tone: error · title: No se pudo leer el informe.",
+     "tag": "Notice"
+    },
+    {
+     "kind": "value",
+     "line": 74,
+     "in": "Report",
+     "when": "error",
+     "text": "{error}"
+    },
+    {
+     "kind": "piece",
+     "line": 79,
+     "in": "Report",
+     "when": "!report",
+     "text": "label: Cargando el informe",
+     "tag": "LoadingBlock"
+    },
+    {
+     "kind": "hook",
+     "line": 83,
+     "in": "Report",
+     "text": "testid=correos-informe-resumen",
+     "type": "mark",
+     "tag": "p"
+    },
+    {
+     "kind": "text",
+     "line": 85,
+     "in": "Report",
+     "text": "· empezó el {formatChileDateTime(report.…}"
+    },
+    {
+     "kind": "text",
+     "line": 86,
+     "in": "Report",
+     "text": "· terminó el {formatChileDateTime(report.…}"
+    },
+    {
+     "kind": "text",
+     "line": 87,
+     "in": "Report",
+     "text": "· se detuvo el {formatChileDateTime(report.…}"
+    },
+    {
+     "kind": "hook",
+     "line": 89,
+     "in": "Report",
+     "text": "testid=correos-informe-personas",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
+     "kind": "value",
+     "line": 89,
+     "in": "Report",
+     "text": "{countPeople(report.counts.people)}"
+    },
+    {
+     "kind": "text",
+     "line": 89,
+     "in": "Report",
+     "text": "en total."
+    },
+    {
+     "kind": "piece",
+     "line": 92,
+     "in": "Report",
+     "when": "report.state === 'sending'",
+     "text": "tone: neutral · title: La campaña todavía se está enviando.",
+     "tag": "Notice"
+    },
+    {
+     "kind": "text",
+     "line": 93,
+     "in": "Report",
+     "when": "report.state === 'sending'",
+     "text": "Los números cambian mientras sale. Vuelve a cargar la página para verlos al día."
+    },
+    {
+     "kind": "piece",
+     "line": 96,
+     "in": "Report",
+     "text": "label: Informe de la campaña · testPrefix: correos-informe",
+     "tag": "Rows"
+    },
+    {
+     "kind": "heading",
+     "line": 98,
+     "in": "Report",
+     "text": "Por qué se omitió a algunas personas",
+     "level": 2,
+     "hook": {
+      "id": "correos-informe-omitidos",
+      "idUsed": true
+     }
+    },
+    {
+     "kind": "text",
+     "line": 101,
+     "in": "Report",
+     "text": "Porcentajes sobre el total de omitidos."
+    },
+    {
+     "kind": "piece",
+     "line": 102,
+     "in": "Report",
+     "text": "label: Personas omitidas, por motivo · testPrefix: correos-informe-omitido",
+     "tag": "Rows"
+    },
+    {
+     "kind": "text",
+     "line": 105,
+     "in": "Report",
+     "text": "Enviados, omitidos, resultado desconocido, no enviados y fallidos se cuentan sobre el total de personas; entregados, aperturas, clics, rebotes, spam y bajas, sobre los enviados."
+    },
+    {
+     "kind": "piece",
+     "line": 117,
+     "in": "CorreosCampanaInforme",
+     "text": "current: informe · title: Informe de la campaña",
+     "tag": "CampaignFrame"
+    },
+    {
+     "kind": "hook",
+     "line": 1,
+     "text": "[id] (part of the address)",
+     "type": "address value"
+    }
+   ],
+   "db": [],
+   "pieces": [
+    "components/correos/CampaignFrame.tsx",
+    "components/correos/CorreosNav.tsx",
+    "components/correos/api.ts",
+    "components/correos/campaign-screens.ts",
+    "components/ui/kit/Button.tsx",
+    "components/ui/kit/Field.tsx",
+    "components/ui/kit/Loading.tsx",
+    "components/ui/kit/Notice.tsx",
+    "components/ui/kit/PageHeader.tsx",
+    "components/ui/kit/Table.tsx",
+    "components/ui/kit/Tabs.tsx",
+    "lib/api-auth.ts",
+    "lib/auth/forced-password-change.ts",
+    "lib/correos-host/page-guard.ts",
+    "types/roles.ts",
+    "utils/roleUtils.ts"
+   ],
+   "api": [
+    {
+     "file": "pages/api/admin/correos/campanas/[id]/index.ts",
+     "route": "/api/admin/correos/campanas/[id]",
+     "methods": [],
+     "from": [
+      "components/correos/CampaignFrame.tsx:29"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "pages/admin/correos/campanas/[id]/progreso.tsx",
+   "route": "/admin/correos/campanas/[id]/progreso",
+   "lines": 203,
+   "marks": {},
+   "frame": "none",
+   "server": "getServerSideProps",
+   "reach": {
+    "menu": [],
+    "middleware": {
+     "rule": "the /admin rule",
+     "signedOut": "sent to /login",
+     "passwordChangeHold": true
+    },
+    "roles": {
+     "admin": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "consultor": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "equipo_directivo": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "lider_generacion": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "lider_comunidad": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "supervisor_de_red": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "community_manager": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "docente": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "encargado_licitacion": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     }
+    },
+    "inPage": [],
+    "linkedFrom": [
+     "pages/admin/correos/campanas/[id]/envio.tsx:183",
+     "pages/admin/correos/campanas/[id]/envio.tsx:224",
+     "pages/admin/correos/campanas/[id]/envio.tsx:87"
+    ],
+    "qaScenarios": {},
+    "tests": {
+     "e2eCi": [],
+     "e2e": [],
+     "unit": [
+      "__tests__/correos/campaign-screens.test.tsx"
+     ]
+    }
+   },
+   "rows": [
+    {
+     "kind": "hook",
+     "line": 63,
+     "in": "Progress",
+     "text": "document.addEventListener('visibilitychange')",
+     "type": "listener"
+    },
+    {
+     "kind": "gate",
+     "line": 69,
+     "in": "Progress",
+     "text": "!shouldRefresh(state, hidden)"
+    },
+    {
+     "kind": "hook",
+     "line": 70,
+     "in": "Progress",
+     "text": "setInterval(…, PROGRESS_REFRESH_MS)",
+     "type": "timer"
+    },
+    {
+     "kind": "confirm",
+     "line": 79,
+     "in": "stop",
+     "text": "¿Detener el resto de esta campaña? / Es definitivo y no se puede deshacer: {countPeople(waiting)} que todavía esperan no recibirán este correo, y la campaña no se puede volver a enviar. Lo que ya salió no se recupera. / Detener el resto / danger"
+    },
+    {
+     "kind": "confirm",
+     "line": 98,
+     "in": "cancel",
+     "text": "¿Cancelar la programación? / Es definitivo: esta campaña no se enviará nunca. Si quieres enviarla más adelante, tendrás que escribir una campaña nueva. / Cancelar programación / Volver / danger"
+    },
+    {
+     "kind": "piece",
+     "line": 118,
+     "in": "Progress",
+     "when": "outcome",
+     "text": "",
+     "tag": "ResultNotice"
+    },
+    {
+     "kind": "value",
+     "line": 118,
+     "in": "Progress",
+     "when": "outcome",
+     "text": "{outcome.text}"
+    },
+    {
+     "kind": "piece",
+     "line": 123,
+     "in": "Progress",
+     "when": "error",
+     "text": "tone: error · title: No se pudo leer el progreso.",
+     "tag": "Notice"
+    },
+    {
+     "kind": "value",
+     "line": 123,
+     "in": "Progress",
+     "when": "error",
+     "text": "{error}"
+    },
+    {
+     "kind": "piece",
+     "line": 128,
+     "in": "Progress",
+     "when": "!report && !(error)",
+     "text": "label: Cargando el progreso",
+     "tag": "LoadingBlock"
+    },
+    {
+     "kind": "piece",
+     "line": 130,
+     "in": "Progress",
+     "when": "!(!report) && state === 'scheduled'",
+     "text": "",
+     "tag": "Card"
+    },
+    {
+     "kind": "piece",
+     "line": 131,
+     "in": "Progress",
+     "when": "!(!report) && state === 'scheduled'",
+     "text": "",
+     "tag": "CardBody"
+    },
+    {
+     "kind": "hook",
+     "line": 132,
+     "in": "Progress",
+     "when": "!(!report) && state === 'scheduled'",
+     "text": "testid=correos-progreso-programada",
+     "type": "mark",
+     "tag": "p"
+    },
+    {
+     "kind": "text",
+     "line": 132,
+     "in": "Progress",
+     "when": "!(!report) && state === 'scheduled'",
+     "text": "Programada para el {formatChileDateTime(report.schedule…} (hora de Chile)."
+    },
+    {
+     "kind": "text",
+     "line": 135,
+     "in": "Progress",
+     "when": "!(!report) && state === 'scheduled'",
+     "text": "Empieza sola a esa hora, en no más de dos minutos. Quién la recibe se fija en ese momento."
+    },
+    {
+     "kind": "button",
+     "line": 137,
+     "in": "Progress",
+     "when": "!(!report) && state === 'scheduled'",
+     "text": "Cancelar programación",
+     "action": "{cancel}",
+     "hook": {
+      "testid": "correos-progreso-cancelar"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 145,
+     "in": "Progress",
+     "when": "!(!report) && !(state === 'scheduled')",
+     "text": "",
+     "tag": "Card"
+    },
+    {
+     "kind": "piece",
+     "line": 146,
+     "in": "Progress",
+     "when": "!(!report) && !(state === 'scheduled')",
+     "text": "",
+     "tag": "CardBody"
+    },
+    {
+     "kind": "text",
+     "line": 148,
+     "in": "Progress",
+     "when": "!(!report) && !(state === 'scheduled')",
+     "text": "Estado:"
+    },
+    {
+     "kind": "hook",
+     "line": 148,
+     "in": "Progress",
+     "when": "!(!report) && !(state === 'scheduled')",
+     "text": "testid=correos-progreso-estado",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
+     "kind": "value",
+     "line": 148,
+     "in": "Progress",
+     "when": "!(!report) && !(state === 'scheduled')",
+     "text": "{stateWord(report.state, report.canc…}"
+    },
+    {
+     "kind": "text",
+     "line": 149,
+     "in": "Progress",
+     "when": "!(!report) && !(state === 'scheduled') && report.send_started_at",
+     "text": "· empezó el"
+    },
+    {
+     "kind": "text",
+     "line": 151,
+     "in": "Progress",
+     "when": "!(!report) && !(state === 'scheduled')",
+     "text": "en total"
+    },
+    {
+     "kind": "hook",
+     "line": 153,
+     "in": "Progress",
+     "when": "!(!report) && !(state === 'scheduled')",
+     "text": "testid=correos-progreso-numeros",
+     "type": "mark",
+     "tag": "dl"
+    },
+    {
+     "kind": "value",
+     "line": 156,
+     "in": "Progress",
+     "when": "!(!report) && !(state === 'scheduled') && each progressRows(report.counts)",
+     "text": "{row.label}"
+    },
+    {
+     "kind": "hook",
+     "line": 157,
+     "in": "Progress",
+     "when": "!(!report) && !(state === 'scheduled') && each progressRows(report.counts)",
+     "text": "testid=correos-progreso-{row.key}",
+     "type": "mark",
+     "tag": "dd"
+    },
+    {
+     "kind": "value",
+     "line": 157,
+     "in": "Progress",
+     "when": "!(!report) && !(state === 'scheduled') && each progressRows(report.counts)",
+     "text": "{formatWhole(row.count)}"
+    },
+    {
+     "kind": "text",
+     "line": 163,
+     "in": "Progress",
+     "when": "!(!report) && !(state === 'scheduled') && report.counts.unknown > 0",
+     "text": "Resultado desconocido: {UNKNOWN_EXPLANATION}"
+    },
+    {
+     "kind": "hook",
+     "line": 164,
+     "in": "Progress",
+     "when": "!(!report) && !(state === 'scheduled')",
+     "text": "testid=correos-progreso-hoy",
+     "type": "mark",
+     "tag": "p"
+    },
+    {
+     "kind": "text",
+     "line": 164,
+     "in": "Progress",
+     "when": "!(!report) && !(state === 'scheduled')",
+     "text": "Hoy (día de Chile) salieron {formatWhole(report.went_today)} correos de campañas, de un límite diario de {formatWhole(report.daily_limit)} . De esta campaña, hoy: {formatWhole(report.counts.went_toda…} ."
+    },
+    {
+     "kind": "text",
+     "line": 169,
+     "in": "Progress",
+     "when": "!(!report) && !(state === 'scheduled') && state === 'sending' && report.counts.waiting > 0 && report.went_today >= report.daily_limit",
+     "text": "Se alcanzó el límite de hoy: lo que espera sale mañana."
+    },
+    {
+     "kind": "text",
+     "line": 172,
+     "in": "Progress",
+     "when": "!(!report) && !(state === 'scheduled') && shouldRefresh(state, false)",
+     "text": "La página está oculta: los números se actualizan al volver. / Los números se actualizan solos cada pocos segundos."
+    },
+    {
+     "kind": "button",
+     "line": 179,
+     "in": "Progress",
+     "when": "!(!report) && !(state === 'scheduled') && state === 'sending'",
+     "text": "Detener el resto",
+     "action": "{stop}",
+     "hook": {
+      "testid": "correos-progreso-detener"
+     }
+    },
+    {
+     "kind": "text",
+     "line": 183,
+     "in": "Progress",
+     "when": "!(!report) && !(state === 'scheduled') && state === 'sending'",
+     "text": "Detener es definitivo: quienes todavía esperan no recibirán este correo."
+    },
+    {
+     "kind": "piece",
+     "line": 198,
+     "in": "CorreosCampanaProgreso",
+     "text": "current: progreso · title: Progreso de la campaña",
+     "tag": "CampaignFrame"
+    },
+    {
+     "kind": "string",
+     "line": 91,
+     "in": "Progress",
+     "text": "Envío detenido."
+    },
+    {
+     "kind": "string",
+     "line": 109,
+     "in": "Progress",
+     "text": "Programación cancelada."
+    },
+    {
+     "kind": "string",
+     "line": 109,
+     "in": "Progress",
+     "text": "Esta campaña no se enviará."
+    },
+    {
+     "kind": "string",
+     "line": 110,
+     "in": "Progress",
+     "text": "No se canceló."
+    },
+    {
+     "kind": "hook",
+     "line": 1,
+     "text": "[id] (part of the address)",
+     "type": "address value"
+    }
+   ],
+   "db": [],
+   "pieces": [
+    "components/correos/CampaignFrame.tsx",
+    "components/correos/CorreosNav.tsx",
+    "components/correos/api.ts",
+    "components/correos/campaign-screens.ts",
+    "components/ui/kit/Button.tsx",
+    "components/ui/kit/Card.tsx",
+    "components/ui/kit/ConfirmDialog.tsx",
+    "components/ui/kit/Dialog.tsx",
+    "components/ui/kit/Field.tsx",
+    "components/ui/kit/Loading.tsx",
+    "components/ui/kit/Notice.tsx",
+    "components/ui/kit/PageHeader.tsx",
+    "components/ui/kit/Tabs.tsx",
+    "lib/api-auth.ts",
+    "lib/auth/forced-password-change.ts",
+    "lib/correos-host/page-guard.ts",
+    "types/roles.ts",
+    "utils/roleUtils.ts"
+   ],
+   "api": [
+    {
+     "file": "pages/api/admin/correos/campanas/[id]/index.ts",
+     "route": "/api/admin/correos/campanas/[id]",
+     "methods": [],
+     "from": [
+      "components/correos/CampaignFrame.tsx:29"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "pages/admin/correos/campanas/[id]/vista-previa.tsx",
+   "route": "/admin/correos/campanas/[id]/vista-previa",
+   "lines": 145,
+   "marks": {},
+   "frame": "none",
+   "server": "getServerSideProps",
+   "reach": {
+    "menu": [],
+    "middleware": {
+     "rule": "the /admin rule",
+     "signedOut": "sent to /login",
+     "passwordChangeHold": true
+    },
+    "roles": {
+     "admin": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "consultor": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "equipo_directivo": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "lider_generacion": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "lider_comunidad": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "supervisor_de_red": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "community_manager": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "docente": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "encargado_licitacion": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     }
+    },
+    "inPage": [],
+    "linkedFrom": [],
+    "qaScenarios": {},
+    "tests": {
+     "e2eCi": [],
+     "e2e": [],
+     "unit": []
+    }
+   },
+   "rows": [
+    {
+     "kind": "list",
+     "line": 18,
+     "text": "WIDTHS",
+     "items": [
+      "Escritorio",
+      "Teléfono"
+     ]
+    },
+    {
+     "kind": "gate",
+     "line": 37,
+     "in": "Preview",
+     "text": "!alive"
+    },
+    {
+     "kind": "button",
+     "line": 69,
+     "in": "Preview",
+     "text": "Enviarme una prueba",
+     "action": "{sendTest}",
+     "disabled": "{!preview}",
+     "hook": {
+      "testid": "correos-campana-prueba"
+     }
+    },
+    {
+     "kind": "text",
+     "line": 74,
+     "in": "Preview",
+     "text": "La prueba llega solo a tu propia dirección, con «[PRUEBA]» en el asunto. No cuenta para el límite diario ni cambia la campaña."
+    },
+    {
+     "kind": "piece",
+     "line": 78,
+     "in": "Preview",
+     "when": "outcome",
+     "text": "",
+     "tag": "ResultNotice"
+    },
+    {
+     "kind": "value",
+     "line": 78,
+     "in": "Preview",
+     "when": "outcome",
+     "text": "{outcome.text}"
+    },
+    {
+     "kind": "text",
+     "line": 83,
+     "in": "Preview",
+     "text": "Ancho de la vista previa",
+     "attr": "aria-label"
+    },
+    {
+     "kind": "hook",
+     "line": 83,
+     "in": "Preview",
+     "text": "role=group",
+     "type": "role",
+     "tag": "div",
+     "aria": "Ancho de la vista previa"
+    },
+    {
+     "kind": "button",
+     "line": 85,
+     "in": "Preview",
+     "when": "each (Object.keys(WIDTHS) as WidthKey[])",
+     "text": "{WIDTHS[key].label}",
+     "action": "{() => setWidth(key)}",
+     "hook": {
+      "testid": "correos-campana-ancho-{key}"
+     }
+    },
+    {
+     "kind": "text",
+     "line": 96,
+     "in": "Preview",
+     "text": "{frameWidth} px"
+    },
+    {
+     "kind": "text",
+     "line": 101,
+     "in": "Preview",
+     "when": "preview",
+     "text": "Asunto:"
+    },
+    {
+     "kind": "hook",
+     "line": 101,
+     "in": "Preview",
+     "when": "preview",
+     "text": "testid=correos-campana-preview-asunto",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
+     "kind": "value",
+     "line": 101,
+     "in": "Preview",
+     "when": "preview",
+     "text": "{preview.subject}"
+    },
+    {
+     "kind": "piece",
+     "line": 107,
+     "in": "Preview",
+     "when": "loadError",
+     "text": "tone: error · title: No se pudo mostrar el correo.",
+     "tag": "Notice"
+    },
+    {
+     "kind": "text",
+     "line": 108,
+     "in": "Preview",
+     "when": "loadError",
+     "text": "Vuelve a cargar la página en un momento."
+    },
+    {
+     "kind": "value",
+     "line": 111,
+     "in": "Preview",
+     "when": "loadError && loadError.length > 1 && each loadError",
+     "text": "{message}"
+    },
+    {
+     "kind": "media",
+     "line": 119,
+     "in": "Preview",
+     "when": "!(loadError) && preview",
+     "text": "iframe · {`Vista previa del correo «${preview.subject}»`}",
+     "hook": {
+      "testid": "correos-campana-marco"
+     },
+     "title": "{`Vista previa del correo «${preview.subject}»`}"
+    },
+    {
+     "kind": "piece",
+     "line": 128,
+     "in": "Preview",
+     "when": "!(loadError) && !(preview)",
+     "text": "label: Dibujando la vista previa",
+     "tag": "LoadingBlock"
+    },
+    {
+     "kind": "piece",
+     "line": 140,
+     "in": "CorreosCampanaVistaPrevia",
+     "text": "current: vista-previa · title: Vista previa de la campaña",
+     "tag": "CampaignFrame"
+    },
+    {
+     "kind": "string",
+     "line": 55,
+     "in": "Preview",
+     "text": "Prueba enviada."
+    },
+    {
+     "kind": "string",
+     "line": 56,
+     "in": "Preview",
+     "text": "La enviamos solo a tu dirección{answer.body.to ? `, ${answe…}. Revisa tu bandeja de entrada."
+    },
+    {
+     "kind": "string",
+     "line": 60,
+     "in": "Preview",
+     "text": "No se envió la prueba."
+    },
+    {
+     "kind": "hook",
+     "line": 1,
+     "text": "[id] (part of the address)",
+     "type": "address value"
+    }
+   ],
+   "db": [],
+   "pieces": [
+    "components/correos/CampaignFrame.tsx",
+    "components/correos/CorreosNav.tsx",
+    "components/correos/api.ts",
+    "components/correos/campaign-screens.ts",
+    "components/ui/kit/Button.tsx",
+    "components/ui/kit/Field.tsx",
+    "components/ui/kit/Loading.tsx",
+    "components/ui/kit/Notice.tsx",
+    "components/ui/kit/PageHeader.tsx",
+    "components/ui/kit/Tabs.tsx",
+    "lib/api-auth.ts",
+    "lib/auth/forced-password-change.ts",
+    "lib/correos-host/page-guard.ts",
+    "types/roles.ts",
+    "utils/roleUtils.ts"
+   ],
+   "api": [
+    {
+     "file": "pages/api/admin/correos/campanas/[id]/index.ts",
+     "route": "/api/admin/correos/campanas/[id]",
+     "methods": [],
+     "from": [
+      "components/correos/CampaignFrame.tsx:29"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "pages/admin/correos/campanas/index.tsx",
+   "route": "/admin/correos/campanas",
+   "lines": 203,
+   "marks": {},
+   "frame": "MainLayout",
+   "server": "getServerSideProps",
+   "reach": {
+    "menu": [
+     {
+      "id": "correos",
+      "label": "Correos",
+      "group": "Personas",
+      "href": "/admin/correos/campanas",
+      "gates": "admin only",
+      "groupGates": "admin only",
+      "line": 445
+     }
+    ],
+    "middleware": {
+     "rule": "the /admin rule",
+     "signedOut": "sent to /login",
+     "passwordChangeHold": true
+    },
+    "roles": {
+     "admin": {
+      "menu": "yes",
+      "middleware": "pass"
+     },
+     "consultor": {
+      "menu": "no",
+      "middleware": "sent to /dashboard"
+     },
+     "equipo_directivo": {
+      "menu": "no",
+      "middleware": "sent to /dashboard"
+     },
+     "lider_generacion": {
+      "menu": "no",
+      "middleware": "sent to /dashboard"
+     },
+     "lider_comunidad": {
+      "menu": "no",
+      "middleware": "sent to /dashboard"
+     },
+     "supervisor_de_red": {
+      "menu": "no",
+      "middleware": "sent to /dashboard"
+     },
+     "community_manager": {
+      "menu": "no",
+      "middleware": "sent to /dashboard"
+     },
+     "docente": {
+      "menu": "no",
+      "middleware": "sent to /dashboard"
+     },
+     "encargado_licitacion": {
+      "menu": "no",
+      "middleware": "sent to /dashboard"
+     }
+    },
+    "inPage": [],
+    "linkedFrom": [
+     "components/correos/CampaignFrame.tsx:84",
+     "components/correos/CorreosNav.tsx:11",
+     "components/layout/Sidebar.tsx:447",
+     "pages/admin/correos/campanas/nueva.tsx:18",
+     "pages/admin/correos/limite-diario.tsx:64"
+    ],
+    "qaScenarios": {},
+    "tests": {
+     "e2eCi": [
+      "tests/e2e/correos-campanas.spec.ts",
+      "tests/e2e/correos-listas-contactos.spec.ts"
+     ],
+     "e2e": [],
+     "unit": [
+      "__tests__/correos/campaign-screens.test.tsx"
+     ]
+    }
+   },
+   "rows": [
+    {
+     "kind": "gate",
+     "line": 103,
+     "in": "CorreosCampanas",
+     "text": "!isCurrent()"
+    },
+    {
+     "kind": "piece",
+     "line": 119,
+     "in": "CorreosCampanas",
+     "text": "pageTitle: Campañas de correo · breadcrumbs: Administración / Correos / Campañas",
+     "tag": "MainLayout"
+    },
+    {
+     "kind": "hook",
+     "line": 124,
+     "in": "CorreosCampanas",
+     "text": "testid=correos-campanas",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "piece",
+     "line": 125,
+     "in": "CorreosCampanas",
+     "text": "eyebrow: Correos · title: Campañas · description: Los correos a las listas: escríbelos, revísalos y envíalos. Las campañas no se borran. · primaryAction: Nueva campaña",
+     "tag": "PageHeader"
+    },
+    {
+     "kind": "nav",
+     "line": 131,
+     "in": "CorreosCampanas",
+     "text": "/admin/correos/campanas/nueva",
+     "via": "router.push"
+    },
+    {
+     "kind": "piece",
+     "line": 135,
+     "in": "CorreosCampanas",
+     "text": "current: campanas",
+     "tag": "CorreosNav"
+    },
+    {
+     "kind": "piece",
+     "line": 139,
+     "in": "CorreosCampanas",
+     "when": "error",
+     "text": "tone: error · title: No se pudieron cargar las campañas.",
+     "tag": "Notice"
+    },
+    {
+     "kind": "value",
+     "line": 139,
+     "in": "CorreosCampanas",
+     "when": "error",
+     "text": "{error}"
+    },
+    {
+     "kind": "piece",
+     "line": 143,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !data",
+     "text": "label: Cargando las campañas",
+     "tag": "LoadingBlock"
+    },
+    {
+     "kind": "piece",
+     "line": 145,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && data.total === 0",
+     "text": "title: Todavía no hay campañas · description: Escribe la primera con «Nueva campaña». Nada se envía hasta que lo confirmes.",
+     "tag": "EmptyState",
+     "hook": {
+      "testid": "correos-campanas-vacio"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 152,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0)",
+     "text": "aria-label: Campañas de correo",
+     "tag": "Table",
+     "aria": "Campañas de correo"
+    },
+    {
+     "kind": "piece",
+     "line": 153,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0)",
+     "text": "",
+     "tag": "TableHead"
+    },
+    {
+     "kind": "piece",
+     "line": 154,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0)",
+     "text": "",
+     "tag": "TableRow"
+    },
+    {
+     "kind": "piece",
+     "line": 155,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0)",
+     "text": "",
+     "tag": "TableHeaderCell"
+    },
+    {
+     "kind": "text",
+     "line": 155,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0)",
+     "text": "Asunto"
+    },
+    {
+     "kind": "piece",
+     "line": 156,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0)",
+     "text": "",
+     "tag": "TableHeaderCell"
+    },
+    {
+     "kind": "text",
+     "line": 156,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0)",
+     "text": "Estado"
+    },
+    {
+     "kind": "piece",
+     "line": 157,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0)",
+     "text": "",
+     "tag": "TableHeaderCell"
+    },
+    {
+     "kind": "text",
+     "line": 157,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0)",
+     "text": "Cuándo"
+    },
+    {
+     "kind": "piece",
+     "line": 158,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0)",
+     "text": "",
+     "tag": "TableHeaderCell"
+    },
+    {
+     "kind": "text",
+     "line": 158,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0)",
+     "text": "Personas"
+    },
+    {
+     "kind": "piece",
+     "line": 161,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0)",
+     "text": "",
+     "tag": "TableBody"
+    },
+    {
+     "kind": "piece",
+     "line": 163,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0) && each data.campaigns",
+     "text": "",
+     "tag": "TableRow",
+     "hook": {
+      "testid": "correos-campana-fila"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 164,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0) && each data.campaigns",
+     "text": "label: Asunto",
+     "tag": "TableCell"
+    },
+    {
+     "kind": "link",
+     "line": 165,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0) && each data.campaigns",
+     "text": "{row.subject} / Campaña sin asunto",
+     "target": "{campaignHref(row.id, row.state)}"
+    },
+    {
+     "kind": "piece",
+     "line": 169,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0) && each data.campaigns",
+     "text": "label: Estado",
+     "tag": "TableCell"
+    },
+    {
+     "kind": "piece",
+     "line": 170,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0) && each data.campaigns",
+     "text": "",
+     "tag": "Badge",
+     "hook": {
+      "testid": "correos-campana-fila-estado"
+     }
+    },
+    {
+     "kind": "value",
+     "line": 170,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0) && each data.campaigns",
+     "text": "{stateWord(row.state, row.cancel_rea…}"
+    },
+    {
+     "kind": "piece",
+     "line": 174,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0) && each data.campaigns",
+     "text": "label: Cuándo",
+     "tag": "TableCell"
+    },
+    {
+     "kind": "value",
+     "line": 174,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0) && each data.campaigns",
+     "text": "{campaignWhen(row)}"
+    },
+    {
+     "kind": "piece",
+     "line": 175,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0) && each data.campaigns",
+     "text": "label: Personas",
+     "tag": "TableCell"
+    },
+    {
+     "kind": "hook",
+     "line": 176,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0) && each data.campaigns",
+     "text": "testid=correos-campana-fila-personas",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
+     "kind": "hook",
+     "line": 180,
+     "in": "CorreosCampanas",
+     "when": "!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && people[row.id] === 'failed'",
+     "text": "testid=correos-campana-fila-personas-error",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
+     "kind": "text",
+     "line": 181,
+     "in": "CorreosCampanas",
+     "when": "!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && people[row.id] === 'failed'",
+     "text": "No se pudo cargar"
+    },
+    {
+     "kind": "text",
+     "line": 181,
+     "in": "CorreosCampanas",
+     "when": "!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && people[row.id] === 'failed'",
+     "screen": "sr-only",
+     "text": "el número de personas"
+    },
+    {
+     "kind": "text",
+     "line": 186,
+     "in": "CorreosCampanas",
+     "when": "!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && !(people[row.id] === 'failed')",
+     "screen": "sr-only",
+     "text": "Todavía no se fija: se cuenta al enviar"
+    },
+    {
+     "kind": "piece",
+     "line": 195,
+     "in": "CorreosCampanas",
+     "when": "!(error) && !(!data) && !(data.total === 0)",
+     "text": "",
+     "tag": "Pager"
+    }
+   ],
+   "db": [],
+   "pieces": [
+    "components/correos/CorreosNav.tsx",
+    "components/correos/Pager.tsx",
+    "components/correos/api.ts",
+    "components/correos/campaign-screens.ts",
+    "components/ui/kit/Button.tsx",
+    "components/ui/kit/EmptyState.tsx",
+    "components/ui/kit/Field.tsx",
+    "components/ui/kit/Loading.tsx",
+    "components/ui/kit/Notice.tsx",
+    "components/ui/kit/PageHeader.tsx",
+    "components/ui/kit/Table.tsx",
+    "components/ui/kit/Tabs.tsx",
+    "lib/api-auth.ts",
+    "lib/auth/forced-password-change.ts",
+    "lib/correos-host/page-guard.ts",
+    "types/roles.ts",
+    "utils/roleUtils.ts"
+   ],
+   "api": [
+    {
+     "file": "pages/api/admin/correos/campanas/index.ts",
+     "route": "/api/admin/correos/campanas",
+     "methods": [],
+     "from": [
+      "pages/admin/correos/campanas/index.tsx:63"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "pages/admin/correos/campanas/nueva.tsx",
+   "route": "/admin/correos/campanas/nueva",
+   "lines": 34,
+   "marks": {},
+   "frame": "MainLayout",
+   "server": "getServerSideProps",
+   "reach": {
+    "menu": [],
+    "middleware": {
+     "rule": "the /admin rule",
+     "signedOut": "sent to /login",
+     "passwordChangeHold": true
+    },
+    "roles": {
+     "admin": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "consultor": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "equipo_directivo": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "lider_generacion": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "lider_comunidad": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "supervisor_de_red": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "community_manager": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "docente": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "encargado_licitacion": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     }
+    },
+    "inPage": [],
+    "linkedFrom": [
+     "pages/admin/correos/campanas/index.tsx:131"
+    ],
+    "qaScenarios": {},
+    "tests": {
+     "e2eCi": [
+      "tests/e2e/correos-campanas.spec.ts"
+     ],
+     "e2e": [],
+     "unit": []
+    }
+   },
+   "rows": [
+    {
+     "kind": "piece",
+     "line": 15,
+     "in": "CorreosCampanaNueva",
+     "text": "pageTitle: Nueva campaña · breadcrumbs: Administración / Correos / Nueva campaña",
+     "tag": "MainLayout"
+    },
+    {
+     "kind": "hook",
+     "line": 20,
+     "in": "CorreosCampanaNueva",
+     "text": "testid=correos-campana-nueva",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "piece",
+     "line": 21,
+     "in": "CorreosCampanaNueva",
+     "text": "eyebrow: Correos · Campaña · title: Nueva campaña · description: Escribe el asunto y el contenido. Guardar no envía nada: las listas y el envío vienen después.",
+     "tag": "PageHeader"
+    },
+    {
+     "kind": "piece",
+     "line": 26,
+     "in": "CorreosCampanaNueva",
+     "text": "current: campanas",
+     "tag": "CorreosNav"
+    },
+    {
+     "kind": "piece",
+     "line": 28,
+     "in": "CorreosCampanaNueva",
+     "text": "",
+     "tag": "CampaignEditor"
+    }
+   ],
+   "db": [],
+   "pieces": [
+    "components/correos/CampaignEditor.tsx",
+    "components/correos/CampaignFrame.tsx",
+    "components/correos/CorreosNav.tsx",
+    "components/correos/api.ts",
+    "components/correos/campaign-screens.ts",
+    "components/ui/kit/Button.tsx",
+    "components/ui/kit/Card.tsx",
+    "components/ui/kit/Field.tsx",
+    "components/ui/kit/Notice.tsx",
+    "components/ui/kit/PageHeader.tsx",
+    "components/ui/kit/Tabs.tsx",
+    "lib/api-auth.ts",
+    "lib/auth/forced-password-change.ts",
+    "lib/correos-host/page-guard.ts",
+    "types/roles.ts",
+    "utils/roleUtils.ts"
+   ],
+   "api": [
+    {
+     "file": "pages/api/admin/correos/campanas/index.ts",
+     "route": "/api/admin/correos/campanas",
+     "methods": [
+      "POST"
+     ],
+     "from": [
+      "components/correos/CampaignEditor.tsx:65"
+     ]
+    },
+    {
+     "file": "pages/api/admin/correos/campanas/[id]/index.ts",
+     "route": "/api/admin/correos/campanas/[id]",
+     "methods": [],
+     "from": [
+      "components/correos/CampaignFrame.tsx:29"
+     ]
+    }
+   ]
+  },
   {
    "file": "pages/admin/correos/contactos/[id].tsx",
    "route": "/admin/correos/contactos/[id]",
@@ -275,7 +2444,7 @@
     },
     "inPage": [],
     "linkedFrom": [
-     "components/correos/CorreosNav.tsx:8",
+     "components/correos/CorreosNav.tsx:12",
      "pages/admin/correos/contactos/[id].tsx:61",
      "pages/admin/correos/contactos/[id].tsx:78"
     ],
@@ -812,7 +2981,7 @@
      "route": "/api/admin/correos/listas",
      "methods": [],
      "from": [
-      "components/correos/ListPicker.tsx:26"
+      "components/correos/ListPicker.tsx:34"
      ]
     }
    ]
@@ -871,7 +3040,7 @@
     },
     "inPage": [],
     "linkedFrom": [
-     "components/correos/CorreosNav.tsx:10"
+     "components/correos/CorreosNav.tsx:14"
     ],
     "qaScenarios": {},
     "tests": {
@@ -1151,7 +3320,267 @@
      "route": "/api/admin/correos/listas",
      "methods": [],
      "from": [
-      "components/correos/ListPicker.tsx:26"
+      "components/correos/ListPicker.tsx:34"
+     ]
+    }
+   ]
+  },
+  {
+   "file": "pages/admin/correos/limite-diario.tsx",
+   "route": "/admin/correos/limite-diario",
+   "lines": 115,
+   "marks": {},
+   "frame": "MainLayout",
+   "server": "getServerSideProps",
+   "reach": {
+    "menu": [],
+    "middleware": {
+     "rule": "the /admin rule",
+     "signedOut": "sent to /login",
+     "passwordChangeHold": true
+    },
+    "roles": {
+     "admin": {
+      "menu": "—",
+      "middleware": "pass"
+     },
+     "consultor": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "equipo_directivo": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "lider_generacion": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "lider_comunidad": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "supervisor_de_red": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "community_manager": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "docente": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     },
+     "encargado_licitacion": {
+      "menu": "—",
+      "middleware": "sent to /dashboard"
+     }
+    },
+    "inPage": [],
+    "linkedFrom": [
+     "components/correos/CorreosNav.tsx:17"
+    ],
+    "qaScenarios": {},
+    "tests": {
+     "e2eCi": [
+      "tests/e2e/correos-campanas.spec.ts"
+     ],
+     "e2e": [],
+     "unit": []
+    }
+   },
+   "rows": [
+    {
+     "kind": "gate",
+     "line": 29,
+     "in": "CorreosLimiteDiario",
+     "text": "!alive"
+    },
+    {
+     "kind": "piece",
+     "line": 61,
+     "in": "CorreosLimiteDiario",
+     "text": "pageTitle: Límite diario de correos · breadcrumbs: Administración / Correos / Límite diario",
+     "tag": "MainLayout"
+    },
+    {
+     "kind": "hook",
+     "line": 66,
+     "in": "CorreosLimiteDiario",
+     "text": "testid=correos-limite",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "piece",
+     "line": 67,
+     "in": "CorreosLimiteDiario",
+     "text": "eyebrow: Correos · title: Límite diario · description: Cuántos correos de campañas pueden salir en un día de Chile, entre todas las campañas. Las confirmaciones y las pruebas no cuentan.",
+     "tag": "PageHeader"
+    },
+    {
+     "kind": "piece",
+     "line": 72,
+     "in": "CorreosLimiteDiario",
+     "text": "current: limite",
+     "tag": "CorreosNav"
+    },
+    {
+     "kind": "piece",
+     "line": 75,
+     "in": "CorreosLimiteDiario",
+     "when": "saved",
+     "text": "tone: success · title: Límite guardado.",
+     "tag": "ResultNotice"
+    },
+    {
+     "kind": "value",
+     "line": 75,
+     "in": "CorreosLimiteDiario",
+     "when": "saved",
+     "text": "{saved.text}"
+    },
+    {
+     "kind": "piece",
+     "line": 80,
+     "in": "CorreosLimiteDiario",
+     "when": "loadError",
+     "text": "tone: error · title: No se pudo leer el límite.",
+     "tag": "Notice"
+    },
+    {
+     "kind": "value",
+     "line": 80,
+     "in": "CorreosLimiteDiario",
+     "when": "loadError",
+     "text": "{loadError}"
+    },
+    {
+     "kind": "piece",
+     "line": 84,
+     "in": "CorreosLimiteDiario",
+     "when": "!(loadError) && limit === null",
+     "text": "label: Cargando el límite",
+     "tag": "LoadingBlock"
+    },
+    {
+     "kind": "piece",
+     "line": 86,
+     "in": "CorreosLimiteDiario",
+     "when": "!(loadError) && !(limit === null)",
+     "text": "",
+     "tag": "Card"
+    },
+    {
+     "kind": "piece",
+     "line": 87,
+     "in": "CorreosLimiteDiario",
+     "when": "!(loadError) && !(limit === null)",
+     "text": "",
+     "tag": "CardBody"
+    },
+    {
+     "kind": "form",
+     "line": 88,
+     "in": "CorreosLimiteDiario",
+     "when": "!(loadError) && !(limit === null)",
+     "text": "{save}"
+    },
+    {
+     "kind": "text",
+     "line": 90,
+     "in": "CorreosLimiteDiario",
+     "when": "!(loadError) && !(limit === null)",
+     "text": "Ahora:"
+    },
+    {
+     "kind": "hook",
+     "line": 90,
+     "in": "CorreosLimiteDiario",
+     "when": "!(loadError) && !(limit === null)",
+     "text": "testid=correos-limite-actual",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
+     "kind": "value",
+     "line": 90,
+     "in": "CorreosLimiteDiario",
+     "when": "!(loadError) && !(limit === null)",
+     "text": "{formatWhole(limit)}"
+    },
+    {
+     "kind": "text",
+     "line": 90,
+     "in": "CorreosLimiteDiario",
+     "when": "!(loadError) && !(limit === null)",
+     "text": "correos por día. Lo que no cabe en un día sale al día siguiente."
+    },
+    {
+     "kind": "piece",
+     "line": 93,
+     "in": "CorreosLimiteDiario",
+     "when": "!(loadError) && !(limit === null)",
+     "text": "label: Nuevo límite diario · help: Un número entero mayor que cero.",
+     "tag": "Field"
+    },
+    {
+     "kind": "field",
+     "line": 94,
+     "in": "CorreosLimiteDiario",
+     "when": "!(loadError) && !(limit === null)",
+     "text": "",
+     "type": "text",
+     "action": "{(event) => setValue(event.currentTarget.value)}",
+     "hook": {
+      "testid": "correos-limite-campo"
+     }
+    },
+    {
+     "kind": "button",
+     "line": 102,
+     "in": "CorreosLimiteDiario",
+     "when": "!(loadError) && !(limit === null)",
+     "text": "Guardar",
+     "submit": true,
+     "hook": {
+      "testid": "correos-limite-guardar"
+     }
+    },
+    {
+     "kind": "string",
+     "line": 56,
+     "in": "CorreosLimiteDiario",
+     "text": "El límite diario ahora es {formatWhole(answer.body.dai…} correos."
+    }
+   ],
+   "db": [],
+   "pieces": [
+    "components/correos/CampaignFrame.tsx",
+    "components/correos/CorreosNav.tsx",
+    "components/correos/api.ts",
+    "components/correos/campaign-screens.ts",
+    "components/ui/kit/Button.tsx",
+    "components/ui/kit/Card.tsx",
+    "components/ui/kit/Field.tsx",
+    "components/ui/kit/Loading.tsx",
+    "components/ui/kit/Notice.tsx",
+    "components/ui/kit/PageHeader.tsx",
+    "components/ui/kit/Tabs.tsx",
+    "lib/api-auth.ts",
+    "lib/auth/forced-password-change.ts",
+    "lib/correos-host/page-guard.ts",
+    "types/roles.ts",
+    "utils/roleUtils.ts"
+   ],
+   "api": [
+    {
+     "file": "pages/api/admin/correos/ajustes.ts",
+     "route": "/api/admin/correos/ajustes",
+     "methods": [],
+     "from": [
+      "pages/admin/correos/limite-diario.tsx:15"
      ]
     }
    ]
@@ -1210,7 +3639,7 @@
     },
     "inPage": [],
     "linkedFrom": [
-     "components/correos/CorreosNav.tsx:9"
+     "components/correos/CorreosNav.tsx:13"
     ],
     "qaScenarios": {},
     "tests": {
@@ -1780,7 +4209,7 @@
     },
     "inPage": [],
     "linkedFrom": [
-     "components/correos/CorreosNav.tsx:12"
+     "components/correos/CorreosNav.tsx:16"
     ],
     "qaScenarios": {},
     "tests": {
@@ -1901,7 +4330,7 @@
      "route": "/api/admin/correos/listas",
      "methods": [],
      "from": [
-      "components/correos/ListPicker.tsx:26"
+      "components/correos/ListPicker.tsx:34"
      ]
     },
     {
@@ -1968,7 +4397,7 @@
     },
     "inPage": [],
     "linkedFrom": [
-     "components/correos/CorreosNav.tsx:11"
+     "components/correos/CorreosNav.tsx:15"
     ],
     "qaScenarios": {},
     "tests": {
@@ -2061,7 +4490,7 @@
      "route": "/api/admin/correos/listas",
      "methods": [],
      "from": [
-      "components/correos/ListPicker.tsx:26"
+      "components/correos/ListPicker.tsx:34"
      ]
     },
     {
@@ -2413,7 +4842,7 @@
       "href": "/admin/events",
       "gates": "roles: admin, community_manager",
       "groupGates": "everyone signed in",
-      "line": 371
+      "line": 372
      }
     ],
     "middleware": {
@@ -2474,7 +4903,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:373",
+     "components/layout/Sidebar.tsx:374",
      "middleware.ts:218"
     ],
     "qaScenarios": {
@@ -2986,7 +5415,7 @@
       "href": "/admin/news",
       "gates": "roles: admin, community_manager",
       "groupGates": "everyone signed in",
-      "line": 363
+      "line": 364
      }
     ],
     "middleware": {
@@ -3047,7 +5476,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:365",
+     "components/layout/Sidebar.tsx:366",
      "middleware.ts:218"
     ],
     "qaScenarios": {
@@ -3812,6 +6241,698 @@
    ],
    "db": []
   },
+  "components/correos/CampaignEditor.tsx": {
+   "usedBy": [
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/nueva"
+   ],
+   "lines": 431,
+   "rows": [
+    {
+     "kind": "access",
+     "line": 37,
+     "in": "CampaignEditor",
+     "text": "readOnly = campaign !== null && !campaign.editable",
+     "via": "declaration"
+    },
+    {
+     "kind": "nav",
+     "line": 68,
+     "in": "save",
+     "when": "answer.status === 201 && answer.body && typeof (answer.body as { id?: unknown }).id === 'string'",
+     "text": "/admin/correos/campanas/[*]?guardada=1",
+     "via": "router.replace"
+    },
+    {
+     "kind": "message",
+     "line": 91,
+     "in": "upload",
+     "when": "file.size > IMAGE_MAX_BYTES",
+     "text": "La imagen pesa más de 2 MB. Elige una más liviana.",
+     "via": "setUrlError"
+    },
+    {
+     "kind": "form",
+     "line": 123,
+     "in": "CampaignEditor",
+     "text": "{save}",
+     "hook": {
+      "testid": "correos-editor"
+     },
+     "aria": "Contenido de la campaña"
+    },
+    {
+     "kind": "piece",
+     "line": 125,
+     "in": "CampaignEditor",
+     "when": "readOnly && campaign",
+     "text": "tone: neutral · title: Solo lectura.",
+     "tag": "Notice",
+     "hook": {
+      "testid": "correos-editor-solo-lectura"
+     }
+    },
+    {
+     "kind": "text",
+     "line": 125,
+     "in": "CampaignEditor",
+     "when": "readOnly && campaign",
+     "text": "Esta campaña está « {stateWord(campaign.state, campaign.…} » y su contenido ya no se puede cambiar."
+    },
+    {
+     "kind": "piece",
+     "line": 131,
+     "in": "CampaignEditor",
+     "when": "result",
+     "text": "",
+     "tag": "ResultNotice"
+    },
+    {
+     "kind": "value",
+     "line": 136,
+     "in": "CampaignEditor",
+     "when": "result && errors.general.length > 0 && each errors.general",
+     "text": "{message}"
+    },
+    {
+     "kind": "piece",
+     "line": 143,
+     "in": "CampaignEditor",
+     "text": "",
+     "tag": "Card"
+    },
+    {
+     "kind": "piece",
+     "line": 144,
+     "in": "CampaignEditor",
+     "text": "",
+     "tag": "CardBody"
+    },
+    {
+     "kind": "piece",
+     "line": 145,
+     "in": "CampaignEditor",
+     "text": "label: Asunto · help: Lo que la persona ve primero en su bandeja de entrada.",
+     "tag": "Field"
+    },
+    {
+     "kind": "field",
+     "line": 146,
+     "in": "CampaignEditor",
+     "text": "",
+     "type": "text",
+     "limits": "maxLength={300} readOnly={readOnly}",
+     "action": "{(event) => setSubject(event.currentTarget.value)}",
+     "hook": {
+      "testid": "correos-editor-asunto"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 154,
+     "in": "CampaignEditor",
+     "text": "label: Línea de vista previa · help: Opcional. El texto corto que algunas bandejas muestran después del asunto.",
+     "tag": "Field"
+    },
+    {
+     "kind": "field",
+     "line": 159,
+     "in": "CampaignEditor",
+     "text": "",
+     "type": "text",
+     "limits": "maxLength={300} readOnly={readOnly}",
+     "action": "{(event) => setPreviewLine(event.currentTarget.value)}",
+     "hook": {
+      "testid": "correos-editor-vista-previa"
+     }
+    },
+    {
+     "kind": "heading",
+     "line": 171,
+     "in": "CampaignEditor",
+     "text": "Bloques del correo",
+     "level": 2,
+     "hook": {
+      "id": "correos-editor-bloques",
+      "idUsed": true
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 175,
+     "in": "CampaignEditor",
+     "when": "blocks.length === 0",
+     "text": "tone: warning · title: El correo no tiene bloques.",
+     "tag": "Notice"
+    },
+    {
+     "kind": "text",
+     "line": 176,
+     "in": "CampaignEditor",
+     "when": "blocks.length === 0",
+     "text": "Agrega al menos un bloque de texto, imagen o botón."
+    },
+    {
+     "kind": "piece",
+     "line": 184,
+     "in": "CampaignEditor",
+     "when": "each blocks",
+     "text": "",
+     "tag": "Card",
+     "hook": {
+      "testid": "correos-bloque"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 185,
+     "in": "CampaignEditor",
+     "when": "each blocks",
+     "text": "",
+     "tag": "CardHeader"
+    },
+    {
+     "kind": "piece",
+     "line": 186,
+     "in": "CampaignEditor",
+     "when": "each blocks",
+     "text": "",
+     "tag": "CardTitle"
+    },
+    {
+     "kind": "text",
+     "line": 186,
+     "in": "CampaignEditor",
+     "when": "each blocks",
+     "text": "Bloque {place} : {kindWord.toLowerCase()}"
+    },
+    {
+     "kind": "button",
+     "line": 191,
+     "in": "CampaignEditor",
+     "when": "each blocks && !(readOnly)",
+     "text": "Subir",
+     "action": "{() => { setErrors(NO_ERRORS); setBlocks((current) => moveBlock(current, index, …}",
+     "disabled": "{index === 0}",
+     "aria": "{`Subir el bloque ${place}`}",
+     "hook": {
+      "testid": "correos-bloque-subir"
+     }
+    },
+    {
+     "kind": "button",
+     "line": 205,
+     "in": "CampaignEditor",
+     "when": "each blocks && !(readOnly)",
+     "text": "Bajar",
+     "action": "{() => { setErrors(NO_ERRORS); setBlocks((current) => moveBlock(current, index, …}",
+     "disabled": "{index === blocks.length - 1}",
+     "aria": "{`Bajar el bloque ${place}`}",
+     "hook": {
+      "testid": "correos-bloque-bajar"
+     }
+    },
+    {
+     "kind": "button",
+     "line": 219,
+     "in": "CampaignEditor",
+     "when": "each blocks && !(readOnly)",
+     "text": "Quitar",
+     "action": "{() => { setErrors(NO_ERRORS); setBlocks((current) => removeBlock(current, index…}",
+     "aria": "{`Quitar el bloque ${place}`}",
+     "hook": {
+      "testid": "correos-bloque-quitar"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 235,
+     "in": "CampaignEditor",
+     "when": "each blocks",
+     "text": "",
+     "tag": "CardBody"
+    },
+    {
+     "kind": "piece",
+     "line": 236,
+     "in": "CampaignEditor",
+     "when": "each blocks && err.general",
+     "text": "tone: error",
+     "tag": "Notice"
+    },
+    {
+     "kind": "value",
+     "line": 236,
+     "in": "CampaignEditor",
+     "when": "each blocks && err.general",
+     "text": "{err.general}"
+    },
+    {
+     "kind": "piece",
+     "line": 239,
+     "in": "CampaignEditor",
+     "when": "each blocks && block.kind === 'text'",
+     "text": "label: Título · help: Opcional.",
+     "tag": "Field"
+    },
+    {
+     "kind": "field",
+     "line": 240,
+     "in": "CampaignEditor",
+     "when": "each blocks && block.kind === 'text'",
+     "text": "",
+     "type": "text",
+     "limits": "readOnly={readOnly}",
+     "action": "{(event) => update(index, { ...block, title: event.currentTarget.value })}",
+     "hook": {
+      "testid": "correos-bloque-titulo"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 247,
+     "in": "CampaignEditor",
+     "when": "each blocks && block.kind === 'text'",
+     "text": "label: Texto · help: **así** queda en negrita; [palabras](https://…) es un enlace; una línea que empieza con «- » es una viñeta; una línea en blanco separa párrafos.",
+     "tag": "Field"
+    },
+    {
+     "kind": "field",
+     "line": 253,
+     "in": "CampaignEditor",
+     "when": "each blocks && block.kind === 'text'",
+     "text": "",
+     "type": "textarea",
+     "limits": "readOnly={readOnly}",
+     "action": "{(event) => update(index, { ...block, body: event.currentTarget.value })}",
+     "hook": {
+      "testid": "correos-bloque-texto"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 277,
+     "in": "CampaignEditor",
+     "when": "each blocks && block.kind === 'button'",
+     "text": "label: Texto del botón",
+     "tag": "Field"
+    },
+    {
+     "kind": "field",
+     "line": 278,
+     "in": "CampaignEditor",
+     "when": "each blocks && block.kind === 'button'",
+     "text": "",
+     "type": "text",
+     "limits": "readOnly={readOnly}",
+     "action": "{(event) => update(index, { ...block, label: event.currentTarget.value })}",
+     "hook": {
+      "testid": "correos-bloque-boton-texto"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 285,
+     "in": "CampaignEditor",
+     "when": "each blocks && block.kind === 'button'",
+     "text": "label: Enlace del botón · help: Empieza con https://, http:// o mailto:.",
+     "tag": "Field"
+    },
+    {
+     "kind": "field",
+     "line": 286,
+     "in": "CampaignEditor",
+     "when": "each blocks && block.kind === 'button'",
+     "text": "",
+     "type": "url",
+     "limits": "readOnly={readOnly}",
+     "action": "{(event) => update(index, { ...block, link: event.currentTarget.value })}",
+     "hook": {
+      "testid": "correos-bloque-boton-enlace"
+     }
+    },
+    {
+     "kind": "text",
+     "line": 302,
+     "in": "CampaignEditor",
+     "when": "!(readOnly)",
+     "text": "Agregar un bloque",
+     "attr": "aria-label"
+    },
+    {
+     "kind": "hook",
+     "line": 302,
+     "in": "CampaignEditor",
+     "when": "!(readOnly)",
+     "text": "role=group",
+     "type": "role",
+     "tag": "div",
+     "aria": "Agregar un bloque"
+    },
+    {
+     "kind": "button",
+     "line": 303,
+     "in": "CampaignEditor",
+     "when": "!(readOnly)",
+     "text": "Agregar texto",
+     "action": "{() => add('text')}",
+     "hook": {
+      "testid": "correos-agregar-texto"
+     }
+    },
+    {
+     "kind": "button",
+     "line": 306,
+     "in": "CampaignEditor",
+     "when": "!(readOnly)",
+     "text": "Agregar imagen",
+     "action": "{() => { if (campaign !== null) add('picture'); }}",
+     "disabled": "{campaign === null}",
+     "hook": {
+      "testid": "correos-agregar-imagen"
+     }
+    },
+    {
+     "kind": "button",
+     "line": 318,
+     "in": "CampaignEditor",
+     "when": "!(readOnly)",
+     "text": "Agregar botón",
+     "action": "{() => add('button')}",
+     "hook": {
+      "testid": "correos-agregar-boton"
+     }
+    },
+    {
+     "kind": "hook",
+     "line": 322,
+     "in": "CampaignEditor",
+     "when": "!(readOnly) && campaign === null",
+     "text": "testid=correos-agregar-imagen-por-que id=correos-agregar-imagen-por-que",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
+     "kind": "text",
+     "line": 323,
+     "in": "CampaignEditor",
+     "when": "!(readOnly) && campaign === null",
+     "text": "Guarda la campaña una vez para agregar imágenes."
+    },
+    {
+     "kind": "button",
+     "line": 332,
+     "in": "CampaignEditor",
+     "when": "!(readOnly)",
+     "text": "Guardar cambios / Guardar campaña",
+     "submit": true,
+     "hook": {
+      "testid": "correos-editor-guardar"
+     }
+    },
+    {
+     "kind": "text",
+     "line": 335,
+     "in": "CampaignEditor",
+     "when": "!(readOnly)",
+     "text": "Guardar no envía nada."
+    },
+    {
+     "kind": "label",
+     "line": 367,
+     "in": "PictureFields",
+     "text": "Imagen",
+     "for": "{inputId}"
+    },
+    {
+     "kind": "media",
+     "line": 372,
+     "in": "PictureFields",
+     "when": "block.url",
+     "text": "img · alt {block.description || 'Imagen del bloque, todavía sin descripción'} · {block.url}"
+    },
+    {
+     "kind": "field",
+     "line": 376,
+     "in": "PictureFields",
+     "when": "!(readOnly)",
+     "screen": "sr-only",
+     "text": "Imagen",
+     "type": "file",
+     "disabled": "{!canUpload || uploading}",
+     "accept": "image/png,image/jpeg,image/gif,image/webp",
+     "action": "{(event) => { onFile(event.currentTarget.files?.[0]); event.currentTarget.value …}",
+     "hook": {
+      "testid": "correos-bloque-imagen-archivo",
+      "id": "correos-bloque-{index}-archivo"
+     }
+    },
+    {
+     "kind": "button",
+     "line": 391,
+     "in": "PictureFields",
+     "when": "!(readOnly)",
+     "text": "Cambiar imagen / Subir imagen",
+     "action": "{() => inputRef.current?.click()}",
+     "disabled": "{!canUpload}"
+    },
+    {
+     "kind": "text",
+     "line": 394,
+     "in": "PictureFields",
+     "when": "!(readOnly)",
+     "text": "PNG, JPG, GIF o WEBP, de hasta 2 MB. / Guarda la campaña una vez para poder subir imágenes."
+    },
+    {
+     "kind": "hook",
+     "line": 401,
+     "in": "PictureFields",
+     "when": "errors.url",
+     "text": "testid=correos-bloque-imagen-error id={inputId}-error",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
+     "kind": "value",
+     "line": 401,
+     "in": "PictureFields",
+     "when": "errors.url",
+     "text": "{errors.url}"
+    },
+    {
+     "kind": "piece",
+     "line": 406,
+     "in": "PictureFields",
+     "text": "label: Descripción de la imagen · help: Obligatoria. La leen los lectores de pantalla y se muestra cuando las imágenes están bloqueadas.",
+     "tag": "Field"
+    },
+    {
+     "kind": "field",
+     "line": 412,
+     "in": "PictureFields",
+     "text": "",
+     "type": "text",
+     "limits": "readOnly={readOnly}",
+     "action": "{(event) => onChange({ ...block, description: event.currentTarget.value })}",
+     "hook": {
+      "testid": "correos-bloque-imagen-descripcion"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 419,
+     "in": "PictureFields",
+     "text": "label: Enlace de la imagen · help: Opcional. Adónde lleva la imagen al hacer clic.",
+     "tag": "Field"
+    },
+    {
+     "kind": "field",
+     "line": 420,
+     "in": "PictureFields",
+     "text": "",
+     "type": "url",
+     "limits": "readOnly={readOnly}",
+     "action": "{(event) => onChange({ ...block, link: event.currentTarget.value })}",
+     "hook": {
+      "testid": "correos-bloque-imagen-enlace"
+     }
+    },
+    {
+     "kind": "string",
+     "line": 45,
+     "in": "CampaignEditor",
+     "text": "Campaña guardada."
+    },
+    {
+     "kind": "string",
+     "line": 45,
+     "in": "CampaignEditor",
+     "text": "Ya puedes agregar imágenes y ver la vista previa."
+    },
+    {
+     "kind": "string",
+     "line": 72,
+     "in": "CampaignEditor",
+     "text": "Cambios guardados."
+    },
+    {
+     "kind": "string",
+     "line": 79,
+     "in": "CampaignEditor",
+     "text": "No se guardó."
+    },
+    {
+     "kind": "string",
+     "line": 79,
+     "in": "CampaignEditor",
+     "text": "Revisa los campos marcados."
+    }
+   ],
+   "db": []
+  },
+  "components/correos/CampaignFrame.tsx": {
+   "usedBy": [
+    "/admin/correos/campanas/[id]/envio",
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/[id]/informe",
+    "/admin/correos/campanas/[id]/progreso",
+    "/admin/correos/campanas/[id]/vista-previa",
+    "/admin/correos/campanas/nueva",
+    "/admin/correos/limite-diario"
+   ],
+   "lines": 161,
+   "rows": [
+    {
+     "kind": "piece",
+     "line": 81,
+     "in": "CampaignFrame",
+     "text": "breadcrumbs: Administración / Correos",
+     "tag": "MainLayout"
+    },
+    {
+     "kind": "hook",
+     "line": 86,
+     "in": "CampaignFrame",
+     "text": "testid={testId}",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "piece",
+     "line": 87,
+     "in": "CampaignFrame",
+     "text": "eyebrow: Correos · Campaña · title: Campaña sin asunto",
+     "tag": "PageHeader"
+    },
+    {
+     "kind": "text",
+     "line": 93,
+     "in": "CampaignFrame",
+     "when": "campaign",
+     "text": "Estado:"
+    },
+    {
+     "kind": "piece",
+     "line": 94,
+     "in": "CampaignFrame",
+     "when": "campaign",
+     "text": "",
+     "tag": "Badge",
+     "hook": {
+      "testid": "correos-campana-estado"
+     }
+    },
+    {
+     "kind": "value",
+     "line": 94,
+     "in": "CampaignFrame",
+     "when": "campaign",
+     "text": "{stateWord(campaign.state, campaign.…}"
+    },
+    {
+     "kind": "piece",
+     "line": 101,
+     "in": "CampaignFrame",
+     "text": "current: campanas",
+     "tag": "CorreosNav"
+    },
+    {
+     "kind": "piece",
+     "line": 103,
+     "in": "CampaignFrame",
+     "when": "campaign",
+     "text": "label: Partes de la campaña",
+     "tag": "TabLinks"
+    },
+    {
+     "kind": "piece",
+     "line": 116,
+     "in": "CampaignFrame",
+     "when": "loadError",
+     "text": "tone: error · title: No se pudo cargar la campaña.",
+     "tag": "Notice"
+    },
+    {
+     "kind": "value",
+     "line": 116,
+     "in": "CampaignFrame",
+     "when": "loadError",
+     "text": "{loadError}"
+    },
+    {
+     "kind": "piece",
+     "line": 122,
+     "in": "CampaignFrame",
+     "when": "!(loadError) && !(campaign)",
+     "text": "label: Cargando la campaña",
+     "tag": "LoadingBlock"
+    },
+    {
+     "kind": "gate",
+     "line": 149,
+     "in": "ResultNotice",
+     "text": "!element"
+    },
+    {
+     "kind": "hook",
+     "line": 150,
+     "in": "ResultNotice",
+     "when": "typeof element.scrollIntoView === 'function'",
+     "text": "element.scrollIntoView()",
+     "type": "scroll"
+    },
+    {
+     "kind": "hook",
+     "line": 154,
+     "in": "ResultNotice",
+     "text": "role=status aria-live=polite",
+     "type": "role",
+     "tag": "div"
+    },
+    {
+     "kind": "hook",
+     "line": 154,
+     "in": "ResultNotice",
+     "text": "testid={testId}",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "piece",
+     "line": 155,
+     "in": "ResultNotice",
+     "text": "",
+     "tag": "Notice"
+    },
+    {
+     "kind": "value",
+     "line": 155,
+     "in": "ResultNotice",
+     "text": "{children}"
+    }
+   ],
+   "db": []
+  },
   "components/correos/ContactDetails.tsx": {
    "usedBy": [
     "/admin/correos/contactos/[id]"
@@ -4257,30 +7378,40 @@
   },
   "components/correos/CorreosNav.tsx": {
    "usedBy": [
+    "/admin/correos/campanas/[id]/envio",
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/[id]/informe",
+    "/admin/correos/campanas/[id]/progreso",
+    "/admin/correos/campanas/[id]/vista-previa",
+    "/admin/correos/campanas",
+    "/admin/correos/campanas/nueva",
     "/admin/correos/contactos/[id]",
     "/admin/correos/contactos",
     "/admin/correos/importar",
+    "/admin/correos/limite-diario",
     "/admin/correos/listas",
     "/admin/correos/pasantias",
     "/admin/correos/usuarios"
    ],
-   "lines": 29,
+   "lines": 34,
    "rows": [
     {
      "kind": "list",
-     "line": 7,
+     "line": 10,
      "text": "ITEMS",
      "items": [
+      "Campañas",
       "Contactos",
       "Listas",
       "Importar archivo",
       "Usuarios de la plataforma",
-      "Interesados en pasantías"
+      "Interesados en pasantías",
+      "Límite diario"
      ]
     },
     {
      "kind": "piece",
-     "line": 17,
+     "line": 22,
      "in": "CorreosNav",
      "text": "label: Secciones de Correos",
      "tag": "TabLinks"
@@ -4378,22 +7509,23 @@
   },
   "components/correos/ListPicker.tsx": {
    "usedBy": [
+    "/admin/correos/campanas/[id]/envio",
     "/admin/correos/contactos",
     "/admin/correos/importar",
     "/admin/correos/pasantias",
     "/admin/correos/usuarios"
    ],
-   "lines": 62,
+   "lines": 72,
    "rows": [
     {
      "kind": "gate",
-     "line": 27,
+     "line": 35,
      "in": "ListPicker",
      "text": "!alive"
     },
     {
      "kind": "piece",
-     "line": 36,
+     "line": 44,
      "in": "ListPicker",
      "when": "error",
      "text": "tone: error · title: No se pudieron cargar las listas.",
@@ -4401,14 +7533,14 @@
     },
     {
      "kind": "value",
-     "line": 36,
+     "line": 44,
      "in": "ListPicker",
      "when": "error",
      "text": "{error}"
     },
     {
      "kind": "piece",
-     "line": 37,
+     "line": 45,
      "in": "ListPicker",
      "when": "!lists",
      "text": "label: Cargando las listas",
@@ -4416,7 +7548,7 @@
     },
     {
      "kind": "piece",
-     "line": 39,
+     "line": 47,
      "in": "ListPicker",
      "when": "lists.length === 0",
      "text": "tone: warning · title: No hay listas.",
@@ -4424,36 +7556,44 @@
     },
     {
      "kind": "text",
-     "line": 39,
+     "line": 47,
      "in": "ListPicker",
      "when": "lists.length === 0",
      "text": "Crea una lista antes de agregar personas."
     },
     {
      "kind": "piece",
-     "line": 47,
+     "line": 56,
      "in": "ListPicker",
-     "text": "label: Listas · help: Elige una o más. La persona queda suscrita a cada una.",
+     "text": "label: Listas",
      "tag": "Field"
     },
     {
      "kind": "field",
-     "line": 49,
+     "line": 58,
      "in": "ListPicker",
      "when": "each lists",
      "text": "",
      "type": "checkbox",
+     "disabled": "{disabled}",
      "action": "{(event) => toggle(list.id, event.currentTarget.checked)}",
      "hook": {
       "testid": "{idPrefix}-lista",
       "id": "{idPrefix}-lista-{list.id}"
      }
+    },
+    {
+     "kind": "string",
+     "line": 20,
+     "in": "ListPicker",
+     "text": "Elige una o más. La persona queda suscrita a cada una."
     }
    ],
    "db": []
   },
   "components/correos/Pager.tsx": {
    "usedBy": [
+    "/admin/correos/campanas",
     "/admin/correos/contactos",
     "/admin/correos/pasantias",
     "/admin/correos/usuarios"
@@ -4939,9 +8079,17 @@
   },
   "components/correos/api.ts": {
    "usedBy": [
+    "/admin/correos/campanas/[id]/envio",
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/[id]/informe",
+    "/admin/correos/campanas/[id]/progreso",
+    "/admin/correos/campanas/[id]/vista-previa",
+    "/admin/correos/campanas",
+    "/admin/correos/campanas/nueva",
     "/admin/correos/contactos/[id]",
     "/admin/correos/contactos",
     "/admin/correos/importar",
+    "/admin/correos/limite-diario",
     "/admin/correos/listas",
     "/admin/correos/pasantias",
     "/admin/correos/usuarios"
@@ -4987,11 +8135,329 @@
    ],
    "db": []
   },
+  "components/correos/campaign-screens.ts": {
+   "usedBy": [
+    "/admin/correos/campanas/[id]/envio",
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/[id]/informe",
+    "/admin/correos/campanas/[id]/progreso",
+    "/admin/correos/campanas/[id]/vista-previa",
+    "/admin/correos/campanas",
+    "/admin/correos/campanas/nueva",
+    "/admin/correos/limite-diario"
+   ],
+   "lines": 508,
+   "rows": [
+    {
+     "kind": "list",
+     "line": 19,
+     "text": "STATE_WORDS",
+     "items": [
+      "Borrador",
+      "Programada",
+      "Enviándose",
+      "Enviada",
+      "Enviada con errores",
+      "Detenida",
+      "Cancelada"
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 71,
+     "text": "TAB_LABELS",
+     "items": [
+      "Contenido",
+      "Vista previa",
+      "Listas y envío",
+      "Progreso",
+      "Informe"
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 124,
+     "text": "TIME_MESSAGES",
+     "items": [
+      "Escribe una fecha y una hora válidas.",
+      "Esa hora no existe en Chile ese día por el cambio de horario. Elige otra hora.",
+      "Elige una fecha y hora que todavía no hayan pasado."
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 259,
+     "text": "BLOCK_KIND_WORDS",
+     "items": [
+      "Texto",
+      "Imagen",
+      "Botón"
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 347,
+     "text": "UNSCHEDULED_NOTICE",
+     "items": [
+      "Se quitó la programación.",
+      "Las listas de esta campaña programada cambiaron, así que ya no saldrá a la hora que tenía y volvió a ser un borrador. Para que se envíe, vuelve a programarla o…"
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 422,
+     "text": "SKIP_REASON_WORDS",
+     "items": [
+      "Se borraron sus datos",
+      "Su dirección está bloqueada (rebote, spam o a mano)",
+      "Se dio de baja de todos los correos",
+      "Ya no está en ninguna de las listas elegidas",
+      "Las reglas de envío no permiten escribir a esa dirección"
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 430,
+     "text": "UNKNOWN_EXPLANATION",
+     "items": [
+      "No sabemos si estos correos llegaron: el servicio de correo no confirmó la entrega a tiempo. No se vuelven a enviar."
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 507,
+     "text": "LIMIT_INVALID",
+     "items": [
+      "Escribe un número entero entre 1 y 1.000.000."
+     ]
+    },
+    {
+     "kind": "string",
+     "line": 41,
+     "in": "stateWord",
+     "text": "Cancelada: no había nadie a quien enviar"
+    },
+    {
+     "kind": "string",
+     "line": 42,
+     "in": "stateWord",
+     "text": "Estado desconocido"
+    },
+    {
+     "kind": "string",
+     "line": 159,
+     "in": "chileTimeToInstant",
+     "text": "{date.trim()}T{time.trim()}:00{sign}{pad(Math.floor(abs / 60))}:{pad(abs % 60)}"
+    },
+    {
+     "kind": "string",
+     "line": 191,
+     "in": "campaignWhen",
+     "text": "Programada para el {formatChileDateTime(campaig…}"
+    },
+    {
+     "kind": "string",
+     "line": 193,
+     "in": "campaignWhen",
+     "text": "Empezó el {formatChileDateTime(campaig…}"
+    },
+    {
+     "kind": "string",
+     "line": 196,
+     "in": "campaignWhen",
+     "text": "Terminó el {formatChileDateTime(campaig…}"
+    },
+    {
+     "kind": "string",
+     "line": 198,
+     "in": "campaignWhen",
+     "text": "Detenida el {formatChileDateTime(campaig…}"
+    },
+    {
+     "kind": "string",
+     "line": 200,
+     "in": "campaignWhen",
+     "text": "Cancelada el {formatChileDateTime(campaig…}"
+    },
+    {
+     "kind": "string",
+     "line": 202,
+     "in": "campaignWhen",
+     "text": "Editada el {formatChileDateTime(campaig…}"
+    },
+    {
+     "kind": "string",
+     "line": 336,
+     "in": "sendBlockedReason",
+     "text": "Elige al menos una lista para poder enviar."
+    },
+    {
+     "kind": "string",
+     "line": 337,
+     "in": "sendBlockedReason",
+     "text": "Estamos contando a cuántas personas les llegaría."
+    },
+    {
+     "kind": "string",
+     "line": 338,
+     "in": "sendBlockedReason",
+     "text": "Con las listas elegidas no hay nadie a quien escribir ahora. Elige otra lista."
+    },
+    {
+     "kind": "string",
+     "line": 349,
+     "in": "UNSCHEDULED_NOTICE",
+     "text": "Las listas de esta campaña programada cambiaron, así que ya no saldrá a la hora que tenía y volvió a ser un borrador. Para que se envíe, vuelve a programarla o envíala ahora."
+    },
+    {
+     "kind": "string",
+     "line": 354,
+     "in": "peopleSentence",
+     "text": "Se enviará a {countPeople(people)}"
+    },
+    {
+     "kind": "string",
+     "line": 450,
+     "in": "reportRows",
+     "text": "Enviados"
+    },
+    {
+     "kind": "string",
+     "line": 451,
+     "in": "reportRows",
+     "text": "Entregados"
+    },
+    {
+     "kind": "string",
+     "line": 452,
+     "in": "reportRows",
+     "text": "Aperturas (aproximado)"
+    },
+    {
+     "kind": "string",
+     "line": 452,
+     "in": "reportRows",
+     "text": "Aproximado: algunos programas de correo abren o bloquean las imágenes por su cuenta."
+    },
+    {
+     "kind": "string",
+     "line": 453,
+     "in": "reportRows",
+     "text": "Clics"
+    },
+    {
+     "kind": "string",
+     "line": 454,
+     "in": "reportRows",
+     "text": "Rebotes"
+    },
+    {
+     "kind": "string",
+     "line": 455,
+     "in": "reportRows",
+     "text": "Marcados como spam"
+    },
+    {
+     "kind": "string",
+     "line": 456,
+     "in": "reportRows",
+     "text": "Bajas"
+    },
+    {
+     "kind": "string",
+     "line": 457,
+     "in": "reportRows",
+     "text": "Omitidos"
+    },
+    {
+     "kind": "string",
+     "line": 458,
+     "in": "reportRows",
+     "text": "Resultado desconocido"
+    },
+    {
+     "kind": "string",
+     "line": 459,
+     "in": "reportRows",
+     "text": "No enviados (se detuvo el envío)"
+    },
+    {
+     "kind": "string",
+     "line": 460,
+     "in": "reportRows",
+     "text": "Fallidos"
+    },
+    {
+     "kind": "string",
+     "line": 478,
+     "in": "progressRows",
+     "text": "Esperando"
+    },
+    {
+     "kind": "string",
+     "line": 479,
+     "in": "progressRows",
+     "text": "Saliendo ahora"
+    },
+    {
+     "kind": "list",
+     "line": 41,
+     "in": "stateWord",
+     "text": "stateWord()",
+     "items": [
+      "Cancelada: no había nadie a quien enviar"
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 191,
+     "in": "campaignWhen",
+     "text": "campaignWhen()",
+     "items": [
+      "Programada para el {formatChileDateTime(campaig…}",
+      "Empezó el {formatChileDateTime(campaig…}",
+      "Terminó el {formatChileDateTime(campaig…}",
+      "Detenida el {formatChileDateTime(campaig…}",
+      "Cancelada el {formatChileDateTime(campaig…}",
+      "Editada el {formatChileDateTime(campaig…}"
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 336,
+     "in": "sendBlockedReason",
+     "text": "sendBlockedReason()",
+     "items": [
+      "Elige al menos una lista para poder enviar.",
+      "Estamos contando a cuántas personas les llegaría.",
+      "Con las listas elegidas no hay nadie a quien escribir ahora. Elige otra lista."
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 354,
+     "in": "peopleSentence",
+     "text": "peopleSentence()",
+     "items": [
+      "Se enviará a {countPeople(people)}"
+     ]
+    }
+   ],
+   "db": []
+  },
   "components/ui/kit/Button.tsx": {
    "usedBy": [
+    "/admin/correos/campanas/[id]/envio",
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/[id]/informe",
+    "/admin/correos/campanas/[id]/progreso",
+    "/admin/correos/campanas/[id]/vista-previa",
+    "/admin/correos/campanas",
+    "/admin/correos/campanas/nueva",
     "/admin/correos/contactos/[id]",
     "/admin/correos/contactos",
     "/admin/correos/importar",
+    "/admin/correos/limite-diario",
     "/admin/correos/listas",
     "/admin/correos/pasantias",
     "/admin/correos/usuarios",
@@ -5040,8 +8506,13 @@
   },
   "components/ui/kit/Card.tsx": {
    "usedBy": [
+    "/admin/correos/campanas/[id]/envio",
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/[id]/progreso",
+    "/admin/correos/campanas/nueva",
     "/admin/correos/contactos/[id]",
     "/admin/correos/importar",
+    "/admin/correos/limite-diario",
     "/admin/correos/pasantias",
     "/admin/correos/usuarios"
    ],
@@ -5070,6 +8541,8 @@
   },
   "components/ui/kit/ConfirmDialog.tsx": {
    "usedBy": [
+    "/admin/correos/campanas/[id]/envio",
+    "/admin/correos/campanas/[id]/progreso",
     "/admin/correos/contactos/[id]",
     "/admin/correos/listas"
    ],
@@ -5152,6 +8625,8 @@
   },
   "components/ui/kit/Dialog.tsx": {
    "usedBy": [
+    "/admin/correos/campanas/[id]/envio",
+    "/admin/correos/campanas/[id]/progreso",
     "/admin/correos/contactos/[id]",
     "/admin/correos/contactos",
     "/admin/correos/listas"
@@ -5254,6 +8729,7 @@
   },
   "components/ui/kit/EmptyState.tsx": {
    "usedBy": [
+    "/admin/correos/campanas",
     "/admin/correos/contactos",
     "/admin/correos/listas",
     "/admin/correos/pasantias",
@@ -5283,9 +8759,17 @@
   },
   "components/ui/kit/Field.tsx": {
    "usedBy": [
+    "/admin/correos/campanas/[id]/envio",
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/[id]/informe",
+    "/admin/correos/campanas/[id]/progreso",
+    "/admin/correos/campanas/[id]/vista-previa",
+    "/admin/correos/campanas",
+    "/admin/correos/campanas/nueva",
     "/admin/correos/contactos/[id]",
     "/admin/correos/contactos",
     "/admin/correos/importar",
+    "/admin/correos/limite-diario",
     "/admin/correos/listas",
     "/admin/correos/pasantias",
     "/admin/correos/usuarios",
@@ -5456,9 +8940,16 @@
   },
   "components/ui/kit/Loading.tsx": {
    "usedBy": [
+    "/admin/correos/campanas/[id]/envio",
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/[id]/informe",
+    "/admin/correos/campanas/[id]/progreso",
+    "/admin/correos/campanas/[id]/vista-previa",
+    "/admin/correos/campanas",
     "/admin/correos/contactos/[id]",
     "/admin/correos/contactos",
     "/admin/correos/importar",
+    "/admin/correos/limite-diario",
     "/admin/correos/listas",
     "/admin/correos/pasantias",
     "/admin/correos/usuarios",
@@ -5483,9 +8974,17 @@
   },
   "components/ui/kit/Notice.tsx": {
    "usedBy": [
+    "/admin/correos/campanas/[id]/envio",
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/[id]/informe",
+    "/admin/correos/campanas/[id]/progreso",
+    "/admin/correos/campanas/[id]/vista-previa",
+    "/admin/correos/campanas",
+    "/admin/correos/campanas/nueva",
     "/admin/correos/contactos/[id]",
     "/admin/correos/contactos",
     "/admin/correos/importar",
+    "/admin/correos/limite-diario",
     "/admin/correos/listas",
     "/admin/correos/pasantias",
     "/admin/correos/usuarios",
@@ -5504,9 +9003,17 @@
   },
   "components/ui/kit/PageHeader.tsx": {
    "usedBy": [
+    "/admin/correos/campanas/[id]/envio",
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/[id]/informe",
+    "/admin/correos/campanas/[id]/progreso",
+    "/admin/correos/campanas/[id]/vista-previa",
+    "/admin/correos/campanas",
+    "/admin/correos/campanas/nueva",
     "/admin/correos/contactos/[id]",
     "/admin/correos/contactos",
     "/admin/correos/importar",
+    "/admin/correos/limite-diario",
     "/admin/correos/listas",
     "/admin/correos/pasantias",
     "/admin/correos/usuarios",
@@ -5589,6 +9096,8 @@
   },
   "components/ui/kit/Table.tsx": {
    "usedBy": [
+    "/admin/correos/campanas/[id]/informe",
+    "/admin/correos/campanas",
     "/admin/correos/contactos/[id]",
     "/admin/correos/contactos",
     "/admin/correos/listas",
@@ -5667,9 +9176,17 @@
   },
   "components/ui/kit/Tabs.tsx": {
    "usedBy": [
+    "/admin/correos/campanas/[id]/envio",
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/[id]/informe",
+    "/admin/correos/campanas/[id]/progreso",
+    "/admin/correos/campanas/[id]/vista-previa",
+    "/admin/correos/campanas",
+    "/admin/correos/campanas/nueva",
     "/admin/correos/contactos/[id]",
     "/admin/correos/contactos",
     "/admin/correos/importar",
+    "/admin/correos/limite-diario",
     "/admin/correos/listas",
     "/admin/correos/pasantias",
     "/admin/correos/usuarios"
@@ -5692,9 +9209,17 @@
   },
   "lib/api-auth.ts": {
    "usedBy": [
+    "/admin/correos/campanas/[id]/envio",
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/[id]/informe",
+    "/admin/correos/campanas/[id]/progreso",
+    "/admin/correos/campanas/[id]/vista-previa",
+    "/admin/correos/campanas",
+    "/admin/correos/campanas/nueva",
     "/admin/correos/contactos/[id]",
     "/admin/correos/contactos",
     "/admin/correos/importar",
+    "/admin/correos/limite-diario",
     "/admin/correos/listas",
     "/admin/correos/pasantias",
     "/admin/correos/usuarios",
@@ -5729,9 +9254,17 @@
   },
   "lib/auth/forced-password-change.ts": {
    "usedBy": [
+    "/admin/correos/campanas/[id]/envio",
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/[id]/informe",
+    "/admin/correos/campanas/[id]/progreso",
+    "/admin/correos/campanas/[id]/vista-previa",
+    "/admin/correos/campanas",
+    "/admin/correos/campanas/nueva",
     "/admin/correos/contactos/[id]",
     "/admin/correos/contactos",
     "/admin/correos/importar",
+    "/admin/correos/limite-diario",
     "/admin/correos/listas",
     "/admin/correos/pasantias",
     "/admin/correos/usuarios",
@@ -5753,9 +9286,17 @@
   },
   "lib/correos-host/page-guard.ts": {
    "usedBy": [
+    "/admin/correos/campanas/[id]/envio",
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/[id]/informe",
+    "/admin/correos/campanas/[id]/progreso",
+    "/admin/correos/campanas/[id]/vista-previa",
+    "/admin/correos/campanas",
+    "/admin/correos/campanas/nueva",
     "/admin/correos/contactos/[id]",
     "/admin/correos/contactos",
     "/admin/correos/importar",
+    "/admin/correos/limite-diario",
     "/admin/correos/listas",
     "/admin/correos/pasantias",
     "/admin/correos/usuarios"
@@ -6143,9 +9684,17 @@
   },
   "types/roles.ts": {
    "usedBy": [
+    "/admin/correos/campanas/[id]/envio",
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/[id]/informe",
+    "/admin/correos/campanas/[id]/progreso",
+    "/admin/correos/campanas/[id]/vista-previa",
+    "/admin/correos/campanas",
+    "/admin/correos/campanas/nueva",
     "/admin/correos/contactos/[id]",
     "/admin/correos/contactos",
     "/admin/correos/importar",
+    "/admin/correos/limite-diario",
     "/admin/correos/listas",
     "/admin/correos/pasantias",
     "/admin/correos/usuarios",
@@ -6292,9 +9841,17 @@
   },
   "utils/roleUtils.ts": {
    "usedBy": [
+    "/admin/correos/campanas/[id]/envio",
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/[id]/informe",
+    "/admin/correos/campanas/[id]/progreso",
+    "/admin/correos/campanas/[id]/vista-previa",
+    "/admin/correos/campanas",
+    "/admin/correos/campanas/nueva",
     "/admin/correos/contactos/[id]",
     "/admin/correos/contactos",
     "/admin/correos/importar",
+    "/admin/correos/limite-diario",
     "/admin/correos/listas",
     "/admin/correos/pasantias",
     "/admin/correos/usuarios",
@@ -6407,6 +9964,158 @@
  },
  "api": [
   {
+   "file": "pages/api/admin/correos/ajustes.ts",
+   "route": "/api/admin/correos/ajustes",
+   "methods": [],
+   "guards": [],
+   "calledBy": [
+    "/admin/correos/limite-diario"
+   ],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts",
+    "__tests__/correos/routes-access.test.ts",
+    "pages/admin/correos/limite-diario.tsx",
+    "tests/e2e/correos-campanas.spec.ts"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/[id]/cancelar.ts",
+   "route": "/api/admin/correos/campanas/[id]/cancelar",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/[id]/detener.ts",
+   "route": "/api/admin/correos/campanas/[id]/detener",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts",
+    "__tests__/correos/campaign-screens.test.tsx"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/[id]/enviar.ts",
+   "route": "/api/admin/correos/campanas/[id]/enviar",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts",
+    "__tests__/correos/campaign-screens.test.tsx"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/[id]/imagen.ts",
+   "route": "/api/admin/correos/campanas/[id]/imagen",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/[id]/index.ts",
+   "route": "/api/admin/correos/campanas/[id]",
+   "methods": [],
+   "guards": [],
+   "calledBy": [
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/[id]/envio",
+    "/admin/correos/campanas/[id]/informe",
+    "/admin/correos/campanas/[id]/progreso",
+    "/admin/correos/campanas/[id]/vista-previa",
+    "/admin/correos/campanas/nueva"
+   ],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts",
+    "__tests__/correos/campaign-screens.test.tsx",
+    "components/correos/CampaignFrame.tsx"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/[id]/informe.ts",
+   "route": "/api/admin/correos/campanas/[id]/informe",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts",
+    "__tests__/correos/campaign-screens.test.tsx",
+    "tests/e2e/correos-campanas.spec.ts"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/[id]/programar.ts",
+   "route": "/api/admin/correos/campanas/[id]/programar",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts",
+    "__tests__/correos/campaign-screens.test.tsx"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/[id]/prueba.ts",
+   "route": "/api/admin/correos/campanas/[id]/prueba",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/[id]/vista-previa.ts",
+   "route": "/api/admin/correos/campanas/[id]/vista-previa",
+   "methods": [],
+   "guards": [],
+   "calledBy": [],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/destinatarios.ts",
+   "route": "/api/admin/correos/campanas/destinatarios",
+   "methods": [],
+   "guards": [],
+   "calledBy": [
+    "/admin/correos/campanas/[id]/envio"
+   ],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts",
+    "__tests__/correos/campaign-screens.test.tsx",
+    "pages/admin/correos/campanas/[id]/envio.tsx"
+   ]
+  },
+  {
+   "file": "pages/api/admin/correos/campanas/index.ts",
+   "route": "/api/admin/correos/campanas",
+   "methods": [],
+   "guards": [],
+   "calledBy": [
+    "/admin/correos/campanas",
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/nueva"
+   ],
+   "referencedIn": [
+    "__tests__/correos/campaign-routes.test.ts",
+    "__tests__/correos/campaign-screens.test.tsx",
+    "__tests__/correos/campaign-unsubscribe.test.ts",
+    "components/correos/CampaignEditor.tsx",
+    "pages/admin/correos/campanas/index.tsx",
+    "tests/e2e/correos-campanas.spec.ts"
+   ]
+  },
+  {
    "file": "pages/api/admin/correos/contactos/[id].ts",
    "route": "/api/admin/correos/contactos/[id]",
    "methods": [],
@@ -6444,8 +10153,8 @@
     "/admin/correos/contactos"
    ],
    "referencedIn": [
-    "__tests__/correos/routes-access.test.ts",
     "pages/admin/correos/contactos/index.tsx",
+    "tests/e2e/correos-campanas.spec.ts",
     "tests/e2e/correos-listas-contactos.spec.ts"
    ]
   },
@@ -6481,6 +10190,7 @@
    "methods": [],
    "guards": [],
    "calledBy": [
+    "/admin/correos/campanas/[id]/envio",
     "/admin/correos/contactos",
     "/admin/correos/importar",
     "/admin/correos/listas",
@@ -6488,9 +10198,11 @@
     "/admin/correos/usuarios"
    ],
    "referencedIn": [
+    "__tests__/correos/campaign-screens.test.tsx",
     "__tests__/correos/parked-x.test.tsx",
     "components/correos/ListPicker.tsx",
     "pages/admin/correos/listas.tsx",
+    "tests/e2e/correos-campanas.spec.ts",
     "tests/e2e/correos-importar.spec.ts",
     "tests/e2e/correos-listas-contactos.spec.ts"
    ]

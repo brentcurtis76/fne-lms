@@ -6,12 +6,23 @@
  *     list (not archived) the person is on, to leave. Never another list, never another person, the address masked.
  *   - Joining a public list subscribes at once (the link proves the mailbox) and stores this consent's version and
  *     time; it clears the contact's "left" stamp (the person's own act). A non-public list is never joined here.
- *   - Leaving one list: that membership unsubscribed now, by the person. "Leave everything": as the one-click POST.
+ *   - Leaving one list: that membership unsubscribed now, by the person. "Leave everything": as the one-click POST,
+ *     also in stamping the campaign email the page was opened from (its send id, `s`), as the one-click POST does.
  *   - Blocked for good: may leave, never join. Erased, made-up or cut tokens: the neutral answer, nothing changed.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isUuid } from './address';
-import { contactByToken, leaveEverything, maskAddress, PUBLIC_ANSWERS, PublicDatabaseError, readToken, type PublicAnswer, type PublicContact } from './public';
+import {
+  contactByToken,
+  leaveEverything,
+  maskAddress,
+  noteCampaignUnsubscribe,
+  PUBLIC_ANSWERS,
+  PublicDatabaseError,
+  readToken,
+  type PublicAnswer,
+  type PublicContact,
+} from './public';
 import type { PublicCorreosHost } from './types';
 
 export const MAX_CHOICES = 50;
@@ -205,10 +216,16 @@ export async function savePreferences(db: SupabaseClient, host: PublicCorreosHos
   return { status: 200, body: { ...(await currentView(db, contact.id, blocked)), saved: true } };
 }
 
-/** P3: "leave everything", as the one-click POST, then the page as it now is. */
-export async function leaveAllPreferences(db: SupabaseClient, host: PublicCorreosHost, token: unknown): Promise<PublicAnswer> {
+/**
+ * P3: "leave everything", as the one-click POST, then the page as it now is. Release 3: with the send id of the
+ * campaign email the page was opened from (untrusted), that send row is stamped exactly as the one-click POST
+ * stamps it; a missing, malformed or foreign send id changes nothing about the leave or the answer.
+ */
+export async function leaveAllPreferences(db: SupabaseClient, host: PublicCorreosHost, token: unknown, sendId?: unknown): Promise<PublicAnswer> {
   const found = await contactByToken(db, readToken(token));
   if (!found) return PUBLIC_ANSWERS.invalidLink();
-  await leaveEverything(db, found.contact.id, host.now());
+  const now = host.now();
+  await leaveEverything(db, found.contact.id, now);
+  await noteCampaignUnsubscribe(db, found.contact, sendId, now);
   return { status: 200, body: { ...(await currentView(db, found.contact.id, found.blocked)), saved: true } };
 }

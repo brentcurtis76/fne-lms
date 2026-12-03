@@ -11,11 +11,21 @@
  * address it recorded for the row that carries the provider id. Only the id
  * leaves this route: the event's own recipient is never read, so an id no row
  * carries suppresses nothing, and a delivered event never lifts a suppression.
+ *
+ * Correos release 3, campaign mail: after the signature check, an event is
+ * campaign mail when it carries the campaign tag (`data.tags`, an object or a
+ * list of name and value), or, without the tag, when a campaign send row holds
+ * its Resend id. Campaign mail goes ONLY to `email_campaign_webhook_event` (the
+ * svix id, the bare type, the Resend id, the event's time, a detail without any
+ * address, for a bounce whether it is permanent): applied, kept and repeat
+ * answer 200, an error 500 so that Resend tries again. Everything else goes
+ * down the branches above exactly as before.
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Webhook } from 'svix';
 import { createServiceRoleClient } from '../../../lib/api-auth';
+import { campaignEventType, hasCampaignTag, recordCampaignEvent, resendEmailId, type ResendWebhookEvent } from '../../../lib/correos/webhook';
 
 export const config = { api: { bodyParser: false } };
 export const MAX_RESEND_WEBHOOK_BYTES = 256 * 1024;
@@ -91,7 +101,28 @@ function discardRequestAfterResponse(req: NextApiRequest, res: NextApiResponse):
 
 interface ResendEvent {
   type?: unknown;
-  data?: { email_id?: unknown };
+  created_at?: unknown;
+  data?: { email_id?: unknown; tags?: unknown; bounce?: { type?: unknown; subType?: unknown } | null };
+}
+
+/**
+ * Whether a verified event is campaign mail: the campaign tag, or (without it) a campaign send row that holds
+ * its Resend id. A lookup that cannot answer, whether it answers an error or throws, is 'failed' (500, Resend
+ * tries again): an event that may be campaign mail is never acknowledged down the older branches unread.
+ */
+async function isCampaignMail(admin: SupabaseClient, event: ResendEvent): Promise<boolean | 'failed'> {
+  if (hasCampaignTag(event?.data?.tags)) return true;
+  const emailId = resendEmailId(event as ResendWebhookEvent);
+  if (!campaignEventType(event?.type) || !emailId) return false;
+  let lookup: { data: unknown; error: unknown };
+  try {
+    lookup = await admin.from('email_campaign_sends').select('id').eq('resend_email_id', emailId).limit(1);
+  } catch {
+    console.error('[resend-webhook] campaign lookup threw');
+    return 'failed';
+  }
+  if (lookup.error) return 'failed';
+  return Array.isArray(lookup.data) && lookup.data.length > 0;
 }
 
 type DurableVerdict = 'recorded' | 'pending' | 'ignored' | 'failed';
@@ -201,7 +232,19 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(401).json({ error: 'No autorizado' });
     }
 
-    const result = await applyVerifiedResendEvent(createServiceRoleClient(), event);
+    const admin = createServiceRoleClient();
+    const campaign = await isCampaignMail(admin, event);
+    if (campaign === 'failed') return res.status(500).json({ error: 'Error interno del servidor' });
+    if (campaign) {
+      const verdict = await recordCampaignEvent(admin, header(req.headers['svix-id']) ?? '', event as ResendWebhookEvent, new Date());
+      if (verdict === 'failed') {
+        console.error('[resend-webhook] campaign event not recorded');
+        return res.status(500).json({ error: 'Error interno del servidor' });
+      }
+      return res.status(200).json({ ok: true });
+    }
+
+    const result = await applyVerifiedResendEvent(admin, event);
     if (result === 'failed') return res.status(500).json({ error: 'Error interno del servidor' });
     return res.status(200).json({ ok: true });
   } catch {

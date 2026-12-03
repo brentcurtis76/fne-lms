@@ -1,0 +1,507 @@
+/**
+ * The logic of the campaign screens (release 3), kept apart from the pages so that it can be tested alone and
+ * runs in the browser: the state words, the blocks and their up and down moves, which server refusal belongs
+ * beside which field, the Chile time of a schedule, and the numbers of the progress and the report.
+ *
+ * Every number shown comes from the routes. The only arithmetic here is the percentages of the report, and a
+ * percentage with nothing to divide by is «—».
+ */
+import type { Block } from '../../lib/correos/types';
+
+// ---------------------------------------------------------------------------------------------------------
+// States
+// ---------------------------------------------------------------------------------------------------------
+
+export type CampaignState = 'draft' | 'scheduled' | 'sending' | 'sent' | 'sent_with_errors' | 'stopped' | 'cancelled';
+export type CancelReason = 'by_admin' | 'nobody' | null;
+export type BadgeToneName = 'neutral' | 'success' | 'warning' | 'error' | 'info' | 'accent';
+
+const STATE_WORDS: Record<CampaignState, string> = {
+  draft: 'Borrador',
+  scheduled: 'Programada',
+  sending: 'Enviándose',
+  sent: 'Enviada',
+  sent_with_errors: 'Enviada con errores',
+  stopped: 'Detenida',
+  cancelled: 'Cancelada',
+};
+
+const STATE_TONES: Record<CampaignState, BadgeToneName> = {
+  draft: 'neutral',
+  scheduled: 'info',
+  sending: 'accent',
+  sent: 'success',
+  sent_with_errors: 'warning',
+  stopped: 'neutral',
+  cancelled: 'neutral',
+};
+
+/** The word for a campaign's state; a campaign cancelled because nobody could be mailed says so. */
+export function stateWord(state: string, cancelReason: CancelReason = null): string {
+  if (state === 'cancelled' && cancelReason === 'nobody') return 'Cancelada: no había nadie a quien enviar';
+  return STATE_WORDS[state as CampaignState] ?? 'Estado desconocido';
+}
+
+export function stateTone(state: string): BadgeToneName {
+  return STATE_TONES[state as CampaignState] ?? 'neutral';
+}
+
+export const EDITABLE: readonly string[] = ['draft', 'scheduled'];
+export const STARTED: readonly string[] = ['sending', 'sent', 'sent_with_errors', 'stopped'];
+export const FINISHED: readonly string[] = ['sent', 'sent_with_errors', 'stopped', 'cancelled'];
+
+/** Where a campaign of the list leads: its content while it can be written, else its progress or its report. */
+export function campaignHref(id: string, state: string): string {
+  const base = `/admin/correos/campanas/${id}`;
+  if (state === 'scheduled' || state === 'sending') return `${base}/progreso`;
+  if (state === 'sent' || state === 'sent_with_errors' || state === 'stopped') return `${base}/informe`;
+  return base;
+}
+
+/** The tabs of one campaign, by its state. */
+export type CampaignTab = 'contenido' | 'vista-previa' | 'envio' | 'progreso' | 'informe';
+
+export function campaignTabs(state: string): CampaignTab[] {
+  if (state === 'draft') return ['contenido', 'vista-previa', 'envio'];
+  if (state === 'scheduled') return ['contenido', 'vista-previa', 'progreso'];
+  if (state === 'cancelled') return ['contenido', 'vista-previa'];
+  return ['contenido', 'vista-previa', 'progreso', 'informe'];
+}
+
+export const TAB_LABELS: Record<CampaignTab, string> = {
+  contenido: 'Contenido',
+  'vista-previa': 'Vista previa',
+  envio: 'Listas y envío',
+  progreso: 'Progreso',
+  informe: 'Informe',
+};
+
+export function tabHref(id: string, tab: CampaignTab): string {
+  return tab === 'contenido' ? `/admin/correos/campanas/${id}` : `/admin/correos/campanas/${id}/${tab}`;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Dates in Chile time
+// ---------------------------------------------------------------------------------------------------------
+
+export const CHILE_ZONE = 'America/Santiago';
+
+interface WallParts {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+}
+
+function wallOf(instant: number): WallParts {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: CHILE_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(instant));
+  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? NaN);
+  return { year: get('year'), month: get('month'), day: get('day'), hour: get('hour') % 24, minute: get('minute') };
+}
+
+/** Minutes Chile is ahead of UTC at that instant (negative: -180 in summer, -240 in winter). */
+function chileOffsetMinutes(instant: number): number {
+  const wall = wallOf(instant);
+  const asUtc = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute);
+  return Math.round((asUtc - Math.floor(instant / 60_000) * 60_000) / 60_000);
+}
+
+function pad(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+export type ChileTimeResult = { ok: true; iso: string; instant: Date } | { ok: false; message: string };
+
+export const TIME_MESSAGES = {
+  invalid: 'Escribe una fecha y una hora válidas.',
+  gap: 'Esa hora no existe en Chile ese día por el cambio de horario. Elige otra hora.',
+  past: 'Elige una fecha y hora que todavía no hayan pasado.',
+} as const;
+
+/**
+ * A date (`YYYY-MM-DD`) and a time (`HH:mm`) typed in Chile time, as an exact instant with its zone
+ * (`2026-12-01T09:00:00-03:00`). A time that does not exist that day (the clock jumps forward) is refused;
+ * a time that happens twice (the clock goes back) is the first of the two.
+ */
+export function chileTimeToInstant(date: string, time: string): ChileTimeResult {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date.trim());
+  const t = /^(\d{2}):(\d{2})$/.exec(time.trim());
+  if (!d || !t) return { ok: false, message: TIME_MESSAGES.invalid };
+  const wanted: WallParts = { year: +d[1], month: +d[2], day: +d[3], hour: +t[1], minute: +t[2] };
+  if (wanted.month < 1 || wanted.month > 12 || wanted.day < 1 || wanted.day > 31 || wanted.hour > 23 || wanted.minute > 59) {
+    return { ok: false, message: TIME_MESSAGES.invalid };
+  }
+  const asUtc = Date.UTC(wanted.year, wanted.month - 1, wanted.day, wanted.hour, wanted.minute);
+  const check = new Date(asUtc);
+  if (check.getUTCDate() !== wanted.day || check.getUTCMonth() !== wanted.month - 1) return { ok: false, message: TIME_MESSAGES.invalid };
+
+  const offsets = new Set([chileOffsetMinutes(asUtc - 36 * 3_600_000), chileOffsetMinutes(asUtc), chileOffsetMinutes(asUtc + 36 * 3_600_000)]);
+  const matches = [...offsets]
+    .map((offset) => ({ offset, instant: asUtc - offset * 60_000 }))
+    .filter(({ instant }) => {
+      const wall = wallOf(instant);
+      return wall.year === wanted.year && wall.month === wanted.month && wall.day === wanted.day && wall.hour === wanted.hour && wall.minute === wanted.minute;
+    })
+    .sort((a, b) => a.instant - b.instant);
+  if (matches.length === 0) return { ok: false, message: TIME_MESSAGES.gap };
+  const { offset, instant } = matches[0];
+  const sign = offset < 0 ? '-' : '+';
+  const abs = Math.abs(offset);
+  const iso = `${date.trim()}T${time.trim()}:00${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
+  return { ok: true, iso, instant: new Date(instant) };
+}
+
+/** «1 dic 2026, 09:00», in Chile time. */
+export function formatChileDateTime(value: string | null | undefined): string {
+  if (!value) return '—';
+  const at = new Date(value);
+  if (Number.isNaN(at.getTime())) return '—';
+  const day = at.toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric', timeZone: CHILE_ZONE });
+  const wall = wallOf(at.getTime());
+  return `${day}, ${pad(wall.hour)}:${pad(wall.minute)}`;
+}
+
+/** Today's date in Chile (`YYYY-MM-DD`), the earliest a schedule can pick. */
+export function chileToday(now: Date = new Date()): string {
+  const wall = wallOf(now.getTime());
+  return `${wall.year}-${pad(wall.month)}-${pad(wall.day)}`;
+}
+
+/** The moment that matters for a campaign in the list, with what it is. */
+export function campaignWhen(campaign: {
+  state: string;
+  scheduled_at: string | null;
+  send_started_at: string | null;
+  completed_at: string | null;
+  stopped_at: string | null;
+  cancelled_at: string | null;
+  updated_at: string;
+}): string {
+  switch (campaign.state) {
+    case 'scheduled':
+      return `Programada para el ${formatChileDateTime(campaign.scheduled_at)}`;
+    case 'sending':
+      return `Empezó el ${formatChileDateTime(campaign.send_started_at)}`;
+    case 'sent':
+    case 'sent_with_errors':
+      return `Terminó el ${formatChileDateTime(campaign.completed_at ?? campaign.send_started_at)}`;
+    case 'stopped':
+      return `Detenida el ${formatChileDateTime(campaign.stopped_at)}`;
+    case 'cancelled':
+      return `Cancelada el ${formatChileDateTime(campaign.cancelled_at)}`;
+    default:
+      return `Editada el ${formatChileDateTime(campaign.updated_at)}`;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Blocks
+// ---------------------------------------------------------------------------------------------------------
+
+/** A block on the screen carries a key of its own so React keeps each block's fields through a move. */
+export type EditorBlock = Block & { key: string };
+
+let keyCounter = 0;
+function nextKey(): string {
+  keyCounter += 1;
+  return `bloque-${keyCounter}`;
+}
+
+export function newBlock(kind: Block['kind']): EditorBlock {
+  if (kind === 'text') return { kind: 'text', title: '', body: '', key: nextKey() };
+  if (kind === 'picture') return { kind: 'picture', url: '', description: '', link: '', key: nextKey() };
+  return { kind: 'button', label: '', link: '', key: nextKey() };
+}
+
+export function toEditorBlocks(blocks: Block[]): EditorBlock[] {
+  return blocks.map((block) => {
+    if (block.kind === 'text') return { kind: 'text', title: block.title ?? '', body: block.body, key: nextKey() };
+    if (block.kind === 'picture') return { kind: 'picture', url: block.url, description: block.description, link: block.link ?? '', key: nextKey() };
+    return { kind: 'button', label: block.label, link: block.link, key: nextKey() };
+  });
+}
+
+/** What is sent to the routes: the blocks without the screen's keys and without empty optional fields. */
+export function toStoredBlocks(blocks: EditorBlock[]): Block[] {
+  return blocks.map((block) => {
+    if (block.kind === 'text') return { kind: 'text', ...(block.title && block.title.trim() ? { title: block.title } : {}), body: block.body };
+    if (block.kind === 'picture') return { kind: 'picture', url: block.url, description: block.description, ...(block.link && block.link.trim() ? { link: block.link } : {}) };
+    return { kind: 'button', label: block.label, link: block.link };
+  });
+}
+
+/** The block at `index` one place up (-1) or down (+1); at an end nothing changes. */
+export function moveBlock<T>(blocks: T[], index: number, direction: -1 | 1): T[] {
+  const target = index + direction;
+  if (index < 0 || index >= blocks.length || target < 0 || target >= blocks.length) return blocks;
+  const copy = blocks.slice();
+  [copy[index], copy[target]] = [copy[target], copy[index]];
+  return copy;
+}
+
+export function removeBlock<T>(blocks: T[], index: number): T[] {
+  return blocks.filter((_, place) => place !== index);
+}
+
+export function replaceBlock<T>(blocks: T[], index: number, block: T): T[] {
+  return blocks.map((current, place) => (place === index ? block : current));
+}
+
+export const BLOCK_KIND_WORDS: Record<Block['kind'], string> = {
+  text: 'Texto',
+  picture: 'Imagen',
+  button: 'Botón',
+};
+
+// ---------------------------------------------------------------------------------------------------------
+// Server refusals beside their fields
+// ---------------------------------------------------------------------------------------------------------
+
+export type FieldName = 'subject' | 'previewLine' | 'title' | 'body' | 'url' | 'description' | 'link' | 'label' | 'general';
+
+export interface FieldErrors {
+  subject?: string;
+  previewLine?: string;
+  general: string[];
+  blocks: Record<number, Partial<Record<FieldName, string>>>;
+}
+
+function blockField(message: string): FieldName {
+  if (/descripci[oó]n/i.test(message)) return 'description';
+  if (/direcci[oó]n de imagen/i.test(message)) return 'url';
+  if (/texto para el bot[oó]n/i.test(message)) return 'label';
+  if (/enlace/i.test(message)) return 'link';
+  if (/t[ií]tulo/i.test(message)) return 'title';
+  if (/no tiene texto/i.test(message)) return 'body';
+  return 'general';
+}
+
+/**
+ * Each plain message of a refusal (`errors` of a 422, or `error` alone), put beside the field it is about: the
+ * subject, the preview line, or one field of the block it names by its place («El bloque 2 (imagen) …»).
+ * Anything else stays a message at the top of the form.
+ */
+export function sortRefusals(messages: string[]): FieldErrors {
+  const out: FieldErrors = { general: [], blocks: {} };
+  for (const message of messages) {
+    const place = /^El bloque (\d+)/.exec(message);
+    if (place) {
+      const index = Number(place[1]) - 1;
+      const field = blockField(message);
+      const row = (out.blocks[index] ??= {});
+      if (row[field]) row[field] = `${row[field]} ${message}`;
+      else row[field] = message;
+      continue;
+    }
+    if (/asunto/i.test(message)) out.subject = out.subject ? `${out.subject} ${message}` : message;
+    else if (/l[ií]nea de vista previa/i.test(message)) out.previewLine = out.previewLine ? `${out.previewLine} ${message}` : message;
+    else out.general.push(message);
+  }
+  return out;
+}
+
+export function refusalMessages(body: unknown): string[] {
+  const value = body && typeof body === 'object' ? (body as { error?: unknown; errors?: unknown }) : {};
+  if (Array.isArray(value.errors)) {
+    const list = value.errors.filter((item): item is string => typeof item === 'string' && item.length > 0);
+    if (list.length > 0) return list;
+  }
+  return typeof value.error === 'string' && value.error ? [value.error] : [];
+}
+
+export function hasFieldErrors(errors: FieldErrors): boolean {
+  return Boolean(errors.subject || errors.previewLine || errors.general.length > 0 || Object.keys(errors.blocks).length > 0);
+}
+
+export const NO_ERRORS: FieldErrors = { general: [], blocks: {} };
+
+// ---------------------------------------------------------------------------------------------------------
+// The number of people and the send button
+// ---------------------------------------------------------------------------------------------------------
+
+/**
+ * Why the send step's buttons are off, or null when they are on. `people` is the route's number, asked when the
+ * step opened (null while it is being asked).
+ */
+export function sendBlockedReason(listIds: string[], people: number | null): string | null {
+  if (listIds.length === 0) return 'Elige al menos una lista para poder enviar.';
+  if (people === null) return 'Estamos contando a cuántas personas les llegaría.';
+  if (people <= 0) return 'Con las listas elegidas no hay nadie a quien escribir ahora. Elige otra lista.';
+  return null;
+}
+
+/**
+ * The send step, after «Continuar»: the campaign was scheduled before the save and is a draft after it. The
+ * database takes a scheduled campaign off the schedule in the same write that gives it other lists, so it goes
+ * out only after it is scheduled or sent again.
+ */
+export const UNSCHEDULED_NOTICE = {
+  title: 'Se quitó la programación.',
+  text: 'Las listas de esta campaña programada cambiaron, así que ya no saldrá a la hora que tenía y volvió a ser un borrador. Para que se envíe, vuelve a programarla o envíala ahora.',
+} as const;
+
+/** «Se enviará a 1 persona», «Se enviará a 1.200 personas». */
+export function peopleSentence(people: number): string {
+  return `Se enviará a ${countPeople(people)}`;
+}
+
+export function countPeople(value: number): string {
+  return `${formatWhole(value)} ${value === 1 ? 'persona' : 'personas'}`;
+}
+
+/** The Chilean form of a whole number (1.200), as `lib/correos/labels.ts` writes it. */
+export function formatWhole(value: number): string {
+  if (!Number.isFinite(value)) return '0';
+  const whole = Math.trunc(value);
+  const digits = String(Math.abs(whole));
+  let grouped = '';
+  for (let index = 0; index < digits.length; index += 1) {
+    if (index > 0 && (digits.length - index) % 3 === 0) grouped += '.';
+    grouped += digits[index];
+  }
+  return whole < 0 ? `-${grouped}` : grouped;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Progress and report
+// ---------------------------------------------------------------------------------------------------------
+
+export interface ReportCounts {
+  people: number;
+  sent: number;
+  delivered: number;
+  opened: number;
+  clicked: number;
+  bounced: number;
+  bounced_permanent: number;
+  complained: number;
+  unsubscribed: number;
+  skipped: number;
+  skipped_by_reason: { erased: number; blocked: number; left_all: number; left_lists: number; policy: number };
+  failed: number;
+  unknown: number;
+  cancelled: number;
+  waiting: number;
+  in_flight: number;
+  went_today_campaign: number;
+}
+
+export interface CampaignReport {
+  campaign_id: string;
+  state: CampaignState;
+  target_list_ids: string[];
+  scheduled_at: string | null;
+  send_started_at: string | null;
+  stopped_at: string | null;
+  cancelled_at: string | null;
+  cancel_reason: CancelReason;
+  completed_at: string | null;
+  counts: ReportCounts;
+  went_today: number;
+  daily_limit: number;
+}
+
+/** A percentage with one decimal and a comma («12,5 %»); nothing to divide by gives «—». */
+export function percent(part: number, whole: number): string {
+  if (!Number.isFinite(part) || !Number.isFinite(whole) || whole <= 0) return '—';
+  const tenths = Math.round((part / whole) * 1000);
+  const units = Math.trunc(tenths / 10);
+  const decimal = Math.abs(tenths % 10);
+  return `${formatWhole(units)},${decimal} %`;
+}
+
+export const SKIP_REASON_WORDS: Record<keyof ReportCounts['skipped_by_reason'], string> = {
+  erased: 'Se borraron sus datos',
+  blocked: 'Su dirección está bloqueada (rebote, spam o a mano)',
+  left_all: 'Se dio de baja de todos los correos',
+  left_lists: 'Ya no está en ninguna de las listas elegidas',
+  policy: 'Las reglas de envío no permiten escribir a esa dirección',
+};
+
+export const UNKNOWN_EXPLANATION =
+  'No sabemos si estos correos llegaron: el servicio de correo no confirmó la entrega a tiempo. No se vuelven a enviar.';
+
+export interface ReportRow {
+  key: string;
+  label: string;
+  count: number;
+  percent: string;
+  note?: string;
+}
+
+/**
+ * The report's rows, each count exactly the route's. Percentages: what happened to the emails that left
+ * (delivered, opened, clicked, bounced, complaints, unsubscribes) is over the emails sent; what happened to each
+ * person (sent, skipped, unknown, not sent, failed) is over everyone in the campaign.
+ */
+export function reportRows(counts: ReportCounts): ReportRow[] {
+  const people = counts.people;
+  const sent = counts.sent;
+  return [
+    { key: 'sent', label: 'Enviados', count: sent, percent: percent(sent, people), note: 'del total de personas' },
+    { key: 'delivered', label: 'Entregados', count: counts.delivered, percent: percent(counts.delivered, sent) },
+    { key: 'opened', label: 'Aperturas (aproximado)', count: counts.opened, percent: percent(counts.opened, sent), note: 'Aproximado: algunos programas de correo abren o bloquean las imágenes por su cuenta.' },
+    { key: 'clicked', label: 'Clics', count: counts.clicked, percent: percent(counts.clicked, sent) },
+    { key: 'bounced', label: 'Rebotes', count: counts.bounced, percent: percent(counts.bounced, sent) },
+    { key: 'complained', label: 'Marcados como spam', count: counts.complained, percent: percent(counts.complained, sent) },
+    { key: 'unsubscribed', label: 'Bajas', count: counts.unsubscribed, percent: percent(counts.unsubscribed, sent) },
+    { key: 'skipped', label: 'Omitidos', count: counts.skipped, percent: percent(counts.skipped, people) },
+    { key: 'unknown', label: 'Resultado desconocido', count: counts.unknown, percent: percent(counts.unknown, people), note: UNKNOWN_EXPLANATION },
+    { key: 'cancelled', label: 'No enviados (se detuvo el envío)', count: counts.cancelled, percent: percent(counts.cancelled, people) },
+    { key: 'failed', label: 'Fallidos', count: counts.failed, percent: percent(counts.failed, people) },
+  ];
+}
+
+export function skipRows(counts: ReportCounts): ReportRow[] {
+  const by = counts.skipped_by_reason ?? { erased: 0, blocked: 0, left_all: 0, left_lists: 0, policy: 0 };
+  return (Object.keys(SKIP_REASON_WORDS) as (keyof typeof SKIP_REASON_WORDS)[]).map((key) => ({
+    key: `skipped-${key}`,
+    label: SKIP_REASON_WORDS[key],
+    count: by[key] ?? 0,
+    percent: percent(by[key] ?? 0, counts.skipped),
+  }));
+}
+
+/** The progress numbers, each exactly the route's. */
+export function progressRows(counts: ReportCounts): { key: string; label: string; count: number }[] {
+  return [
+    { key: 'sent', label: 'Enviados', count: counts.sent },
+    { key: 'waiting', label: 'Esperando', count: counts.waiting },
+    { key: 'in_flight', label: 'Saliendo ahora', count: counts.in_flight },
+    { key: 'skipped', label: 'Omitidos', count: counts.skipped },
+    { key: 'failed', label: 'Fallidos', count: counts.failed },
+    { key: 'unknown', label: 'Resultado desconocido', count: counts.unknown },
+    { key: 'cancelled', label: 'No enviados (se detuvo el envío)', count: counts.cancelled },
+  ];
+}
+
+/** The page refreshes progress on its own timer only while the campaign may still change. */
+export const PROGRESS_REFRESH_MS = 12_000;
+
+export function shouldRefresh(state: string | null | undefined, hidden: boolean): boolean {
+  if (hidden) return false;
+  return state === 'sending' || state === 'scheduled';
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The daily limit
+// ---------------------------------------------------------------------------------------------------------
+
+/** A positive whole number typed in the field, or null. Dots of thousands are allowed («1.500»). */
+export function readLimitInput(raw: string): number | null {
+  const text = raw.trim().replace(/\./g, '');
+  if (!/^\d{1,7}$/.test(text)) return null;
+  const value = Number(text);
+  return value >= 1 && value <= 1_000_000 ? value : null;
+}
+
+export const LIMIT_INVALID = 'Escribe un número entero entre 1 y 1.000.000.';

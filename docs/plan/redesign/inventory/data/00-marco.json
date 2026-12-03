@@ -5,8 +5,8 @@
  "routesOnly": false,
  "frame": true,
  "readFrom": {
-  "commit": "7da0f054b40bcd953e210612b01a0f4cd73c01b9",
-  "date": "2026-12-01T18:03:29-03:00"
+  "commit": "c52637c5894959ab36839a449dc8a2f796455b5b",
+  "date": "2026-12-01T18:56:40-03:00"
  },
  "screens": [
   {
@@ -1863,11 +1863,11 @@
    "usedBy": [
     "(the frame)"
    ],
-   "lines": 1551,
+   "lines": 1560,
    "rows": [
     {
      "kind": "list",
-     "line": 115,
+     "line": 116,
      "text": "NAVIGATION_ITEMS",
      "items": [
       "Mi Panel",
@@ -1954,13 +1954,13 @@
     },
     {
      "kind": "gesture",
-     "line": 806,
+     "line": 815,
      "text": "onMouseEnter={handleMouseEnter} · onMouseLeave={handleMouseLeave}",
      "tag": "div"
     },
     {
      "kind": "button",
-     "line": 811,
+     "line": 820,
      "text": "[{item.label} [{newFeedbackCount}] [{item.description}]] [{filteredChildren.length}]",
      "action": "{handleClick}",
      "title": "{isCollapsed ? item.label : undefined}",
@@ -1970,20 +1970,20 @@
     },
     {
      "kind": "heading",
-     "line": 889,
+     "line": 898,
      "when": "isCollapsed && hasChildren && showCollapsedMenu",
      "text": "{item.label}",
      "level": 3
     },
     {
      "kind": "value",
-     "line": 891,
+     "line": 900,
      "when": "isCollapsed && hasChildren && showCollapsedMenu && item.description",
      "text": "{item.description}"
     },
     {
      "kind": "link",
-     "line": 896,
+     "line": 905,
      "when": "isCollapsed && hasChildren && showCollapsedMenu && each filteredChildren",
      "text": "{child.label} [{newFeedbackCount}] [{child.description}]",
      "target": "{child.href}",
@@ -1991,62 +1991,62 @@
     },
     {
      "kind": "link",
-     "line": 942,
+     "line": 951,
      "when": "!isCollapsed && hasChildren && isExpanded && each filteredChildren",
      "text": "{child.label} [{newFeedbackCount}] [{child.description}]",
      "target": "{child.href}"
     },
     {
      "kind": "hook",
-     "line": 1167,
+     "line": 1176,
      "in": "readCache",
      "text": "sessionStorage: {cacheKey}",
      "type": "storage"
     },
     {
      "kind": "hook",
-     "line": 1235,
+     "line": 1244,
      "text": "window.addEventListener('focus')",
      "type": "listener"
     },
     {
      "kind": "hook",
-     "line": 1250,
+     "line": 1259,
      "when": "isAdmin",
      "text": "setInterval(…, 30000)",
      "type": "timer"
     },
     {
      "kind": "access",
-     "line": 1381,
+     "line": 1390,
      "when": "item.permission && !isAdmin && !consultorBypassesPermission && Array.isArray(item.permission) && item.requireAllPermissions",
      "text": "if (!hasAllPermissions(item.permission)) return false;",
      "via": "hasAllPermissions"
     },
     {
      "kind": "access",
-     "line": 1383,
+     "line": 1392,
      "when": "item.permission && !isAdmin && !consultorBypassesPermission && Array.isArray(item.permission) && !(item.requireAllPermissions)",
      "text": "if (!hasAnyPermission(item.permission)) return false;",
      "via": "hasAnyPermission"
     },
     {
      "kind": "access",
-     "line": 1386,
+     "line": 1395,
      "when": "item.permission && !isAdmin && !consultorBypassesPermission && !(Array.isArray(item.permission))",
      "text": "if (!hasPermission(item.permission)) return false;",
      "via": "hasPermission"
     },
     {
      "kind": "piece",
-     "line": 1399,
+     "line": 1408,
      "when": "look === 'nuevo'",
      "text": "",
      "tag": "SidebarNuevo"
     },
     {
      "kind": "clickable",
-     "line": 1438,
+     "line": 1447,
      "when": "!isDesktop && isMobileOpen",
      "screen": "lg:hidden",
      "text": "",
@@ -2058,52 +2058,52 @@
     },
     {
      "kind": "hook",
-     "line": 1446,
+     "line": 1455,
      "text": "testid=global-sidebar",
      "type": "mark",
      "tag": "div"
     },
     {
      "kind": "media",
-     "line": 1462,
+     "line": 1471,
      "when": "!isCollapsed",
      "text": "img · alt Genera · /genera/icon-transparent.svg"
     },
     {
      "kind": "heading",
-     "line": 1468,
+     "line": 1477,
      "when": "!isCollapsed",
      "text": "GENERA",
      "level": 2
     },
     {
      "kind": "text",
-     "line": 1472,
+     "line": 1481,
      "when": "!isCollapsed",
      "text": "Hub de Transformación"
     },
     {
      "kind": "text",
-     "line": 1475,
+     "line": 1484,
      "when": "!isCollapsed",
      "text": "by FNE"
     },
     {
      "kind": "media",
-     "line": 1481,
+     "line": 1490,
      "when": "!(!isCollapsed)",
      "text": "img · alt Genera · /genera/icon-transparent.svg"
     },
     {
      "kind": "piece",
-     "line": 1491,
+     "line": 1500,
      "when": "!isCollapsed && user",
      "text": "",
      "tag": "ModernNotificationCenter"
     },
     {
      "kind": "button",
-     "line": 1494,
+     "line": 1503,
      "text": "[icon Bars3Icon]",
      "action": "{isDesktop ? onDesktopToggle : onMobileClose}",
      "aria": "{isDesktop ? (isCollapsed ? 'Expandir sidebar' : 'Contraer sidebar') : 'Cerrar m…}",
@@ -2111,415 +2111,427 @@
     },
     {
      "kind": "string",
-     "line": 437,
+     "line": 438,
      "in": "NAVIGATION_ITEMS",
      "text": "Panel de pasantías"
     },
     {
      "kind": "string",
-     "line": 440,
+     "line": 441,
      "in": "NAVIGATION_ITEMS",
      "text": "Seguimiento, documentos y cartas de la cohorte"
     },
     {
      "kind": "string",
-     "line": 445,
+     "line": 446,
+     "in": "NAVIGATION_ITEMS",
+     "text": "Correos"
+    },
+    {
+     "kind": "string",
+     "line": 449,
+     "in": "NAVIGATION_ITEMS",
+     "text": "Campañas, listas y contactos de correo"
+    },
+    {
+     "kind": "string",
+     "line": 454,
      "in": "NAVIGATION_ITEMS",
      "text": "Escuelas"
     },
     {
      "kind": "string",
-     "line": 448,
+     "line": 457,
      "in": "NAVIGATION_ITEMS",
      "text": "Gestión de escuelas y generaciones"
     },
     {
      "kind": "string",
-     "line": 453,
+     "line": 462,
      "in": "NAVIGATION_ITEMS",
      "text": "Redes de Colegios"
     },
     {
      "kind": "string",
-     "line": 456,
+     "line": 465,
      "in": "NAVIGATION_ITEMS",
      "text": "Gestión de redes y supervisores"
     },
     {
      "kind": "string",
-     "line": 461,
+     "line": 470,
      "in": "NAVIGATION_ITEMS",
      "text": "Matriz de Asignaciones"
     },
     {
      "kind": "string",
-     "line": 464,
+     "line": 473,
      "in": "NAVIGATION_ITEMS",
      "text": "Asignaciones por usuario"
     },
     {
      "kind": "string",
-     "line": 471,
+     "line": 480,
      "in": "NAVIGATION_ITEMS",
      "text": "Consultorías"
     },
     {
      "kind": "string",
-     "line": 473,
+     "line": 482,
      "in": "NAVIGATION_ITEMS",
      "text": "Gestión de consultorías"
     },
     {
      "kind": "string",
-     "line": 478,
+     "line": 487,
      "in": "NAVIGATION_ITEMS",
      "text": "Asignación de Consultores"
     },
     {
      "kind": "string",
-     "line": 480,
+     "line": 489,
      "in": "NAVIGATION_ITEMS",
      "text": "Gestionar asignaciones"
     },
     {
      "kind": "string",
-     "line": 486,
+     "line": 495,
      "in": "NAVIGATION_ITEMS",
      "text": "Vista de Tareas"
     },
     {
      "kind": "string",
-     "line": 488,
+     "line": 497,
      "in": "NAVIGATION_ITEMS",
      "text": "Monitoreo de tareas grupales"
     },
     {
      "kind": "string",
-     "line": 495,
+     "line": 504,
      "in": "NAVIGATION_ITEMS",
      "text": "Gestión de sesiones de consultoría"
     },
     {
      "kind": "string",
-     "line": 501,
+     "line": 510,
      "in": "NAVIGATION_ITEMS",
      "text": "Aprobaciones"
     },
     {
      "kind": "string",
-     "line": 503,
+     "line": 512,
      "in": "NAVIGATION_ITEMS",
      "text": "Solicitudes de cambio pendientes"
     },
     {
      "kind": "string",
-     "line": 511,
+     "line": 520,
      "in": "NAVIGATION_ITEMS",
      "text": "Estadísticas de sesiones de consultoría"
     },
     {
      "kind": "string",
-     "line": 517,
+     "line": 526,
      "in": "NAVIGATION_ITEMS",
      "text": "Tarifas"
     },
     {
      "kind": "string",
-     "line": 519,
+     "line": 528,
      "in": "NAVIGATION_ITEMS",
      "text": "Gestionar tarifas de consultores"
     },
     {
      "kind": "string",
-     "line": 525,
+     "line": 534,
      "in": "NAVIGATION_ITEMS",
      "text": "Ganancias"
     },
     {
      "kind": "string",
-     "line": 527,
+     "line": 536,
      "in": "NAVIGATION_ITEMS",
      "text": "Ver ganancias de consultores"
     },
     {
      "kind": "string",
-     "line": 533,
+     "line": 542,
      "in": "NAVIGATION_ITEMS",
      "text": "Clasificar Sesiones"
     },
     {
      "kind": "string",
-     "line": 535,
+     "line": 544,
      "in": "NAVIGATION_ITEMS",
      "text": "Asignar tipo de hora a sesiones históricas sin clasificar"
     },
     {
      "kind": "string",
-     "line": 545,
+     "line": 554,
      "in": "NAVIGATION_ITEMS",
      "text": "Gestión empresarial"
     },
     {
      "kind": "string",
-     "line": 550,
+     "line": 559,
      "in": "NAVIGATION_ITEMS",
      "text": "Clientes"
     },
     {
      "kind": "string",
-     "line": 552,
+     "line": 561,
      "in": "NAVIGATION_ITEMS",
      "text": "Gestión de clientes"
     },
     {
      "kind": "string",
-     "line": 558,
+     "line": 567,
      "in": "NAVIGATION_ITEMS",
      "text": "Contratos"
     },
     {
      "kind": "string",
-     "line": 560,
+     "line": 569,
      "in": "NAVIGATION_ITEMS",
      "text": "Gestión de contratos"
     },
     {
      "kind": "string",
-     "line": 566,
+     "line": 575,
      "in": "NAVIGATION_ITEMS",
      "text": "Propuestas Pasantías"
     },
     {
      "kind": "string",
-     "line": 568,
+     "line": 577,
      "in": "NAVIGATION_ITEMS",
      "text": "Cotizaciones Barcelona"
     },
     {
      "kind": "string",
-     "line": 578,
+     "line": 587,
      "in": "NAVIGATION_ITEMS",
      "text": "Rendición de Gastos"
     },
     {
      "kind": "string",
-     "line": 580,
+     "line": 589,
      "in": "NAVIGATION_ITEMS",
      "text": "Reportes de gastos"
     },
     {
      "kind": "string",
-     "line": 590,
+     "line": 599,
      "in": "NAVIGATION_ITEMS",
      "text": "Soporte Técnico"
     },
     {
      "kind": "string",
-     "line": 592,
+     "line": 601,
      "in": "NAVIGATION_ITEMS",
      "text": "Gestión de errores y solicitudes"
     },
     {
      "kind": "string",
-     "line": 598,
+     "line": 607,
      "in": "NAVIGATION_ITEMS",
      "text": "Procesos"
     },
     {
      "kind": "string",
-     "line": 600,
+     "line": 609,
      "in": "NAVIGATION_ITEMS",
      "text": "Listado de licitaciones"
     },
     {
      "kind": "string",
-     "line": 606,
+     "line": 615,
      "in": "NAVIGATION_ITEMS",
      "text": "Plantillas de Bases"
     },
     {
      "kind": "string",
-     "line": 608,
+     "line": 617,
      "in": "NAVIGATION_ITEMS",
      "text": "Gestion de plantillas de Bases"
     },
     {
      "kind": "string",
-     "line": 614,
+     "line": 623,
      "in": "NAVIGATION_ITEMS",
      "text": "Feriados"
     },
     {
      "kind": "string",
-     "line": 616,
+     "line": 625,
      "in": "NAVIGATION_ITEMS",
      "text": "Gestion de feriados nacionales"
     },
     {
      "kind": "string",
-     "line": 626,
+     "line": 635,
      "in": "NAVIGATION_ITEMS",
      "text": "Análisis y reportes"
     },
     {
      "kind": "string",
-     "line": 644,
+     "line": 653,
      "in": "NAVIGATION_ITEMS",
      "text": "Avance y alertas de rutas"
     },
     {
      "kind": "string",
-     "line": 650,
+     "line": 659,
      "in": "NAVIGATION_ITEMS",
      "text": "Panel de Resultados"
     },
     {
      "kind": "string",
-     "line": 652,
+     "line": 661,
      "in": "NAVIGATION_ITEMS",
      "text": "Resultados de evaluaciones de la escuela"
     },
     {
      "kind": "string",
-     "line": 658,
+     "line": 667,
      "in": "NAVIGATION_ITEMS",
      "text": "Reporte de Horas"
     },
     {
      "kind": "string",
-     "line": 661,
+     "line": 670,
      "in": "NAVIGATION_ITEMS",
      "text": "Reporte de horas de la escuela"
     },
     {
      "kind": "string",
-     "line": 668,
+     "line": 677,
      "in": "NAVIGATION_ITEMS",
      "text": "QA Testing"
     },
     {
      "kind": "string",
-     "line": 670,
+     "line": 679,
      "in": "NAVIGATION_ITEMS",
      "text": "Pruebas de calidad"
     },
     {
      "kind": "string",
-     "line": 675,
+     "line": 684,
      "in": "NAVIGATION_ITEMS",
      "text": "Ejecutar Pruebas"
     },
     {
      "kind": "string",
-     "line": 677,
+     "line": 686,
      "in": "NAVIGATION_ITEMS",
      "text": "Ejecutar escenarios de prueba"
     },
     {
      "kind": "string",
-     "line": 682,
+     "line": 691,
      "in": "NAVIGATION_ITEMS",
      "text": "Panel de QA"
     },
     {
      "kind": "string",
-     "line": 684,
+     "line": 693,
      "in": "NAVIGATION_ITEMS",
      "text": "Dashboard y gestión"
     },
     {
      "kind": "string",
-     "line": 689,
+     "line": 698,
      "in": "NAVIGATION_ITEMS",
      "text": "Escenarios"
     },
     {
      "kind": "string",
-     "line": 691,
+     "line": 700,
      "in": "NAVIGATION_ITEMS",
      "text": "Gestionar escenarios"
     },
     {
      "kind": "string",
-     "line": 696,
+     "line": 705,
      "in": "NAVIGATION_ITEMS",
      "text": "Importar"
     },
     {
      "kind": "string",
-     "line": 698,
+     "line": 707,
      "in": "NAVIGATION_ITEMS",
      "text": "Importar escenarios"
     },
     {
      "kind": "string",
-     "line": 703,
+     "line": 712,
      "in": "NAVIGATION_ITEMS",
      "text": "Registro de Horas"
     },
     {
      "kind": "string",
-     "line": 705,
+     "line": 714,
      "in": "NAVIGATION_ITEMS",
      "text": "Tiempo activo para facturación"
     },
     {
      "kind": "string",
-     "line": 710,
+     "line": 719,
      "in": "NAVIGATION_ITEMS",
      "text": "Generador"
     },
     {
      "kind": "string",
-     "line": 712,
+     "line": 721,
      "in": "NAVIGATION_ITEMS",
      "text": "Generar escenarios con IA"
     },
     {
      "kind": "string",
-     "line": 719,
+     "line": 728,
      "in": "NAVIGATION_ITEMS",
      "text": "Sistema"
     },
     {
      "kind": "string",
-     "line": 721,
+     "line": 730,
      "in": "NAVIGATION_ITEMS",
      "text": "Configuración del sistema"
     },
     {
      "kind": "string",
-     "line": 733,
+     "line": 742,
      "in": "NAVIGATION_ITEMS",
      "text": "Roadmap MVP"
     },
     {
      "kind": "string",
-     "line": 736,
+     "line": 745,
      "in": "NAVIGATION_ITEMS",
      "text": "Progreso del desarrollo GENERA"
     },
     {
      "kind": "string",
-     "line": 741,
+     "line": 750,
      "in": "NAVIGATION_ITEMS",
      "text": "Roles y Permisos"
     },
     {
      "kind": "string",
-     "line": 744,
+     "line": 753,
      "in": "NAVIGATION_ITEMS",
      "text": "Gestión de roles y permisos"
     },
     {
      "kind": "string",
-     "line": 1497,
+     "line": 1506,
      "in": "Sidebar",
      "text": "Cerrar menú"
     },
     {
      "kind": "string",
-     "line": 1548,
+     "line": 1557,
      "text": "Sidebar"
     },
     {

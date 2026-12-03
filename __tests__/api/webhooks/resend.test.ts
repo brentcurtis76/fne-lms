@@ -67,6 +67,9 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   rpc.mockResolvedValue({ data: true, error: null });
   mockCreateServiceRoleClient.mockReturnValue({ rpc });
+  // Release 3: the route looks up campaign send rows by Resend id; none of these events is campaign mail.
+  const noCampaignRows: any = { select: () => noCampaignRows, eq: () => noCampaignRows, limit: async () => ({ data: [], error: null }) };
+  mockCreateServiceRoleClient.mockReturnValue({ rpc, from: () => noCampaignRows });
 });
 
 afterEach(() => vi.unstubAllEnvs());

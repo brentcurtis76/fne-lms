@@ -1,7 +1,7 @@
 # Marco (the frame around every screen)
 
 Area `00-marco`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `7da0f054b` (2026-12-01).
+Read from commit `c52637c58` (2026-12-01).
 
 The app shell, the menu, the top bar, the bell, the footer and the feedback button. Its pieces are listed here once and not repeated under each screen.
 
@@ -680,155 +680,157 @@ Used by: `(the frame)`
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
-| «{item.label}» | h3 | `isCollapsed && hasChildren && showCollapsedMenu` | l.889 |
-| «GENERA» | h2 | `!isCollapsed` | l.1468 |
+| «{item.label}» | h3 | `isCollapsed && hasChildren && showCollapsedMenu` | l.898 |
+| «GENERA» | h2 | `!isCollapsed` | l.1477 |
 
 **Buttons** (2)
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «[{item.label} [{newFeedbackCount}] [{item.description}]] [{filteredChildren.length}]» · tooltip «{isCollapsed ? item.label : undefined}» | `{handleClick}` |  |  | `testid=sidebar-item-{item.id}` | l.811 |
-| «[icon Bars3Icon]» · tooltip «{isDesktop ? (isCollapsed ? 'Expandir sidebar' : 'Contraer sidebar') : 'Cerrar m…}» · aria «{isDesktop ? (isCollapsed ? 'Expandir sidebar' : 'Contraer sidebar') : 'Cerrar m…}» | `{isDesktop ? onDesktopToggle : onMobileClose}` |  |  |  | l.1494 |
+| «[{item.label} [{newFeedbackCount}] [{item.description}]] [{filteredChildren.length}]» · tooltip «{isCollapsed ? item.label : undefined}» | `{handleClick}` |  |  | `testid=sidebar-item-{item.id}` | l.820 |
+| «[icon Bars3Icon]» · tooltip «{isDesktop ? (isCollapsed ? 'Expandir sidebar' : 'Contraer sidebar') : 'Cerrar m…}» · aria «{isDesktop ? (isCollapsed ? 'Expandir sidebar' : 'Contraer sidebar') : 'Cerrar m…}» | `{isDesktop ? onDesktopToggle : onMobileClose}` |  |  |  | l.1503 |
 
 **Links** (2)
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
-| «{child.label} [{newFeedbackCount}] [{child.description}]» | `{child.href}` | `isCollapsed && hasChildren && showCollapsedMenu && each filteredChildren` |  | l.896 |
-| «{child.label} [{newFeedbackCount}] [{child.description}]» | `{child.href}` | `!isCollapsed && hasChildren && isExpanded && each filteredChildren` |  | l.942 |
+| «{child.label} [{newFeedbackCount}] [{child.description}]» | `{child.href}` | `isCollapsed && hasChildren && showCollapsedMenu && each filteredChildren` |  | l.905 |
+| «{child.label} [{newFeedbackCount}] [{child.description}]» | `{child.href}` | `!isCollapsed && hasChildren && isExpanded && each filteredChildren` |  | l.951 |
 
 **Other things that react to a click** (1)
 
 | Element | Text | Does | Shown when | Where |
 |---|---|---|---|---|
-| `div` |  | `{onMobileClose}` | `!isDesktop && isMobileOpen` · screen size: `lg:hidden` | l.1438 |
+| `div` |  | `{onMobileClose}` | `!isDesktop && isMobileOpen` · screen size: `lg:hidden` | l.1447 |
 
 **Other gestures (keys, hover, drag, blur)** (1)
 
 | Element | Reacts to | Shown when | Where |
 |---|---|---|---|
-| `div` | `onMouseEnter={handleMouseEnter} · onMouseLeave={handleMouseLeave}` |  | l.806 |
+| `div` | `onMouseEnter={handleMouseEnter} · onMouseLeave={handleMouseLeave}` |  | l.815 |
 
 **Embedded media** (2)
 
 | What | Shown when | Hook | Where |
 |---|---|---|---|
-| img · alt Genera · /genera/icon-transparent.svg | `!isCollapsed` |  | l.1462 |
-| img · alt Genera · /genera/icon-transparent.svg | `!(!isCollapsed)` |  | l.1481 |
+| img · alt Genera · /genera/icon-transparent.svg | `!isCollapsed` |  | l.1471 |
+| img · alt Genera · /genera/icon-transparent.svg | `!(!isCollapsed)` |  | l.1490 |
 
 **Access checks in the code** (3)
 
 | Line of code | Where |
 |---|---|
-| `if (!hasAllPermissions(item.permission)) return false;` | l.1381 |
-| `if (!hasAnyPermission(item.permission)) return false;` | l.1383 |
-| `if (!hasPermission(item.permission)) return false;` | l.1386 |
+| `if (!hasAllPermissions(item.permission)) return false;` | l.1390 |
+| `if (!hasAnyPermission(item.permission)) return false;` | l.1392 |
+| `if (!hasPermission(item.permission)) return false;` | l.1395 |
 
 **Pieces placed here, with the texts and settings handed to them** (2)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `SidebarNuevo` |  | `look === 'nuevo'` |  | l.1399 |
-| `ModernNotificationCenter` |  | `!isCollapsed && user` |  | l.1491 |
+| `SidebarNuevo` |  | `look === 'nuevo'` |  | l.1408 |
+| `ModernNotificationCenter` |  | `!isCollapsed && user` |  | l.1500 |
 
 **Texts kept in lists and helpers in the code (labels, options, status names)** (1)
 
 | Name | Texts | Where |
 |---|---|---|
-| `NAVIGATION_ITEMS` | «Mi Panel», «Panel principal», «Mi Perfil», «Información personal», «Mi pasantía», «Tu viaje a Barcelona, enero 2027», «Mi Aprendizaje», «Rutas y cursos asignados», «Mis Cursos», «Cursos en los que estoy inscrito», «Mis Tareas», «Tareas de todas mis comunidades», «Feedback», «Evaluaciones de tareas asignadas», «Mi Trabajo», «Sesiones, reportes y horas», «Mis Sesiones», «Sesiones de consultoría asignadas», «Mis Reportes», «Estadísticas de mis sesiones», «Mis Horas», «Ver mis ganancias y horas», «Revisión de Quizzes», «Calificar preguntas abiertas», «Espacio Colaborativo», «Comunidades de crecimiento», «Vista General», «Resumen del espacio», «Sesiones», «Gestión Comunidades», «Administrar comunidades», «Cursos», «Gestión de cursos», «Constructor de Cursos», «Crear y editar cursos», «Próximos Cursos», «Cursos próximamente disponibles», «Rutas de Aprendizaje», «Gestión de rutas de aprendizaje», «Gestor de Cambio», «Constructor de registros y rúbricas», «Constructor de Registros», «Crear registros y rúbricas», «Contexto Transversal», «Configuración de contexto por escuela», «Preguntas de Contexto», «Gestionar preguntas de contexto transversal», «Resumen Respuestas», «Ver respuestas de todas las escuelas», «Plan de Migración», «Definir generaciones GT/GI por año», «Mis Registros», «Registros que tengo asignados», «Vías de Transformación», «Evaluaciones de transformación escolar», «Mis Evaluaciones», «Ver mis evaluaciones», «Configuración de contexto escolar», «Todas las Evaluaciones», «Ver evaluaciones por escuela», «Comunicación», «Noticias y eventos», «Noticias», «Gestión de noticias y artículos», «Eventos», «Gestión de eventos y línea de tiempo», «Comunidades», «Gestionar miembros de comunidades», «Usuarios del Colegio», «Gestionar usuarios de su colegio», «Personas», «Usuarios, escuelas y redes», «Usuarios», «Administrar usuarios», «Registros», «Registros públicos de acceso», «Pasantías», «Interesados en Pasantías INSPIRA», «Nóminas de pasantes», «Pasantes inscritos por colegio» | l.115 |
+| `NAVIGATION_ITEMS` | «Mi Panel», «Panel principal», «Mi Perfil», «Información personal», «Mi pasantía», «Tu viaje a Barcelona, enero 2027», «Mi Aprendizaje», «Rutas y cursos asignados», «Mis Cursos», «Cursos en los que estoy inscrito», «Mis Tareas», «Tareas de todas mis comunidades», «Feedback», «Evaluaciones de tareas asignadas», «Mi Trabajo», «Sesiones, reportes y horas», «Mis Sesiones», «Sesiones de consultoría asignadas», «Mis Reportes», «Estadísticas de mis sesiones», «Mis Horas», «Ver mis ganancias y horas», «Revisión de Quizzes», «Calificar preguntas abiertas», «Espacio Colaborativo», «Comunidades de crecimiento», «Vista General», «Resumen del espacio», «Sesiones», «Gestión Comunidades», «Administrar comunidades», «Cursos», «Gestión de cursos», «Constructor de Cursos», «Crear y editar cursos», «Próximos Cursos», «Cursos próximamente disponibles», «Rutas de Aprendizaje», «Gestión de rutas de aprendizaje», «Gestor de Cambio», «Constructor de registros y rúbricas», «Constructor de Registros», «Crear registros y rúbricas», «Contexto Transversal», «Configuración de contexto por escuela», «Preguntas de Contexto», «Gestionar preguntas de contexto transversal», «Resumen Respuestas», «Ver respuestas de todas las escuelas», «Plan de Migración», «Definir generaciones GT/GI por año», «Mis Registros», «Registros que tengo asignados», «Vías de Transformación», «Evaluaciones de transformación escolar», «Mis Evaluaciones», «Ver mis evaluaciones», «Configuración de contexto escolar», «Todas las Evaluaciones», «Ver evaluaciones por escuela», «Comunicación», «Noticias y eventos», «Noticias», «Gestión de noticias y artículos», «Eventos», «Gestión de eventos y línea de tiempo», «Comunidades», «Gestionar miembros de comunidades», «Usuarios del Colegio», «Gestionar usuarios de su colegio», «Personas», «Usuarios, escuelas y redes», «Usuarios», «Administrar usuarios», «Registros», «Registros públicos de acceso», «Pasantías», «Interesados en Pasantías INSPIRA», «Nóminas de pasantes», «Pasantes inscritos por colegio» | l.116 |
 
-**Other texts written in the code (safety net: not tied to an element by the script)** (69)
+**Other texts written in the code (safety net: not tied to an element by the script)** (71)
 
 | Text | Where |
 |---|---|
-| «Panel de pasantías» | NAVIGATION_ITEMS · l.437 |
-| «Seguimiento, documentos y cartas de la cohorte» | NAVIGATION_ITEMS · l.440 |
-| «Escuelas» | NAVIGATION_ITEMS · l.445 |
-| «Gestión de escuelas y generaciones» | NAVIGATION_ITEMS · l.448 |
-| «Redes de Colegios» | NAVIGATION_ITEMS · l.453 |
-| «Gestión de redes y supervisores» | NAVIGATION_ITEMS · l.456 |
-| «Matriz de Asignaciones» | NAVIGATION_ITEMS · l.461 |
-| «Asignaciones por usuario» | NAVIGATION_ITEMS · l.464 |
-| «Consultorías» | NAVIGATION_ITEMS · l.471 |
-| «Gestión de consultorías» | NAVIGATION_ITEMS · l.473 |
-| «Asignación de Consultores» | NAVIGATION_ITEMS · l.478 |
-| «Gestionar asignaciones» | NAVIGATION_ITEMS · l.480 |
-| «Vista de Tareas» | NAVIGATION_ITEMS · l.486 |
-| «Monitoreo de tareas grupales» | NAVIGATION_ITEMS · l.488 |
-| «Gestión de sesiones de consultoría» | NAVIGATION_ITEMS · l.495 |
-| «Aprobaciones» | NAVIGATION_ITEMS · l.501 |
-| «Solicitudes de cambio pendientes» | NAVIGATION_ITEMS · l.503 |
-| «Estadísticas de sesiones de consultoría» | NAVIGATION_ITEMS · l.511 |
-| «Tarifas» | NAVIGATION_ITEMS · l.517 |
-| «Gestionar tarifas de consultores» | NAVIGATION_ITEMS · l.519 |
-| «Ganancias» | NAVIGATION_ITEMS · l.525 |
-| «Ver ganancias de consultores» | NAVIGATION_ITEMS · l.527 |
-| «Clasificar Sesiones» | NAVIGATION_ITEMS · l.533 |
-| «Asignar tipo de hora a sesiones históricas sin clasificar» | NAVIGATION_ITEMS · l.535 |
-| «Gestión empresarial» | NAVIGATION_ITEMS · l.545 |
-| «Clientes» | NAVIGATION_ITEMS · l.550 |
-| «Gestión de clientes» | NAVIGATION_ITEMS · l.552 |
-| «Contratos» | NAVIGATION_ITEMS · l.558 |
-| «Gestión de contratos» | NAVIGATION_ITEMS · l.560 |
-| «Propuestas Pasantías» | NAVIGATION_ITEMS · l.566 |
-| «Cotizaciones Barcelona» | NAVIGATION_ITEMS · l.568 |
-| «Rendición de Gastos» | NAVIGATION_ITEMS · l.578 |
-| «Reportes de gastos» | NAVIGATION_ITEMS · l.580 |
-| «Soporte Técnico» | NAVIGATION_ITEMS · l.590 |
-| «Gestión de errores y solicitudes» | NAVIGATION_ITEMS · l.592 |
-| «Procesos» | NAVIGATION_ITEMS · l.598 |
-| «Listado de licitaciones» | NAVIGATION_ITEMS · l.600 |
-| «Plantillas de Bases» | NAVIGATION_ITEMS · l.606 |
-| «Gestion de plantillas de Bases» | NAVIGATION_ITEMS · l.608 |
-| «Feriados» | NAVIGATION_ITEMS · l.614 |
-| «Gestion de feriados nacionales» | NAVIGATION_ITEMS · l.616 |
-| «Análisis y reportes» | NAVIGATION_ITEMS · l.626 |
-| «Avance y alertas de rutas» | NAVIGATION_ITEMS · l.644 |
-| «Panel de Resultados» | NAVIGATION_ITEMS · l.650 |
-| «Resultados de evaluaciones de la escuela» | NAVIGATION_ITEMS · l.652 |
-| «Reporte de Horas» | NAVIGATION_ITEMS · l.658 |
-| «Reporte de horas de la escuela» | NAVIGATION_ITEMS · l.661 |
-| «QA Testing» | NAVIGATION_ITEMS · l.668 |
-| «Pruebas de calidad» | NAVIGATION_ITEMS · l.670 |
-| «Ejecutar Pruebas» | NAVIGATION_ITEMS · l.675 |
-| «Ejecutar escenarios de prueba» | NAVIGATION_ITEMS · l.677 |
-| «Panel de QA» | NAVIGATION_ITEMS · l.682 |
-| «Dashboard y gestión» | NAVIGATION_ITEMS · l.684 |
-| «Escenarios» | NAVIGATION_ITEMS · l.689 |
-| «Gestionar escenarios» | NAVIGATION_ITEMS · l.691 |
-| «Importar» | NAVIGATION_ITEMS · l.696 |
-| «Importar escenarios» | NAVIGATION_ITEMS · l.698 |
-| «Registro de Horas» | NAVIGATION_ITEMS · l.703 |
-| «Tiempo activo para facturación» | NAVIGATION_ITEMS · l.705 |
-| «Generador» | NAVIGATION_ITEMS · l.710 |
-| «Generar escenarios con IA» | NAVIGATION_ITEMS · l.712 |
-| «Sistema» | NAVIGATION_ITEMS · l.719 |
-| «Configuración del sistema» | NAVIGATION_ITEMS · l.721 |
-| «Roadmap MVP» | NAVIGATION_ITEMS · l.733 |
-| «Progreso del desarrollo GENERA» | NAVIGATION_ITEMS · l.736 |
-| «Roles y Permisos» | NAVIGATION_ITEMS · l.741 |
-| «Gestión de roles y permisos» | NAVIGATION_ITEMS · l.744 |
-| «Cerrar menú» | Sidebar · l.1497 |
-| «Sidebar» | l.1548 |
+| «Panel de pasantías» | NAVIGATION_ITEMS · l.438 |
+| «Seguimiento, documentos y cartas de la cohorte» | NAVIGATION_ITEMS · l.441 |
+| «Correos» | NAVIGATION_ITEMS · l.446 |
+| «Campañas, listas y contactos de correo» | NAVIGATION_ITEMS · l.449 |
+| «Escuelas» | NAVIGATION_ITEMS · l.454 |
+| «Gestión de escuelas y generaciones» | NAVIGATION_ITEMS · l.457 |
+| «Redes de Colegios» | NAVIGATION_ITEMS · l.462 |
+| «Gestión de redes y supervisores» | NAVIGATION_ITEMS · l.465 |
+| «Matriz de Asignaciones» | NAVIGATION_ITEMS · l.470 |
+| «Asignaciones por usuario» | NAVIGATION_ITEMS · l.473 |
+| «Consultorías» | NAVIGATION_ITEMS · l.480 |
+| «Gestión de consultorías» | NAVIGATION_ITEMS · l.482 |
+| «Asignación de Consultores» | NAVIGATION_ITEMS · l.487 |
+| «Gestionar asignaciones» | NAVIGATION_ITEMS · l.489 |
+| «Vista de Tareas» | NAVIGATION_ITEMS · l.495 |
+| «Monitoreo de tareas grupales» | NAVIGATION_ITEMS · l.497 |
+| «Gestión de sesiones de consultoría» | NAVIGATION_ITEMS · l.504 |
+| «Aprobaciones» | NAVIGATION_ITEMS · l.510 |
+| «Solicitudes de cambio pendientes» | NAVIGATION_ITEMS · l.512 |
+| «Estadísticas de sesiones de consultoría» | NAVIGATION_ITEMS · l.520 |
+| «Tarifas» | NAVIGATION_ITEMS · l.526 |
+| «Gestionar tarifas de consultores» | NAVIGATION_ITEMS · l.528 |
+| «Ganancias» | NAVIGATION_ITEMS · l.534 |
+| «Ver ganancias de consultores» | NAVIGATION_ITEMS · l.536 |
+| «Clasificar Sesiones» | NAVIGATION_ITEMS · l.542 |
+| «Asignar tipo de hora a sesiones históricas sin clasificar» | NAVIGATION_ITEMS · l.544 |
+| «Gestión empresarial» | NAVIGATION_ITEMS · l.554 |
+| «Clientes» | NAVIGATION_ITEMS · l.559 |
+| «Gestión de clientes» | NAVIGATION_ITEMS · l.561 |
+| «Contratos» | NAVIGATION_ITEMS · l.567 |
+| «Gestión de contratos» | NAVIGATION_ITEMS · l.569 |
+| «Propuestas Pasantías» | NAVIGATION_ITEMS · l.575 |
+| «Cotizaciones Barcelona» | NAVIGATION_ITEMS · l.577 |
+| «Rendición de Gastos» | NAVIGATION_ITEMS · l.587 |
+| «Reportes de gastos» | NAVIGATION_ITEMS · l.589 |
+| «Soporte Técnico» | NAVIGATION_ITEMS · l.599 |
+| «Gestión de errores y solicitudes» | NAVIGATION_ITEMS · l.601 |
+| «Procesos» | NAVIGATION_ITEMS · l.607 |
+| «Listado de licitaciones» | NAVIGATION_ITEMS · l.609 |
+| «Plantillas de Bases» | NAVIGATION_ITEMS · l.615 |
+| «Gestion de plantillas de Bases» | NAVIGATION_ITEMS · l.617 |
+| «Feriados» | NAVIGATION_ITEMS · l.623 |
+| «Gestion de feriados nacionales» | NAVIGATION_ITEMS · l.625 |
+| «Análisis y reportes» | NAVIGATION_ITEMS · l.635 |
+| «Avance y alertas de rutas» | NAVIGATION_ITEMS · l.653 |
+| «Panel de Resultados» | NAVIGATION_ITEMS · l.659 |
+| «Resultados de evaluaciones de la escuela» | NAVIGATION_ITEMS · l.661 |
+| «Reporte de Horas» | NAVIGATION_ITEMS · l.667 |
+| «Reporte de horas de la escuela» | NAVIGATION_ITEMS · l.670 |
+| «QA Testing» | NAVIGATION_ITEMS · l.677 |
+| «Pruebas de calidad» | NAVIGATION_ITEMS · l.679 |
+| «Ejecutar Pruebas» | NAVIGATION_ITEMS · l.684 |
+| «Ejecutar escenarios de prueba» | NAVIGATION_ITEMS · l.686 |
+| «Panel de QA» | NAVIGATION_ITEMS · l.691 |
+| «Dashboard y gestión» | NAVIGATION_ITEMS · l.693 |
+| «Escenarios» | NAVIGATION_ITEMS · l.698 |
+| «Gestionar escenarios» | NAVIGATION_ITEMS · l.700 |
+| «Importar» | NAVIGATION_ITEMS · l.705 |
+| «Importar escenarios» | NAVIGATION_ITEMS · l.707 |
+| «Registro de Horas» | NAVIGATION_ITEMS · l.712 |
+| «Tiempo activo para facturación» | NAVIGATION_ITEMS · l.714 |
+| «Generador» | NAVIGATION_ITEMS · l.719 |
+| «Generar escenarios con IA» | NAVIGATION_ITEMS · l.721 |
+| «Sistema» | NAVIGATION_ITEMS · l.728 |
+| «Configuración del sistema» | NAVIGATION_ITEMS · l.730 |
+| «Roadmap MVP» | NAVIGATION_ITEMS · l.742 |
+| «Progreso del desarrollo GENERA» | NAVIGATION_ITEMS · l.745 |
+| «Roles y Permisos» | NAVIGATION_ITEMS · l.750 |
+| «Gestión de roles y permisos» | NAVIGATION_ITEMS · l.753 |
+| «Cerrar menú» | Sidebar · l.1506 |
+| «Sidebar» | l.1557 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (5)
 
 | Kind | What | Where |
 |---|---|---|
-| storage | `sessionStorage: {cacheKey}` | readCache · l.1167 |
-| listener | `window.addEventListener('focus')` | l.1235 |
-| timer | `setInterval(…, 30000)` | l.1250 |
-| mark | `testid=global-sidebar` | l.1446 |
+| storage | `sessionStorage: {cacheKey}` | readCache · l.1176 |
+| listener | `window.addEventListener('focus')` | l.1244 |
+| timer | `setInterval(…, 30000)` | l.1259 |
+| mark | `testid=global-sidebar` | l.1455 |
 | address value | `?section` | l.1 |
 
 **Values shown from data** (1)
 
-- `{item.description}` — l.891, when `isCollapsed && hasChildren && showCollapsedMenu && item.description`
+- `{item.description}` — l.900, when `isCollapsed && hasChildren && showCollapsedMenu && item.description`
 
 **Other texts on screen** (2)
 
-- «Hub de Transformación» — l.1472, when `!isCollapsed`
-- «by FNE» — l.1475, when `!isCollapsed`
+- «Hub de Transformación» — l.1481, when `!isCollapsed`
+- «by FNE» — l.1484, when `!isCollapsed`
 
 **Reads and writes the database directly:** `table:assessment_instance_assignees` (select), `table:platform_feedback` (select), `table:profiles` (select), `table:superadmins` (select), `table:user_roles` (select)
 

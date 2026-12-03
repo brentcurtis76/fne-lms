@@ -1,7 +1,7 @@
 # Sesiones y consultorías (sessions, approvals, video meetings)
 
 Area `06-sesiones`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `7da0f054b` (2026-12-01).
+Read from commit `c52637c58` (2026-12-01).
 
 11 screen files, 34 API files, 75 pieces.
 
@@ -27,7 +27,7 @@ File `pages/admin/bulk-tag-sessions.tsx` · 513 lines · frame: MainLayout
 
 ### Who reaches it
 
-- Menu: Consultorías › «Clasificar Sesiones» → `/admin/bulk-tag-sessions` — admin only; the group: admin or consultor (`Sidebar.tsx` l.532)
+- Menu: Consultorías › «Clasificar Sesiones» → `/admin/bulk-tag-sessions` — admin only; the group: admin or consultor (`Sidebar.tsx` l.541)
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
   - l.111 `router.push → /login  (when !session?.user)`
@@ -35,7 +35,7 @@ File `pages/admin/bulk-tag-sessions.tsx` · 513 lines · frame: MainLayout
   - l.118 `router.push → /dashboard  (when role !== 'admin')`
   - l.123 `router.push → /login`
   - l.164 `router.push → /login`
-- Linked from: `components/layout/Sidebar.tsx:534`
+- Linked from: `components/layout/Sidebar.tsx:543`
 - Tests: no browser test that CI runs; unit tests of the page: `__tests__/pages/admin/bulkTag.sameRequests.test.tsx`, `__tests__/pages/admin/bulkTag.views.test.tsx`.
 - QA scenarios that name this address: admin 2, consultor 1, equipo_directivo 2.
 
@@ -185,7 +185,7 @@ File `pages/admin/consultant-assignments.tsx` · 637 lines · frame: MainLayout
 
 ### Who reaches it
 
-- Menu: Consultorías › «Asignación de Consultores» → `/admin/consultant-assignments` — admin only; permission: assign_consultants_all; the group: admin or consultor (`Sidebar.tsx` l.477)
+- Menu: Consultorías › «Asignación de Consultores» → `/admin/consultant-assignments` — admin only; permission: assign_consultants_all; the group: admin or consultor (`Sidebar.tsx` l.486)
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
   - l.117 `router.push → /login  (when !session?.user)`
@@ -193,7 +193,7 @@ File `pages/admin/consultant-assignments.tsx` · 637 lines · frame: MainLayout
   - l.134 `router.push → /dashboard  (when profileData && !isAdminUser)`
   - l.144 `router.push → /login`
   - l.154 `router.push → /login`
-- Linked from: `components/layout/Sidebar.tsx:479`, `middleware.ts:224`
+- Linked from: `components/layout/Sidebar.tsx:488`, `middleware.ts:224`
 - Tests: no browser test that CI runs; unit tests of the page: `__tests__/pages/admin/consultantAssignments.clasico.test.tsx`, `__tests__/pages/admin/consultantAssignments.nuevo.test.tsx`, `__tests__/pages/admin/consultantAssignments.sameRequests.test.tsx`.
 - QA scenarios that name this address: admin 3, community_manager 2, consultor 2, equipo_directivo 1, lider_generacion 1, supervisor_de_red 1.
 
@@ -685,7 +685,7 @@ File `pages/admin/sessions/approvals.tsx` · 518 lines · frame: MainLayout
 
 ### Who reaches it
 
-- Menu: Consultorías › «Aprobaciones» → `/admin/sessions/approvals` — admin only; the group: admin or consultor (`Sidebar.tsx` l.500)
+- Menu: Consultorías › «Aprobaciones» → `/admin/sessions/approvals` — admin only; the group: admin or consultor (`Sidebar.tsx` l.509)
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
   - l.73 `router.push → /login  (when !session?.user)`
@@ -693,7 +693,7 @@ File `pages/admin/sessions/approvals.tsx` · 518 lines · frame: MainLayout
   - l.83 `router.push → /dashboard  (when !isAdminUser)`
   - l.88 `router.push → /login`
   - l.126 `router.push → /login`
-- Linked from: `components/layout/Sidebar.tsx:502`, `lib/notificationEvents.ts:560`, `lib/notifications/catalog.ts:356`
+- Linked from: `components/layout/Sidebar.tsx:511`, `lib/notificationEvents.ts:560`, `lib/notifications/catalog.ts:356`
 - Tests: no browser test that CI runs; unit tests of the page: `__tests__/pages/admin/sessions/approvals.adminOnly.test.tsx`, `__tests__/pages/admin/sessions/approvals.sameRequests.test.tsx`, `__tests__/pages/admin/sessions/approvals.views.test.tsx`.
 - QA scenarios that name this address: admin 6, consultor 2, lider_comunidad 1, director 1, supervisor 1, docente 1.
 
@@ -966,7 +966,7 @@ File `pages/admin/sessions/index.tsx` · 1261 lines · frame: MainLayout
 
 ### Who reaches it
 
-- Menu: Consultorías › «Sesiones» → `/admin/sessions` — admin only; the group: admin or consultor (`Sidebar.tsx` l.492)
+- Menu: Consultorías › «Sesiones» → `/admin/sessions` — admin only; the group: admin or consultor (`Sidebar.tsx` l.501)
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
   - l.177 `router.push → /login  (when !session?.user)`
@@ -974,7 +974,7 @@ File `pages/admin/sessions/index.tsx` · 1261 lines · frame: MainLayout
   - l.187 `router.push → /dashboard  (when !isAdminUser)`
   - l.192 `router.push → /login`
   - l.418 `router.push → /login`
-- Linked from: `components/layout/Sidebar.tsx:494`, `components/sessions/SessionCreateNuevo.tsx:534`, `components/sessions/admin-nuevo/adminNuevoStyles.ts:10`, `hooks/useSessionCreate.ts:582`, `hooks/useSessionCreate.ts:696`, `pages/admin/sessions/create.tsx:10`
+- Linked from: `components/layout/Sidebar.tsx:503`, `components/sessions/SessionCreateNuevo.tsx:534`, `components/sessions/admin-nuevo/adminNuevoStyles.ts:10`, `hooks/useSessionCreate.ts:582`, `hooks/useSessionCreate.ts:696`, `pages/admin/sessions/create.tsx:10`
 - Tests: no browser test that CI runs; unit tests of the page: `__tests__/pages/admin/sessions/adminList.ledgerRead.test.tsx`, `__tests__/pages/admin/sessions/adminList.sameRequests.test.tsx`, `__tests__/pages/admin/sessions/adminList.views.test.tsx`.
 - QA scenarios that name this address: admin 5, consultor 4, lider_comunidad 6, director 1, supervisor 1, docente 1.
 
@@ -1377,10 +1377,10 @@ File `pages/consultor/sessions/index.tsx` · 45 lines · frame: MainLayout
 
 ### Who reaches it
 
-- Menu: Mi Trabajo › «Mis Sesiones» → `/consultor/sessions` — admin or consultor; the group: admin or consultor (`Sidebar.tsx` l.178)
+- Menu: Mi Trabajo › «Mis Sesiones» → `/consultor/sessions` — admin or consultor; the group: admin or consultor (`Sidebar.tsx` l.179)
 - Middleware: signed-in only. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
-- Linked from: `components/dashboard/unified/UpcomingSessionsCard.tsx:81`, `components/layout/Sidebar.tsx:180`, `lib/notificationEvents.ts:488`, `lib/notificationEvents.ts:525`, `lib/notificationEvents.ts:543`, `lib/notificationEvents.ts:576`, `lib/notificationEvents.ts:590`, `lib/notificationEvents.ts:605`, `lib/notificationEvents.ts:619`, `lib/notifications/catalog.ts:184`, `lib/notifications/catalog.ts:232`, `pages/consultor/sessions/[id].tsx:13`
+- Linked from: `components/dashboard/unified/UpcomingSessionsCard.tsx:81`, `components/layout/Sidebar.tsx:181`, `lib/notificationEvents.ts:488`, `lib/notificationEvents.ts:525`, `lib/notificationEvents.ts:543`, `lib/notificationEvents.ts:576`, `lib/notificationEvents.ts:590`, `lib/notificationEvents.ts:605`, `lib/notificationEvents.ts:619`, `lib/notifications/catalog.ts:184`, `lib/notifications/catalog.ts:232`, `pages/consultor/sessions/[id].tsx:13`
 - Tests: browser tests that CI runs: `tests/e2e/look-sessions.spec.ts`; unit tests of the page: `__tests__/pages/consultor/sessions/list.clasico.test.tsx`, `__tests__/pages/consultor/sessions/list.nuevo.test.tsx`, `__tests__/pages/consultor/sessions/list.sameList.test.tsx`, `__tests__/pages/consultor/sessions/list.test.tsx`.
 - QA scenarios that name this address: consultor 8, lider_comunidad 3, director 1, supervisor 1, docente 1.
 
@@ -1468,8 +1468,8 @@ File `pages/consultor/sessions/reports.tsx` · 942 lines · frame: MainLayout
 
 ### Who reaches it
 
-- Menu: Mi Trabajo › «Mis Reportes» → `/consultor/sessions/reports` — admin or consultor; the group: admin or consultor (`Sidebar.tsx` l.186)
-- Menu: Consultorías › «Reportes» → `/consultor/sessions/reports` — admin only; the group: admin or consultor (`Sidebar.tsx` l.508)
+- Menu: Mi Trabajo › «Mis Reportes» → `/consultor/sessions/reports` — admin or consultor; the group: admin or consultor (`Sidebar.tsx` l.187)
+- Menu: Consultorías › «Reportes» → `/consultor/sessions/reports` — admin only; the group: admin or consultor (`Sidebar.tsx` l.517)
 - Middleware: signed-in only. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
   - l.283 `router.push → /login  (when !session?.user)`
@@ -1478,7 +1478,7 @@ File `pages/consultor/sessions/reports.tsx` · 942 lines · frame: MainLayout
   - l.349 `isAdmin = userRole === 'admin'`
   - l.403 `router.push → /dashboard  (when error && isNuevo)`
   - l.417 `router.push → /dashboard  (when error)`
-- Linked from: `components/layout/Sidebar.tsx:188`, `components/layout/Sidebar.tsx:510`, `lib/notifications/catalog.ts:184`
+- Linked from: `components/layout/Sidebar.tsx:189`, `components/layout/Sidebar.tsx:519`, `lib/notifications/catalog.ts:184`
 - Tests: no browser test that CI runs; unit tests of the page: `__tests__/pages/consultor/sessions/reports.clasico.test.tsx`, `__tests__/pages/consultor/sessions/reports.nuevo.test.tsx`, `__tests__/pages/consultor/sessions/reports.sameRequests.test.tsx`.
 - QA scenarios that name this address: admin 5, community_manager 1, consultor 7, equipo_directivo 6, lider_comunidad 2, lider_generacion 3, supervisor_de_red 6.
 

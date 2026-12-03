@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "7da0f054b40bcd953e210612b01a0f4cd73c01b9",
-  "date": "2026-12-01T18:03:29-03:00"
+  "commit": "c52637c5894959ab36839a449dc8a2f796455b5b",
+  "date": "2026-12-01T18:56:40-03:00"
  },
  "screens": [
   {
@@ -5394,6 +5394,7 @@
    ],
    "calledBy": [],
    "referencedIn": [
+    "__tests__/api/webhooks/resend-campaign.test.ts",
     "__tests__/api/webhooks/resend.test.ts",
     "tests/e2e/notification-bounce.spec.ts"
    ]

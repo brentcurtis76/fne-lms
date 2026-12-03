@@ -124,14 +124,81 @@ export type SingleSendResult =
  * What the host app passes in, built once per request. Later releases add adapters here (lists, contacts,
  * the campaign sender, webhooks); each is a plain function so a test can hand in a fake.
  */
-export interface CorreosHost {
-  brand: Brand;
-  /** The site's base address, such as `https://example.test`, without a trailing slash. */
-  baseUrl: string;
+export interface CorreosHost extends CampaignHost {
   /** Who this request is from and whether they are an admin. */
   identify(): Promise<AdminIdentity>;
   /** Send one single message to one address. Never throws: every failure is a result. */
   sendSingle(message: SingleMessage): Promise<SingleSendResult>;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Release 3: sending campaigns
+// ---------------------------------------------------------------------------------------------------------
+
+/** One Resend tag. Name and value: ASCII letters, digits, `_` and `-` only; never an address. */
+export interface CampaignTag {
+  name: string;
+  value: string;
+}
+
+/** One person's finished campaign message. The sender and the reply-to are the host's (the brand file's). */
+export interface CampaignMessage {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  /** Both RFC 8058 headers, with the person's own one-click link. */
+  headers: Record<string, string>;
+  tags: CampaignTag[];
+}
+
+/**
+ * The answer of the mail service for one group, sent with one idempotency key.
+ *   accepted        the service took the group; `ids` are its message ids, one per message, in the order sent.
+ *   refused         the service definitely refused the group (nothing went out); `code` is short and holds no address.
+ *   conflict        HTTP 409 on the key: the service holds this key for another payload or is still busy with it.
+ *   try_later       429, a transport error or a timeout: it is open whether anything went out. `retryAfterSeconds`
+ *                   when the service said how long to wait.
+ *   not_configured  the host cannot send campaign mail at all (no key, no valid sender).
+ */
+export type CampaignGroupResult =
+  | { status: 'accepted'; ids: string[] }
+  | { status: 'refused'; code: string }
+  | { status: 'conflict' }
+  | { status: 'try_later'; retryAfterSeconds?: number }
+  | { status: 'not_configured' };
+
+/** The host's campaign sender: one call per group, under the group's key. Never throws. */
+export interface CampaignSender {
+  /** False when `sendGroup` would answer `not_configured`: the engine then claims nothing. */
+  ready(): boolean;
+  sendGroup(messages: CampaignMessage[], idempotencyKey: string): Promise<CampaignGroupResult>;
+  /**
+   * The longest one `sendGroup` call may take. The engine calls only when that, plus a margin for the note, still
+   * fits in what is left of the run; without it the engine assumes its own default (15 s).
+   */
+  timeoutMs?: number;
+}
+
+/**
+ * What the sending engine needs from the host. `CorreosHost` (the admin side) carries all of it; so does the
+ * host the timer route builds, which has no signed-in person.
+ */
+export interface CampaignHost {
+  brand: Brand;
+  /** The site's base address, such as `https://example.test`, without a trailing slash. */
+  baseUrl: string;
+  /** Where the person's own one-click and preferences links point (release 2's endpoints). */
+  paths: PublicPaths;
+  campaignSender: CampaignSender;
+  /**
+   * The host's outbound rule for the addresses of one group: which of them may NOT be mailed (as given). A host
+   * without such a rule answers none. A lookup that fails refuses every address it could not judge. If it
+   * throws, the engine refuses the whole group.
+   */
+  refusedAddresses(addresses: string[]): Promise<string[]>;
+  /** The time now (a test passes a fixed or stepping clock). */
+  now(): Date;
 }
 
 // ---------------------------------------------------------------------------------------------------------

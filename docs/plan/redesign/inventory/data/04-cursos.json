@@ -4,8 +4,8 @@
  "note": "Course system: see the note on 03-aprendizaje.",
  "routesOnly": false,
  "readFrom": {
-  "commit": "7da0f054b40bcd953e210612b01a0f4cd73c01b9",
-  "date": "2026-12-01T18:03:29-03:00"
+  "commit": "c52637c5894959ab36839a449dc8a2f796455b5b",
+  "date": "2026-12-01T18:56:40-03:00"
  },
  "screens": [
   {
@@ -24,7 +24,7 @@
       "href": "/admin/assignment-matrix",
       "gates": "admin only",
       "groupGates": "admin only",
-      "line": 460
+      "line": 469
      }
     ],
     "middleware": {
@@ -93,7 +93,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:462"
+     "components/layout/Sidebar.tsx:471"
     ],
     "qaScenarios": {
      "admin": [
@@ -3328,7 +3328,7 @@
       "href": "/admin/course-builder",
       "gates": "everyone signed in",
       "groupGates": "admin only",
-      "line": 246
+      "line": 247
      }
     ],
     "middleware": {
@@ -3397,7 +3397,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:248",
+     "components/layout/Sidebar.tsx:249",
      "lib/notifications/catalog.ts:384",
      "pages/admin/course-builder/[courseId]/edit.tsx:427",
      "pages/admin/course-builder/[courseId]/edit.tsx:443",
@@ -5027,7 +5027,7 @@
       "href": "/admin/learning-paths",
       "gates": "admin only",
       "groupGates": "admin only",
-      "line": 260
+      "line": 261
      }
     ],
     "middleware": {
@@ -5100,7 +5100,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:262",
+     "components/layout/Sidebar.tsx:263",
      "pages/admin/learning-paths/[id]/assign.tsx:192",
      "pages/admin/learning-paths/[id]/assign.tsx:461",
      "pages/admin/learning-paths/[id]/assign.tsx:479",
@@ -7100,7 +7100,7 @@
       "href": "/admin/upcoming-courses",
       "gates": "admin only",
       "groupGates": "admin only",
-      "line": 253
+      "line": 254
      }
     ],
     "middleware": {
@@ -7148,7 +7148,7 @@
     },
     "inPage": [],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:255"
+     "components/layout/Sidebar.tsx:256"
     ],
     "qaScenarios": {
      "admin": [

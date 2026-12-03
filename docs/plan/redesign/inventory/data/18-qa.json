@@ -4,8 +4,8 @@
  "note": "Gets the new values only, no individual redesign work (PLAN.md, phase 6). Its tours hang on data-tour marks.",
  "routesOnly": false,
  "readFrom": {
-  "commit": "7da0f054b40bcd953e210612b01a0f4cd73c01b9",
-  "date": "2026-12-01T18:03:29-03:00"
+  "commit": "c52637c5894959ab36839a449dc8a2f796455b5b",
+  "date": "2026-12-01T18:56:40-03:00"
  },
  "screens": [
   {
@@ -2681,7 +2681,7 @@
       "href": "/admin/qa/generate",
       "gates": "admin only",
       "groupGates": "QA testers and admin",
-      "line": 709
+      "line": 718
      }
     ],
     "middleware": {
@@ -2754,7 +2754,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:711",
+     "components/layout/Sidebar.tsx:720",
      "pages/admin/qa/scenarios.tsx:509",
      "pages/admin/qa/scenarios.tsx:510",
      "pages/admin/qa/scenarios.tsx:538",
@@ -4105,7 +4105,7 @@
       "href": "/admin/qa/import",
       "gates": "admin only",
       "groupGates": "QA testers and admin",
-      "line": 695
+      "line": 704
      }
     ],
     "middleware": {
@@ -4166,7 +4166,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:697",
+     "components/layout/Sidebar.tsx:706",
      "pages/admin/qa/index.tsx:561",
      "pages/admin/qa/index.tsx:562"
     ],
@@ -4593,7 +4593,7 @@
       "href": "/admin/qa",
       "gates": "admin only",
       "groupGates": "QA testers and admin",
-      "line": 681
+      "line": 690
      }
     ],
     "middleware": {
@@ -4658,7 +4658,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:683",
+     "components/layout/Sidebar.tsx:692",
      "lib/notificationEvents.ts:438",
      "lib/notifications/catalog.ts:382",
      "pages/admin/qa/assignments.tsx:429",
@@ -8438,7 +8438,7 @@
       "href": "/admin/qa/scenarios",
       "gates": "admin only",
       "groupGates": "QA testers and admin",
-      "line": 688
+      "line": 697
      }
     ],
     "middleware": {
@@ -8495,7 +8495,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:690",
+     "components/layout/Sidebar.tsx:699",
      "pages/admin/qa/confirm.tsx:367",
      "pages/admin/qa/confirm.tsx:368",
      "pages/admin/qa/generate.tsx:413",
@@ -9170,7 +9170,7 @@
       "href": "/admin/qa/time-tracking",
       "gates": "admin only",
       "groupGates": "QA testers and admin",
-      "line": 702
+      "line": 711
      }
     ],
     "middleware": {
@@ -9235,7 +9235,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:704"
+     "components/layout/Sidebar.tsx:713"
     ],
     "qaScenarios": {
      "admin": [
@@ -9688,7 +9688,7 @@
       "href": "/qa",
       "gates": "everyone signed in",
       "groupGates": "QA testers and admin",
-      "line": 674
+      "line": 683
      }
     ],
     "middleware": {
@@ -9745,7 +9745,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:676",
+     "components/layout/Sidebar.tsx:685",
      "components/qa/QAFloatingWidget.tsx:749",
      "lib/auth/forced-password-change.ts:157",
      "lib/notificationEvents.ts:462",

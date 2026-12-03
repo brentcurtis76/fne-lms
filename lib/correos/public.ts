@@ -199,9 +199,45 @@ export async function leaveEverything(db: SupabaseClient, contactId: string, now
   if (stampError) throw new PublicDatabaseError('stamp contact');
 }
 
-/** The one-click POST (U2, U4, U5): the same answer for every token; a real one leaves everything. */
-export async function oneClickUnsubscribe(db: SupabaseClient, host: Pick<PublicCorreosHost, 'now'>, token: unknown): Promise<PublicAnswer> {
+/**
+ * Release 3: after a person found by their token has left everything through a campaign email, the send row of
+ * that email (`s`, untrusted) is stamped as unsubscribed. Only a well-formed send id is passed on, and
+ * `email_campaign_note_unsubscribe` itself stamps only a row of the token's own person, once. A missing,
+ * malformed or foreign send id stamps nothing; nothing here throws (the stamp is for the report only).
+ */
+export async function noteCampaignUnsubscribe(db: SupabaseClient, contact: Pick<PublicContact, 'unsubscribe_token'>, sendId: unknown, now: Date): Promise<void> {
+  const send = readToken(sendId);
+  if (!send) return;
+  try {
+    await db.rpc('email_campaign_note_unsubscribe', {
+      p_send_id: send,
+      p_unsubscribe_token: contact.unsubscribe_token,
+      p_now: now.toISOString(),
+    });
+  } catch {
+    // The stamp is for the report only; the person has left either way.
+  }
+}
+
+/**
+ * The one-click POST (U2, U4, U5): the same answer for every token; a real one leaves everything.
+ *
+ * Release 3: a campaign email's link also carries its send id (`s`). With a real token and a well-formed send
+ * id, the send row is stamped as unsubscribed (`noteCampaignUnsubscribe`). A missing, malformed or foreign send
+ * id changes nothing: the same answer, the same leave; a failure of the stamp alone does not change the answer
+ * either (the person has left already).
+ */
+export async function oneClickUnsubscribe(
+  db: SupabaseClient,
+  host: Pick<PublicCorreosHost, 'now'>,
+  token: unknown,
+  sendId?: unknown
+): Promise<PublicAnswer> {
   const found = await contactByToken(db, readToken(token));
-  if (found) await leaveEverything(db, found.contact.id, host.now());
+  if (found) {
+    const now = host.now();
+    await leaveEverything(db, found.contact.id, now);
+    await noteCampaignUnsubscribe(db, found.contact, sendId, now);
+  }
   return PUBLIC_ANSWERS.oneClickDone();
 }

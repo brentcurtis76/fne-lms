@@ -1,7 +1,7 @@
 # Tareas y quizzes (assignments, group work, quiz review)
 
 Area `05-tareas`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `7da0f054b` (2026-12-01).
+Read from commit `c52637c58` (2026-12-01).
 
 9 screen files, 14 API files, 19 pieces.
 
@@ -25,7 +25,7 @@ File `pages/admin/assignment-overview.tsx` · 619 lines · frame: MainLayout
 
 ### Who reaches it
 
-- Menu: Consultorías › «Vista de Tareas» → `/admin/assignment-overview` — everyone signed in; the group: admin or consultor (`Sidebar.tsx` l.485)
+- Menu: Consultorías › «Vista de Tareas» → `/admin/assignment-overview` — everyone signed in; the group: admin or consultor (`Sidebar.tsx` l.494)
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
   - l.113 `router.push → /login  (when !authUser)`
@@ -33,7 +33,7 @@ File `pages/admin/assignment-overview.tsx` · 619 lines · frame: MainLayout
   - l.132 `router.push → /dashboard  (when role !== 'admin' && role !== 'consultor')`
   - l.148 `router.push → /login`
   - l.283 `router.push → /login`
-- Linked from: `components/layout/Sidebar.tsx:487`, `lib/notifications/catalog.ts:306`, `middleware.ts:224`, `pages/admin/assignment-review/[id].tsx:348`
+- Linked from: `components/layout/Sidebar.tsx:496`, `lib/notifications/catalog.ts:306`, `middleware.ts:224`, `pages/admin/assignment-review/[id].tsx:348`
 - Tests: no browser test that CI runs.
 - QA scenarios that name this address: admin 3, consultor 1.
 
@@ -1026,7 +1026,7 @@ File `pages/quiz-reviews.tsx` · 239 lines · frame: MainLayout
 
 ### Who reaches it
 
-- Menu: Mi Trabajo › «Revisión de Quizzes» → `/quiz-reviews` — admin or consultor; the group: admin or consultor (`Sidebar.tsx` l.202)
+- Menu: Mi Trabajo › «Revisión de Quizzes» → `/quiz-reviews` — admin or consultor; the group: admin or consultor (`Sidebar.tsx` l.203)
 - Middleware: signed-in only. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
   - l.23 `router.push → /login  (when !user)`
@@ -1035,7 +1035,7 @@ File `pages/quiz-reviews.tsx` · 239 lines · frame: MainLayout
   - l.28 `if (!hasRole('admin') && !hasRole('consultor') && !hasRole('equipo_directivo')) { toast.error('No tienes permisos para acceder a esta página'); route…`
   - l.30 `router.push → /dashboard  (when !hasRole('admin') && !hasRole('consultor') && !hasRole('equipo_directivo'))`
   - l.111 `getHighestRole(userRoles) \|\| ''`
-- Linked from: `components/DynamicFavicon.tsx:34`, `components/layout/Sidebar.tsx:204`, `lib/auth/forced-password-change.ts:158`, `lib/auth/forced-password-change.ts:183`, `lib/notifications/catalog.ts:312`, `middleware.ts:359`, `pages/quiz-reviews/[id].tsx:59`, `pages/quiz-reviews/[id].tsx:73`, `pages/quiz-reviews/[id].tsx:81`, `pages/quiz-reviews/[id].tsx:97`
+- Linked from: `components/DynamicFavicon.tsx:34`, `components/layout/Sidebar.tsx:205`, `lib/auth/forced-password-change.ts:158`, `lib/auth/forced-password-change.ts:183`, `lib/notifications/catalog.ts:312`, `middleware.ts:359`, `pages/quiz-reviews/[id].tsx:59`, `pages/quiz-reviews/[id].tsx:73`, `pages/quiz-reviews/[id].tsx:81`, `pages/quiz-reviews/[id].tsx:97`
 - Tests: no browser test that CI runs; browser tests CI skips: `tests/e2e/urgent-anonymous-boundaries.spec.ts`, `tests/e2e/urgent-anonymous-current.spec.ts`.
 - QA scenarios that name this address: admin 3, community_manager 1, consultor 2, equipo_directivo 4, lider_comunidad 1, lider_generacion 1, supervisor_de_red 1.
 

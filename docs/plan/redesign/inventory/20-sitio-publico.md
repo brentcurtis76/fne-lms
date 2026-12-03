@@ -1,7 +1,7 @@
 # Sitio público (nuevaeducacion.org pages; not part of the platform redesign)
 
 Area `20-sitio-publico`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `7da0f054b` (2026-12-01).
+Read from commit `c52637c58` (2026-12-01).
 
 Redesigned separately and live since 12 Nov 2026. Listed so that every file under pages/ has a place.
 
@@ -13,7 +13,7 @@ Redesigned separately and live since 12 Nov 2026. Listed so that every file unde
 |---|---|---|---|---|
 | `/boletin/confirmar` | `pages/boletin/confirmar.tsx` | 110 | — |  |
 | `/boletin` | `pages/boletin/index.tsx` | 192 | — |  |
-| `/boletin/preferencias` | `pages/boletin/preferencias.tsx` | 201 | — |  |
+| `/boletin/preferencias` | `pages/boletin/preferencias.tsx` | 204 | — |  |
 | `/equipo` | `pages/equipo.tsx` | 31 | — |  |
 | `/` | `pages/index.tsx` | 511 | — |  |
 | `/nosotros` | `pages/nosotros.tsx` | 110 | — |  |
@@ -32,7 +32,7 @@ File `pages/boletin/confirmar.tsx` · 110 lines · frame: none · getServerSideP
 - Menu: no entry.
 - Middleware: not covered. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: no.
 - In the page: no access check found by the script.
-- Linked from: `lib/correos-host/host.ts:104`
+- Linked from: `lib/correos-host/host.ts:344`
 - Tests: browser tests that CI runs: `tests/e2e/correos-boletin.spec.ts`; unit tests of the page: `__tests__/correos/boletin-pages.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
@@ -209,15 +209,15 @@ File `pages/boletin/index.tsx` · 192 lines · frame: none
 
 ## /boletin/preferencias
 
-File `pages/boletin/preferencias.tsx` · 201 lines · frame: none · getServerSideProps
+File `pages/boletin/preferencias.tsx` · 204 lines · frame: none · getServerSideProps
 
 ### Who reaches it
 
 - Menu: no entry.
 - Middleware: not covered. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: no.
 - In the page: no access check found by the script.
-- Linked from: `lib/correos-host/host.ts:105`
-- Tests: browser tests that CI runs: `tests/e2e/correos-boletin.spec.ts`; unit tests of the page: `__tests__/correos/boletin-pages.test.tsx`.
+- Linked from: `lib/correos-host/host.ts:345`
+- Tests: browser tests that CI runs: `tests/e2e/correos-boletin.spec.ts`; unit tests of the page: `__tests__/correos/boletin-pages.test.tsx`, `__tests__/correos/campaign-unsubscribe-page.test.tsx`, `__tests__/correos/campaign-unsubscribe.test.ts`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -237,63 +237,63 @@ File `pages/boletin/preferencias.tsx` · 201 lines · frame: none · getServerSi
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «{W.preferencesPage.save}» (submits the form) |  | `lists.length > 0` | `{busy === 'leave'}` | `testid=boletin-preferencias-guardar` | BoletinPreferencias · l.190 |
-| «{W.preferencesPage.leaveAll}» | `{() => act('leave')}` |  | `{busy === 'save'}` | `testid=boletin-preferencias-baja-todo` | BoletinPreferencias · l.194 |
+| «{W.preferencesPage.save}» (submits the form) |  | `lists.length > 0` | `{busy === 'leave'}` | `testid=boletin-preferencias-guardar` | BoletinPreferencias · l.193 |
+| «{W.preferencesPage.leaveAll}» | `{() => act('leave')}` |  | `{busy === 'save'}` | `testid=boletin-preferencias-baja-todo` | BoletinPreferencias · l.197 |
 
 **Fields** (1)
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
-|  | checkbox |  |  | `lists.length > 0 && each lists` | `testid=boletin-preferencias-casilla id=boletin-lista-{list.id}` | BoletinPreferencias · l.152 |
+|  | checkbox |  |  | `lists.length > 0 && each lists` | `testid=boletin-preferencias-casilla id=boletin-lista-{list.id}` | BoletinPreferencias · l.155 |
 
 **Forms** (1)
 
 | On submit | Shown when | Where |
 |---|---|---|
-| `{(event) => { event.preventDefault(); act('save'); }}` |  | BoletinPreferencias · l.132 |
+| `{(event) => { event.preventDefault(); act('save'); }}` |  | BoletinPreferencias · l.135 |
 
 **Draws nothing when** (1)
 
 | Condition | Where |
 |---|---|
-| `!current` | BoletinPreferencias · l.75 |
+| `!current` | BoletinPreferencias · l.78 |
 
 **Pieces placed here, with the texts and settings handed to them** (7)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `BoletinShell` |  |  |  | shell · l.90 |
-| `LoadingBlock` |  | `answer === 'loading'` |  | BoletinPreferencias · l.95 |
-| `InvalidLink` |  | `answer === 'invalid'` |  | BoletinPreferencias · l.96 |
-| `Notice` | tone: error | `answer === 'failed'` | `testid=boletin-preferencias-error` | BoletinPreferencias · l.101 |
-| `Notice` | tone: success | `notice === 'saved'` | `testid=boletin-preferencias-guardado` | BoletinPreferencias · l.175 |
-| `Notice` | tone: success | `!(notice === 'saved') && notice === 'left'` | `testid=boletin-preferencias-baja` | BoletinPreferencias · l.179 |
-| `Notice` | tone: error | `!(notice === 'saved') && !(notice === 'left') && notice === 'failed'` | `testid=boletin-preferencias-error` | BoletinPreferencias · l.183 |
+| `BoletinShell` |  |  |  | shell · l.93 |
+| `LoadingBlock` |  | `answer === 'loading'` |  | BoletinPreferencias · l.98 |
+| `InvalidLink` |  | `answer === 'invalid'` |  | BoletinPreferencias · l.99 |
+| `Notice` | tone: error | `answer === 'failed'` | `testid=boletin-preferencias-error` | BoletinPreferencias · l.104 |
+| `Notice` | tone: success | `notice === 'saved'` | `testid=boletin-preferencias-guardado` | BoletinPreferencias · l.178 |
+| `Notice` | tone: success | `!(notice === 'saved') && notice === 'left'` | `testid=boletin-preferencias-baja` | BoletinPreferencias · l.182 |
+| `Notice` | tone: error | `!(notice === 'saved') && !(notice === 'left') && notice === 'failed'` | `testid=boletin-preferencias-error` | BoletinPreferencias · l.186 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (5)
 
 | Kind | What | Where |
 |---|---|---|
-| focus | `document.querySelector<HTMLElement>('[data-testid….focus()` | BoletinPreferencias · l.86 |
-| lookup | `querySelector([data-testid="boletin-preferencias-titulo"])` | BoletinPreferencias · l.86 |
-| mark | `testid=boletin-preferencias-correo` | BoletinPreferencias · l.142 |
-| mark | `testid=boletin-preferencias-lista` | BoletinPreferencias · l.151 |
-| mark | `testid=boletin-preferencias-aceptas` | BoletinPreferencias · l.165 |
+| focus | `document.querySelector<HTMLElement>('[data-testid….focus()` | BoletinPreferencias · l.89 |
+| lookup | `querySelector([data-testid="boletin-preferencias-titulo"])` | BoletinPreferencias · l.89 |
+| mark | `testid=boletin-preferencias-correo` | BoletinPreferencias · l.145 |
+| mark | `testid=boletin-preferencias-lista` | BoletinPreferencias · l.154 |
+| mark | `testid=boletin-preferencias-aceptas` | BoletinPreferencias · l.168 |
 
 **Values shown from data** (8)
 
-- `{children}` — shell · l.90
-- `{W.pages.failed}` — BoletinPreferencias · l.101, when `answer === 'failed'`
-- `{view.address}` — BoletinPreferencias · l.143, when `view.address`
-- `{list.name}` — BoletinPreferencias · l.154, when `lists.length > 0 && each lists`
-- `{W.preferencesPage.joinNote}` — BoletinPreferencias · l.165, when `lists.length > 0 && each lists && showsJoinNote(list, view, ticks)`
-- `{W.preferencesPage.saved}` — BoletinPreferencias · l.175, when `notice === 'saved'`
-- `{W.preferencesPage.leftAll}` — BoletinPreferencias · l.179, when `!(notice === 'saved') && notice === 'left'`
-- `{W.pages.failed}` — BoletinPreferencias · l.183, when `!(notice === 'saved') && !(notice === 'left') && notice === 'failed'`
+- `{children}` — shell · l.93
+- `{W.pages.failed}` — BoletinPreferencias · l.104, when `answer === 'failed'`
+- `{view.address}` — BoletinPreferencias · l.146, when `view.address`
+- `{list.name}` — BoletinPreferencias · l.157, when `lists.length > 0 && each lists`
+- `{W.preferencesPage.joinNote}` — BoletinPreferencias · l.168, when `lists.length > 0 && each lists && showsJoinNote(list, view, ticks)`
+- `{W.preferencesPage.saved}` — BoletinPreferencias · l.178, when `notice === 'saved'`
+- `{W.preferencesPage.leftAll}` — BoletinPreferencias · l.182, when `!(notice === 'saved') && notice === 'left'`
+- `{W.pages.failed}` — BoletinPreferencias · l.186, when `!(notice === 'saved') && !(notice === 'left') && notice === 'failed'`
 
 **Other texts on screen** (1)
 
-- «{W.preferencesPage.text}» (label) — BoletinPreferencias · l.149, when `lists.length > 0`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
+- «{W.preferencesPage.text}» (label) — BoletinPreferencias · l.152, when `lists.length > 0`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
@@ -315,7 +315,7 @@ File `pages/boletin/preferencias.tsx` · 201 lines · frame: none · getServerSi
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/boletin/preferencias` | GET, POST | `pages/boletin/preferencias.tsx:46`, `pages/boletin/preferencias.tsx:52` |
+| `/api/boletin/preferencias` | GET, POST | `pages/boletin/preferencias.tsx:49`, `pages/boletin/preferencias.tsx:55` |
 
 ## /equipo
 
@@ -2653,9 +2653,9 @@ Used by: `/noticias`
 
 | Address | File | Methods | Screens that call it | Also named in |
 |---|---|---|---|---|
-| `/api/boletin/baja` | `pages/api/boletin/baja.ts` |  | **no screen** | `__tests__/correos/boletin-routes.test.ts`, `lib/correos-host/host.ts`, `tests/e2e/correos-boletin.spec.ts` |
+| `/api/boletin/baja` | `pages/api/boletin/baja.ts` |  | **no screen** | `__tests__/api/cron/correos-envios.test.ts`, `__tests__/correos/boletin-routes.test.ts`, `__tests__/correos/campaign-host.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-unsubscribe.test.ts` +3 |
 | `/api/boletin/confirmar` | `pages/api/boletin/confirmar.ts` |  | `/boletin/confirmar` | `__tests__/correos/boletin-pages.test.tsx`, `__tests__/correos/boletin-routes.test.ts`, `pages/boletin/confirmar.tsx` |
-| `/api/boletin/preferencias` | `pages/api/boletin/preferencias.ts` |  | `/boletin/preferencias` | `__tests__/correos/boletin-pages.test.tsx`, `__tests__/correos/boletin-routes.test.ts`, `pages/boletin/preferencias.tsx` |
+| `/api/boletin/preferencias` | `pages/api/boletin/preferencias.ts` |  | `/boletin/preferencias` | `__tests__/correos/boletin-pages.test.tsx`, `__tests__/correos/boletin-routes.test.ts`, `__tests__/correos/campaign-unsubscribe.test.ts`, `pages/boletin/preferencias.tsx` |
 | `/api/boletin/suscribir` | `pages/api/boletin/suscribir.ts` |  | `/boletin` | `__tests__/correos/boletin-pages.test.tsx`, `__tests__/correos/boletin-routes.test.ts`, `pages/boletin/index.tsx`, `tests/e2e/correos-boletin.spec.ts` |
 | `/api/contact` | `pages/api/contact.ts` | POST | `/` | `__tests__/api/contact.test.ts`, `__tests__/pages/home-contact-form.test.tsx`, `pages/index.tsx` |
 

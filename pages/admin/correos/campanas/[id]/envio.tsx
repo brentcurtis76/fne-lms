@@ -1,0 +1,328 @@
+import React, { useEffect, useRef, useState } from 'react';
+import type { GetServerSideProps } from 'next';
+import Link from 'next/link';
+import { useRouter } from 'next/router';
+import { Button, Card, CardBody, Field, Input, Notice, Radio, useConfirm } from '../../../../../components/ui/kit';
+import { callApi, failureText } from '../../../../../components/correos/api';
+import { ListPicker } from '../../../../../components/correos/ListPicker';
+import { CampaignFrame, campaignApi, ResultNotice, useCampaign, type CampaignDetail } from '../../../../../components/correos/CampaignFrame';
+import {
+  chileTimeToInstant,
+  chileToday,
+  countPeople,
+  formatChileDateTime,
+  peopleSentence,
+  sendBlockedReason,
+  TIME_MESSAGES,
+  toEditorBlocks,
+  toStoredBlocks,
+  UNSCHEDULED_NOTICE,
+} from '../../../../../components/correos/campaign-screens';
+import { correosAdminPage } from '../../../../../lib/correos-host/page-guard';
+
+/**
+ * Lists and sending (W4): choose one or more lists; then a confirmation step that asks the route, every time it
+ * opens, how many people would get the campaign now («Se enviará a N personas»), and offers «Enviar ahora» or
+ * «Programar» at a date and time typed in Chile time (the route gets the exact instant). With no list, or nobody,
+ * the buttons are off and the screen says why. Sending asks once, with the number in the question. Admins only.
+ *
+ * The number confirmed is always that of the selection the server STORED: the picker is locked while «Continuar»
+ * saves, the confirmation step counts the lists the campaign holds after the save (read back from the route), and
+ * going back to the lists closes the confirmation, so any new choice needs «Continuar» again. «Enviar ahora» and
+ * «Programar» carry that stored selection; the route starts or schedules only if the campaign still holds exactly
+ * those lists. If they changed meanwhile (another tab, another admin), nothing is sent: the screen reads the
+ * campaign again, shows the lists it holds now and goes back to the lists step.
+ */
+
+export const getServerSideProps: GetServerSideProps = (context) => correosAdminPage(context);
+
+type Mode = 'now' | 'later';
+type Outcome = { tone: 'error' | 'warning'; title: string; text: string; n: number };
+
+function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () => Promise<CampaignDetail | null> }) {
+  const router = useRouter();
+  const [listIds, setListIds] = useState<string[]>(campaign.target_list_ids);
+  const [step, setStep] = useState<'lists' | 'confirm'>('lists');
+  // The lists the campaign holds on the server after the last save; only these are counted and confirmed.
+  const [stored, setStored] = useState<string[] | null>(null);
+  const [people, setPeople] = useState<number | null>(null);
+  const [mode, setMode] = useState<Mode>('now');
+  const [date, setDate] = useState('');
+  const [time, setTime] = useState('');
+  const [timeError, setTimeError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  // Set the moment a send or a schedule request goes out; cleared only when it failed. After a success the screen
+  // stays locked until it is left, so a slow navigation cannot let a second request out.
+  const sending = useRef(false);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const counter = useRef(0);
+  const { confirm, confirmDialog } = useConfirm('correos-envio-confirmar');
+
+  const fail = (title: string, text: string, tone: Outcome['tone'] = 'error') => {
+    counter.current += 1;
+    setOutcome({ tone, title, text, n: counter.current });
+  };
+
+  // The number is asked again each time the confirmation step opens; never kept from an earlier visit.
+  useEffect(() => {
+    if (step !== 'confirm' || stored === null) return;
+    let alive = true;
+    setPeople(null);
+    callApi<{ people: number }>('/api/admin/correos/campanas/destinatarios', { method: 'POST', body: { listIds: stored } }).then((answer) => {
+      if (!alive) return;
+      if (answer.status === 200 && typeof answer.body?.people === 'number') setPeople(answer.body.people);
+      else {
+        setStep('lists');
+        fail('No se pudo contar a las personas.', failureText(answer));
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [step, stored]);
+
+  if (campaign.state !== 'draft') {
+    return (
+      <Notice tone="neutral" title="Esta campaña ya no es un borrador." data-testid="correos-envio-no-borrador">
+        Solo un borrador se envía o se programa. <Link href={`/admin/correos/campanas/${campaign.id}/progreso`}>Ver su progreso</Link>.
+      </Notice>
+    );
+  }
+
+  const noListReason = listIds.length === 0 ? sendBlockedReason(listIds, 0) : null;
+  const blocked = sendBlockedReason(stored ?? [], people);
+
+  // Any change of the choice leaves the confirmation; it opens again only through «Continuar».
+  const choose = (ids: string[]) => {
+    if (busy) return;
+    setListIds(ids);
+    setStored(null);
+    setPeople(null);
+    setStep('lists');
+  };
+
+  const backToLists = () => {
+    if (busy) return;
+    setStored(null);
+    setPeople(null);
+    setStep('lists');
+  };
+
+  const toConfirm = async () => {
+    if (listIds.length === 0 || busy) return;
+    const chosen = listIds;
+    setBusy(true);
+    setOutcome(null);
+    setStored(null);
+    // The state the server holds just before the save (the campaign may have been scheduled meanwhile, in another
+    // tab or by another admin). A save that gives a scheduled campaign other lists takes it off the schedule
+    // (database rule); comparing this state with the one read back after the save tells the screen it happened.
+    const before = await callApi<{ campaign?: { state?: string } }>(campaignApi(campaign.id));
+    const wasScheduled = before.status === 200 && before.body?.campaign?.state === 'scheduled';
+    // The chosen lists are saved on the draft (the whole draft, as the route wants it).
+    const body = {
+      subject: campaign.subject,
+      previewLine: campaign.previewLine,
+      blocks: toStoredBlocks(toEditorBlocks(campaign.blocks)),
+      listIds: chosen,
+    };
+    const answer = await callApi(campaignApi(campaign.id), { method: 'PATCH', body });
+    if (answer.status !== 200) {
+      setBusy(false);
+      fail('No se guardaron las listas.', failureText(answer));
+      return;
+    }
+    // What is confirmed is what the server holds now, read back after the save.
+    const fresh = await reload();
+    setBusy(false);
+    if (!fresh) {
+      fail('No se pudo leer la campaña guardada.', 'Vuelve a intentarlo con «Continuar».');
+      return;
+    }
+    if (wasScheduled && fresh.state === 'draft') fail(UNSCHEDULED_NOTICE.title, UNSCHEDULED_NOTICE.text, 'warning');
+    setListIds(fresh.target_list_ids);
+    setStored(fresh.target_list_ids);
+    setStep('confirm');
+  };
+
+  // The stored lists are no longer the confirmed ones: read the campaign again, show the lists it holds now and
+  // go back to the lists step, so only «Continuar» opens the confirmation again. The picker stays locked until
+  // the campaign has been read.
+  const listsChanged = async (title: string, text: string) => {
+    const fresh = await reload();
+    if (fresh) setListIds(fresh.target_list_ids);
+    setStored(null);
+    setPeople(null);
+    setStep('lists');
+    sending.current = false;
+    setBusy(false);
+    fail(title, text, 'warning');
+  };
+
+  const sendNow = async () => {
+    if (busy || sending.current || stored === null || people === null || people <= 0) return;
+    const confirmed = stored;
+    const yes = await confirm({
+      title: `¿Enviar ahora a ${countPeople(people)}?`,
+      message: 'El envío empieza de inmediato, por partes y dentro del límite diario. Una vez que empieza, el contenido ya no se puede cambiar.',
+      confirmLabel: 'Enviar ahora',
+    });
+    if (!yes || sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    const answer = await callApi<{ ok?: boolean; people?: number; code?: string }>(campaignApi(campaign.id, 'enviar'), {
+      method: 'POST',
+      body: { listIds: confirmed },
+    });
+    if (answer.status === 409 && answer.body?.code === 'lists_changed') {
+      await listsChanged('No se envió.', failureText(answer));
+      return;
+    }
+    if (answer.status === 200 && answer.body?.ok) {
+      // Stays locked (busy) until the progress screen replaces this one.
+      router.push(`/admin/correos/campanas/${campaign.id}/progreso`);
+      return;
+    }
+    sending.current = false;
+    setBusy(false);
+    fail('No se envió.', failureText(answer));
+    reload();
+  };
+
+  const schedule = async () => {
+    if (busy || sending.current || stored === null || people === null || people <= 0) return;
+    const confirmed = stored;
+    setTimeError(null);
+    const at = chileTimeToInstant(date, time);
+    if (at.ok === false) {
+      setTimeError(at.message);
+      return;
+    }
+    if (at.instant.getTime() <= Date.now()) {
+      setTimeError(TIME_MESSAGES.past);
+      return;
+    }
+    const when = formatChileDateTime(at.iso);
+    const yes = await confirm({
+      title: `¿Programar el envío para el ${when} (hora de Chile)?`,
+      message: `Hoy serían ${countPeople(people)}. Quién lo recibe se fija a esa hora. Puedes cancelar la programación hasta que empiece.`,
+      confirmLabel: 'Programar',
+    });
+    if (!yes || sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    const answer = await callApi<{ ok?: boolean; code?: string }>(campaignApi(campaign.id, 'programar'), {
+      method: 'POST',
+      body: { at: at.iso, listIds: confirmed },
+    });
+    if (answer.status === 409 && answer.body?.code === 'lists_changed') {
+      await listsChanged('No se programó.', failureText(answer));
+      return;
+    }
+    if (answer.status === 200 && answer.body?.ok) {
+      // Stays locked (busy) until the progress screen replaces this one.
+      router.push(`/admin/correos/campanas/${campaign.id}/progreso`);
+      return;
+    }
+    sending.current = false;
+    setBusy(false);
+    if (answer.status === 422 && /fecha|hora/i.test(failureText(answer))) setTimeError(failureText(answer));
+    else fail('No se programó.', failureText(answer));
+    reload();
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      {outcome ? (
+        <ResultNotice key={outcome.n} tone={outcome.tone} title={outcome.title} testId="correos-envio-resultado">
+          {outcome.text}
+        </ResultNotice>
+      ) : null}
+
+      {step === 'lists' ? (
+        <Card>
+          <CardBody className="flex flex-col gap-4">
+            <ListPicker value={listIds} onChange={choose} disabled={busy} idPrefix="correos-envio" help="Elige una o más. Cada persona recibe el correo una sola vez, aunque esté en varias." />
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                variant="primary"
+                loading={busy}
+                disabled={listIds.length === 0 || busy}
+                aria-describedby={noListReason ? 'correos-envio-por-que' : undefined}
+                onClick={toConfirm}
+                data-testid="correos-envio-continuar"
+              >
+                Continuar
+              </Button>
+              {noListReason ? (
+                <span id="correos-envio-por-que" className="text-sm text-gray-600" data-testid="correos-envio-por-que">
+                  {noListReason}
+                </span>
+              ) : null}
+            </div>
+          </CardBody>
+        </Card>
+      ) : (
+        <Card>
+          <CardBody className="flex flex-col gap-4">
+            <p className="text-lg font-semibold text-brand_primary" data-testid="correos-envio-numero" aria-live="polite">
+              {people === null ? 'Contando a las personas…' : `${peopleSentence(people)}.`}
+            </p>
+            <p className="text-sm text-gray-600">
+              Es el número de ahora: personas suscritas y confirmadas en las listas elegidas, cada una una sola vez, sin las bloqueadas.
+            </p>
+
+            <Field label="Cuándo" group>
+              <Radio name="correos-envio-modo" label="Enviar ahora" checked={mode === 'now'} onChange={() => setMode('now')} data-testid="correos-envio-modo-ahora" />
+              <Radio name="correos-envio-modo" label="Programar" checked={mode === 'later'} onChange={() => setMode('later')} data-testid="correos-envio-modo-programar" />
+            </Field>
+
+            {mode === 'later' ? (
+              <div className="flex flex-wrap gap-4">
+                <Field label="Fecha" help="En hora de Chile." error={timeError ?? undefined}>
+                  <Input type="date" min={chileToday()} value={date} onChange={(event) => setDate(event.currentTarget.value)} data-testid="correos-envio-fecha" />
+                </Field>
+                <Field label="Hora" help="En hora de Chile (24 horas).">
+                  <Input type="time" value={time} onChange={(event) => setTime(event.currentTarget.value)} data-testid="correos-envio-hora" />
+                </Field>
+              </div>
+            ) : null}
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                variant="primary"
+                loading={busy}
+                disabled={blocked !== null || busy}
+                aria-describedby={blocked ? 'correos-envio-bloqueado' : undefined}
+                onClick={mode === 'now' ? sendNow : schedule}
+                data-testid="correos-envio-enviar"
+              >
+                {mode === 'now' ? 'Enviar ahora' : 'Programar'}
+              </Button>
+              <Button variant="quiet" onClick={backToLists} disabled={busy} data-testid="correos-envio-volver">
+                Cambiar las listas
+              </Button>
+              {blocked ? (
+                <span id="correos-envio-bloqueado" className="text-sm text-gray-600" data-testid="correos-envio-bloqueado">
+                  {blocked}
+                </span>
+              ) : null}
+            </div>
+          </CardBody>
+        </Card>
+      )}
+      {confirmDialog}
+    </div>
+  );
+}
+
+export default function CorreosCampanaEnvio() {
+  const router = useRouter();
+  const id = typeof router.query.id === 'string' ? router.query.id : null;
+  const { campaign, error, reload } = useCampaign(id);
+  return (
+    <CampaignFrame campaign={campaign} loadError={error} current="envio" title="Listas y envío" testId="correos-campana-envio">
+      {(loaded) => <SendStep key={loaded.id} campaign={loaded} reload={reload} />}
+    </CampaignFrame>
+  );
+}

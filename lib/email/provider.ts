@@ -143,6 +143,52 @@ function resendTransport(apiKey: string): EmailTransport {
   };
 }
 
+/** Resend's batch address: one call carries at most 100 messages. */
+export const RESEND_BATCH_URL = 'https://api.resend.com/emails/batch';
+
+/** The raw answer of one batch call: Resend answered (any status), or it did not (transport error, timeout). */
+export type ResendBatchAnswer =
+  | { kind: 'answered'; status: number; retryAfter: string | null; body: unknown }
+  | { kind: 'no_answer' };
+
+/**
+ * Correos release 3: ONE Resend batch call under ONE idempotency key, sent the way `resendTransport` sends one
+ * keyed email (a raw `fetch`: the installed SDK's batch call has no idempotency option). It lives here because
+ * this is the only module allowed to call the provider. It decides nothing: who may be mailed is decided per
+ * address by the caller before it (the Correos engine with GENERA's outbound rule, `lib/correos-host/host.ts`),
+ * the sender is the caller's, and the caller maps the answer. Never throws.
+ */
+export async function postResendBatch(params: {
+  apiKey: string;
+  messages: OutboundEmailMessage[];
+  idempotencyKey: string;
+  timeoutMs: number;
+  /** Tests only: a recording fake in place of the network. */
+  fetchImpl?: typeof fetch;
+}): Promise<ResendBatchAnswer> {
+  const doFetch = params.fetchImpl ?? fetch;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), params.timeoutMs);
+  try {
+    const response = await doFetch(RESEND_BATCH_URL, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${params.apiKey}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': params.idempotencyKey,
+      },
+      body: JSON.stringify(params.messages),
+      signal: controller.signal,
+    });
+    const body = await response.json().catch(() => null);
+    return { kind: 'answered', status: response.status, retryAfter: response.headers.get('retry-after'), body };
+  } catch {
+    return { kind: 'no_answer' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** False when `deliverOutboundEmail` would answer `not_configured` for the canonical sender. */
 export function isDeliveryConfigured(transport?: EmailTransport): boolean {
   return resolveSender() !== null && Boolean(transport || process.env.RESEND_API_KEY);

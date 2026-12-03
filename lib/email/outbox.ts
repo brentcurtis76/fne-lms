@@ -43,6 +43,10 @@ export interface CapturedMessage {
   text?: string;
   /** Every link address of the HTML, in order (see `linksIn`); recorded only when given. */
   links?: string[];
+  /** The provider tags of a campaign message (no address in them); recorded only when given. */
+  tags?: { name: string; value: string }[];
+  /** The idempotency key the message was sent under (a campaign group's key); recorded only when given. */
+  idempotencyKey?: string;
 }
 
 /**
@@ -98,6 +102,8 @@ export function captureOutboundEmail(message: CapturedMessage): void {
         ...(message.headers ? { headers: { ...message.headers } } : {}),
         ...(typeof message.text === 'string' ? { text: message.text } : {}),
         ...(message.links ? { links: [...message.links] } : {}),
+        ...(message.tags ? { tags: message.tags.map((tag) => ({ name: tag.name, value: tag.value })) } : {}),
+        ...(typeof message.idempotencyKey === 'string' ? { idempotencyKey: message.idempotencyKey } : {}),
       })}\n`,
       'utf8'
     );

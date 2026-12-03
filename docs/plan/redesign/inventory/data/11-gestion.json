@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "7da0f054b40bcd953e210612b01a0f4cd73c01b9",
-  "date": "2026-12-01T18:03:29-03:00"
+  "commit": "c52637c5894959ab36839a449dc8a2f796455b5b",
+  "date": "2026-12-01T18:56:40-03:00"
  },
  "screens": [
   {
@@ -24,7 +24,7 @@
       "href": "/admin/clients",
       "gates": "permission: view_contracts_all or view_contracts_school",
       "groupGates": "roles: admin, community_manager, encargado_licitacion",
-      "line": 549
+      "line": 558
      }
     ],
     "middleware": {
@@ -95,7 +95,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:551"
+     "components/layout/Sidebar.tsx:560"
     ],
     "qaScenarios": {
      "admin": [
@@ -1233,7 +1233,7 @@
       "href": "/admin/quotes",
       "gates": "permission: view_internship_proposals_all or view_internship_proposals_school or view_internship_proposals_own",
       "groupGates": "roles: admin, community_manager, encargado_licitacion",
-      "line": 565
+      "line": 574
      }
     ],
     "middleware": {
@@ -1283,7 +1283,7 @@
     },
     "inPage": [],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:567",
+     "components/layout/Sidebar.tsx:576",
      "pages/admin/quotes/[id]/edit.tsx:134",
      "pages/admin/quotes/[id]/edit.tsx:135",
      "pages/admin/quotes/[id]/edit.tsx:156",
@@ -2308,7 +2308,7 @@
       "href": "/contracts",
       "gates": "permission: view_contracts_all or view_contracts_school or view_contracts_own",
       "groupGates": "roles: admin, community_manager, encargado_licitacion",
-      "line": 557
+      "line": 566
      }
     ],
     "middleware": {
@@ -2378,7 +2378,7 @@
     ],
     "linkedFrom": [
      "components/DynamicFavicon.tsx:39",
-     "components/layout/Sidebar.tsx:559",
+     "components/layout/Sidebar.tsx:568",
      "components/licitaciones/Step7Contrato.tsx:207",
      "components/licitaciones/Step7Contrato.tsx:262",
      "components/licitaciones/Step7Contrato.tsx:263",

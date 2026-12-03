@@ -4,8 +4,8 @@
  "note": "Brent, 13 Nov 2026: Vías de Transformación is going to be deleted from the platform. Its screens are listed with their address and who reaches them, and nothing else. Which files go is confirmed with him on the leftover list.",
  "routesOnly": true,
  "readFrom": {
-  "commit": "7da0f054b40bcd953e210612b01a0f4cd73c01b9",
-  "date": "2026-12-01T18:03:29-03:00"
+  "commit": "c52637c5894959ab36839a449dc8a2f796455b5b",
+  "date": "2026-12-01T18:56:40-03:00"
  },
  "screens": [
   {
@@ -102,7 +102,7 @@
       "href": "/admin/transformation/assessments",
       "gates": "admin only",
       "groupGates": "admin only",
-      "line": 348
+      "line": 349
      }
     ],
     "middleware": {
@@ -159,7 +159,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:350"
+     "components/layout/Sidebar.tsx:351"
     ],
     "qaScenarios": {
      "admin": [
@@ -948,7 +948,7 @@
       "group": null,
       "href": "/vias-transformacion",
       "gates": "admin only",
-      "line": 327
+      "line": 328
      },
      {
       "id": "vias-mis-evaluaciones",
@@ -957,7 +957,7 @@
       "href": "/vias-transformacion",
       "gates": "everyone signed in",
       "groupGates": "admin only",
-      "line": 335
+      "line": 336
      }
     ],
     "middleware": {
@@ -1019,8 +1019,8 @@
     ],
     "linkedFrom": [
      "components/DynamicFavicon.tsx:42",
-     "components/layout/Sidebar.tsx:330",
-     "components/layout/Sidebar.tsx:337",
+     "components/layout/Sidebar.tsx:331",
+     "components/layout/Sidebar.tsx:338",
      "pages/vias-transformacion/[id].tsx:594",
      "pages/vias-transformacion/[id].tsx:626"
     ],

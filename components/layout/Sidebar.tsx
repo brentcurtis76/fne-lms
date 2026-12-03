@@ -375,6 +375,14 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
         icon: CalendarIcon,
         description: 'Gestión de eventos y línea de tiempo',
         restrictedRoles: ['admin', 'community_manager']
+      },
+      {
+        id: 'correos',
+        label: 'Correos',
+        href: '/admin/correos/campanas',
+        icon: MailIcon,
+        description: 'Campañas, listas y contactos de correo',
+        adminOnly: true
       }
     ]
   },
@@ -439,14 +447,6 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
         href: '/admin/pasantias-panel',
         icon: ClipboardDocumentListIcon,
         description: 'Seguimiento, documentos y cartas de la cohorte',
-        adminOnly: true
-      },
-      {
-        id: 'correos',
-        label: 'Correos',
-        href: '/admin/correos/campanas',
-        icon: MailIcon,
-        description: 'Campañas, listas y contactos de correo',
         adminOnly: true
       },
       {

@@ -17,12 +17,14 @@
  * the wrong reason.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   run,
   scanFile,
+  scanSource,
+  isTestOrTooling,
   closure,
   computeBrowserGraph,
   RAW_AUTH_PRIMITIVE_MODULES,
@@ -195,6 +197,53 @@ describe('server rules: the trusted boundary is closed from the other side too',
 
   it('the same password write is ALSO caught when the file is browser code', () => {
     expect(rules('server-writes-password.ts', true)).toContain('BROWSER_RAW_AUTH_PRIMITIVE');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The Correos kit's local browser-test set-up is tooling, and only that folder.
+// It seeds invented users in a LOCAL Supabase with raw admin calls; the rest of
+// the kit (the host sample above all) is still scanned like any other code.
+// ---------------------------------------------------------------------------
+
+describe('the Correos kit test-folder exemption is exactly kit/correos/tests/', () => {
+  const KIT_SETUP = 'kit/correos/tests/e2e/seed-and-sign-in.setup.ts';
+  const abs = (rel: string) => join(process.cwd(), rel);
+  const result = run();
+
+  it('does not report a raw admin call in a file under kit/correos/tests/', () => {
+    // The call is really there: scanned as browser code, it WOULD be reported.
+    expect(scanFile(abs(KIT_SETUP), { browser: true }).map((f: any) => f.rule)).toContain(
+      'BROWSER_RAW_AUTH_PRIMITIVE'
+    );
+    // The repository-wide run neither classifies nor reports it.
+    expect(isTestOrTooling(abs(KIT_SETUP))).toBe(true);
+    expect(isTestOrTooling(abs('kit/correos/tests/anything-new.ts'))).toBe(true);
+    expect(result.browserModules).not.toContain(KIT_SETUP);
+    expect(result.findings.some((f: any) => f.file.startsWith('kit/correos/tests/'))).toBe(false);
+  });
+
+  it('still reports the same call in a file under kit/correos/ outside tests/', () => {
+    // The host sample is walked and classified as browser code by the real run.
+    expect(result.browserModules.some((f) => f.startsWith('kit/correos/host-sample/'))).toBe(true);
+    for (const rel of [
+      'kit/correos/host-sample/raw-admin.ts',
+      'kit/correos/raw-admin.ts',
+      'kit/correos/testsuite/raw-admin.ts',
+      'kit/other/tests/raw-admin.ts',
+      'kit/tests/raw-admin.ts',
+    ]) {
+      expect(isTestOrTooling(abs(rel)), rel).toBe(false);
+    }
+    // Same admin call as the existing provisioning fixture, placed in the host sample.
+    const source = readFileSync(join(FIXTURES, 'server-provisions-account.ts'), 'utf8');
+    const placed = abs('kit/correos/host-sample/raw-admin.ts');
+    const asBrowser = scanSource(placed, source, { browser: true });
+    expect(asBrowser.map((f: any) => f.rule)).toContain('BROWSER_RAW_AUTH_PRIMITIVE');
+    expect(asBrowser[0].file).toBe('kit/correos/host-sample/raw-admin.ts');
+    expect(scanSource(placed, source, { browser: false }).map((f: any) => f.rule)).toContain(
+      'RAW_AUTH_PRIMITIVE_OUTSIDE_MODULE'
+    );
   });
 });
 

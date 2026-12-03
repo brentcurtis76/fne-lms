@@ -78,11 +78,13 @@ const SKIP_DIRS = new Set([
 ]);
 
 /** Files that are tests, fixtures or scripts rather than shipped code. */
-function isTestOrTooling(file) {
+export function isTestOrTooling(file) {
   const rel = relative(ROOT, file);
   return (
     rel.startsWith(`__tests__${sep}`) ||
     rel.startsWith(`tests${sep}`) ||
+    // The Correos kit's own local browser-test set-up (invented users, local Supabase); never part of the app.
+    rel.startsWith(`kit${sep}correos${sep}tests${sep}`) ||
     rel.startsWith(`e2e${sep}`) ||
     rel.startsWith(`scripts${sep}`) ||
     rel.startsWith(`supabase${sep}`) ||

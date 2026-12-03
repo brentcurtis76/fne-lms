@@ -45,6 +45,8 @@ import { correosAdminPage } from '../../../../../lib/correos-host/page-guard';
  * `ab_too_small` to «Enviar ahora» (the audience changed), the same message and the same offer appear. After that
  * answer, after any other refusal of «Enviar ahora» or «Programar» (except a time to fix), and after «Enviar sin
  * prueba A/B», the old number is thrown away and the people are counted again before anything can be confirmed.
+ * The screen stays locked until that campaign read has ended and the step has been set. A confirmation answered
+ * after the lists or the number changed (since it was shown) sends nothing and asks to confirm again.
  */
 
 export const getServerSideProps: GetServerSideProps = (context) => correosAdminPage(context);
@@ -52,13 +54,20 @@ export const getServerSideProps: GetServerSideProps = (context) => correosAdminP
 type Mode = 'now' | 'later';
 type Outcome = { tone: 'error' | 'warning'; title: string; text: string; n: number };
 
+/** Said when a confirmation was answered after the number on screen changed: nothing is sent or scheduled. */
+const AUDIENCE_CHANGED = 'La cantidad de personas cambió. Revisa el número y confirma de nuevo.';
+
 function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () => Promise<CampaignDetail | null> }) {
   const router = useRouter();
   const [listIds, setListIds] = useState<string[]>(campaign.target_list_ids);
   const [step, setStep] = useState<'lists' | 'confirm'>('lists');
   // The lists the campaign holds on the server after the last save; only these are counted and confirmed.
-  const [stored, setStored] = useState<string[] | null>(null);
-  const [people, setPeople] = useState<number | null>(null);
+  const [stored, setStoredState] = useState<string[] | null>(null);
+  const [people, setPeopleState] = useState<number | null>(null);
+  // The same two values, current at once (a handler's closure holds those of the render it came from): a
+  // confirmation that was open while they changed is compared with them before anything goes out.
+  const storedNow = useRef<string[] | null>(null);
+  const peopleNow = useRef<number | null>(null);
   const [mode, setMode] = useState<Mode>('now');
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
@@ -73,6 +82,15 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
   const counter = useRef(0);
   const { confirm, confirmDialog } = useConfirm('correos-envio-confirmar');
 
+  const setStored = (value: string[] | null) => {
+    storedNow.current = value;
+    setStoredState(value);
+  };
+  const setPeople = (value: number | null) => {
+    peopleNow.current = value;
+    setPeopleState(value);
+  };
+
   const fail = (title: string, text: string, tone: Outcome['tone'] = 'error') => {
     counter.current += 1;
     setOutcome({ tone, title, text, n: counter.current });
@@ -82,11 +100,14 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
   useEffect(() => {
     if (step !== 'confirm' || stored === null) return;
     let alive = true;
-    setPeople(null);
+    peopleNow.current = null;
+    setPeopleState(null);
     callApi<{ people: number }>('/api/admin/correos/campanas/destinatarios', { method: 'POST', body: { listIds: stored } }).then((answer) => {
       if (!alive) return;
-      if (answer.status === 200 && typeof answer.body?.people === 'number') setPeople(answer.body.people);
-      else {
+      if (answer.status === 200 && typeof answer.body?.people === 'number') {
+        peopleNow.current = answer.body.people;
+        setPeopleState(answer.body.people);
+      } else {
         setStep('lists');
         fail('No se pudo contar a las personas.', failureText(answer));
       }
@@ -184,34 +205,49 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
   // thrown away at once and the people are counted again exactly as when the step opens, so nothing can be sent or
   // scheduled until the current number is shown and confirmed. If the campaign now holds other lists than the
   // confirmed ones, the screen goes back to the lists step instead (only «Continuar» opens the confirmation).
+  // The caller leaves the screen locked (busy, sending); it is unlocked here only once the campaign has been read
+  // and the step set, so no other step can be opened while the read is pending.
   const countAgain = async (confirmed: string[]) => {
     setPeople(null);
-    const fresh = await reload();
-    const now = fresh ? fresh.target_list_ids : confirmed;
-    const same = now.length === confirmed.length && now.every((listId) => confirmed.includes(listId));
-    if (!same) {
-      setListIds(now);
-      setStored(null);
+    try {
+      const fresh = await reload();
+      const now = fresh ? fresh.target_list_ids : confirmed;
+      const same = now.length === confirmed.length && now.every((listId) => confirmed.includes(listId));
+      if (!same) {
+        setListIds(now);
+        setStored(null);
+        setPeople(null);
+        setServerTooSmall(false);
+        setStep('lists');
+        return;
+      }
+      // A new array, so the count of the step runs again even for the same lists.
       setPeople(null);
-      setServerTooSmall(false);
-      setStep('lists');
-      return;
+      setStored([...now]);
+      setStep('confirm');
+    } finally {
+      sending.current = false;
+      setBusy(false);
     }
-    // A new array, so the count of the step runs again even for the same lists.
-    setPeople(null);
-    setStored([...now]);
-    setStep('confirm');
   };
+
+  // Whether the lists and the number a confirmation showed are still those of the step now.
+  const stillShown = (confirmed: string[], shown: number) => storedNow.current === confirmed && peopleNow.current === shown;
 
   const sendNow = async () => {
     if (busy || sending.current || stored === null || people === null || people <= 0 || tooSmall) return;
     const confirmed = stored;
+    const shown = people;
     const yes = await confirm({
       title: `¿Enviar ahora a ${countPeople(people)}?`,
       message: 'El envío empieza de inmediato, por partes y dentro del límite diario. Una vez que empieza, el contenido ya no se puede cambiar.',
       confirmLabel: 'Enviar ahora',
     });
     if (!yes || sending.current) return;
+    if (!stillShown(confirmed, shown)) {
+      fail('No se envió.', AUDIENCE_CHANGED, 'warning');
+      return;
+    }
     sending.current = true;
     setBusy(true);
     const answer = await callApi<{ ok?: boolean; people?: number; code?: string }>(campaignApi(campaign.id, 'enviar'), {
@@ -227,8 +263,7 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
       router.push(`/admin/correos/campanas/${campaign.id}/progreso`);
       return;
     }
-    sending.current = false;
-    setBusy(false);
+    // Still locked: countAgain unlocks once the campaign has been read again.
     if (answer.status === 422 && answer.body?.code === 'ab_too_small') {
       setServerTooSmall(true);
       fail('No se envió.', AB_MESSAGES.tooSmall, 'warning');
@@ -297,12 +332,17 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
       return;
     }
     const when = formatChileDateTime(at.iso);
+    const shown = people;
     const yes = await confirm({
       title: `¿Programar el envío para el ${when} (hora de Chile)?`,
       message: `Hoy serían ${countPeople(people)}. Quién lo recibe se fija a esa hora. Puedes cancelar la programación hasta que empiece.`,
       confirmLabel: 'Programar',
     });
     if (!yes || sending.current) return;
+    if (!stillShown(confirmed, shown)) {
+      fail('No se programó.', AUDIENCE_CHANGED, 'warning');
+      return;
+    }
     sending.current = true;
     setBusy(true);
     const answer = await callApi<{ ok?: boolean; code?: string }>(campaignApi(campaign.id, 'programar'), {
@@ -318,15 +358,16 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
       router.push(`/admin/correos/campanas/${campaign.id}/progreso`);
       return;
     }
-    sending.current = false;
-    setBusy(false);
     // Whole words only: «ahora» in the refusal for nobody left is not about the time.
     if (answer.status === 422 && /\b(fecha|hora)\b/i.test(failureText(answer))) {
+      sending.current = false;
+      setBusy(false);
       setTimeError(failureText(answer));
       reload();
       return;
     }
-    // Any other refusal (for example nobody left on the lists) may mean the audience changed: count again.
+    // Any other refusal (for example nobody left on the lists) may mean the audience changed: count again (still
+    // locked; countAgain unlocks once the campaign has been read again).
     fail('No se programó.', failureText(answer));
     await countAgain(confirmed);
   };

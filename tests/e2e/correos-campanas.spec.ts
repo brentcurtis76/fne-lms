@@ -14,6 +14,15 @@ import fixtures from '../../scripts/ci/e2e-fixtures.json';
  * list with a long draft subject at 1280 and 390 px likewise. W5 on the
  * screen side: a docente sees no «Correos» entry and gets no page and no route; a visitor is sent to sign in.
  *
+ * CORREOS r4 — the A/B test as an admin (A1, A2, A4, A5, A6, C8, E1 to E5): a campaign with subject B and its own
+ * body; the preview of version B and a test of version B to the admin's own address (from the outbox, subject B);
+ * an invented list of thirty invented people, the people per version and the size hint; «Enviar ahora»; the timer
+ * route sends the two test groups and the rest waits; the admin picks B by hand; the timer route sends the rest
+ * subject B only; the outbox has each person once, the test groups with their own subjects; the report shows both
+ * versions side by side, the hand pick and totals equal to the outbox; 390 px for the editor's A/B part and the
+ * report. A list of one person: the message, no «Programar», «Enviar sin prueba A/B» works and sends nothing.
+ * G1: the sidebar entry is found under «Comunicación».
+ *
  * No real mail is sent: the app records every message in the local outbox (`E2E_MAIL_OUTBOX`) and has no mail key.
  * Everything this spec reads it creates itself first, with a per-run stamp (a list, its people and a campaign
  * are never deleted), so it depends on no other spec's data. Requires the seeded local Supabase stack.
@@ -55,25 +64,66 @@ async function waitFor<T>(what: string, read: () => T | null, timeoutMs = 30_000
   throw new Error(`[correos-campanas] ${what} did not reach ${E2E_MAIL_OUTBOX}: the app must run with E2E_MAIL_OUTBOX set.`);
 }
 
+/** Invented people on a new invented list, made through the admin routes. */
+async function inventedList(page: Page, name: string, emails: string[]): Promise<string> {
+  const list = await page.request.post('/api/admin/correos/listas', { data: { name, is_public: false } });
+  expect(list.status()).toBe(201);
+  const listId = ((await list.json()) as { id: string }).id;
+  for (const email of emails) {
+    const added = await page.request.post('/api/admin/correos/contactos', {
+      data: { email, first_name: 'Persona', last_name: 'Inventada', list_ids: [listId], legal_basis: 'manual_verified', basis_note: fixtures.correos.basisNote },
+    });
+    expect(added.status(), await added.text()).toBeLessThan(300);
+  }
+  return listId;
+}
+
+interface AbReport {
+  state: string;
+  counts: { people: number; sent: number };
+  abtest?: { phase: string | null; winner: string | null; decided_how: string | null; slices: Record<'test_a' | 'test_b' | 'rest', { people: number; sent: number }> };
+}
+
+async function readReport(page: Page, campaignId: string): Promise<AbReport> {
+  const answer = await page.request.get(`/api/admin/correos/campanas/${campaignId}/informe`);
+  expect(answer.status()).toBe(200);
+  return ((await answer.json()) as { report: AbReport }).report;
+}
+
+/** The per-minute timer route, called as the scheduler calls it, until `done` holds (at most `runs` times). */
+async function runTimerUntil(page: Page, campaignId: string, done: (report: AbReport) => boolean, runs = 8): Promise<AbReport> {
+  let report = await readReport(page, campaignId);
+  for (let run = 0; run < runs && !done(report); run += 1) {
+    const ran = await page.request.get('/api/cron/correos-envios', { headers: { Authorization: `Bearer ${CRON_SECRET}` } });
+    expect(ran.status()).toBe(200);
+    report = await readReport(page, campaignId);
+  }
+  return report;
+}
+
 async function expectNoSidewaysScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, 'the page scrolls sideways').toBeLessThanOrEqual(1);
 }
 
 /**
- * The sidebar's «Correos» links, after opening the admin group that holds it when it is closed. It first waits
- * for that group to be drawn: right after the page loads the admin groups are not there yet, and a closed group
- * draws none of its entries, so deciding before then would leave the group closed.
+ * The sidebar's «Correos» links, after opening the group that holds it («Comunicación» since release 4, G1) when
+ * it is closed. It first waits for that group to be drawn: right after the page loads the groups are not there
+ * yet, and a closed group draws none of its entries, so deciding before then would leave the group closed.
  */
 async function sidebarCorreosLinks(page: Page) {
   const links = page.locator('[data-testid="global-sidebar"] a[href="/admin/correos/campanas"]');
-  const group = page.getByTestId('sidebar-item-personas').first();
+  const group = page.getByTestId('sidebar-item-comunicacion').first();
   await expect(group).toBeVisible({ timeout: 30_000 });
   if ((await links.count()) === 0) await group.click();
   return links;
 }
 
 test.describe('Correos campaigns — admin', () => {
+  // The admin's tests of this file run one after the other in one worker (one sign-in for all of them): run
+  // side by side, their sign-ins and the other correos specs' raced over the one admin account and a page could
+  // find its session gone. A failure does not skip the next test.
+  test.describe.configure({ mode: 'default' });
   test.use({ storageState: storageStatePath('admin') });
   test.beforeAll(async ({ browser }) => {
     test.setTimeout(120_000);
@@ -273,6 +323,206 @@ test.describe('Correos campaigns — admin', () => {
       await expect(row.getByTestId('correos-campana-fila-personas')).toContainText('Todavía no se fija');
       await expectNoSidewaysScroll(page);
     }
+  });
+
+  test('an A/B campaign: version B written, previewed and tested, the test groups, the hand pick, the rest and the report', async ({ page }) => {
+    test.setTimeout(420_000);
+    expect(CRON_SECRET, 'CRON_SECRET of the local stand').not.toBe('');
+
+    // Thirty invented people on an invented list (nothing seeded is used).
+    const listName = `Campaña A/B E2E ${STAMP}`;
+    const people = Array.from({ length: 30 }, (_, n) => `campana.ab.${STAMP}.${n + 1}@example.test`);
+    await inventedList(page, listName, people);
+
+    // A1, A2: a new campaign; the A/B switch is off by default and shows no field of version B.
+    const subjectA = `Versión A inventada ${STAMP}`;
+    const subjectB = `Versión B inventada ${STAMP}`;
+    await page.goto('/admin/correos/campanas/nueva');
+    await expect(page.getByTestId('correos-campana-nueva')).toBeVisible({ timeout: 30_000 });
+    const abSwitch = page.getByRole('switch', { name: /Prueba A\/B/ });
+    await expect(abSwitch).not.toBeChecked();
+    await expect(page.getByTestId('correos-editor-asunto-b')).toHaveCount(0);
+    await page.getByTestId('correos-editor-asunto').fill(subjectA);
+    await page.getByTestId('correos-bloque-titulo').fill('Hola');
+    await page.getByTestId('correos-bloque-texto').fill('Un texto **de la versión A** inventado con [un enlace](https://example.test/a)');
+    await page.getByTestId('correos-editor-guardar').click();
+    await expect(page).toHaveURL(/\/admin\/correos\/campanas\/[0-9a-f-]{36}\?guardada=1$/, { timeout: 30_000 });
+    const campaignId = /campanas\/([0-9a-f-]{36})/.exec(page.url())![1];
+
+    // On: the defaults, subject B required, then an own body that starts as a copy of A's blocks.
+    await abSwitch.check();
+    await expect(page.getByTestId('correos-editor-ab-porcentaje')).toHaveValue('10');
+    await expect(page.getByTestId('correos-editor-ab-espera')).toHaveValue('4');
+    await expect(page.getByTestId('correos-editor-ab-plan')).toHaveText(
+      'El 10 % recibe la versión A y otro 10 % la versión B. 4 horas después del último correo de prueba, la versión con más clics se envía sola al resto.'
+    );
+    await page.getByTestId('correos-editor-guardar').click();
+    await expect(page.getByTestId('correos-editor-asunto-b')).toHaveAttribute('aria-invalid', 'true', { timeout: 30_000 });
+    await page.getByTestId('correos-editor-asunto-b').fill(subjectB);
+    await page.getByTestId('correos-editor-ab-propio').check();
+    const bBlocks = page.getByTestId('correos-editor-bloques-b');
+    await expect(bBlocks.getByTestId('correos-b-bloque-texto')).toHaveValue(/de la versión A/);
+    await bBlocks.getByTestId('correos-b-bloque-texto').fill('Un texto **propio de la versión B** inventado con [un enlace](https://example.test/b)');
+    await page.getByTestId('correos-editor-guardar').click();
+    await expect(page.getByTestId('correos-editor-resultado')).toContainText('Cambios guardados', { timeout: 30_000 });
+
+    // Reopened: the same, and at 390 px the editor's A/B part does not scroll sideways.
+    await page.goto(`/admin/correos/campanas/${campaignId}`);
+    await expect(abSwitch).toBeChecked({ timeout: 30_000 });
+    await expect(page.getByTestId('correos-editor-asunto-b')).toHaveValue(subjectB);
+    await expect(page.getByTestId('correos-editor-ab-propio')).toBeChecked();
+    await expect(page.getByTestId('correos-b-bloque-texto')).toHaveValue(/propio de la versión B/);
+    await expect(page.getByTestId('correos-bloque-texto')).toHaveValue(/de la versión A/);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await expect(page.getByTestId('correos-editor-ab-campos')).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('correos-editor-ab-campos').scrollIntoViewIfNeeded();
+    await expectNoSidewaysScroll(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.reload();
+    await expect(abSwitch).toBeChecked({ timeout: 30_000 });
+
+    // A6: the preview of version B, and a test of version B to the admin's own address only.
+    await page.getByTestId('correos-campana-tab-vista-previa').click();
+    await expect(page.getByTestId('correos-campana-preview-asunto')).toHaveText(subjectA, { timeout: 30_000 });
+    await page.getByTestId('correos-campana-version-b').click();
+    await expect(page.getByTestId('correos-campana-preview-asunto')).toHaveText(subjectB, { timeout: 30_000 });
+    await expect(page.getByTestId('correos-campana-marco')).toHaveAttribute('srcdoc', /propio de la versión B/);
+    const before = messagesTo(ADMIN_EMAIL, subjectB).length;
+    await page.getByTestId('correos-campana-prueba').click();
+    await expect(page.getByTestId('correos-campana-prueba-resultado')).toContainText(/versión B/, { timeout: 30_000 });
+    const testB = await waitFor('the test of version B', () => {
+      const all = messagesTo(ADMIN_EMAIL, subjectB);
+      return all.length > before ? all[all.length - 1] : null;
+    });
+    expect(testB.subject).toContain('[PRUEBA]');
+    expect(testB.html).toContain('propio de la versión B');
+    for (const email of people) expect(messagesTo(email, STAMP)).toHaveLength(0);
+
+    // A4: the list, the people per version and the hint; then «Enviar ahora», asked once.
+    await page.getByTestId('correos-campana-tab-envio').click();
+    await page.locator(`[data-testid="correos-envio-lista"][data-list-name="${listName}"]`).check({ timeout: 30_000 });
+    await page.getByTestId('correos-envio-continuar').click();
+    await expect(page.getByTestId('correos-envio-numero')).toHaveText('Se enviará a 30 personas.', { timeout: 30_000 });
+    await expect(page.getByTestId('correos-envio-ab-grupos')).toContainText('3 personas reciben la versión A, 3 personas la versión B y 24 personas esperan la versión ganadora.');
+    await expect(page.getByTestId('correos-envio-ab-orientacion')).toHaveText('Con 3 personas por versión, el resultado de la prueba será solo una orientación.');
+    await page.getByTestId('correos-envio-enviar').click();
+    await expect(page.getByText('¿Enviar ahora a 30 personas?')).toBeVisible();
+    await page.getByTestId('correos-envio-confirmar-confirm').click();
+    await expect(page).toHaveURL(new RegExp(`/admin/correos/campanas/${campaignId}/progreso$`), { timeout: 30_000 });
+
+    // The timer route sends the two test groups; the rest waits for the winner.
+    const tested = await runTimerUntil(page, campaignId, (report) => report.abtest?.phase === 'waiting');
+    expect(tested.abtest?.phase).toBe('waiting');
+    expect(tested.abtest?.slices.test_a.sent).toBe(3);
+    expect(tested.abtest?.slices.test_b.sent).toBe(3);
+    expect(tested.abtest?.slices.rest.sent).toBe(0);
+    const testA = people.filter((email) => messagesTo(email, subjectA).length > 0);
+    const testBPeople = people.filter((email) => messagesTo(email, subjectB).length > 0);
+    expect(testA).toHaveLength(3);
+    expect(testBPeople).toHaveLength(3);
+    expect(testA.filter((email) => testBPeople.includes(email))).toHaveLength(0);
+    for (const email of people) expect(messagesTo(email, STAMP).length).toBeLessThanOrEqual(1);
+
+    // C8: progress shows the test is over, when the decision comes and who waits; the admin picks B by hand.
+    await page.reload();
+    await expect(page.getByTestId('correos-progreso-ab-fase')).toHaveText('La prueba terminó. Se espera el resultado antes de enviar al resto.', { timeout: 30_000 });
+    await expect(page.getByTestId('correos-progreso-ab-decision')).toContainText('(hora de Chile)');
+    await expect(page.getByTestId('correos-progreso-ab-resto')).toHaveText('Esperan la versión ganadora: 24 personas.');
+    await page.getByTestId('correos-progreso-elegir-b').click();
+    await expect(page.getByText('La versión B se enviará al resto de las personas. Esta decisión no se puede cambiar.')).toBeVisible();
+    await page.getByTestId('correos-progreso-confirmar-confirm').click();
+    await expect(page.getByTestId('correos-progreso-resultado')).toContainText('Elegiste la versión B.', { timeout: 30_000 });
+    await expect(page.getByTestId('correos-progreso-elegir-a')).toHaveCount(0);
+    await expect(page.getByTestId('correos-progreso-elegir-b')).toHaveCount(0);
+
+    // The timer route again: the rest gets subject B only; nobody twice.
+    const done = await runTimerUntil(page, campaignId, (report) => report.state === 'sent');
+    expect(done.state).toBe('sent');
+    expect(done.abtest?.winner).toBe('B');
+    expect(done.abtest?.decided_how).toBe('hand');
+    const got = people.map((email) => messagesTo(email, STAMP));
+    for (const messages of got) {
+      expect(messages).toHaveLength(1);
+      expect(messages[0].subject).not.toContain('[PRUEBA]');
+      expect(messages[0].headers?.['List-Unsubscribe']).toMatch(/^<https?:\/\/.+>/);
+    }
+    const withA = people.filter((email) => messagesTo(email, subjectA).length > 0);
+    expect(withA.sort()).toEqual(testA.sort());
+    expect(people.filter((email) => messagesTo(email, subjectB).length > 0)).toHaveLength(27);
+    for (const email of people.filter((one) => !testA.includes(one) && !testBPeople.includes(one))) {
+      expect(messagesTo(email, subjectB)[0].html).toContain('propio de la versión B');
+    }
+    const outboxCount = got.flat().length;
+
+    // E1 to E4: the report side by side, the hand pick, the rest apart, totals equal to the outbox.
+    await page.getByTestId('correos-campana-tab-informe').click();
+    const cell = (row: string) => page.getByTestId(row).getByTestId('correos-informe-cantidad');
+    await expect(cell('correos-informe-a-sent')).toHaveText('3', { timeout: 30_000 });
+    await expect(cell('correos-informe-b-sent')).toHaveText('3');
+    await expect(cell('correos-informe-resto-sent')).toHaveText('24');
+    await expect(cell('correos-informe-sent')).toHaveText(String(outboxCount));
+    await expect(page.getByTestId('correos-informe-a-opened')).toContainText('aproximado');
+    await expect(page.getByTestId('correos-informe-ab-resultado')).toContainText('La versión B fue elegida a mano por');
+    await expect(page.getByTestId('correos-informe-ab-resultado')).not.toContainText('@');
+    await expect(page.getByTestId('correos-informe-ab-orientacion')).toHaveText('Con tan pocas personas por versión, este resultado es solo una orientación.');
+    await expect(page.getByTestId('correos-informe-resto')).toContainText('Resto de las personas, versión B');
+    await expect(page.getByTestId('correos-informe-version-b')).toContainText('Ganadora');
+
+    // 390 wide: the report never scrolls sideways.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await expect(cell('correos-informe-b-sent')).toHaveText('3', { timeout: 30_000 });
+    await expectNoSidewaysScroll(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    // The list marks the campaign.
+    await page.goto('/admin/correos/campanas');
+    const row = page.locator(`[data-testid="correos-campana-fila"][data-subject="${subjectA}"]`);
+    await expect(row.getByTestId('correos-campana-fila-ab')).toBeVisible({ timeout: 30_000 });
+  });
+
+  test('A5: a list of one person is too small for A/B: no «Programar», and «Enviar sin prueba A/B» works without sending', async ({ page }) => {
+    const listName = `Campaña A/B pequeña E2E ${STAMP}`;
+    const person = `campana.ab.sola.${STAMP}@example.test`;
+    const listId = await inventedList(page, listName, [person]);
+    const subject = `Campaña A/B pequeña inventada ${STAMP}`;
+    const created = await page.request.post('/api/admin/correos/campanas', {
+      data: {
+        subject,
+        previewLine: 'Una línea inventada',
+        blocks: [{ kind: 'text', body: 'Un texto inventado.' }],
+        listIds: [listId],
+        abtestOn: true,
+        subjectB: `Versión B pequeña inventada ${STAMP}`,
+        previewLineB: '',
+        blocksB: null,
+        abtestShare: 10,
+        abtestWaitHours: 4,
+      },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const campaignId = ((await created.json()) as { id: string }).id;
+
+    await page.goto(`/admin/correos/campanas/${campaignId}/envio`);
+    await page.getByTestId('correos-envio-continuar').click({ timeout: 30_000 });
+    await expect(page.getByTestId('correos-envio-numero')).toHaveText('Se enviará a 1 persona.', { timeout: 30_000 });
+    await expect(page.getByTestId('correos-envio-ab-pequena')).toContainText('Estas listas tienen muy pocas personas para una prueba A/B.');
+    await expect(page.getByTestId('correos-envio-enviar')).toHaveCount(0);
+    await expect(page.getByTestId('correos-envio-modo-programar')).toHaveCount(0);
+    await page.getByTestId('correos-envio-sin-ab').click();
+    await expect(page.getByText('¿Enviar sin prueba A/B?')).toBeVisible();
+    await page.getByTestId('correos-envio-confirmar-confirm').click();
+    await expect(page.getByTestId('correos-envio-enviar')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('correos-envio-modo-programar')).toBeVisible();
+    await expect(page.getByTestId('correos-envio-ab-pequena')).toHaveCount(0);
+
+    const read = await page.request.get(`/api/admin/correos/campanas/${campaignId}`);
+    const campaign = ((await read.json()) as { campaign: { abtestOn: boolean; state: string; subjectB: string | null } }).campaign;
+    expect(campaign.abtestOn).toBe(false);
+    expect(campaign.subjectB).toBeNull();
+    expect(campaign.state).toBe('draft');
+    expect(messagesTo(person, STAMP)).toHaveLength(0);
   });
 });
 

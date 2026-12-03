@@ -162,7 +162,12 @@ export const MANDATORY_SPECS = [
   // desktop and phone width (W2); a test to the admin's own address from the outbox (W3); a list of three, the
   // route's number, «Enviar ahora» asked once (W4); the timer route with CRON_SECRET; progress and report equal
   // the outbox (S12, R6); both unsubscribe headers on every message (S10); 390 px; a docente and a visitor kept
-  // out (W5).
+  // out (W5). CORREOS r4 in the same spec — the A/B test: version B with its own subject and body, previewed and
+  // tested from the outbox (A1, A2, A6); thirty invented people, people per version and the size hint (A4); the
+  // timer route sends the test groups while the rest waits, the hand pick of B, the rest gets subject B only and
+  // nobody twice (C8); the report side by side with the hand pick and totals equal to the outbox (E1-E4); a list
+  // of one person: no «Programar», «Enviar sin prueba A/B» (A5); 390 px; the sidebar entry under «Comunicación»
+  // (G1).
   'tests/e2e/correos-campanas.spec.ts',
 ];
 

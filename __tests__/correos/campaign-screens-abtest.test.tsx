@@ -21,6 +21,7 @@ import {
   AB_MESSAGES,
   AB_REPORT_HINT,
   abtestGroups,
+  abtestGroupsSentence,
   abtestPlanSentence,
   abtestReportHint,
   abtestSizeHint,
@@ -573,6 +574,32 @@ describe('A4: people per version and the size hint, before sending or scheduling
     await openConfirmStep();
     expect(screen.getByTestId('correos-envio-ab-grupos')).toHaveTextContent('2.000 personas reciben la versión A, 2.000 personas la versión B y 16.000 personas esperan');
     expect(screen.queryByTestId('correos-envio-ab-orientacion')).toBeNull();
+  });
+
+  it('each verb agrees with its own number: one person, several, and mixed', () => {
+    expect(abtestGroupsSentence(1, 1)).toBe('Prueba A/B: 1 persona recibe la versión A, 1 persona la versión B y 1 persona espera la versión ganadora.');
+    expect(abtestGroupsSentence(8, 24)).toBe('Prueba A/B: 8 personas reciben la versión A, 8 personas la versión B y 24 personas esperan la versión ganadora.');
+    expect(abtestGroupsSentence(1, 5)).toBe('Prueba A/B: 1 persona recibe la versión A, 1 persona la versión B y 5 personas esperan la versión ganadora.');
+    expect(abtestGroupsSentence(4, 1)).toBe('Prueba A/B: 4 personas reciben la versión A, 4 personas la versión B y 1 persona espera la versión ganadora.');
+    expect(abtestGroupsSentence(1, 0)).toBe('Prueba A/B: 1 persona recibe la versión A, 1 persona la versión B y 0 personas esperan la versión ganadora.');
+  });
+
+  it('the send step with one person per version and one waiting says «recibe» and «espera»', async () => {
+    envioRoutes(3, campaignOf({ ...AB_FIELDS }));
+    render(<CorreosCampanaEnvio />);
+    await openConfirmStep();
+    expect(screen.getByTestId('correos-envio-ab-grupos')).toHaveTextContent(
+      'Prueba A/B: 1 persona recibe la versión A, 1 persona la versión B y 1 persona espera la versión ganadora.'
+    );
+  });
+
+  it('the send step with one person per version and five waiting says «recibe» and «esperan»', async () => {
+    envioRoutes(7, campaignOf({ ...AB_FIELDS }));
+    render(<CorreosCampanaEnvio />);
+    await openConfirmStep();
+    expect(screen.getByTestId('correos-envio-ab-grupos')).toHaveTextContent(
+      'Prueba A/B: 1 persona recibe la versión A, 1 persona la versión B y 5 personas esperan la versión ganadora.'
+    );
   });
 
   it('without A/B the send step says nothing about it', async () => {

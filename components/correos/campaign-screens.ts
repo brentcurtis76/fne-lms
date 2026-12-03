@@ -628,6 +628,16 @@ export function abtestGroups(people: number, share: number): { perVersion: numbe
   return { perVersion, rest: people - 2 * perVersion };
 }
 
+/**
+ * The send step's sentence about the groups. Each verb agrees with its own number: «1 persona recibe … y
+ * 1 persona espera …», «8 personas reciben … y 24 personas esperan …».
+ */
+export function abtestGroupsSentence(perVersion: number, rest: number): string {
+  const receive = perVersion === 1 ? 'recibe' : 'reciben';
+  const wait = rest === 1 ? 'espera' : 'esperan';
+  return `Prueba A/B: ${countPeople(perVersion)} ${receive} la versión A, ${countPeople(perVersion)} la versión B y ${countPeople(rest)} ${wait} la versión ganadora.`;
+}
+
 /** The audience is too small for an A/B test (exactly one person: the rule that makes the server refuse). */
 export function abtestTooSmall(people: number | null): boolean {
   return people === 1;

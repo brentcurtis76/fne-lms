@@ -9,6 +9,7 @@ import { CampaignFrame, campaignApi, ResultNotice, useCampaign, type CampaignDet
 import {
   AB_MESSAGES,
   abtestGroups,
+  abtestGroupsSentence,
   abtestSizeHint,
   abtestTooSmall,
   chileTimeToInstant,
@@ -433,8 +434,7 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
                 {groups ? (
                   <div className="flex flex-col gap-2" data-testid="correos-envio-ab">
                     <p className="text-sm text-gray-700" data-testid="correos-envio-ab-grupos">
-                      Prueba A/B: {countPeople(groups.perVersion)} reciben la versión A, {countPeople(groups.perVersion)} la versión B y{' '}
-                      {countPeople(groups.rest)} esperan la versión ganadora.
+                      {abtestGroupsSentence(groups.perVersion, groups.rest)}
                     </p>
                     {abtestSizeHint(groups.perVersion) ? (
                       <Notice tone="warning" data-testid="correos-envio-ab-orientacion">

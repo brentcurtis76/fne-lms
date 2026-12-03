@@ -93,6 +93,42 @@ export function isTestOrTooling(file) {
   );
 }
 
+/**
+ * Product code may not import test or tooling files. Every file outside
+ * `isTestOrTooling` that names a file under one of these folders (by import,
+ * export-from, dynamic import() or require(), type-only forms included) is a
+ * PRODUCT_IMPORTS_TEST_TOOLING finding. It covers the Correos kit's test folder;
+ * the older test and tooling folders are not listed yet, because the kit's
+ * build tool `kit/correos/tools/build-kit.mjs` imports `scripts/ci/`.
+ */
+export const PRODUCT_IMPORT_FORBIDDEN_DIRS = ['kit/correos/tests/'];
+
+function isProductImportForbidden(target) {
+  const rel = relative(ROOT, target).split(sep).join('/');
+  return PRODUCT_IMPORT_FORBIDDEN_DIRS.some((dir) => rel.startsWith(dir));
+}
+
+/** The module a declaration or call names: import, export-from, import() or require(). */
+function moduleReference(node) {
+  if (
+    (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+    node.moduleSpecifier &&
+    ts.isStringLiteral(node.moduleSpecifier)
+  ) {
+    return node.moduleSpecifier.text;
+  }
+  if (
+    ts.isCallExpression(node) &&
+    (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+      (ts.isIdentifier(node.expression) && node.expression.text === 'require')) &&
+    node.arguments.length &&
+    ts.isStringLiteral(node.arguments[0])
+  ) {
+    return node.arguments[0].text;
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------------------
 // THE RAW PRIMITIVE MODULES. Every entry is a deliberate decision, and each one
 // is explained -- the final report has to be able to justify all of them.
@@ -515,6 +551,7 @@ export function scanSource(file, source, { browser }) {
   const findings = [];
   const contract = APPROVED_MODULE_CONTRACTS.get(rel);
   const seenCallees = new Set();
+  const isProduct = !isTestOrTooling(file);
 
   const add = (node, rule, message) =>
     findings.push({ file: rel, line: line(sf, node), rule, message });
@@ -656,6 +693,15 @@ export function scanSource(file, source, { browser }) {
     }
 
     // --- Imports ------------------------------------------------------------
+    const reference = isProduct ? moduleReference(node) : null;
+    if (reference) {
+      const target = resolveSpecifier(file, reference);
+      if (target && isProductImportForbidden(target)) {
+        add(node, 'PRODUCT_IMPORTS_TEST_TOOLING',
+          `Product code imports ${relative(ROOT, target).split(sep).join('/')}, a test or tooling file. Product code may not import test or tooling files.`);
+      }
+    }
+
     if (ts.isImportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
       const spec = node.moduleSpecifier.text;
       const target = resolveSpecifier(file, spec);

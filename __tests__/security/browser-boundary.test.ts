@@ -25,6 +25,7 @@ import {
   scanFile,
   scanSource,
   isTestOrTooling,
+  PRODUCT_IMPORT_FORBIDDEN_DIRS,
   closure,
   computeBrowserGraph,
   RAW_AUTH_PRIMITIVE_MODULES,
@@ -244,6 +245,52 @@ describe('the Correos kit test-folder exemption is exactly kit/correos/tests/', 
     expect(scanSource(placed, source, { browser: false }).map((f: any) => f.rule)).toContain(
       'RAW_AUTH_PRIMITIVE_OUTSIDE_MODULE'
     );
+  });
+
+  // Product code may not import test or tooling files, or the exemption above
+  // would also cover whatever product code pulls in from that folder.
+  const importFindings = (rel: string, source: string, browser: boolean) =>
+    scanSource(abs(rel), source, { browser })
+      .filter((f: any) => f.rule === 'PRODUCT_IMPORTS_TEST_TOOLING')
+      .map((f: any) => `${f.file}:${f.line}`);
+
+  it('pins the folders product code may not import from', () => {
+    expect(PRODUCT_IMPORT_FORBIDDEN_DIRS).toEqual(['kit/correos/tests/']);
+  });
+
+  it('reports a product file that imports a file under kit/correos/tests/, in every import form', () => {
+    const source = [
+      "import { localSupabaseOrThrow } from '@/kit/correos/tests/e2e/local-only';",
+      "import { USERS } from '../../kit/correos/tests/e2e/support';",
+      "import type { OutboxEntry } from '@/kit/correos/tests/e2e/support';",
+      "export { makeCorreosAdmin } from '@/kit/correos/tests/e2e/host-admin';",
+      "export const later = () => import('@/kit/correos/tests/e2e/support');",
+      "export const legacy = () => require('@/kit/correos/tests/e2e/local-only');",
+    ].join('\n');
+    const at = (n: number) => `components/correos/uses-kit-tests.tsx:${n}`;
+    expect(importFindings('components/correos/uses-kit-tests.tsx', source, true)).toEqual(
+      [1, 2, 3, 4, 5, 6].map(at)
+    );
+    // Server code is product code too.
+    expect(importFindings('pages/api/correos/uses-kit-tests.ts', source.split('\n')[0], false)).toEqual([
+      'pages/api/correos/uses-kit-tests.ts:1',
+    ]);
+  });
+
+  it('does not report product imports of the rest of the kit', () => {
+    const source = "import { x } from '@/kit/correos/host-sample/auth';\n";
+    expect(importFindings('components/correos/uses-host-sample.tsx', source, true)).toEqual([]);
+  });
+
+  it("does not report the kit's own test files importing each other", () => {
+    for (const rel of [
+      'kit/correos/tests/e2e/support.ts',
+      'kit/correos/tests/e2e/seed-and-sign-in.setup.ts',
+      'kit/correos/tests/playwright.correos.config.ts',
+    ]) {
+      expect(importFindings(rel, readFileSync(abs(rel), 'utf8'), true), rel).toEqual([]);
+    }
+    expect(result.findings.some((f: any) => f.rule === 'PRODUCT_IMPORTS_TEST_TOOLING')).toBe(false);
   });
 });
 

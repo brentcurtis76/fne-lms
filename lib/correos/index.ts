@@ -120,8 +120,10 @@ export {
   campaignTags,
   campaignMessage,
   campaignPreview,
+  readVersion,
+  campaignVersionContent,
 } from './campaign-message';
-export type { GroupRow, StoredCampaignContent } from './campaign-message';
+export type { GroupRow, StoredCampaignContent, StoredCampaignVersions, CampaignVersion } from './campaign-message';
 export { runCampaignEngine, ENGINE_DEFAULTS, shortCode } from './engine';
 export type { EngineOptions, EngineSummary, EngineEnd } from './engine';
 export {
@@ -149,6 +151,9 @@ export {
   readDailyLimitInput,
   setDailyLimit,
   testSendCampaign,
+  pickWinner,
+  ABTEST_SHARE,
+  ABTEST_WAIT_HOURS,
 } from './campaigns';
 export type { CampaignState, CampaignListItem, CampaignDetail, CampaignInput } from './campaigns';
 export {
@@ -160,5 +165,6 @@ export {
   eventDetail,
   campaignEventArgs,
   recordCampaignEvent,
+  clickedLinkKind,
 } from './webhook';
-export type { CampaignEventType, CampaignEventVerdict, ResendWebhookEvent } from './webhook';
+export type { CampaignEventType, CampaignEventVerdict, ResendWebhookEvent, CampaignLinkHost, CampaignLinkKind } from './webhook';

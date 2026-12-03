@@ -4,6 +4,9 @@
  *   GET   ?page=N  the campaigns, newest first, 50 a page: { campaigns, page, pageSize, total }.
  *   POST  a new draft: { subject, previewLine, blocks, listIds } (all checked on the server with the kit's
  *         `validateContent`; plain Spanish refusals, 422 { error, errors }). 201 { id }.
+ *         Release 4, A/B (optional): { abtestOn, subjectB, previewLineB, blocksB (null = same body as A),
+ *         abtestShare (1..50), abtestWaitHours (1..72) }. Without `abtestOn` nothing about A/B is written; off
+ *         clears B. The list items carry `abtest_on` and `abtest_winner`.
  *
  * Admins only (401 visitor, 403 non-admin, 405 other methods). No campaign is ever deleted.
  */

@@ -7,6 +7,8 @@
  *          bounced_permanent, complained, unsubscribed, skipped, skipped_by_reason: { erased, blocked, left_all,
  *          left_lists, policy }, failed, unknown, cancelled, waiting, in_flight, went_today_campaign },
  *          went_today, daily_limit } }.  404 unknown.
+ *          Release 4: an A/B campaign's report also holds `abtest` ({ share, wait_hours, phase, decision_due_at,
+ *          winner, decided_how, decided_at, decided_by, numbers, slices }), passed through unchanged.
  *
  * Admins only (401 visitor, 403 non-admin, 405 other methods). Reads only.
  */

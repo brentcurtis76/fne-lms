@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * A4 (every route checks first) and E3 (a visitor or a non-admin erases nothing), for every Correos route of
- * phase 2 and every method it accepts. The stand-ins: the admin check (`lib/api-auth`) and the database client
+ * phase 2 and every method it accepts. Release 4 (A7): also every campaign route the A/B test added or changed. The stand-ins: the admin check (`lib/api-auth`) and the database client
  * (a recorder). Invented people; no network.
  *
  * For each route and method: a visitor gets 401, a docente, a consultor and an admin held by the forced
@@ -35,6 +35,14 @@ import borrar from '../../pages/api/admin/correos/contactos/borrar';
 import importar from '../../pages/api/admin/correos/importar';
 import usuarios from '../../pages/api/admin/correos/usuarios';
 import pasantias from '../../pages/api/admin/correos/pasantias';
+// Release 4 (A7): the campaign routes the A/B test added or changed.
+import campanas from '../../pages/api/admin/correos/campanas/index';
+import campana from '../../pages/api/admin/correos/campanas/[id]/index';
+import enviar from '../../pages/api/admin/correos/campanas/[id]/enviar';
+import prueba from '../../pages/api/admin/correos/campanas/[id]/prueba';
+import vistaPrevia from '../../pages/api/admin/correos/campanas/[id]/vista-previa';
+import informe from '../../pages/api/admin/correos/campanas/[id]/informe';
+import ganador from '../../pages/api/admin/correos/campanas/[id]/ganador';
 
 const LIST_ID = '11111111-1111-4111-8111-111111111111';
 const CONTACT_ID = '22222222-2222-4222-8222-222222222222';
@@ -43,6 +51,8 @@ const LEAD_ID = '44444444-4444-4444-8444-444444444444';
 const PERSON = 'persona.inventada@example.test';
 
 const REASON = { legal_basis: 'manual_verified', basis_note: 'Nota inventada para la prueba.' };
+const CAMPAIGN_ID = '55555555-5555-4555-8555-555555555555';
+const AB = { abtestOn: true, subjectB: 'Asunto B inventado', previewLineB: '', blocksB: null, abtestShare: 10, abtestWaitHours: 4 };
 
 type Handler = (req: NextApiRequest, res: NextApiResponse) => unknown;
 
@@ -84,6 +94,31 @@ const ROUTES: RouteCase[] = [
     accepts: { GET: undefined, POST: { lead_ids: [LEAD_ID], list_ids: [LIST_ID], legal_basis: 'consent_form', basis_note: 'Nota inventada.' } },
     refuses: ['PUT', 'PATCH', 'DELETE'],
   },
+  // Release 4 (A7): every new or changed campaign route of the A/B test.
+  {
+    name: 'campanas',
+    handler: campanas,
+    accepts: { GET: undefined, POST: { subject: 'Asunto inventado', previewLine: '', blocks: [{ kind: 'text', body: 'Hola' }], listIds: [LIST_ID], ...AB } },
+    refuses: ['PUT', 'PATCH', 'DELETE'],
+  },
+  {
+    name: 'campanas/[id]',
+    handler: campana,
+    query: { id: CAMPAIGN_ID },
+    accepts: { GET: undefined, PATCH: { subject: 'Asunto inventado', previewLine: '', blocks: [{ kind: 'text', body: 'Hola' }], listIds: [LIST_ID], ...AB } },
+    refuses: ['POST', 'PUT', 'DELETE'],
+  },
+  { name: 'campanas/[id]/enviar', handler: enviar, query: { id: CAMPAIGN_ID }, accepts: { POST: { listIds: [LIST_ID] } }, refuses: ['GET', 'PUT', 'PATCH', 'DELETE'] },
+  { name: 'campanas/[id]/prueba', handler: prueba, query: { id: CAMPAIGN_ID }, accepts: { POST: { version: 'B' } }, refuses: ['GET', 'PUT', 'PATCH', 'DELETE'] },
+  {
+    name: 'campanas/[id]/vista-previa',
+    handler: vistaPrevia,
+    query: { id: CAMPAIGN_ID, version: 'B' },
+    accepts: { GET: undefined, POST: { subject: 'Asunto B', previewLine: '', blocks: [{ kind: 'text', body: 'Hola' }], version: 'B' } },
+    refuses: ['PUT', 'PATCH', 'DELETE'],
+  },
+  { name: 'campanas/[id]/informe', handler: informe, query: { id: CAMPAIGN_ID }, accepts: { GET: undefined }, refuses: ['POST', 'PUT', 'PATCH', 'DELETE'] },
+  { name: 'campanas/[id]/ganador', handler: ganador, query: { id: CAMPAIGN_ID }, accepts: { POST: { version: 'B' } }, refuses: ['GET', 'PUT', 'PATCH', 'DELETE'] },
 ];
 
 async function call(route: RouteCase, method: string, body?: unknown) {

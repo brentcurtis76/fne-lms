@@ -1,16 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import type { GetServerSideProps } from 'next';
 import { useRouter } from 'next/router';
-import { LoadingBlock, Notice, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../../../../components/ui/kit';
+import { Badge, LoadingBlock, Notice, Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../../../../../components/ui/kit';
 import { callApi, failureText } from '../../../../../components/correos/api';
 import { CampaignFrame, campaignApi, useCampaign, type CampaignDetail } from '../../../../../components/correos/CampaignFrame';
 import {
+  abtestReportHint,
   countPeople,
   formatChileDateTime,
   formatWhole,
+  groupRows,
+  noDecisionSentence,
   reportRows,
   skipRows,
   stateWord,
+  winnerSentence,
+  type AbtestVersion,
   type CampaignReport,
   type ReportRow,
 } from '../../../../../components/correos/campaign-screens';
@@ -19,6 +24,12 @@ import { correosAdminPage } from '../../../../../lib/correos-host/page-guard';
 /**
  * The report of one campaign (R6): every count is the route's (the database counts the rows); the page only
  * works out the percentages, and one with nothing to divide by is «—». Admins only.
+ *
+ * Release 4 (E1 to E5): an A/B campaign also shows the two test groups side by side (one under the other on a
+ * phone), with the same rows and percentage rules; which version won and why (or, without a decision, what is
+ * awaited and when, or that none was chosen); the hint below 1,000 people per version; and the people who got the
+ * winner afterwards, apart. The whole-campaign rows stay and equal the three groups together. A campaign without
+ * A/B (no `abtest` key) shows the release 3 report unchanged.
  */
 
 export const getServerSideProps: GetServerSideProps = (context) => correosAdminPage(context);
@@ -53,16 +64,64 @@ function Rows({ rows, label, testPrefix }: { rows: ReportRow[]; label: string; t
   );
 }
 
+const VERSION_SLICE = { A: 'test_a', B: 'test_b' } as const;
+
+/** The A/B part of the report: the result in words, the two test groups side by side, and the rest apart. */
+function AbtestPart({ report, pickerName }: { report: CampaignReport; pickerName: string | null }) {
+  const abtest = report.abtest!;
+  const verdict = winnerSentence(abtest, pickerName) ?? noDecisionSentence(report.state, abtest);
+  const hint = abtestReportHint(abtest);
+  return (
+    <section aria-labelledby="correos-informe-ab" className="flex min-w-0 flex-col gap-4" data-testid="correos-informe-ab">
+      <h2 id="correos-informe-ab" className="text-lg font-semibold text-brand_primary">
+        Prueba A/B
+      </h2>
+      {verdict ? (
+        <p className="text-sm font-semibold text-gray-800" data-testid="correos-informe-ab-resultado">
+          {verdict}
+        </p>
+      ) : null}
+      {hint ? (
+        <Notice tone="warning" data-testid="correos-informe-ab-orientacion">
+          {hint}
+        </Notice>
+      ) : null}
+      <div className="grid min-w-0 grid-cols-1 gap-6 md:grid-cols-2">
+        {(['A', 'B'] as AbtestVersion[]).map((version) => (
+          <section key={version} aria-labelledby={`correos-informe-ab-${version}`} className="flex min-w-0 flex-col gap-2" data-testid={`correos-informe-version-${version.toLowerCase()}`}>
+            <h3 id={`correos-informe-ab-${version}`} className="flex flex-wrap items-center gap-2 font-semibold text-brand_primary">
+              Versión {version}
+              <span className="text-sm font-normal text-gray-600">(grupo de prueba, {countPeople(abtest.slices[VERSION_SLICE[version]].people)})</span>
+              {abtest.winner === version ? <Badge tone="success">Ganadora</Badge> : null}
+            </h3>
+            <Rows rows={groupRows(abtest.slices[VERSION_SLICE[version]])} label={`Versión ${version}, grupo de prueba`} testPrefix={`correos-informe-${version.toLowerCase()}`} />
+          </section>
+        ))}
+      </div>
+      <section aria-labelledby="correos-informe-ab-resto" className="flex min-w-0 flex-col gap-2" data-testid="correos-informe-resto">
+        <h3 id="correos-informe-ab-resto" className="font-semibold text-brand_primary">
+          {abtest.winner ? `Resto de las personas, versión ${abtest.winner}` : 'Resto de las personas (esperan la versión ganadora)'}
+          <span className="ml-2 text-sm font-normal text-gray-600">({countPeople(abtest.slices.rest.people)})</span>
+        </h3>
+        <Rows rows={groupRows(abtest.slices.rest)} label="Resto de las personas" testPrefix="correos-informe-resto" />
+      </section>
+    </section>
+  );
+}
+
 function Report({ campaign }: { campaign: CampaignDetail }) {
   const [report, setReport] = useState<CampaignReport | null>(null);
+  const [pickerName, setPickerName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
-    callApi<{ report: CampaignReport }>(campaignApi(campaign.id, 'informe')).then((answer) => {
+    callApi<{ report: CampaignReport; decided_by_name?: string | null }>(campaignApi(campaign.id, 'informe')).then((answer) => {
       if (!alive) return;
-      if (answer.status === 200 && answer.body?.report) setReport(answer.body.report);
-      else setError(failureText(answer));
+      if (answer.status === 200 && answer.body?.report) {
+        setReport(answer.body.report);
+        setPickerName(typeof answer.body.decided_by_name === 'string' ? answer.body.decided_by_name : null);
+      } else setError(failureText(answer));
     });
     return () => {
       alive = false;
@@ -92,6 +151,14 @@ function Report({ campaign }: { campaign: CampaignDetail }) {
         <Notice tone="neutral" title="La campaña todavía se está enviando.">
           Los números cambian mientras sale. Vuelve a cargar la página para verlos al día.
         </Notice>
+      ) : null}
+      {report.abtest ? (
+        <>
+          <AbtestPart report={report} pickerName={pickerName} />
+          <h2 className="text-lg font-semibold text-brand_primary" data-testid="correos-informe-total">
+            Toda la campaña
+          </h2>
+        </>
       ) : null}
       <Rows rows={reportRows(report.counts)} label="Informe de la campaña" testPrefix="correos-informe" />
       <section aria-labelledby="correos-informe-omitidos" className="flex flex-col gap-3">

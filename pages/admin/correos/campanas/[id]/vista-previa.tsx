@@ -11,6 +11,9 @@ import { correosAdminPage } from '../../../../../lib/correos-host/page-guard';
  * The preview of one campaign (W2), drawn by the route with the same renderer the sending uses, inside a frame
  * that cannot run scripts, at desktop and phone width; and «Enviarme una prueba» (W3), which goes only to the
  * signed-in admin's own address. Admins only.
+ *
+ * Release 4 (A6): for an A/B campaign a choice «Versión A» / «Versión B»; the preview (`?version=B`) and the test
+ * (`{ version: 'B' }`) follow it, and the confirmation says which version went. Without A/B: as in release 3.
  */
 
 export const getServerSideProps: GetServerSideProps = (context) => correosAdminPage(context);
@@ -22,6 +25,7 @@ const WIDTHS = {
 type WidthKey = keyof typeof WIDTHS;
 
 type Outcome = { tone: 'success' | 'error' | 'warning'; title: string; text: string; n: number };
+type Version = 'A' | 'B';
 
 function Preview({ campaign }: { campaign: CampaignDetail }) {
   const [preview, setPreview] = useState<{ subject: string; html: string } | null>(null);
@@ -30,10 +34,15 @@ function Preview({ campaign }: { campaign: CampaignDetail }) {
   const [sending, setSending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const counter = useRef(0);
+  const abOn = campaign.abtestOn === true;
+  const [version, setVersion] = useState<Version>('A');
 
   useEffect(() => {
     let alive = true;
-    callApi<{ subject: string; html: string }>(campaignApi(campaign.id, 'vista-previa')).then((answer) => {
+    setPreview(null);
+    setLoadError(null);
+    const url = abOn && version === 'B' ? `${campaignApi(campaign.id, 'vista-previa')}?version=B` : campaignApi(campaign.id, 'vista-previa');
+    callApi<{ subject: string; html: string }>(url).then((answer) => {
       if (!alive) return;
       if (answer.status === 200 && answer.body && typeof answer.body.html === 'string') setPreview({ subject: answer.body.subject, html: answer.body.html });
       else setLoadError(answer.status === 422 ? refusalMessages(answer.body) : [failureText(answer)]);
@@ -41,33 +50,64 @@ function Preview({ campaign }: { campaign: CampaignDetail }) {
     return () => {
       alive = false;
     };
-  }, [campaign.id]);
+  }, [campaign.id, abOn, version]);
 
   const sendTest = async () => {
+    const sent: Version = abOn ? version : 'A';
     setSending(true);
     setOutcome(null);
-    const answer = await callApi<{ status?: string; to?: string }>(campaignApi(campaign.id, 'prueba'), { method: 'POST' });
+    const answer = await callApi<{ status?: string; to?: string }>(
+      campaignApi(campaign.id, 'prueba'),
+      abOn ? { method: 'POST', body: { version: sent } } : { method: 'POST' }
+    );
     setSending(false);
     counter.current += 1;
     if (answer.status === 200 && answer.body?.status === 'sent') {
+      const where = `solo a tu dirección${answer.body.to ? `, ${answer.body.to}` : ''}`;
       setOutcome({
         tone: 'success',
-        title: 'Prueba enviada.',
-        text: `La enviamos solo a tu dirección${answer.body.to ? `, ${answer.body.to}` : ''}. Revisa tu bandeja de entrada.`,
+        title: abOn ? `Prueba de la versión ${sent} enviada.` : 'Prueba enviada.',
+        text: abOn ? `Enviamos la versión ${sent} ${where}. Revisa tu bandeja de entrada.` : `La enviamos ${where}. Revisa tu bandeja de entrada.`,
         n: counter.current,
       });
     } else {
-      setOutcome({ tone: answer.status === 503 ? 'warning' : 'error', title: 'No se envió la prueba.', text: failureText(answer), n: counter.current });
+      setOutcome({
+        tone: answer.status === 503 ? 'warning' : 'error',
+        title: abOn ? `No se envió la prueba de la versión ${sent}.` : 'No se envió la prueba.',
+        text: failureText(answer),
+        n: counter.current,
+      });
     }
   };
 
   const frameWidth = WIDTHS[width].px;
   return (
     <div className="flex flex-col gap-4">
+      {abOn ? (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Versión que se muestra y se prueba" data-testid="correos-campana-version">
+          {(['A', 'B'] as Version[]).map((key) => (
+            <Button
+              key={key}
+              size="sm"
+              variant={version === key ? 'default' : 'quiet'}
+              aria-pressed={version === key}
+              disabled={sending}
+              onClick={() => {
+                setVersion(key);
+                setOutcome(null);
+              }}
+              data-testid={`correos-campana-version-${key.toLowerCase()}`}
+            >
+              Versión {key}
+            </Button>
+          ))}
+          <span className="text-sm text-gray-600">La vista previa y la prueba son de la versión {version}.</span>
+        </div>
+      ) : null}
       <div className="flex flex-col gap-2">
         <div>
           <Button variant="primary" loading={sending} onClick={sendTest} disabled={!preview} data-testid="correos-campana-prueba">
-            Enviarme una prueba
+            {abOn ? `Enviarme una prueba de la versión ${version}` : 'Enviarme una prueba'}
           </Button>
         </div>
         <p className="text-sm text-gray-600">

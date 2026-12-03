@@ -7,6 +7,10 @@ import { callApi, failureText } from '../../../../../components/correos/api';
 import { ListPicker } from '../../../../../components/correos/ListPicker';
 import { CampaignFrame, campaignApi, ResultNotice, useCampaign, type CampaignDetail } from '../../../../../components/correos/CampaignFrame';
 import {
+  AB_MESSAGES,
+  abtestGroups,
+  abtestSizeHint,
+  abtestTooSmall,
   chileTimeToInstant,
   chileToday,
   countPeople,
@@ -32,6 +36,13 @@ import { correosAdminPage } from '../../../../../lib/correos-host/page-guard';
  * «Programar» carry that stored selection; the route starts or schedules only if the campaign still holds exactly
  * those lists. If they changed meanwhile (another tab, another admin), nothing is sent: the screen reads the
  * campaign again, shows the lists it holds now and goes back to the lists step.
+ *
+ * Release 4 (A4, A5): for an A/B campaign the confirmation also says how many people get version A, how many
+ * version B and how many wait for the winner (the database's rule: each test group greatest(1, floor(N × share /
+ * 100))), and warns below 1,000 people per version (a hint, it blocks nothing). An audience too small for an A/B
+ * test (one person) is never sent or scheduled from here: the screen says so and offers «Enviar sin prueba A/B»,
+ * which asks once, saves the campaign without A/B and comes back to the usual step. If the server still answers
+ * `ab_too_small` to «Enviar ahora» (the audience changed), the same message and the same offer appear.
  */
 
 export const getServerSideProps: GetServerSideProps = (context) => correosAdminPage(context);
@@ -55,6 +66,8 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
   // stays locked until it is left, so a slow navigation cannot let a second request out.
   const sending = useRef(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // The server answered `ab_too_small` to «Enviar ahora»: the A/B campaign is treated as too small from then on.
+  const [serverTooSmall, setServerTooSmall] = useState(false);
   const counter = useRef(0);
   const { confirm, confirmDialog } = useConfirm('correos-envio-confirmar');
 
@@ -91,6 +104,10 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
 
   const noListReason = listIds.length === 0 ? sendBlockedReason(listIds, 0) : null;
   const blocked = sendBlockedReason(stored ?? [], people);
+  const abOn = campaign.abtestOn === true;
+  const share = campaign.abtestShare ?? 10;
+  const tooSmall = abOn && (serverTooSmall || abtestTooSmall(people));
+  const groups = abOn && people !== null ? abtestGroups(people, share) : null;
 
   // Any change of the choice leaves the confirmation; it opens again only through «Continuar».
   const choose = (ids: string[]) => {
@@ -98,6 +115,7 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
     setListIds(ids);
     setStored(null);
     setPeople(null);
+    setServerTooSmall(false);
     setStep('lists');
   };
 
@@ -105,6 +123,7 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
     if (busy) return;
     setStored(null);
     setPeople(null);
+    setServerTooSmall(false);
     setStep('lists');
   };
 
@@ -160,7 +179,7 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
   };
 
   const sendNow = async () => {
-    if (busy || sending.current || stored === null || people === null || people <= 0) return;
+    if (busy || sending.current || stored === null || people === null || people <= 0 || tooSmall) return;
     const confirmed = stored;
     const yes = await confirm({
       title: `¿Enviar ahora a ${countPeople(people)}?`,
@@ -185,12 +204,54 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
     }
     sending.current = false;
     setBusy(false);
+    if (answer.status === 422 && answer.body?.code === 'ab_too_small') {
+      setServerTooSmall(true);
+      fail('No se envió.', AB_MESSAGES.tooSmall, 'warning');
+      reload();
+      return;
+    }
     fail('No se envió.', failureText(answer));
     reload();
   };
 
+  // «Enviar sin prueba A/B»: asked once, then the campaign is saved without A/B (the whole draft, as the route
+  // wants it) and the usual step comes back, which asks again before anything goes out.
+  const sendWithoutAb = async () => {
+    if (busy || sending.current) return;
+    const yes = await confirm({
+      title: '¿Enviar sin prueba A/B?',
+      message: 'Se quita la prueba A/B de esta campaña: todas las personas recibirán la versión A. Todavía no se envía nada; después confirmas el envío como siempre.',
+      confirmLabel: 'Quitar la prueba A/B',
+      cancelLabel: 'Volver',
+    });
+    if (!yes) return;
+    setBusy(true);
+    const body = {
+      subject: campaign.subject,
+      previewLine: campaign.previewLine,
+      blocks: toStoredBlocks(toEditorBlocks(campaign.blocks)),
+      listIds: campaign.target_list_ids,
+      abtestOn: false,
+    };
+    const answer = await callApi(campaignApi(campaign.id), { method: 'PATCH', body });
+    if (answer.status !== 200) {
+      setBusy(false);
+      fail('No se quitó la prueba A/B.', failureText(answer));
+      return;
+    }
+    const fresh = await reload();
+    setBusy(false);
+    if (!fresh || fresh.abtestOn) {
+      fail('No se pudo leer la campaña guardada.', 'Vuelve a intentarlo.');
+      return;
+    }
+    setServerTooSmall(false);
+    setOutcome(null);
+  };
+
   const schedule = async () => {
-    if (busy || sending.current || stored === null || people === null || people <= 0) return;
+    // A campaign too small for its A/B test is never scheduled from here: it would stay scheduled and show nowhere.
+    if (busy || sending.current || stored === null || people === null || people <= 0 || tooSmall) return;
     const confirmed = stored;
     setTimeError(null);
     const at = chileTimeToInstant(date, time);
@@ -272,42 +333,75 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
               Es el número de ahora: personas suscritas y confirmadas en las listas elegidas, cada una una sola vez, sin las bloqueadas.
             </p>
 
-            <Field label="Cuándo" group>
-              <Radio name="correos-envio-modo" label="Enviar ahora" checked={mode === 'now'} onChange={() => setMode('now')} data-testid="correos-envio-modo-ahora" />
-              <Radio name="correos-envio-modo" label="Programar" checked={mode === 'later'} onChange={() => setMode('later')} data-testid="correos-envio-modo-programar" />
-            </Field>
-
-            {mode === 'later' ? (
-              <div className="flex flex-wrap gap-4">
-                <Field label="Fecha" help="En hora de Chile." error={timeError ?? undefined}>
-                  <Input type="date" min={chileToday()} value={date} onChange={(event) => setDate(event.currentTarget.value)} data-testid="correos-envio-fecha" />
-                </Field>
-                <Field label="Hora" help="En hora de Chile (24 horas).">
-                  <Input type="time" value={time} onChange={(event) => setTime(event.currentTarget.value)} data-testid="correos-envio-hora" />
-                </Field>
+            {tooSmall ? (
+              <div className="flex flex-col gap-3" data-testid="correos-envio-ab-pequena">
+                <Notice tone="warning" title={AB_MESSAGES.tooSmall}>
+                  Una prueba A/B necesita al menos una persona para cada versión. Puedes enviar esta campaña sin prueba A/B: todas las personas
+                  recibirán la versión A. No se ha enviado nada.
+                </Notice>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button variant="primary" loading={busy} disabled={busy} onClick={sendWithoutAb} data-testid="correos-envio-sin-ab">
+                    Enviar sin prueba A/B
+                  </Button>
+                  <Button variant="quiet" onClick={backToLists} disabled={busy} data-testid="correos-envio-volver">
+                    Cambiar las listas
+                  </Button>
+                </div>
               </div>
-            ) : null}
+            ) : (
+              <>
+                {groups ? (
+                  <div className="flex flex-col gap-2" data-testid="correos-envio-ab">
+                    <p className="text-sm text-gray-700" data-testid="correos-envio-ab-grupos">
+                      Prueba A/B: {countPeople(groups.perVersion)} reciben la versión A, {countPeople(groups.perVersion)} la versión B y{' '}
+                      {countPeople(groups.rest)} esperan la versión ganadora.
+                    </p>
+                    {abtestSizeHint(groups.perVersion) ? (
+                      <Notice tone="warning" data-testid="correos-envio-ab-orientacion">
+                        {abtestSizeHint(groups.perVersion)}
+                      </Notice>
+                    ) : null}
+                  </div>
+                ) : null}
 
-            <div className="flex flex-wrap items-center gap-3">
-              <Button
-                variant="primary"
-                loading={busy}
-                disabled={blocked !== null || busy}
-                aria-describedby={blocked ? 'correos-envio-bloqueado' : undefined}
-                onClick={mode === 'now' ? sendNow : schedule}
-                data-testid="correos-envio-enviar"
-              >
-                {mode === 'now' ? 'Enviar ahora' : 'Programar'}
-              </Button>
-              <Button variant="quiet" onClick={backToLists} disabled={busy} data-testid="correos-envio-volver">
-                Cambiar las listas
-              </Button>
-              {blocked ? (
-                <span id="correos-envio-bloqueado" className="text-sm text-gray-600" data-testid="correos-envio-bloqueado">
-                  {blocked}
-                </span>
-              ) : null}
-            </div>
+                <Field label="Cuándo" group>
+                  <Radio name="correos-envio-modo" label="Enviar ahora" checked={mode === 'now'} onChange={() => setMode('now')} data-testid="correos-envio-modo-ahora" />
+                  <Radio name="correos-envio-modo" label="Programar" checked={mode === 'later'} onChange={() => setMode('later')} data-testid="correos-envio-modo-programar" />
+                </Field>
+
+                {mode === 'later' ? (
+                  <div className="flex flex-wrap gap-4">
+                    <Field label="Fecha" help="En hora de Chile." error={timeError ?? undefined}>
+                      <Input type="date" min={chileToday()} value={date} onChange={(event) => setDate(event.currentTarget.value)} data-testid="correos-envio-fecha" />
+                    </Field>
+                    <Field label="Hora" help="En hora de Chile (24 horas).">
+                      <Input type="time" value={time} onChange={(event) => setTime(event.currentTarget.value)} data-testid="correos-envio-hora" />
+                    </Field>
+                  </div>
+                ) : null}
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    variant="primary"
+                    loading={busy}
+                    disabled={blocked !== null || busy}
+                    aria-describedby={blocked ? 'correos-envio-bloqueado' : undefined}
+                    onClick={mode === 'now' ? sendNow : schedule}
+                    data-testid="correos-envio-enviar"
+                  >
+                    {mode === 'now' ? 'Enviar ahora' : 'Programar'}
+                  </Button>
+                  <Button variant="quiet" onClick={backToLists} disabled={busy} data-testid="correos-envio-volver">
+                    Cambiar las listas
+                  </Button>
+                  {blocked ? (
+                    <span id="correos-envio-bloqueado" className="text-sm text-gray-600" data-testid="correos-envio-bloqueado">
+                      {blocked}
+                    </span>
+                  ) : null}
+                </div>
+              </>
+            )}
           </CardBody>
         </Card>
       )}

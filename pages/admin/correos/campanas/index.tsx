@@ -51,6 +51,8 @@ interface CampaignRow {
   cancel_reason: CancelReason;
   created_at: string;
   updated_at: string;
+  /** Release 4: the campaign has an A/B test (a small mark beside its subject). */
+  abtest_on?: boolean;
 }
 
 interface CampaignPage {
@@ -165,6 +167,12 @@ export default function CorreosCampanas() {
                         <Link href={campaignHref(row.id, row.state)} className="font-semibold underline-offset-2 hover:underline">
                           {row.subject || 'Campaña sin asunto'}
                         </Link>
+                        {row.abtest_on ? (
+                          <Badge tone="info" className="ml-2 align-middle" data-testid="correos-campana-fila-ab">
+                            <span aria-hidden="true">A/B</span>
+                            <span className="sr-only">Prueba A/B</span>
+                          </Badge>
+                        ) : null}
                       </TableCell>
                       <TableCell label="Estado">
                         <Badge tone={stateTone(row.state)} data-testid="correos-campana-fila-estado">

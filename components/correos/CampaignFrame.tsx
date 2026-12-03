@@ -23,6 +23,17 @@ export interface CampaignDetail {
   cancel_reason: CancelReason;
   created_at: string;
   updated_at: string;
+  /** Release 4, the A/B test as the route gives it (absent: off). `blocksB` null: the same content as version A. */
+  abtestOn?: boolean;
+  subjectB?: string | null;
+  previewLineB?: string | null;
+  blocksB?: Block[] | null;
+  abtestShare?: number;
+  abtestWaitHours?: number;
+  abtest_winner?: 'A' | 'B' | null;
+  abtest_decided_how?: string | null;
+  abtest_decided_by?: string | null;
+  abtest_decided_at?: string | null;
 }
 
 export function campaignApi(id: string, part = ''): string {

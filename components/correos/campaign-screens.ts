@@ -273,6 +273,19 @@ export interface FieldErrors {
   previewLine?: string;
   general: string[];
   blocks: Record<number, Partial<Record<FieldName, string>>>;
+  /** Release 4, the A/B part of the form: version B's subject, preview line and own blocks, the share and the wait. */
+  subjectB?: string;
+  previewLineB?: string;
+  share?: string;
+  wait?: string;
+  blocksB?: Record<number, Partial<Record<FieldName, string>>>;
+}
+
+/** The prefix the server puts before a refusal about one of version B's own blocks. */
+const VERSION_B_BLOCK_PREFIX = 'Versión B: ';
+
+function joinMessage(current: string | undefined, message: string): string {
+  return current ? `${current} ${message}` : message;
 }
 
 function blockField(message: string): FieldName {
@@ -293,6 +306,34 @@ function blockField(message: string): FieldName {
 export function sortRefusals(messages: string[]): FieldErrors {
   const out: FieldErrors = { general: [], blocks: {} };
   for (const message of messages) {
+    // Release 4: a refusal about version B goes beside B's own field, never beside A's.
+    if (message.startsWith(VERSION_B_BLOCK_PREFIX)) {
+      const placeB = /^El bloque (\d+)/.exec(message.slice(VERSION_B_BLOCK_PREFIX.length));
+      if (placeB) {
+        const index = Number(placeB[1]) - 1;
+        const field = blockField(message);
+        out.blocksB ??= {};
+        const row = (out.blocksB[index] ??= {});
+        row[field] = joinMessage(row[field], message);
+      } else out.general.push(message);
+      continue;
+    }
+    if (/versi[oó]n B/.test(message) && /asunto/i.test(message)) {
+      out.subjectB = joinMessage(out.subjectB, message);
+      continue;
+    }
+    if (/versi[oó]n B/.test(message) && /l[ií]nea de vista previa/i.test(message)) {
+      out.previewLineB = joinMessage(out.previewLineB, message);
+      continue;
+    }
+    if (/^El porcentaje de cada versi[oó]n/.test(message)) {
+      out.share = joinMessage(out.share, message);
+      continue;
+    }
+    if (/^La espera debe ser/.test(message)) {
+      out.wait = joinMessage(out.wait, message);
+      continue;
+    }
     const place = /^El bloque (\d+)/.exec(message);
     if (place) {
       const index = Number(place[1]) - 1;
@@ -319,7 +360,17 @@ export function refusalMessages(body: unknown): string[] {
 }
 
 export function hasFieldErrors(errors: FieldErrors): boolean {
-  return Boolean(errors.subject || errors.previewLine || errors.general.length > 0 || Object.keys(errors.blocks).length > 0);
+  return Boolean(
+    errors.subject ||
+      errors.previewLine ||
+      errors.general.length > 0 ||
+      Object.keys(errors.blocks).length > 0 ||
+      errors.subjectB ||
+      errors.previewLineB ||
+      errors.share ||
+      errors.wait ||
+      Object.keys(errors.blocksB ?? {}).length > 0
+  );
 }
 
 export const NO_ERRORS: FieldErrors = { general: [], blocks: {} };
@@ -408,6 +459,31 @@ export interface CampaignReport {
   counts: ReportCounts;
   went_today: number;
   daily_limit: number;
+  /** Release 4: only an A/B campaign's report has it (the database's object, passed through by the route). */
+  abtest?: AbtestReport;
+}
+
+export type AbtestVersion = 'A' | 'B';
+export type AbtestHow = 'clicks' | 'opens' | 'tie' | 'nothing_to_compare' | 'hand';
+
+export interface AbtestNumbers {
+  A: { sent: number; delivered: number; clicked: number; opened: number };
+  B: { sent: number; delivered: number; clicked: number; opened: number };
+  compared: 'clicks' | 'opens' | null;
+}
+
+export interface AbtestReport {
+  share: number;
+  wait_hours: number;
+  /** `testing`, `waiting`, `decided`; null before the start and for a campaign stopped or closed without a decision. */
+  phase: 'testing' | 'waiting' | 'decided' | null;
+  decision_due_at: string | null;
+  winner: AbtestVersion | null;
+  decided_how: AbtestHow | null;
+  decided_at: string | null;
+  decided_by: string | null;
+  numbers: AbtestNumbers | null;
+  slices: { test_a: ReportCounts; test_b: ReportCounts; rest: ReportCounts };
 }
 
 /** A percentage with one decimal and a comma («12,5 %»); nothing to divide by gives «—». */
@@ -505,3 +581,158 @@ export function readLimitInput(raw: string): number | null {
 }
 
 export const LIMIT_INVALID = 'Escribe un número entero entre 1 y 1.000.000.';
+
+// ---------------------------------------------------------------------------------------------------------
+// Release 4: the A/B test
+// ---------------------------------------------------------------------------------------------------------
+
+/** The limits of the form, the same as the server's (`lib/correos/campaigns.ts`). */
+export const AB_SHARE = Object.freeze({ min: 1, max: 50, default: 10 });
+export const AB_WAIT_HOURS = Object.freeze({ min: 1, max: 72, default: 4 });
+/** Below this many people per version the result is only a hint. */
+export const AB_HINT_BELOW = 1000;
+
+export const AB_MESSAGES = {
+  subjectBMissing: 'Escribe el asunto de la versión B: con la prueba A/B activada es obligatorio.',
+  shareInvalid: `Escribe un número entero entre ${AB_SHARE.min} y ${AB_SHARE.max}.`,
+  waitInvalid: `Escribe un número entero de horas entre ${AB_WAIT_HOURS.min} y ${AB_WAIT_HOURS.max}.`,
+  tooSmall: 'Estas listas tienen muy pocas personas para una prueba A/B.',
+} as const;
+
+/** A whole number typed in a field, within its limits; anything else null. */
+export function readWholeIn(raw: string, limits: { min: number; max: number }): number | null {
+  const text = raw.trim();
+  if (!/^\d{1,3}$/.test(text)) return null;
+  const value = Number(text);
+  return value >= limits.min && value <= limits.max ? value : null;
+}
+
+function hoursWord(hours: number): string {
+  return hours === 1 ? '1 hora' : `${formatWhole(hours)} horas`;
+}
+
+/** What will happen, with the numbers chosen. */
+export function abtestPlanSentence(share: number, waitHours: number): string {
+  return `El ${share} % recibe la versión A y otro ${share} % la versión B. ${hoursWord(waitHours)} después del último correo de prueba, la versión con más clics se envía sola al resto.`;
+}
+
+/**
+ * The people of each group, by the database's rule (`email_campaign_start`): each test group holds
+ * greatest(1, floor(N × share / 100)) people, the rest the remainder. One person alone cannot be split into two
+ * versions (the server answers `ab_too_small`): null. Nobody at all is release 3's «nobody», also null here.
+ */
+export function abtestGroups(people: number, share: number): { perVersion: number; rest: number } | null {
+  if (!Number.isFinite(people) || people < 2) return null;
+  const perVersion = Math.max(1, Math.floor((people * share) / 100));
+  return { perVersion, rest: people - 2 * perVersion };
+}
+
+/** The audience is too small for an A/B test (exactly one person: the rule that makes the server refuse). */
+export function abtestTooSmall(people: number | null): boolean {
+  return people === 1;
+}
+
+/** The warning below 1,000 people per version, before sending; null from 1,000 on. */
+export function abtestSizeHint(perVersion: number): string | null {
+  if (perVersion >= AB_HINT_BELOW) return null;
+  return `Con ${countPeople(perVersion)} por versión, el resultado de la prueba será solo una orientación.`;
+}
+
+/** The same warning on the report. */
+export const AB_REPORT_HINT = 'Con tan pocas personas por versión, este resultado es solo una orientación.';
+
+export function abtestReportHint(abtest: AbtestReport): string | null {
+  const perVersion = Math.min(abtest.slices?.test_a?.people ?? 0, abtest.slices?.test_b?.people ?? 0);
+  return perVersion < AB_HINT_BELOW ? AB_REPORT_HINT : null;
+}
+
+/** «una persona administradora» when the name of who picked is not known; never an address. */
+export const UNKNOWN_PICKER = 'una persona administradora';
+
+function otherVersion(version: AbtestVersion): AbtestVersion {
+  return version === 'A' ? 'B' : 'A';
+}
+
+/** Why the winner won, in one sentence (E2, E3). Null while there is no decision. */
+export function winnerSentence(abtest: AbtestReport, pickerName?: string | null): string | null {
+  const winner = abtest.winner;
+  if (!winner || !abtest.decided_how) return null;
+  const other = otherVersion(winner);
+  const n = abtest.numbers;
+  switch (abtest.decided_how) {
+    case 'clicks':
+      if (!n) return `Ganó la versión ${winner}, por clics.`;
+      return `Ganó la versión ${winner}: ${percent(n[winner].clicked, n[winner].delivered)} de clics frente a ${percent(n[other].clicked, n[other].delivered)}.`;
+    case 'opens':
+      if (!n) return `Hubo muy pocos clics para decidir, así que decidieron las aperturas: ganó la versión ${winner}.`;
+      return `Hubo muy pocos clics para decidir (menos de 10 en cada versión), así que decidieron las aperturas: ganó la versión ${winner}, con ${percent(n[winner].opened, n[winner].delivered)} de aperturas frente a ${percent(n[other].opened, n[other].delivered)}.`;
+    case 'tie':
+      return `Empate: se envió la versión ${winner}.`;
+    case 'nothing_to_compare':
+      return `No hubo datos para comparar: se envió la versión ${winner}.`;
+    case 'hand': {
+      const name = pickerName && pickerName.trim() && !pickerName.includes('@') ? pickerName.trim() : UNKNOWN_PICKER;
+      return `La versión ${winner} fue elegida a mano por ${name}, el ${formatChileDateTime(abtest.decided_at)}.`;
+    }
+    default:
+      return `Ganó la versión ${winner}.`;
+  }
+}
+
+/** While there is no decision: what is awaited and when; for a campaign that ended without one, that none was chosen. */
+export function noDecisionSentence(state: string, abtest: AbtestReport): string | null {
+  if (abtest.winner) return null;
+  if (abtest.phase === 'testing') return 'Los correos de prueba se están enviando. La versión ganadora se elige después de la espera.';
+  if (abtest.phase === 'waiting') {
+    return `La prueba terminó y se espera el resultado: la versión ganadora se elige el ${formatChileDateTime(abtest.decision_due_at)} (hora de Chile).`;
+  }
+  if (state === 'stopped') return 'La campaña se detuvo antes de elegir una versión ganadora: no se eligió ninguna.';
+  if (state === 'sent' || state === 'sent_with_errors' || state === 'cancelled') return 'La campaña terminó sin elegir una versión ganadora.';
+  return null;
+}
+
+/** The phase of the test on the progress page, in plain words (C8). */
+export function phaseSentence(state: string, abtest: AbtestReport): string | null {
+  if (abtest.phase === 'testing') {
+    return `La prueba se está enviando: el ${abtest.share} % recibe la versión A y otro ${abtest.share} % la versión B.`;
+  }
+  if (abtest.phase === 'waiting') return 'La prueba terminó. Se espera el resultado antes de enviar al resto.';
+  if (abtest.phase === 'decided' && abtest.winner) return `Decidida: el resto recibe la versión ${abtest.winner}.`;
+  return noDecisionSentence(state, abtest);
+}
+
+/** The hand pick is offered while the campaign has started, is not stopped or closed, and has no decision. */
+export function canPickWinner(report: Pick<CampaignReport, 'state' | 'send_started_at' | 'abtest'>): boolean {
+  return Boolean(report.abtest && !report.abtest.winner && report.state === 'sending' && report.send_started_at);
+}
+
+/** Each refusal of the hand pick (`POST /ganador`), in plain Spanish. */
+export function pickRefusalSentence(code: string | undefined, winner?: string | null): string | null {
+  switch (code) {
+    case 'already_decided':
+      return winner === 'A' || winner === 'B'
+        ? `Esta prueba ya tiene una versión ganadora: la versión ${winner}. No se puede elegir otra.`
+        : 'Esta prueba ya tiene una versión ganadora. No se puede elegir otra.';
+    case 'stopped':
+      return 'Esta campaña se detuvo: ya no se elige una versión ganadora.';
+    case 'not_started':
+      return 'La versión ganadora se puede elegir solo cuando la campaña ya empezó a enviarse.';
+    case 'closed':
+      return 'Esta campaña ya terminó: ya no se elige una versión ganadora.';
+    case 'not_abtest':
+      return 'Esta campaña no tiene prueba A/B.';
+    case 'version_invalid':
+      return 'Elige la versión A o la versión B.';
+    case 'campaign_not_found':
+      return 'No encontramos esa campaña.';
+    default:
+      return null;
+  }
+}
+
+/** The report's rows of one group of the test: what happened to the emails, as in today's rows. */
+const GROUP_ROW_KEYS: readonly string[] = ['sent', 'delivered', 'opened', 'clicked', 'bounced', 'complained', 'unsubscribed'];
+
+export function groupRows(counts: ReportCounts): ReportRow[] {
+  return reportRows(counts).filter((row) => GROUP_ROW_KEYS.includes(row.key));
+}

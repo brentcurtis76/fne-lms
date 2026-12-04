@@ -200,7 +200,9 @@ Add this line to `.gitignore` (the browser tests keep their sign-in states and t
 
 1. In `tailwind.config.ts`, add the kit's preset and the `lib/` folder to `content` (the frames in
    `lib/correos-host/` hold classes). A `.ts` config cannot `import` a CommonJS file directly, so use `require`;
-   the comment above it keeps `next/typescript` quiet:
+   the comment above it keeps `next/typescript` quiet. The example shows only what the kit needs: **add** its
+   `content` lines to the `content` list your file already has, and keep your own lines (such as `./app/**` from
+   create-next-app) and the rest of your file:
 
         import type { Config } from "tailwindcss";
         // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -256,7 +258,10 @@ If other Supabase projects run on this machine, give this one its own `project_i
 `[api] port`, `[db] port` and `shadow_port`, `[db.pooler] port`, `[studio] port`, `[local_smtp] port` (the mail
 catcher), `[edge_runtime] inspector_port` and `[analytics] port`. The kit
 needs only the database, auth, the REST API and storage: to save memory you may set `enabled = false` under
-`[studio]`, `[analytics]` and `[edge_runtime]` (the kit's tests all pass without them).
+`[studio]`, `[analytics]` and `[edge_runtime]` (the kit's tests all pass without them). The keys `[auth] site_url`
+and `additional_redirect_urls` still name port 3000 after you move the ports; they are used only by sign-in links
+(magic links, password resets), and the kit signs in with email and password only, so it does not need them changed
+(set them for your app's own sign-in links if it has any).
 
 Then start it (the first start downloads images and takes some minutes):
 
@@ -286,6 +291,10 @@ does not create the `migrations/` folder, so the first line makes it:
 Do not change their content. `0006_email_lists_seed.sql` creates the two starting lists; the public form and the
 browser tests need «Boletín general», so keep it. `0014_correos_host_sources_people.sql` registers the source name
 `host_users` of the sample's people file (step 5.5).
+
+Note the value of `$base` now (`echo $base` prints it; write it down): steps 4.4 and 5.5 (5.5.4 and 5.5.6) name
+your own migrations with it, and a new terminal, or a tool that does not keep shell variables between commands,
+loses it. In a new shell, set it again with `base=<the value>`.
 
 **Check:** the `ls` shows 14 files from `..._correos_host_hooks.sql` to `..._correos_host_sources_people.sql`, in
 the kit's order, and they sort after your own migrations (`ls supabase/migrations | sort | tail -15`).
@@ -339,8 +348,8 @@ and `service_role`, none for `anon`).
     AS $f$ SELECT uid IS NOT NULL AND EXISTS (SELECT 1 FROM public.correos_admins a WHERE a.user_id = uid) $f$;
     SQL
 
-(If you opened a new terminal since step 4.2, `$base` is empty: write the file name by hand, with a version later
-than the kit's 14 files.) If your app already knows its admins (a role table, a column on a profile), use that in
+(If you opened a new terminal since step 4.2, `$base` is empty: set it again to the value you noted there, or write
+the file name by hand, with a version later than the kit's 14 files.) If your app already knows its admins (a role table, a column on a profile), use that in
 the function's body instead of a new table, for example
 `SELECT EXISTS (SELECT 1 FROM public.user_roles r WHERE r.user_id = uid AND r.role = 'admin' AND r.active)`.
 
@@ -443,7 +452,9 @@ write it in your own words, in Spanish like the rest of the screen.
 - `lib/correos-host/boletin-wording.ts`: `BOLETIN_WORDING.pages.titleSuffix` (the public pages' browser-tab title)
   and `BOLETIN_PRIVACY_LEGAL_NAME` (your legal name, in the privacy paragraph and the footer's second line).
 
-`grep -rn "Su organización" lib/correos-host` finds every one you have not replaced yet.
+`grep -rn "Su organización" lib/correos-host` finds every one you have not replaced yet. When all are replaced it
+still prints one line: the comment above `titleSuffix` in `lib/correos-host/boletin-wording.ts` («Boletín · Su
+organización»), which is only an example and may stay.
 
 ### 5.2 `boletin-wording.ts`: every word of the public pages and the confirmation email
 
@@ -514,7 +525,10 @@ Everything the screen knows about your people comes from **one file**, `lib/corr
 
 The file runs on the server only. The page reads it in `getServerSideProps` and passes only `screen` and
 `source.idsField` to the browser; the route calls your functions with `db`, the **service-role** Supabase client, so
-your tables need no row-security policy for it. Never import `people.ts` from browser code.
+your tables need no row-security policy for it. For the same reason a table of yours that only the people file reads
+needs no grant to `anon` or `authenticated` (the route builds the client in `lib/correos-host/admin-route.ts` with
+`SUPABASE_SERVICE_ROLE_KEY`): the safer setting is to enable row security and `REVOKE ALL ON <your table> FROM anon,
+authenticated;`, as step 4.4 does for `correos_admins`. Never import `people.ts` from browser code.
 
 **The sample's file** lists the app's own Supabase sign-in accounts (read with `auth.admin.listUsers`, searched and
 filtered in memory, which suits some thousands of accounts), offers those with a confirmed, valid address whose
@@ -691,7 +705,8 @@ nothing to type.
 For a name of your own, add a migration of yours that sorts **after** the kit's `0014` (as in step 4.4: the same
 `$base` and a higher number, for example `supabase/migrations/${base}51_correos_people_source.sql`; the example in
 5.5.6 is that same migration, `${base}51_club_members.sql`, with its tables in it) holding the
-statement of `0014` with your full list, keeping `host_users`:
+statement of `0014` with your full list, keeping `host_users`. (If you opened a new terminal since step 4.2, `$base`
+is empty: set it again to the value you noted there, or write the file name by hand.)
 
     CREATE OR REPLACE FUNCTION public.correos_host_sources()
     RETURNS text[] LANGUAGE sql IMMUTABLE SET search_path = public, pg_temp
@@ -740,7 +755,8 @@ newsletter» and have not left may be mailed. One filter, «Equipo», whose opti
 (the sample's are fixed in the file). Adapt the names to your tables.
 
 1. The tables (your app has its own; these are only for the example) and the source name, in a migration of yours
-   after the kit's (here written in one file; `$base` as in step 4.2):
+   after the kit's (here written in one file; `$base` as in step 4.2: in a new terminal it is empty, so set it again
+   to the value you noted there, or write the file name by hand):
 
         cat > "supabase/migrations/${base}51_club_members.sql" <<'SQL'
         CREATE TABLE public.club_teams (
@@ -1065,6 +1081,10 @@ Send the first days to your most engaged people (recent sign-ups, people who ope
    instead of 3000 in steps 3 to 9:
 
         E2E_MAIL_OUTBOX="$PWD/.correos-e2e/outbox.jsonl" npm run dev -- -p <port>
+
+   Leave it running for the rest of this step, and stop it (Ctrl+C) when you are done, at the latest before step 14
+   (stop the one step 12 starts too): the browser tests' config starts its own `next dev` and stops with «already
+   used» if a server holds its port.
 
 2. Make yourself a local user and admin (in another terminal; use your local `service_role key` and an invented
    address and password):

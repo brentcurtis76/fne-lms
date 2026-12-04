@@ -12,6 +12,7 @@
  */
 import type { Noun } from './labels';
 import type { PeopleSource } from './people-source';
+import { LEGAL_BASES, type LegalBasis } from './reason';
 
 /** One column of the table. Plain data: the cell is the row's text, never a function. */
 export interface PeopleScreenColumn<Field extends string = string> {
@@ -54,6 +55,32 @@ export interface PeopleScreenWords<Field extends string = string> {
 export interface PeopleHost<Item extends { id: string }> {
   source: PeopleSource<Item>;
   screen: PeopleScreenWords<Extract<keyof Item, string>>;
+}
+
+/**
+ * What the screen offers and asks for in «¿De dónde viene el permiso?», taken from the people source's `reason` so
+ * that the screen offers exactly what the route accepts and asks for exactly what the route records. Plain data (it
+ * travels as a server-side prop). Nothing here chooses a basis or fills in a note or a version.
+ */
+export interface PeopleScreenReason {
+  /** The bases the screen offers, in the kit's order; null = all three (the source names no `allowed`). */
+  allowed: LegalBasis[] | null;
+  /**
+   * Whether the admin types the notice version when choosing a consent form. False when the source's `fromRecord`
+   * is true: the route then takes each person's own time and notice version from their record (and leaves out whoever
+   * has none), and does not read a version from the request, so the screen does not ask for one.
+   */
+  versionFromForm: boolean;
+}
+
+/** The kit's sentence under the bases when each person's record brings its own consent (`fromRecord: true`). */
+export const FROM_RECORD_HELP =
+  'La fecha y la versión del aviso de privacidad se toman del registro de cada persona. Quien no las tenga registradas no se agrega.';
+
+/** The screen's reason settings for a people source's `reason` (the route reads the same two settings). */
+export function screenReason(reason: PeopleSource<{ id: string }>['reason']): PeopleScreenReason {
+  const allowed = reason.allowed === undefined ? null : LEGAL_BASES.filter((basis) => reason.allowed?.includes(basis));
+  return { allowed, versionFromForm: !reason.fromRecord };
 }
 
 /** The text of one cell: the fields that hold text, joined by one space; else the fallback's text; else empty. */

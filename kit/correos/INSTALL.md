@@ -548,15 +548,22 @@ In `PEOPLE.source`, every field is required unless it says «optional».
     a table (the example in 5.5.6). When they cannot be read, the screen shows «No se pudieron cargar los filtros.»
     and cannot add anyone until the page is reloaded.
 - `reason` (`{ allowed?, fromRecord }`): which legal bases the admin may give, and where the permission's time and
-  notice version come from. **With the kit's screen, write `reason: { fromRecord: false }` and leave `allowed` out**,
-  as the sample does. The screen always offers all three bases («Dio su consentimiento en un formulario»,
-  «Tiene una relación de trabajo con nosotros», and the third, `manual_verified`), with none chosen beforehand, and
-  asks for the notice version when the first is chosen; the page does not pass these two settings to it. A narrower
-  `allowed` is still enforced by the route (an add with another basis is refused before the database is called,
-  nothing written), but the screen keeps offering that basis. `fromRecord: true` (each row brings its own
-  `basis_recorded_at` and `consent_notice_version`, and a row without both is left out) is honoured by the route, but
-  the screen still asks for a notice version it then does not use. Nothing in your file may fill in a reason: the
-  admin chooses the basis and writes the note for every add, and an add without them is refused with nothing added.
+  notice version come from. The page hands both settings to the screen, so the screen offers exactly what the route
+  accepts and asks for exactly what the route records. The sample writes `reason: { fromRecord: false }` and leaves
+  `allowed` out.
+  - `allowed` (a list of `consent_form`, `customer_relationship`, `manual_verified`; leave it out for all three):
+    the screen offers only these bases, in that order, with none chosen beforehand, and the route refuses any other
+    (400 before the database is called, nothing written).
+  - `fromRecord: false`: the admin's reason holds for the whole add, with today's time; when the admin chooses
+    «Dio su consentimiento en un formulario», the screen asks for the version of the privacy notice they accepted,
+    and the route refuses the add without it.
+  - `fromRecord: true`: each row your check returns brings its own `basis_recorded_at` and `consent_notice_version`,
+    and those are recorded; a row without both is left out and counted. The screen then asks for no notice version
+    and says under the bases that the time and the notice version come from each person's record. The admin still
+    chooses the basis and writes the note.
+
+  Nothing in your file may fill in a reason: the admin chooses the basis and writes the note for every add, and an add
+  without them is refused with nothing added.
 - `limits` (`{ groupSize, ceiling, confirmAbove }`):
   - `groupSize` (a number, at least 1): the most ids one POST carries. The screen sends the ticked people in groups of
     this size, one after another, with a progress line, and everything is frozen meanwhile. Take

@@ -11,12 +11,15 @@
  *   K   the picker without a host sentence ends neutrally (no GENERA word in the kit's default).
  *   K4  an add under a source name the database does not know is refused whole, with nothing written, and the
  *       route's answer says so in plain words.
+ *   R   send-back 2: the screen offers exactly the bases the people file's `reason.allowed` lets the route accept,
+ *       and asks for the notice version exactly when the route takes it from the request (`fromRecord: false`);
+ *       with `fromRecord: true` each person's own record brings it. GENERA's reason fields read as on release 6.
  */
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -39,7 +42,8 @@ import { STAFF_CEILING, STAFF_SOURCE } from '../../lib/correos-host/staff';
 import { PickPeople } from '../../components/correos/PickPeople';
 import { NOUNS } from '../../lib/correos/labels';
 import { peopleRoute, type PeopleSource } from '../../lib/correos/people-source';
-import { columnText, rowName } from '../../lib/correos/people-screen';
+import { FROM_RECORD_HELP, columnText, rowName, screenReason, type PeopleScreenReason } from '../../lib/correos/people-screen';
+import { LEGAL_BASES, LEGAL_BASIS_LABELS, REASON_MESSAGES, type LegalBasis } from '../../lib/correos/reason';
 import { DATABASE_CODE_MESSAGES } from '../../lib/correos/messages';
 import { TEST_ACCOUNT_NOT_SENT_TEXT } from '../../lib/correos-host/brand';
 import { TEST_ACCOUNT_NOT_SENT_TEXT as SAMPLE_TEST_ACCOUNT_NOT_SENT_TEXT } from '../../kit/correos/host-sample/brand';
@@ -55,9 +59,17 @@ const RELEASE_6 = {
   emptyDescription: 'Solo aparecen usuarios con un rol activo y un correo válido.',
   hiddenMany: 'En esta página hay 2 personas que no se ofrecen: no tienen un correo válido o están vinculadas a un colegio de prueba.',
   hiddenOne: 'En esta página hay 1 persona que no se ofrece: no tienen un correo válido o están vinculadas a un colegio de prueba.',
+  /** `components/correos/ReasonFields.tsx` as GENERA's users screen showed it: three bases, none chosen, the version. */
+  reasonGroup: '¿De dónde viene el permiso para escribirles?',
+  bases: ['Dio su consentimiento en un formulario', 'Tiene una relación de trabajo con nosotros', 'Lo verificamos a mano con la persona'],
+  note: 'Nota sobre el permiso',
+  version: 'Versión del aviso de privacidad que aceptaron',
   /** `pages/admin/correos/vista-previa.tsx`, the test send held back for a test account (now the host's brand file). */
   testAccountNotSent: 'Tu cuenta está vinculada a un colegio de prueba, y a esas cuentas no les enviamos correos reales.',
 };
+
+/** GENERA's reason settings as its page hands them to the screen. */
+const GENERA_REASON: PeopleScreenReason = screenReason(PEOPLE.source.reason);
 
 const ANA = { id: '33333333-3333-4333-8333-000000000001', first_name: 'Ana', last_name: 'Inventada', email: 'ana.inventada@example.test' };
 const SOLO_CORREO = { id: '33333333-3333-4333-8333-000000000002', first_name: null, last_name: null, email: 'solo.correo@example.test' };
@@ -96,7 +108,8 @@ describe('G1: GENERA\'s people file points at its own staff source', () => {
 
   it('the page hands the browser only the words and the ids field, as plain data', async () => {
     const result = (await getServerSideProps({ resolvedUrl: '/admin/correos/usuarios' } as never)) as { props: Record<string, unknown> };
-    expect(result.props).toEqual({ screen: PEOPLE.screen, idsField: 'user_ids' });
+    // Send-back 2: the people file's reason settings travel too. GENERA's: every basis, the version from the form.
+    expect(result.props).toEqual({ screen: PEOPLE.screen, idsField: 'user_ids', reason: { allowed: null, versionFromForm: true } });
     // Server-side props must survive JSON as they are (no function, no undefined).
     expect(JSON.parse(JSON.stringify(result.props))).toEqual(result.props);
   });
@@ -105,7 +118,7 @@ describe('G1: GENERA\'s people file points at its own staff source', () => {
 describe('N: GENERA\'s screen reads as on release 6', () => {
   it('title, breadcrumbs, description, search, columns, names and the sentence about people not offered', async () => {
     const calls = stubFetch({ items: [ANA, SOLO_CORREO], hidden: 2, total: 4 });
-    render(<CorreosUsuarios screen={PEOPLE.screen} idsField="user_ids" />);
+    render(<CorreosUsuarios screen={PEOPLE.screen} idsField="user_ids" reason={GENERA_REASON} />);
     const frame = screen.getByTestId('marco');
     expect(frame).toHaveAttribute('data-page-title', RELEASE_6.pageTitle);
     expect(frame).toHaveAttribute('data-crumbs', RELEASE_6.crumbs);
@@ -132,11 +145,11 @@ describe('N: GENERA\'s screen reads as on release 6', () => {
 
   it('the one-person sentence and the empty text', async () => {
     stubFetch({ items: [ANA], hidden: 1, total: 2 });
-    render(<CorreosUsuarios screen={PEOPLE.screen} idsField="user_ids" />);
+    render(<CorreosUsuarios screen={PEOPLE.screen} idsField="user_ids" reason={GENERA_REASON} />);
     await waitFor(() => expect(screen.getByTestId('correos-usuarios-ocultas').textContent).toBe(RELEASE_6.hiddenOne));
     cleanup();
     stubFetch({ items: [], hidden: 0, total: 0 });
-    render(<CorreosUsuarios screen={PEOPLE.screen} idsField="user_ids" />);
+    render(<CorreosUsuarios screen={PEOPLE.screen} idsField="user_ids" reason={GENERA_REASON} />);
     await waitFor(() => expect(screen.getByText(RELEASE_6.emptyTitle)).toBeInTheDocument());
     expect(screen.getByText(RELEASE_6.emptyDescription)).toBeInTheDocument();
   });
@@ -239,5 +252,162 @@ describe('K4: a source name the database does not know', () => {
     expect(body.error).toBe(DATABASE_CODE_MESSAGES.source_invalid);
     expect(body.error).toContain('No se agregó nada');
     expect(body.counts).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------
+// R: the screen offers and asks for exactly what the route accepts and records (send-back 2)
+// ---------------------------------------------------------------------------------------------------------
+
+type ReasonSettings = PeopleSource<{ id: string }>['reason'];
+
+/** The bases the screen shows, in order, read from the page as drawn. */
+function offeredBases(): string[] {
+  return Array.from(document.querySelectorAll<HTMLInputElement>('input[type="radio"][name="correos-usuarios-motivo"]')).map((radio) => radio.value);
+}
+
+function renderPage(reason: PeopleScreenReason) {
+  stubFetch({ items: [ANA], hidden: 0, total: 1 });
+  return render(<CorreosUsuarios screen={PEOPLE.screen} idsField="user_ids" reason={reason} />);
+}
+
+/** A people source with the given reason settings whose check gives each person the row `rowFor` builds. */
+function sourceWith(reason: ReasonSettings, rowFor: (id: string) => Record<string, string> = (id) => ({ email: `${id.slice(-4)}@example.test` })) {
+  const calls: { p_rows: Record<string, string>[]; p_legal_basis: string; p_consent_notice_version: string | null }[] = [];
+  const db = {
+    rpc: vi.fn(async (_name: string, args: (typeof calls)[number]) => {
+      calls.push(args);
+      const n = args.p_rows.length;
+      return { data: { total: n, accepted: n, duplicate: 0, blocked: 0, left: 0, invalid: 0, contacts_created: n, memberships_created: n }, error: null };
+    }),
+  } as unknown as SupabaseClient;
+  const source: PeopleSource<{ id: string }> = {
+    source: 'profiles',
+    idsField: 'user_ids',
+    filters: [],
+    reason,
+    limits: { groupSize: 250, ceiling: null, confirmAbove: 200 },
+    messages: { readFailed: 'No se pudo leer (inventado).' },
+    async listPage() {
+      return { ok: true, items: [], hidden: 0, total: 0, pageSize: 25 };
+    },
+    async readMatching() {
+      return { ok: true, ids: [], found: 0 };
+    },
+    async checkGroup(_db, ids) {
+      return { ok: true, may: new Map(ids.map((id) => [id, rowFor(id)])) };
+    },
+  };
+  return { source, db, calls };
+}
+
+async function post(reason: ReasonSettings, body: Record<string, unknown>, rowFor?: (id: string) => Record<string, string>) {
+  const { source, db, calls } = sourceWith(reason, rowFor);
+  let status = 0;
+  let answer: any = null;
+  const res = { status: (code: number) => ({ json: (value: unknown) => ((status = code), (answer = value)) }) };
+  await peopleRoute(source).POST(
+    { query: {}, body: { user_ids: [ANA.id, SOLO_CORREO.id], list_ids: ['11111111-1111-4111-8111-111111111111'], ...body } },
+    res,
+    { db, adminId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }
+  );
+  return { status, answer, calls };
+}
+
+describe('R: GENERA\'s reason fields read as on release 6', () => {
+  it('all three bases in the same order and words, none chosen, the note, and the version for a consent form', async () => {
+    renderPage(GENERA_REASON);
+    expect(screen.getByText(RELEASE_6.reasonGroup)).toBeInTheDocument();
+    expect(offeredBases()).toEqual([...LEGAL_BASES]);
+    RELEASE_6.bases.forEach((label, index) => {
+      const radio = screen.getByLabelText(label) as HTMLInputElement;
+      expect(radio.value).toBe(LEGAL_BASES[index]);
+      expect(radio.checked).toBe(false);
+    });
+    expect(screen.getByLabelText(RELEASE_6.note, { exact: false })).toBeInTheDocument();
+    expect(screen.queryByText(FROM_RECORD_HELP)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('correos-usuarios-version')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText(RELEASE_6.bases[0]));
+    expect(screen.getByTestId('correos-usuarios-version')).toBeInTheDocument();
+    expect(screen.getByText(RELEASE_6.version)).toBeInTheDocument();
+  });
+});
+
+describe('R: the screen follows the people file\'s reason settings', () => {
+  it('screenReason: all bases when none are named; the named ones in the kit\'s order; the version from the form unless fromRecord', () => {
+    expect(screenReason({ fromRecord: false })).toEqual({ allowed: null, versionFromForm: true });
+    expect(screenReason({ allowed: ['manual_verified', 'customer_relationship', 'manual_verified'], fromRecord: false })).toEqual({
+      allowed: ['customer_relationship', 'manual_verified'],
+      versionFromForm: true,
+    });
+    expect(screenReason({ allowed: ['consent_form'], fromRecord: true })).toEqual({ allowed: ['consent_form'], versionFromForm: false });
+    // Plain data: it survives JSON as it is (a server-side prop).
+    const settings = screenReason({ allowed: ['consent_form'], fromRecord: true });
+    expect(JSON.parse(JSON.stringify(settings))).toEqual(settings);
+  });
+
+  it('a narrower allowed: the screen offers only those bases, none chosen', async () => {
+    renderPage(screenReason({ allowed: ['customer_relationship', 'manual_verified'], fromRecord: false }));
+    await waitFor(() => expect(screen.getAllByTestId('correos-usuarios-fila')).toHaveLength(1));
+    expect(offeredBases()).toEqual(['customer_relationship', 'manual_verified']);
+    expect(screen.queryByLabelText(LEGAL_BASIS_LABELS.consent_form)).not.toBeInTheDocument();
+    for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="correos-usuarios-motivo"]')) expect(radio.checked).toBe(false);
+  });
+
+  it('fromRecord: true: a consent form asks for no version, and the screen says each person\'s record brings it', async () => {
+    renderPage(screenReason({ allowed: ['consent_form'], fromRecord: true }));
+    expect(offeredBases()).toEqual(['consent_form']);
+    expect(screen.getByText(FROM_RECORD_HELP)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText(LEGAL_BASIS_LABELS.consent_form));
+    expect(screen.queryByTestId('correos-usuarios-version')).not.toBeInTheDocument();
+    expect(screen.queryByText(RELEASE_6.version)).not.toBeInTheDocument();
+  });
+
+  it('fromRecord: true: the route records each person\'s own time and version, and leaves out whoever has none', async () => {
+    const own = { basis_recorded_at: '2026-01-02T03:04:05.000Z', consent_notice_version: 'aviso-inventado-3' };
+    const { status, answer, calls } = await post(
+      { allowed: ['consent_form'], fromRecord: true },
+      { legal_basis: 'consent_form', basis_note: 'Nota inventada.', consent_notice_version: null },
+      (id) => (id === ANA.id ? { email: 'ana.inventada@example.test', ...own } : { email: 'solo.correo@example.test' })
+    );
+    expect(status).toBe(200);
+    expect(answer.left_out).toBe(1);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].p_rows).toEqual([{ email: 'ana.inventada@example.test', ...own }]);
+    expect(calls[0].p_legal_basis).toBe('consent_form');
+  });
+
+  const SETTINGS: ReasonSettings[] = [
+    { fromRecord: false },
+    { allowed: ['customer_relationship'], fromRecord: false },
+    { allowed: ['consent_form', 'manual_verified'], fromRecord: false },
+    { allowed: ['consent_form'], fromRecord: true },
+    { fromRecord: true },
+  ];
+
+  it.each(SETTINGS)('route and screen agree for %j', async (settings) => {
+    const shown = screenReason(settings);
+    const offered: readonly LegalBasis[] = shown.allowed ?? LEGAL_BASES;
+    for (const basis of LEGAL_BASES) {
+      // Exactly what the screen sends once the admin has filled in what it shows: basis, note, and the version only
+      // where the screen asks for it.
+      const asksVersion = basis === 'consent_form' && shown.versionFromForm;
+      const sent = await post(settings, { legal_basis: basis, basis_note: 'Nota inventada.', consent_notice_version: asksVersion ? 'v-inventada' : null });
+      if (offered.includes(basis)) {
+        expect(sent.status, `${basis} offered, so accepted`).toBe(200);
+        expect(sent.calls.length + sent.answer.left_out).toBeGreaterThan(0);
+        if (sent.calls.length > 0) expect(sent.calls[0].p_consent_notice_version).toBe(asksVersion ? 'v-inventada' : null);
+      } else {
+        expect(sent.status, `${basis} not offered, so refused`).toBe(400);
+        expect(sent.answer.error).toBe(REASON_MESSAGES.basisNotAllowed);
+        expect(sent.calls).toHaveLength(0);
+      }
+      if (basis === 'consent_form' && offered.includes(basis)) {
+        // Where the screen asks for the version, the route refuses without it; where it does not, the route never needs it.
+        const without = await post(settings, { legal_basis: basis, basis_note: 'Nota inventada.', consent_notice_version: null });
+        expect(without.status).toBe(shown.versionFromForm ? 400 : 200);
+        if (shown.versionFromForm) expect(without.answer.error).toBe(REASON_MESSAGES.version);
+      }
+    }
   });
 });

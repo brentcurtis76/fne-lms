@@ -5,18 +5,30 @@ export interface ApiAnswer<T = any> {
   body: T | null;
 }
 
-export async function callApi<T = any>(url: string, init: { method?: string; body?: unknown } = {}): Promise<ApiAnswer<T>> {
+/**
+ * `timeoutMs`: give up waiting after that long; the answer is then `{ status: 0 }`, like a lost connection (the
+ * request may still have been done by the server). Without it the call waits as long as the browser does.
+ */
+export async function callApi<T = any>(
+  url: string,
+  init: { method?: string; body?: unknown; timeoutMs?: number } = {}
+): Promise<ApiAnswer<T>> {
+  const controller = init.timeoutMs && typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), init.timeoutMs) : null;
   try {
     const response = await fetch(url, {
       method: init.method ?? 'GET',
       credentials: 'same-origin',
       headers: init.body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      ...(controller ? { signal: controller.signal } : {}),
     });
     const body = (await response.json().catch(() => null)) as T | null;
     return { status: response.status, body };
   } catch {
     return { status: 0, body: null };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 

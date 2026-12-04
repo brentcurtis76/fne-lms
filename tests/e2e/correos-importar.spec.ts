@@ -258,25 +258,31 @@ test.describe('Correos import, users and leads — admin', () => {
   });
 
   test('GENERA users: a ticked person who may no longer be mailed is left out, and the others are added', async ({ page }) => {
-    // Stands in for a person made un-mailable behind the screen's back: the screen's request gets one more id, of
-    // nobody. The real route must leave it out and count it; the screen must show it.
+    // Stands in for a person made un-mailable behind the screen's back: two people are ticked, and in the screen's
+    // request the LAST of the two ids is REPLACED by the id of nobody (same number of ids). Replaced, not appended:
+    // the screen refuses a group answer whose `asked` differs from the number of ids it sent (isGroupAnswer), so an
+    // extra id would make the answer "not known" and no result would show. The real route must leave the id of
+    // nobody out and count it; the screen must show it. The other person is either added or, on a later local run
+    // (the stack is not reset, and the test above adds the same two to «Directivos»), already there.
     await page.route('**/api/admin/correos/usuarios', async (route) => {
       const request = route.request();
       if (request.method() !== 'POST') return route.continue();
       const body = request.postDataJSON();
-      body.user_ids = [...body.user_ids, '00000000-0000-4000-8000-000000000000'];
+      body.user_ids = [...body.user_ids.slice(0, -1), '00000000-0000-4000-8000-000000000000'];
       return route.continue({ postData: JSON.stringify(body) });
     });
-    const docente = E2E_USERS.docente;
     await page.goto('/admin/correos/usuarios');
     await expect(page.getByTestId('correos-usuarios')).toBeVisible({ timeout: 30_000 });
-    await page.getByTestId('correos-usuarios-buscar').fill(docente.email);
-    const row = page.getByTestId('correos-usuarios-fila').filter({ hasText: docente.email });
-    await expect(row).toBeVisible({ timeout: 30_000 });
-    await row.getByTestId('correos-usuarios-elegir').check();
+    await page.getByTestId('correos-usuarios-buscar').fill(DIRECTIVOS_SEARCH);
+    const rows = page.getByTestId('correos-usuarios-fila');
+    await expect(rows).toHaveCount(2, { timeout: 30_000 });
+    await rows.nth(0).getByTestId('correos-usuarios-elegir').check();
+    await rows.nth(1).getByTestId('correos-usuarios-elegir').check();
+    await expect(page.getByTestId('correos-usuarios-elegidas')).toContainText('Marcaste 2 personas');
     await tickList(page, 'correos-usuarios', 'Directivos');
     await page.getByTestId('correos-usuarios-motivo-customer_relationship').check();
     await page.getByTestId('correos-usuarios-nota').fill(C.basisNote);
+    await expect(page.getByTestId('correos-usuarios-agregar')).toContainText('Agregar 2 personas a 1 lista');
     await page.getByTestId('correos-usuarios-agregar').click();
     await expectResultBelowTopBar(page);
     await expect(page.getByTestId('correos-resultado-fuera')).toHaveText('1');

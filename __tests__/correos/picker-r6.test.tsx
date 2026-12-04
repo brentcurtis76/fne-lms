@@ -409,7 +409,7 @@ describe('an error answer: nothing written, or not known', () => {
   const answered = (status: number, body: unknown) => stopFor({ status, body }, 10);
 
   it('an error raised before the add (written: nothing) means the group was not added and may be sent again', () => {
-    for (const code of ['bad_request', 'bad_filter', 'over_ceiling', 'check_failed', 'read_failed']) {
+    for (const code of ['bad_request', 'bad_filter', 'over_ceiling', 'check_failed', 'read_failed', 'add_refused']) {
       expect(answered(code === 'check_failed' ? 503 : 400, { error: 'No se agregó (inventado).', code, written: 'nothing' })).toEqual({
         kind: 'answered',
         message: 'No se agregó (inventado).',
@@ -421,7 +421,8 @@ describe('an error answer: nothing written, or not known', () => {
   it('a failure of the add itself, or any error the screen does not know, is "not known"', () => {
     const lost = { kind: 'lost', size: 10 };
     expect(answered(500, { error: 'No se pudo agregar (inventado).', code: 'add_failed', written: 'unknown' })).toEqual(lost);
-    expect(answered(400, { error: 'La lista está archivada (inventado).', code: 'add_failed', written: 'unknown' })).toEqual(lost);
+    // A refusal not known to have written nothing stays "not known", even with a 400.
+    expect(answered(400, { error: 'La base no aceptó el grupo (inventado).', code: 'add_failed', written: 'unknown' })).toEqual(lost);
     // No `written` at all: an older route, the admin wrapper, a proxy.
     expect(answered(500, { error: 'Algo falló.', code: 'add_failed' })).toEqual(lost);
     expect(answered(401, { error: 'No autorizado.' })).toEqual(lost);
@@ -429,6 +430,35 @@ describe('an error answer: nothing written, or not known', () => {
     expect(answered(503, null)).toEqual(lost);
     expect(answered(0, null)).toEqual(lost);
     expect(answered(200, { error: 'raro', written: 'nothing' })).toEqual(lost);
+  });
+
+  it('a list archived meanwhile (add_refused, written: nothing) means the group was not added (release 7)', () => {
+    expect(answered(400, { error: 'La lista está archivada (inventado).', code: 'add_refused', written: 'nothing' })).toEqual({
+      kind: 'answered',
+      message: 'La lista está archivada (inventado).',
+      size: 10,
+    });
+  });
+
+  it('on the screen: a group refused whole (add_refused) says it was not added, never «No se sabe qué pasó…»', async () => {
+    serve({
+      world: people(30),
+      setup: setupOf({ groupSize: 10 }),
+      post: (_call, index) =>
+        index === 1
+          ? json({ error: 'Una de las listas elegidas ya no existe o está archivada (inventado).', code: 'add_refused', written: 'nothing' }, 400)
+          : undefined,
+    });
+    renderUsers();
+    await ready(25);
+    fireEvent.click(screen.getByTestId('p-todos-pagina'));
+    await fillForm();
+    fireEvent.click(screen.getByTestId('p-agregar'));
+    await waitFor(() => expect(screen.getByTestId('p-detenido')).toBeInTheDocument());
+    const stop = screen.getByTestId('p-detenido');
+    expect(stop).toHaveTextContent('Se detuvo: se procesaron 10 de 25 personas.');
+    expect(stop).toHaveTextContent('Una de las listas elegidas ya no existe o está archivada (inventado).');
+    expect(stop).not.toHaveTextContent('No se sabe qué pasó');
   });
 
   it('on the screen: an add_failed group shows «No se sabe qué pasó…» and is never counted as not added', async () => {

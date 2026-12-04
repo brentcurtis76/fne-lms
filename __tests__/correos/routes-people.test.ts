@@ -48,6 +48,7 @@ import usuarios from '../../pages/api/admin/correos/usuarios';
 import pasantias from '../../pages/api/admin/correos/pasantias';
 import { addressFingerprint } from '../../lib/correos/contacts';
 import { isValidAddress } from '../../lib/correos/address';
+import { DATABASE_CODE_MESSAGES } from '../../lib/correos/messages';
 import { authorizeUserEmail, authorizeUsersEmailGroup } from '../../lib/email/outbound-policy';
 import { checkStaffGroup } from '../../lib/correos-host/staff';
 import { QA_SIMULATION_SCHOOL_IDS } from '../../lib/simulation/constants';
@@ -977,8 +978,30 @@ describe('G and L: one group per POST; left out, not refused', () => {
     expect(auth.db.rpcs).toEqual([]);
   });
 
+  for (const [label, answer, message] of [
+    [
+      'the database refuses the add (list archived meanwhile)',
+      { error: { code: '22023', message: 'email_add_contacts: list_not_found_or_archived' } },
+      DATABASE_CODE_MESSAGES.list_not_found_or_archived,
+    ],
+    [
+      'the database does not know the source name',
+      { error: { code: '22023', message: 'email_add_contacts: source_invalid' } },
+      DATABASE_CODE_MESSAGES.source_invalid,
+    ],
+  ] as const) {
+    it(`${label}: add_refused says nothing was written (written: nothing), so the screen says "not added"`, async () => {
+      rpcResult = () => answer;
+      const result = await call(usuarios, 'POST', { body: { user_ids: [STAFF_OK, TWO_ROLES], list_ids: [LIST_A], ...REASON } });
+      expect(result.status).toBe(400);
+      expect(result.json).toMatchObject({ code: 'add_refused', written: 'nothing', error: message });
+      expect(result.json.counts).toBeUndefined();
+      expect(addCalls()).toHaveLength(1);
+    });
+  }
+
   for (const [label, answer] of [
-    ['the database refuses the add (list archived meanwhile)', { error: { code: '22023', message: 'email_add_contacts: list_not_found_or_archived' } }],
+    ['the database refuses the add with another code', { error: { code: '22023', message: 'email_add_contacts: basis_note_required' } }],
     ['the add fails without a known code', { error: { message: 'la conexión se cortó (inventado)' } }],
     ['the add answers numbers that cannot be read', { data: { total: 'muchos' } }],
     ['the add answers nothing', { data: null }],

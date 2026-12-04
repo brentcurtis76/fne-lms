@@ -13,6 +13,8 @@
  *       route's answer says so in plain words.
  */
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
@@ -39,6 +41,8 @@ import { NOUNS } from '../../lib/correos/labels';
 import { peopleRoute, type PeopleSource } from '../../lib/correos/people-source';
 import { columnText, rowName } from '../../lib/correos/people-screen';
 import { DATABASE_CODE_MESSAGES } from '../../lib/correos/messages';
+import { TEST_ACCOUNT_NOT_SENT_TEXT } from '../../lib/correos-host/brand';
+import { TEST_ACCOUNT_NOT_SENT_TEXT as SAMPLE_TEST_ACCOUNT_NOT_SENT_TEXT } from '../../kit/correos/host-sample/brand';
 
 /** The words of release 6's `pages/admin/correos/usuarios.tsx` and `PickPeople.tsx`, copied by hand. */
 const RELEASE_6 = {
@@ -51,6 +55,8 @@ const RELEASE_6 = {
   emptyDescription: 'Solo aparecen usuarios con un rol activo y un correo válido.',
   hiddenMany: 'En esta página hay 2 personas que no se ofrecen: no tienen un correo válido o están vinculadas a un colegio de prueba.',
   hiddenOne: 'En esta página hay 1 persona que no se ofrece: no tienen un correo válido o están vinculadas a un colegio de prueba.',
+  /** `pages/admin/correos/vista-previa.tsx`, the test send held back for a test account (now the host's brand file). */
+  testAccountNotSent: 'Tu cuenta está vinculada a un colegio de prueba, y a esas cuentas no les enviamos correos reales.',
 };
 
 const ANA = { id: '33333333-3333-4333-8333-000000000001', first_name: 'Ana', last_name: 'Inventada', email: 'ana.inventada@example.test' };
@@ -145,6 +151,18 @@ describe('N: GENERA\'s screen reads as on release 6', () => {
   });
 });
 
+describe('N and K: the preview page\'s sentence for a test account comes from the host\'s brand file', () => {
+  it('GENERA keeps its words; the sample\'s sentence has no GENERA word', () => {
+    expect(TEST_ACCOUNT_NOT_SENT_TEXT).toBe(RELEASE_6.testAccountNotSent);
+    expect(SAMPLE_TEST_ACCOUNT_NOT_SENT_TEXT).not.toMatch(/colegio/i);
+    expect(SAMPLE_TEST_ACCOUNT_NOT_SENT_TEXT).toMatch(/prueba/);
+    // The page takes the sentence from the host's file and has no GENERA word of its own.
+    const page = readFileSync(join(__dirname, '../../pages/admin/correos/vista-previa.tsx'), 'utf8');
+    expect(page).toContain('text: TEST_ACCOUNT_NOT_SENT_TEXT,');
+    expect(page).not.toMatch(/colegio de prueba/i);
+  });
+});
+
 describe('K: the kit\'s picker carries no host sentence of its own', () => {
   it('without the host\'s words the sentence ends after «no se ofrecen»', async () => {
     stubFetch({ items: [ANA], hidden: 3, total: 4 });
@@ -215,7 +233,9 @@ describe('K4: a source name the database does not know', () => {
     );
     expect(written).toEqual([]);
     expect(status).toBe(400);
-    expect(body.code).toBe('add_failed');
+    // Release 7: a source name the database does not know is refused whole, so the screen says "not added".
+    expect(body.code).toBe('add_refused');
+    expect(body.written).toBe('nothing');
     expect(body.error).toBe(DATABASE_CODE_MESSAGES.source_invalid);
     expect(body.error).toContain('No se agregó nada');
     expect(body.counts).toBeUndefined();

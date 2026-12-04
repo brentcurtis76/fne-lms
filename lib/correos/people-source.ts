@@ -210,6 +210,13 @@ export const PEOPLE_MESSAGES = {
   optionsFailed: 'No se pudieron leer las opciones de los filtros. Inténtalo de nuevo en un momento.',
 } as const;
 
+/**
+ * The database's refusals of an add that are known to have written nothing: `email_add_contacts` raises them
+ * before it writes a row, and the call is one transaction. Every other failure of the add stays `add_failed`
+ * ("not known"), the safer reading.
+ */
+const ADD_REFUSED_WHOLE: readonly string[] = ['list_not_found_or_archived', 'source_invalid'];
+
 function fail(res: PeopleResponse, status: number, code: PeopleErrorCode, error: string, extra: Partial<PeopleErrorAnswer> = {}) {
   const body: PeopleErrorAnswer = { error, code, written: PEOPLE_WRITTEN[code], ...extra };
   return res.status(status).json(body);
@@ -378,7 +385,10 @@ export function peopleRoute<Item extends { id: string }>(source: PeopleSource<It
         recordedAt: new Date().toISOString(),
         actor: adminId,
       });
-      if (added.ok === false) return fail(res, added.status, 'add_failed', added.message);
+      if (added.ok === false) {
+        const refusedWhole = added.code !== undefined && ADD_REFUSED_WHOLE.includes(added.code);
+        return fail(res, added.status, refusedWhole ? 'add_refused' : 'add_failed', added.message);
+      }
       const answer: PeopleGroupAnswer = { counts: added.counts, left_out: leftOut, asked: ids.length };
       return res.status(200).json(answer);
     },

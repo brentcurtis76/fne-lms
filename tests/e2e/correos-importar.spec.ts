@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { createClient } from '@supabase/supabase-js';
 import { E2E_USERS, ensureStorageState, storageStatePath } from './helpers/auth';
 import fixtures from '../../scripts/ci/e2e-fixtures.json';
 import { formatFileSize } from '../../lib/correos/labels';
@@ -225,6 +226,92 @@ test.describe('Correos import, users and leads — admin', () => {
     await expect(elegidas).toContainText('Marcaste 2 personas');
     await page.getByTestId('correos-usuarios-quitar-marcas').click();
     await expect(elegidas).toContainText('Todavía no marcaste a nadie');
+  });
+
+  // Release 7: the person with two roles at two schools, in a real browser (the rule of
+  // __tests__/correos/routes-people.test.ts, "both: they must fit the SAME role row"). The person is invented, made
+  // here on the local database only with the service key (as look-kit.spec.ts makes its people), and deleted by
+  // exact id at the end.
+  test('GENERA users: a person with one role at each school is offered under each, but not for a role held at the other', async ({ page }) => {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
+    if (!url || !key) throw new Error('Supabase URL and service key are required');
+    if (!['127.0.0.1', 'localhost', '::1'].includes(new URL(url).hostname.replace(/^\[|\]$/g, ''))) {
+      throw new Error('this test refuses a non-local database');
+    }
+    const service = createClient(url, key, { auth: { persistSession: false } });
+    const email = `correos-dos-colegios-${STAMP}@example.test`;
+    let userId = '';
+    try {
+      const created = await service.auth.admin.createUser({ email, email_confirm: true });
+      if (created.error) throw new Error(`createUser: ${created.error.message}`);
+      userId = created.data.user.id;
+      const profile = await service.from('profiles').upsert(
+        {
+          id: userId,
+          email,
+          name: 'Persona Dos Colegios',
+          first_name: 'Persona',
+          last_name: 'Dos Colegios',
+          must_change_password: false,
+          approval_status: 'approved',
+          school_id: fixtures.school.id,
+        },
+        { onConflict: 'id' }
+      );
+      if (profile.error) throw new Error(`profile: ${profile.error.message}`);
+      // «Docente» at school A only, «Equipo Directivo» at school B only.
+      const roles = await service.from('user_roles').insert([
+        { user_id: userId, role_type: 'docente', school_id: fixtures.school.id, is_active: true },
+        { user_id: userId, role_type: 'equipo_directivo', school_id: fixtures.schoolSecondary.id, is_active: true },
+      ]);
+      if (roles.error) throw new Error(`roles: ${roles.error.message}`);
+
+      await page.goto('/admin/correos/usuarios');
+      await expect(page.getByTestId('correos-usuarios')).toBeVisible({ timeout: 30_000 });
+      const school = page.getByTestId('correos-usuarios-filtro-colegio');
+      const role = page.getByTestId('correos-usuarios-filtro-rol');
+      await expect(school).toBeVisible({ timeout: 30_000 });
+      await page.getByTestId('correos-usuarios-buscar').fill(email);
+      const rows = page.getByTestId('correos-usuarios-fila');
+      const person = rows.filter({ hasText: email });
+      await expect(person).toBeVisible({ timeout: 30_000 });
+
+      // Offered under each school alone.
+      for (const name of [fixtures.school.name, fixtures.schoolSecondary.name]) {
+        await school.selectOption({ label: name });
+        await expect(person).toBeVisible({ timeout: 30_000 });
+        await expect(rows).toHaveCount(1);
+      }
+      await school.selectOption('');
+
+      // Offered under each role alone.
+      for (const label of ['Docente', 'Equipo Directivo']) {
+        await role.selectOption({ label });
+        await expect(person).toBeVisible({ timeout: 30_000 });
+        await expect(rows).toHaveCount(1);
+      }
+
+      // A school together with the role held only at the OTHER school: not offered. Each time the right pair
+      // offers the person again first, so the empty answer is the new one and not one left over.
+      for (const [schoolName, held, notHeld] of [
+        [fixtures.school.name, 'Docente', 'Equipo Directivo'],
+        [fixtures.schoolSecondary.name, 'Equipo Directivo', 'Docente'],
+      ]) {
+        await school.selectOption({ label: schoolName });
+        await role.selectOption({ label: held });
+        await expect(person).toBeVisible({ timeout: 30_000 });
+        await role.selectOption({ label: notHeld });
+        await expect(page.getByText('Nadie coincide')).toBeVisible({ timeout: 30_000 });
+        await expect(rows).toHaveCount(0);
+      }
+    } finally {
+      if (userId) {
+        await service.from('user_roles').delete().eq('user_id', userId);
+        await service.from('profiles').delete().eq('id', userId);
+        await service.auth.admin.deleteUser(userId);
+      }
+    }
   });
 
   test('GENERA users: everyone found is ticked and added; the reason is chosen by hand; the result adds up', async ({ page }) => {

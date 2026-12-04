@@ -24,7 +24,8 @@ export function addressFingerprint(address: string): string {
   return createHash('sha256').update(normalizeAddress(address), 'utf8').digest('hex');
 }
 
-export type Failure = { ok: false; status: number; message: string };
+/** `code`: the database's own refusal code, when the database refused with one (only `addContacts` sets it). */
+export type Failure = { ok: false; status: number; message: string; code?: string };
 const fail = (status: number, message: string): Failure => ({ ok: false, status, message });
 
 // ---------------------------------------------------------------------------------------------------------
@@ -232,7 +233,7 @@ export async function addContacts(db: SupabaseClient, args: AddContactsArgs): Pr
   });
   if (error) {
     const code = databaseCode(error);
-    return fail(code ? 400 : 500, databaseErrorMessage(error));
+    return code ? { ...fail(400, databaseErrorMessage(error)), code } : fail(500, databaseErrorMessage(error));
   }
   const raw = (data ?? {}) as Record<string, unknown>;
   const counts = {} as AddCounts;

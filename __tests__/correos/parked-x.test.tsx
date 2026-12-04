@@ -34,11 +34,18 @@ interface Deferred {
   resolve: (body: unknown) => void;
 }
 
-/** A fetch whose answers the test hands out by hand, in any order. Lists come back at once. */
+/**
+ * A fetch whose answers the test hands out by hand, in any order. Lists, and the picker's setup (release 6: its
+ * filters and limits, asked once and not under test here), come back at once.
+ */
 function manualFetch(pending: Deferred[]) {
   return vi.fn((url: string) => {
     if (String(url).startsWith('/api/admin/correos/listas')) {
       return Promise.resolve(new Response(JSON.stringify({ lists: [] }), { status: 200 }));
+    }
+    if (String(url).includes('view=setup')) {
+      const setup = { filters: [], limits: { groupSize: 250, ceiling: null, confirmAbove: 200 } };
+      return Promise.resolve(new Response(JSON.stringify(setup), { status: 200 }));
     }
     return new Promise<Response>((resolve) => {
       pending.push({ url: String(url), resolve: (body) => resolve(new Response(JSON.stringify(body), { status: 200 })) });

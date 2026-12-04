@@ -14,6 +14,9 @@ import { formatFileSize } from '../../lib/correos/labels';
  * Requires the seeded local Supabase stack — see .github/workflows/ci.yml gate 4.
  */
 const C = fixtures.correos;
+const U = fixtures.users;
+/** Matches the two «Equipo Directivo» personas only, one at each invented school. */
+const DIRECTIVOS_SEARCH = 'e2e-equipo-directivo';
 const STAMP = `${Date.now()}`;
 const SCREENS = ['/admin/correos/importar', '/admin/correos/usuarios', '/admin/correos/pasantias'];
 
@@ -156,7 +159,9 @@ test.describe('Correos import, users and leads — admin', () => {
     await expect(page.getByTestId('correos-resultado-suma')).toContainText('suman 1, el total');
   });
 
-  test('GENERA users: an id outside the rule posted directly refuses the whole request', async ({ page }) => {
+  // Release 6 changed this on purpose: an id outside the rule is LEFT OUT and counted (200), no longer a 422 that
+  // refuses the whole request.
+  test('GENERA users: an id outside the rule posted directly is left out and counted, never added', async ({ page }) => {
     const lists = await (await page.request.get('/api/admin/correos/listas')).json();
     const listId = lists.lists.find((list: { name: string }) => list.name === 'Boletín general').id;
     const answer = await page.request.post('/api/admin/correos/usuarios', {
@@ -167,8 +172,117 @@ test.describe('Correos import, users and leads — admin', () => {
         basis_note: C.basisNote,
       },
     });
-    expect(answer.status()).toBe(422);
-    expect((await answer.json()).error).toContain('No se agregó a nadie');
+    expect(answer.status()).toBe(200);
+    const body = await answer.json();
+    expect(body.left_out).toBe(1);
+    expect(body.asked).toBe(1);
+    expect(body.counts.total).toBe(0);
+    expect(body.counts.accepted).toBe(0);
+  });
+
+  test('GENERA users: the filters narrow, and the box of the tick column ticks the page in view', async ({ page }) => {
+    await page.goto('/admin/correos/usuarios');
+    await expect(page.getByTestId('correos-usuarios')).toBeVisible({ timeout: 30_000 });
+    const school = page.getByTestId('correos-usuarios-filtro-colegio');
+    const role = page.getByTestId('correos-usuarios-filtro-rol');
+    await expect(school).toBeVisible({ timeout: 30_000 });
+    await expect(school).toHaveValue('');
+    await expect(role).toHaveValue('');
+
+    // Both «Equipo Directivo» personas: one at each invented school.
+    await page.getByTestId('correos-usuarios-buscar').fill(DIRECTIVOS_SEARCH);
+    const rows = page.getByTestId('correos-usuarios-fila');
+    await expect(rows.filter({ hasText: U.directivo.email })).toBeVisible({ timeout: 30_000 });
+    await expect(rows.filter({ hasText: U.directivoSecondary.email })).toBeVisible();
+    await expect(rows).toHaveCount(2);
+
+    await school.selectOption({ label: fixtures.schoolSecondary.name });
+    await expect(rows.filter({ hasText: U.directivo.email })).toHaveCount(0, { timeout: 30_000 });
+    await expect(rows.filter({ hasText: U.directivoSecondary.email })).toBeVisible({ timeout: 30_000 });
+    await expect(rows).toHaveCount(1);
+    await expect(page.getByTestId('correos-usuarios-paginas-range')).toContainText('de 1 ');
+
+    await role.selectOption({ label: 'Docente' });
+    await expect(page.getByText('Nadie coincide')).toBeVisible({ timeout: 30_000 });
+    await role.selectOption({ label: 'Equipo Directivo' });
+    await expect(rows.filter({ hasText: U.directivoSecondary.email })).toBeVisible({ timeout: 30_000 });
+
+    // Both back on «Todos»: both personas again.
+    await school.selectOption('');
+    await role.selectOption('');
+    await expect(rows).toHaveCount(2, { timeout: 30_000 });
+
+    const elegidas = page.getByTestId('correos-usuarios-elegidas');
+    const box = page.getByTestId('correos-usuarios-todos-pagina');
+    await box.check();
+    await expect(elegidas).toContainText('Marcaste 2 personas');
+    await box.uncheck();
+    await expect(elegidas).toContainText('Todavía no marcaste a nadie');
+    await rows.first().getByTestId('correos-usuarios-elegir').check();
+    await expect(elegidas).toContainText('Marcaste 1 persona');
+    expect(await box.evaluate((element) => (element as HTMLInputElement).indeterminate)).toBe(true);
+    await box.click();
+    await expect(elegidas).toContainText('Marcaste 2 personas');
+    await page.getByTestId('correos-usuarios-quitar-marcas').click();
+    await expect(elegidas).toContainText('Todavía no marcaste a nadie');
+  });
+
+  test('GENERA users: everyone found is ticked and added; the reason is chosen by hand; the result adds up', async ({ page }) => {
+    await page.goto('/admin/correos/usuarios');
+    await expect(page.getByTestId('correos-usuarios')).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('correos-usuarios-buscar').fill(DIRECTIVOS_SEARCH);
+    const rows = page.getByTestId('correos-usuarios-fila');
+    await expect(rows).toHaveCount(2, { timeout: 30_000 });
+    const everyone = page.getByTestId('correos-usuarios-todos');
+    await expect(everyone).toContainText('Marcar a todas las personas encontradas (2)');
+    await everyone.click();
+    await expect(page.getByTestId('correos-usuarios-elegidas')).toContainText('Marcaste 2 personas', { timeout: 30_000 });
+    await expect(page.getByTestId('correos-usuarios-reuniendo')).toHaveText('');
+
+    // Nothing was chosen for the admin.
+    await expect(page.getByTestId('correos-usuarios-motivo-customer_relationship')).not.toBeChecked();
+    await expect(page.getByTestId('correos-usuarios-motivo-manual_verified')).not.toBeChecked();
+    await expect(page.getByTestId('correos-usuarios-nota')).toHaveValue('');
+    await expect(page.getByTestId('correos-usuarios-permiso-para')).toContainText('para las 2 personas marcadas');
+
+    await tickList(page, 'correos-usuarios', 'Directivos');
+    await page.getByTestId('correos-usuarios-motivo-customer_relationship').check();
+    await page.getByTestId('correos-usuarios-nota').fill(C.basisNote);
+    await expect(page.getByTestId('correos-usuarios-agregar')).toContainText('Agregar 2 personas a 1 lista');
+    await page.getByTestId('correos-usuarios-agregar').click();
+    await expectResultBelowTopBar(page);
+    // First run: added; a later local run: already there. Either way it adds up.
+    await expect(page.getByTestId('correos-resultado-total')).toHaveText('2');
+    await expect(page.getByTestId('correos-resultado-fuera')).toHaveText('0');
+    await expect(page.getByTestId('correos-resultado-suma')).toContainText('Las seis cifras suman 2, el total');
+  });
+
+  test('GENERA users: a ticked person who may no longer be mailed is left out, and the others are added', async ({ page }) => {
+    // Stands in for a person made un-mailable behind the screen's back: the screen's request gets one more id, of
+    // nobody. The real route must leave it out and count it; the screen must show it.
+    await page.route('**/api/admin/correos/usuarios', async (route) => {
+      const request = route.request();
+      if (request.method() !== 'POST') return route.continue();
+      const body = request.postDataJSON();
+      body.user_ids = [...body.user_ids, '00000000-0000-4000-8000-000000000000'];
+      return route.continue({ postData: JSON.stringify(body) });
+    });
+    const docente = E2E_USERS.docente;
+    await page.goto('/admin/correos/usuarios');
+    await expect(page.getByTestId('correos-usuarios')).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('correos-usuarios-buscar').fill(docente.email);
+    const row = page.getByTestId('correos-usuarios-fila').filter({ hasText: docente.email });
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    await row.getByTestId('correos-usuarios-elegir').check();
+    await tickList(page, 'correos-usuarios', 'Directivos');
+    await page.getByTestId('correos-usuarios-motivo-customer_relationship').check();
+    await page.getByTestId('correos-usuarios-nota').fill(C.basisNote);
+    await page.getByTestId('correos-usuarios-agregar').click();
+    await expectResultBelowTopBar(page);
+    await expect(page.getByTestId('correos-resultado-fuera')).toHaveText('1');
+    await expect(page.getByTestId('correos-resultado')).toContainText('No se agregaron porque ya no se les puede escribir');
+    await expect(page.getByTestId('correos-resultado-total')).toHaveText('2');
+    await expect(page.getByTestId('correos-resultado-suma')).toContainText('suman 2, el total');
   });
 
   test('pasantías leads: only the lead who ticked is offered; the other cannot be added directly', async ({ page }) => {
@@ -197,15 +311,20 @@ test.describe('Correos import, users and leads — admin', () => {
     await page.getByTestId('correos-contacto-fila').filter({ hasText: C.leadTicked.email }).getByRole('link').click();
     await expect(page.getByTestId('correos-persona-motivo')).toContainText(C.leadTicked.marketingNoticeVersion, { timeout: 30_000 });
 
-    // The lead who did not tick, posted directly by id, is refused whole.
+    // An id the source does not offer, posted directly beside the lead who ticked, is left out and counted (release
+    // 6 changed this on purpose: it was a 422 that refused the whole request); the lead who ticked is counted.
     const list = await (await page.request.get('/api/admin/correos/listas')).json();
     const listId = list.lists.find((l: { name: string }) => l.name === 'Boletín general').id;
     const leads = await (await page.request.get('/api/admin/correos/pasantias?q=Instituto%20Inventado%20Correos')).json();
     const tickedId = leads.items.find((l: { email: string }) => l.email === C.leadTicked.email).id;
-    const refused = await page.request.post('/api/admin/correos/pasantias', {
+    const answer = await page.request.post('/api/admin/correos/pasantias', {
       data: { lead_ids: [tickedId, '00000000-0000-4000-8000-000000000000'], list_ids: [listId], legal_basis: 'consent_form', basis_note: C.basisNote },
     });
-    expect(refused.status()).toBe(422);
+    expect(answer.status()).toBe(200);
+    const body = await answer.json();
+    expect(body.left_out).toBe(1);
+    expect(body.asked).toBe(2);
+    expect(body.counts.total).toBe(1);
   });
 });
 

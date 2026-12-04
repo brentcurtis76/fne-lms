@@ -20,7 +20,24 @@ const fmt = formatCount;
  * fixed top bar (80 px today, 56 px in the new look; `--topbar-height` in the host's token stylesheet), so the first line
  * is never hidden under the bar (X3).
  */
-export function AddResult({ counts, noun = NOUNS.fila }: { counts: AddCounts; noun?: Noun }) {
+/** The extra row of an add from a people source: people of the groups who may no longer be mailed. */
+const LEFT_OUT_LABEL = 'No se agregaron porque ya no se les puede escribir';
+
+/**
+ * `leftOut` and `asked` (an add from a people source, summed over its groups): one more row, the people left out,
+ * and the total is the people asked for, which must equal the five counts plus the left out.
+ */
+export function AddResult({
+  counts,
+  noun = NOUNS.fila,
+  leftOut,
+  asked,
+}: {
+  counts: AddCounts;
+  noun?: Noun;
+  leftOut?: number;
+  asked?: number;
+}) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = box.current;
@@ -28,8 +45,10 @@ export function AddResult({ counts, noun = NOUNS.fila }: { counts: AddCounts; no
     if (typeof element.scrollIntoView === 'function') element.scrollIntoView({ block: 'start' });
     element.focus({ preventScroll: true });
   }, []);
-  const sum = counts.accepted + counts.duplicate + counts.blocked + counts.left + counts.invalid;
-  const adds = sum === counts.total;
+  const withLeftOut = leftOut !== undefined;
+  const total = asked ?? counts.total + (leftOut ?? 0);
+  const sum = counts.accepted + counts.duplicate + counts.blocked + counts.left + counts.invalid + (leftOut ?? 0);
+  const adds = sum === total;
   return (
     <div
       ref={box}
@@ -40,7 +59,7 @@ export function AddResult({ counts, noun = NOUNS.fila }: { counts: AddCounts; no
       data-testid="correos-resultado"
     >
       <Notice tone={counts.accepted > 0 ? 'success' : 'neutral'} title="Listo.">
-        {counts.total === 1 ? 'Se revisó' : 'Se revisaron'} {countOf(counts.total, noun)}.{' '}
+        {total === 1 ? 'Se revisó' : 'Se revisaron'} {countOf(total, noun)}.{' '}
         {counts.accepted === 1 ? 'Se agregó' : 'Se agregaron'} {fmt(counts.accepted)}.
       </Notice>
       <dl className="divide-y divide-gray-200 rounded-lg border border-gray-200 bg-white nuevo:border-brand_primary/[0.12]">
@@ -52,17 +71,25 @@ export function AddResult({ counts, noun = NOUNS.fila }: { counts: AddCounts; no
             </dd>
           </div>
         ))}
+        {withLeftOut ? (
+          <div className="flex items-center justify-between gap-4 px-4 py-2 text-sm">
+            <dt className="text-gray-700">{LEFT_OUT_LABEL}</dt>
+            <dd className="font-semibold tabular-nums text-gray-900" data-testid="correos-resultado-fuera">
+              {fmt(leftOut ?? 0)}
+            </dd>
+          </div>
+        ) : null}
         <div className="flex items-center justify-between gap-4 px-4 py-2 text-sm">
           <dt className="font-semibold text-gray-900">Total</dt>
           <dd className="font-semibold tabular-nums text-gray-900" data-testid="correos-resultado-total">
-            {fmt(counts.total)}
+            {fmt(total)}
           </dd>
         </div>
       </dl>
       <p className="text-sm text-gray-700" data-testid="correos-resultado-suma">
         {adds
-          ? `Las cinco cifras suman ${fmt(sum)}, el total.`
-          : `Las cifras suman ${fmt(sum)} y el total es ${fmt(counts.total)}: avisa al equipo técnico.`}
+          ? `Las ${withLeftOut ? 'seis' : 'cinco'} cifras suman ${fmt(sum)}, el total.`
+          : `Las cifras suman ${fmt(sum)} y el total es ${fmt(total)}: avisa al equipo técnico.`}
       </p>
     </div>
   );

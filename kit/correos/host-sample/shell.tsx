@@ -17,8 +17,11 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { BOLETIN_WORDING } from './boletin-wording';
 
-/** REPLACE: your site's name in the admin bar. */
-const SITE_NAME = '[Su organización]';
+/**
+ * REPLACE: your site's name in the admin bar and the admin screens' browser-tab title. Keep it exported: the kit's
+ * browser test `tests/correos-e2e/usuarios.spec.ts` reads it.
+ */
+export const SITE_NAME = '[Su organización]';
 
 /** The Correos areas in the admin bar (the tabs inside each screen reach the rest). */
 const ADMIN_LINKS = [

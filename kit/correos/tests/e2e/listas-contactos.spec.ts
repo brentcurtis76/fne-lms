@@ -142,7 +142,7 @@ test.describe('Correos lists and contacts — admin', () => {
     await expect(page.getByTestId('correos-listas')).toBeVisible({ timeout: 30_000 });
     const tabs = page.getByRole('navigation', { name: 'Secciones de Correos' }).getByRole('link');
     const hrefs = await tabs.evaluateAll((links) => links.map((link) => link.getAttribute('href')));
-    expect(hrefs).toEqual(['/admin/correos/campanas', '/admin/correos/contactos', '/admin/correos/listas', '/admin/correos/importar', '/admin/correos/limite-diario']);
+    expect(hrefs).toEqual(['/admin/correos/campanas', '/admin/correos/contactos', '/admin/correos/listas', '/admin/correos/importar', '/admin/correos/usuarios', '/admin/correos/limite-diario']);
   });
 });
 

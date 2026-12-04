@@ -57,6 +57,9 @@ Your app must already be:
 If you are starting from nothing, this makes such an app (the command the kit was proven with):
 
     npx create-next-app@14.2.35 my-app --ts --tailwind --eslint --no-app --no-src-dir --import-alias "@/*" --use-npm
+    cd my-app
+
+Every later command runs from your app's folder (here `my-app`).
 
 **Check:** your app has a `pages/` folder, a `tailwind.config.ts` (or `.js`), and `npx next --version` prints 14.x.
 
@@ -155,10 +158,11 @@ The whole file, as the kit was proven with (create-next-app 14's file with the t
 
 ### 2.5 ESLint settings (the build fails without them if you use `next/typescript`)
 
-`next build` runs ESLint. A new Next.js 14 app extends `next/typescript`, whose rules refuse 118 places in the kit
-(`@typescript-eslint/no-explicit-any`, `@typescript-eslint/no-unused-vars` on names that start with `_`, one
-`@typescript-eslint/no-this-alias` in a test helper). Turn those three rules off for the kit's paths only. The
-whole `.eslintrc.json` as proven:
+`next build` runs ESLint. A new Next.js 14 app extends `next/typescript`, whose rules refuse 120 places in the kit
+(115 `@typescript-eslint/no-explicit-any`, three `@typescript-eslint/no-unused-vars` on names that start with `_`, one
+`@typescript-eslint/no-this-alias` in a test helper, and one `@typescript-eslint/no-empty-object-type`: the empty
+`CorreosHostSources` in `lib/correos/contacts.ts`, which a host file fills by declaration merging, step 5.5.1). Turn
+those four rules off for the kit's paths only. The whole `.eslintrc.json` as proven:
 
     {
       "extends": ["next/core-web-vitals", "next/typescript"],
@@ -173,7 +177,8 @@ whole `.eslintrc.json` as proven:
           "rules": {
             "@typescript-eslint/no-explicit-any": "off",
             "@typescript-eslint/no-unused-vars": "off",
-            "@typescript-eslint/no-this-alias": "off"
+            "@typescript-eslint/no-this-alias": "off",
+            "@typescript-eslint/no-empty-object-type": "off"
           }
         }
       ]
@@ -259,7 +264,7 @@ Then start it (the first start downloads images and takes some minutes):
 
 **Check:** `supabase status -o env` prints, among others, `API_URL`, `DB_URL`, `ANON_KEY` and `SERVICE_ROLE_KEY`
 (step 6 uses them; newer CLIs also print `PUBLISHABLE_KEY` and `SECRET_KEY`: the kit uses `ANON_KEY` and
-`SERVICE_ROLE_KEY`). Locally `API_URL` is `http://127.0.0.1:54321` and `DB_URL`
+`SERVICE_ROLE_KEY`), each value in double quotes (`ANON_KEY="eyJ…"`). Locally `API_URL` is `http://127.0.0.1:54321` and `DB_URL`
 `postgresql://postgres:postgres@127.0.0.1:54322/postgres` unless your `supabase/config.toml` sets other ports; where
 this file writes those two addresses, use yours.
 
@@ -433,7 +438,8 @@ write it in your own words, in Spanish like the rest of the screen.
 **Your organisation's name** (the sample's placeholder is `[Su organización]`) goes in every one of these places:
 
 - `lib/correos-host/brand.ts`: `name`, `logo.description`, the first of the `footerLines`, and `sender.name`;
-- `lib/correos-host/shell.tsx`: `SITE_NAME` (the frames' top bar and the admin screens' browser-tab title);
+- `lib/correos-host/shell.tsx`: `SITE_NAME` (the frames' top bar and the admin screens' browser-tab title; keep it
+  exported, the browser test `tests/correos-e2e/usuarios.spec.ts` reads your name from it);
 - `lib/correos-host/boletin-wording.ts`: `BOLETIN_WORDING.pages.titleSuffix` (the public pages' browser-tab title)
   and `BOLETIN_PRIVACY_LEGAL_NAME` (your legal name, in the privacy paragraph and the footer's second line).
 
@@ -476,7 +482,8 @@ on its own: no default text may.** Until they are written, the public form shows
   `name`) from the Supabase user's metadata; never an address.
 - **The frames**: `shell.tsx` holds `AdminShell` (the admin screens' frame: top bar, breadcrumbs) and `PublicShell`
   (the public pages' frame). Replace them with your app's layouts, keeping the two names and their props.
-  `SITE_NAME` there is a placeholder.
+  `SITE_NAME` there is a placeholder; keep it exported (with your site's name) when you replace the file, as the
+  browser test `tests/correos-e2e/usuarios.spec.ts` imports it.
 - **Mail**: `host.ts` sends through Resend's HTTP API; `outbox.ts` is the test-only outbox (step 6). When the
   outbox is asked for in a production setting, nothing is sent at all.
 - **The public form's limiter**: `origin-limit.ts` (step 6, «Behind a proxy»).
@@ -545,7 +552,11 @@ In `PEOPLE.source`, every field is required unless it says «optional».
     `{ value, label }` (two strings: `value` travels, `label` is shown), or `{ ok: false }` when they cannot be read.
     The route calls it when the screen opens and again on every request that uses that filter; a value that is not
     among the options is refused (400, nothing read). The options may be fixed in the file (the sample) or read from
-    a table (the example in 5.5.6). When they cannot be read, the screen shows «No se pudieron cargar los filtros.»
+    a table (the example in 5.5.6). Fixed, a filter needs no `db` and cannot fail:
+
+        { key: 'turno', label: 'Turno', loadOptions: async () => ({ ok: true as const, options: [{ value: 'manana', label: 'Mañana' }, { value: 'tarde', label: 'Tarde' }] }) },
+
+    When they cannot be read, the screen shows «No se pudieron cargar los filtros.»
     and cannot add anyone until the page is reloaded.
 - `reason` (`{ allowed?, fromRecord }`): which legal bases the admin may give, and where the permission's time and
   notice version come from. The page hands both settings to the screen, so the screen offers exactly what the route
@@ -616,7 +627,10 @@ props: leave an optional field out instead). Every field is required unless it s
   joined with one space, empty ones skipped); optional `fallback` (one field shown when every one of `fields` is
   empty); optional `primary` (`true` on the main column: drawn in bold, and its text names the row's tick box; without
   one, the first column names it); optional `address` (`true` when the cell is an email address, so a long one
-  wraps). The field names are checked by TypeScript against the type of your rows.
+  wraps). The field names are checked by TypeScript against the type of your rows. A cell shows only the fields that
+  hold text (a number or `true` is skipped), and it shows them as your `listPage` wrote them into `items`: an item may
+  carry a label instead of the stored value (for example `turno: 'Mañana'` for a stored `manana`), since the columns
+  read only the item's fields.
 
 #### 5.5.2 The check per person: three outcomes
 
@@ -636,7 +650,9 @@ What the screen does with each:
   a agregar» or «Direcciones mal escritas», by what the database found: the kit's own rules still keep out blocked,
   erased and unsubscribed addresses;
 - **may not** (absent from `may`, and also an id you do not know): left out of the add, not written, and counted under
-  «No se agregaron porque ya no se les puede escribir». «Everyone found» does not tick them at all;
+  «No se agregaron porque ya no se les puede escribir». «Everyone found» does not tick them at all. That line gives
+  the number only, not each person's reason: the screen states a reason only for the people of a page that were
+  never offered (your `screen.hiddenReason`);
 - **could not be checked**: nothing of that group is written and nobody of it is counted as left out. The add stops
   with «Se detuvo: se procesaron N de M personas.» and «Un grupo de N personas no se agregó: No pudimos comprobar a
   quién se puede escribir. De este grupo no se agregó a nadie. Inténtalo de nuevo en un momento. Si continúas, se vuelve
@@ -673,7 +689,8 @@ function answer `host_users`, so with the sample's file, or any file that keeps 
 nothing to type.
 
 For a name of your own, add a migration of yours that sorts **after** the kit's `0014` (as in step 4.4: the same
-`$base` and a higher number, for example `supabase/migrations/${base}51_correos_people_source.sql`) holding the
+`$base` and a higher number, for example `supabase/migrations/${base}51_correos_people_source.sql`; the example in
+5.5.6 is that same migration, `${base}51_club_members.sql`, with its tables in it) holding the
 statement of `0014` with your full list, keeping `host_users`:
 
     CREATE OR REPLACE FUNCTION public.correos_host_sources()
@@ -689,7 +706,9 @@ personas. No se agregó nada.») and nothing is written.
 prints your names, among them the one in `PEOPLE.source.source`.
 
 On a person's page (Contactos), the line «Cómo llegó» knows only the kit's own sources: for `host_users` or a name of
-your own it shows «—».
+your own it shows «—». No screen shows a host source's name yet; to see it, ask the database:
+`psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -c "select source, count(*) from public.email_contacts group by 1;"`
+(a membership's own source is `public.email_list_members.joined_via`).
 
 #### 5.5.5 The tab, and an app without the screen
 
@@ -723,7 +742,7 @@ newsletter» and have not left may be mailed. One filter, «Equipo», whose opti
 1. The tables (your app has its own; these are only for the example) and the source name, in a migration of yours
    after the kit's (here written in one file; `$base` as in step 4.2):
 
-        cat > "supabase/migrations/${base}52_club_members.sql" <<'SQL'
+        cat > "supabase/migrations/${base}51_club_members.sql" <<'SQL'
         CREATE TABLE public.club_teams (
           id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
           name text NOT NULL
@@ -928,13 +947,17 @@ The counter is kept in memory, **per server instance**: a host that runs several
 included) counts each one separately, so the limit is a brake, not a guarantee. The 60 confirmation emails an hour
 for everybody together (troubleshooting 7) are counted in the database and hold across instances.
 
-A local `.env.local` (values from `supabase status`; make your own `CRON_SECRET` with `openssl rand -hex 32`):
+A local `.env.local` (values from `supabase status`; `supabase status -o env` prints them in double quotes, which
+`.env.local` accepts with or without; make your own `CRON_SECRET` with `openssl rand -hex 32`):
 
     NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
     NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon key>
     SUPABASE_SERVICE_ROLE_KEY=<service_role key>
     CORREOS_SITE_URL=http://localhost:3000
     CRON_SECRET=<the output of openssl rand -hex 32>
+
+Keep `CORREOS_SITE_URL` at the address your own `npm run dev` answers on: the browser tests (step 14) start their own
+server and set `CORREOS_SITE_URL` to that server's address themselves, whatever `.env.local` holds.
 
 **Check:** `npx next build` ends with the list of routes and includes `/admin/correos/campanas`, `/boletin` and
 `/api/cron/correos-envios`.
@@ -1134,8 +1157,12 @@ What they need from your app:
 
 - for `usuarios.spec.ts`: the sample's `lib/correos-host/people.ts` and the sample's entry in
   `lib/correos-host/import-sources.ts`, unchanged (with a file of your own, adapt or take out that spec, step 5.5.6),
-  and `host_users` among the names of `public.correos_host_sources()` (the kit's migration `0014` does that). Nothing
-  else to set.
+  `host_users` among the names of `public.correos_host_sources()` (the kit's migration `0014` does that), and
+  `SITE_NAME` exported from `lib/correos-host/shell.tsx` (step 5.1: the spec reads your site's name from it, so your
+  brand there is fine). Nothing else to set.
+- for the tabs test in `listas-contactos.spec.ts`: the sample's entry in `lib/correos-host/import-sources.ts`; it
+  expects exactly the tabs «Campañas», «Contactos», «Listas», «Importar archivo», «Usuarios de la aplicación» and
+  «Límite diario» (5.5.5). With other entries, change the expected addresses in that test with them.
 
 The seed also raises the local daily limit to 100 000 (each run mails about forty invented addresses into the
 outbox) and leaves its invented rows in the local database. `usuarios.spec.ts` seeds more, before its own tests:
@@ -1153,8 +1180,9 @@ directly it downloads a «fallback build» for a similar one, for example ubuntu
 
 The config starts the app itself with `next dev` on port 3000 (set `CORREOS_E2E_PORT=3460` in front of the command
 for another port), so **stop your own `npm run dev` first**: it never reuses a server already running on the port
-(such a server could hold a real Resend key without the outbox), and stops with «already used» instead. The first
-run compiles every page and takes several minutes.
+(such a server could hold a real Resend key without the outbox), and stops with «already used» instead. It sets
+`CORREOS_SITE_URL` to its own address (`http://localhost:` and the port) for that server, so leave `.env.local` as it
+is. The first run compiles every page and takes several minutes.
 
 The test server trusts one proxy hop (`CORREOS_TRUSTED_PROXY_HOPS=1`, set by the config itself) because each test
 names its own visitor address in `X-Forwarded-For`, so that no test counts against another's five sign-ups a minute;

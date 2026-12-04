@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Request } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BASIS_NOTE, localDb, storageStatePath, tickList } from './support';
+import { SITE_NAME } from '../../lib/correos-host/shell';
 
 /**
  * The kit's screen «add the users of your platform» (`/admin/correos/usuarios`) with the SAMPLE host's people file
@@ -23,7 +24,8 @@ import { BASIS_NOTE, localDb, storageStatePath, tickList } from './support';
  *       check could not be made, that group stops, nobody is silently left out, and «Continuar» goes on with the same
  *       people, lists and reason.
  *   S8  a second add of the same people counts them all as already on the list.
- *   S9  the sample's brand and words, with the sample's filter names, and no word of the app the kit came from.
+ *   S9  the app's own site name (`SITE_NAME` of `lib/correos-host/shell.tsx`), the sample's words and filter names,
+ *       and no word of the app the kit came from.
  *
  * THE SEED (beforeAll), on the LOCAL stack only (`localDb()`), invented people only: 620 sign-in accounts
  * `persona.plataforma.NNN@example.com` (no password; confirmed; «Ciudad» and «Plan» in `app_metadata`, set again on
@@ -52,13 +54,14 @@ const LIST_NAMES = {
 const SCREEN = '/admin/correos/usuarios';
 const ROUTE = '/api/admin/correos/usuarios';
 const P = 'correos-usuarios';
-/** The sample's words (`PEOPLE.screen` of the sample's people file). */
+/** The sample's words (`PEOPLE.screen` of the sample's people file), and the app's site name. */
 const WORDS = {
   pageTitle: 'Agregar usuarios de la aplicación',
   title: 'Usuarios de la aplicación',
   emptyDescription: 'Solo aparecen cuentas con un correo válido y confirmado.',
   hiddenOne: 'En esta página hay 1 persona que no se ofrece: no tienen un correo válido y confirmado, o su cuenta está suspendida.',
-  site: '[Su organización]',
+  /** The site's name, from the app's own frame file (`SITE_NAME` in `lib/correos-host/shell.tsx`, step 5.1). */
+  site: SITE_NAME,
 };
 const PAGE_BOX = 'Marcar a todas las personas de esta página';
 
@@ -196,7 +199,7 @@ test.describe('Correos «Usuarios de la aplicación» (sample host) — admin', 
     }
   });
 
-  test('S9: the sample\'s brand and words; the hidden sentence is the sample\'s; no word of the source app', async ({ page }) => {
+  test('S9: the app\'s site name and the sample\'s words; the hidden sentence is the sample\'s; no word of the source app', async ({ page }) => {
     await openScreen(page);
     await expect(page).toHaveTitle(`${WORDS.pageTitle} · ${WORDS.site}`);
     await expect(page.getByText(WORDS.site).first()).toBeVisible();

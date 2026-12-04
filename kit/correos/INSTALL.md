@@ -19,7 +19,8 @@ Correos is an email newsletter and campaign tool for a Next.js app. It adds:
 
 - **admin screens** under `/admin/correos/`: campaigns (write, preview, send a test, send now or at a time, an
   A/B test of two versions, progress, report), contacts (search, add one person, a person's page, erase a
-  person), lists, CSV import, and the daily sending limit;
+  person), lists, CSV import, a screen that adds the people your app already knows (its users, members or
+  customers; step 5.5), and the daily sending limit;
 - **three public pages**: the newsletter sign-up form `/boletin`, the confirmation page `/boletin/confirmar` (the
   link in the confirmation email), and the preferences page `/boletin/preferencias` (choose lists or leave all);
 - **API routes**: `/api/admin/correos/**` (the admin screens' routes), `/api/boletin/{suscribir,confirmar,preferencias,baja}`
@@ -27,7 +28,7 @@ Correos is an email newsletter and campaign tool for a Next.js app. It adds:
   `/api/cron/correos-envios` (the per-minute timer that sends campaigns) and `/api/webhooks/resend` (delivery,
   open, click, bounce and complaint events from Resend);
 - an optional sign-in page `/correos-login` for an app that has none;
-- **database objects** in Supabase (13 migrations): the tables `email_contacts`, `email_lists`,
+- **database objects** in Supabase (14 migrations): the tables `email_contacts`, `email_lists`,
   `email_list_members`, `email_campaigns`, `email_campaign_sends`, `email_suppression`, `email_settings` and the
   webhook ledger, their functions, row-security policies, a storage bucket `email-campaign-images` for campaign
   pictures, and two starting lists, «Boletín general» (public) and «Directivos»;
@@ -37,8 +38,8 @@ Correos is an email newsletter and campaign tool for a Next.js app. It adds:
 
 The screens and the emails are in **Spanish** only, and the daily limit counts the day in **Chile's time zone**
 (`America/Santiago`); see step 4.6. The admin screens' breadcrumbs start with «Administración». Two labels of
-contact sources of the app the kit was taken from remain in `lib/correos/labels.ts` and `lib/correos/contacts.ts`;
-no row of the kit's database can hold them, so they never show.
+contact sources of the app the kit was taken from remain in `lib/correos/labels.ts`; no row of the kit's database
+can hold them, so they never show.
 
 Your app must already be:
 
@@ -264,7 +265,7 @@ this file writes those two addresses, use yours.
 
 ### 4.2 Add the kit's migrations
 
-The kit's migrations are numbered `0001` to `0013`. Copy them into `supabase/migrations/` in that order, each with a
+The kit's migrations are numbered `0001` to `0014`. Copy them into `supabase/migrations/` in that order, each with a
 version later than your newest migration (here: today's date and time, plus the file's position). `supabase init`
 does not create the `migrations/` folder, so the first line makes it:
 
@@ -275,13 +276,14 @@ does not create the `migrations/` folder, so the first line makes it:
       n=$((n+1))
       cp "$f" "supabase/migrations/${base}$(printf '%02d' "$n")_$(basename "$f" | cut -d_ -f2-)"
     done
-    ls supabase/migrations | tail -13
+    ls supabase/migrations | tail -14
 
 Do not change their content. `0006_email_lists_seed.sql` creates the two starting lists; the public form and the
-browser tests need «Boletín general», so keep it.
+browser tests need «Boletín general», so keep it. `0014_correos_host_sources_people.sql` registers the source name
+`host_users` of the sample's people file (step 5.5).
 
-**Check:** the `ls` shows 13 files from `..._correos_host_hooks.sql` to `..._email_campaign_abtest_functions.sql`, in
-the kit's order, and they sort after your own migrations (`ls supabase/migrations | sort | tail -14`).
+**Check:** the `ls` shows 14 files from `..._correos_host_hooks.sql` to `..._correos_host_sources_people.sql`, in
+the kit's order, and they sort after your own migrations (`ls supabase/migrations | sort | tail -15`).
 
 ### 4.3 Run the kit's database tests (before you define your admin rule)
 
@@ -294,11 +296,13 @@ rule:
     supabase db reset --local
     supabase test db --local
 
-**Check:** the last lines say `All tests successful.`, `Files=16, Tests=1533` (plus your own tests' numbers, if you
+**Check:** the last lines say `All tests successful.`, `Files=16, Tests=1534` (plus your own tests' numbers, if you
 have any in `supabase/tests/`).
 
 Then take the kit's tests out again: after step 4.4 exactly one of them (test 3 of `001-correos-host-hooks.sql`,
-«the default body is exactly SELECT false») fails by design, and your own test runs should stay green:
+«the default body is exactly SELECT false») fails by design, and once you register source names of your own (steps
+4.5 and 5.5) the first test of its part H3 («by default correos_host_sources holds only host_users») fails too. Your
+own test runs should stay green:
 
     for f in kit/correos/supabase/tests/*.sql; do rm "supabase/tests/$(basename "$f")"; done
 
@@ -331,7 +335,7 @@ and `service_role`, none for `anon`).
     SQL
 
 (If you opened a new terminal since step 4.2, `$base` is empty: write the file name by hand, with a version later
-than the kit's 13 files.) If your app already knows its admins (a role table, a column on a profile), use that in
+than the kit's 14 files.) If your app already knows its admins (a role table, a column on a profile), use that in
 the function's body instead of a new table, for example
 `SELECT EXISTS (SELECT 1 FROM public.user_roles r WHERE r.user_id = uid AND r.role = 'admin' AND r.active)`.
 
@@ -350,16 +354,23 @@ false), then `(1 row)`.
 ### 4.5 Optional: your own contact sources
 
 A contact remembers where it came from. The kit knows `manual` and `csv_import` (and `signup_form` for the public
-form). If your app will bring people in from its own data (its user table, a lead form), name those sources in one
-statement in a migration of yours; it widens the contact rule, the membership rule and `email_add_contacts`
-together:
+form). On top of those, `public.correos_host_sources()` names your app's own sources; the kit's migration `0014`
+already makes it answer `host_users`, the source name of the sample's people file (step 5.5), so with the sample
+there is nothing to do here.
+
+If your app will bring people in under other names (your own people file of step 5.5 with a name of its own, or a
+screen of your own for a lead form), name **all** of them in one statement in a migration of yours, after the kit's
+`0014`; it widens the contact rule, the membership rule and `email_add_contacts` together:
 
     CREATE OR REPLACE FUNCTION public.correos_host_sources()
     RETURNS text[] LANGUAGE sql IMMUTABLE SET search_path = public, pg_temp
     AS $f$ SELECT ARRAY['host_users', 'web_leads']::text[] $f$;
 
-Add names only, never remove one: rows already stored keep their source. Such an import also needs its own screen
-and route, listed in `lib/correos-host/import-sources.ts` (step 5.3). Without one, skip this step.
+Each such statement replaces the whole list, so the last one must hold every name. Add names only, never remove one:
+rows already stored keep their source, so keep `host_users` in the list. The name in the database and the name in
+your people file (`PEOPLE.source.source`, step 5.5.4) must be the same text; when they differ, every add from that
+screen is refused whole and nothing is written. A screen of your own also needs its page and route, listed in
+`lib/correos-host/import-sources.ts` (step 5.3).
 
 ### 4.6 The time zone
 
@@ -413,6 +424,12 @@ Every value marked `REPLACE` is a placeholder. The fields of `sampleBrand(baseUr
 `SAMPLE_PICTURE_PATH` is the picture of the preview's sample email (`public/correos/sample.png`); keep it or replace
 it.
 
+`TEST_ACCOUNT_NOT_SENT_TEXT` is the sentence the preview page shows (under «No se envió.») when **Enviarme una
+prueba** is held back by your own sending rule: when the host's `sendSingle` in `lib/correos-host/host.ts` answers
+`{ status: 'refused', reason: 'suppressed_qa' }` (for example because the admin's account is a test account your app
+never mails). The sample's `host.ts` never gives that answer, so the sentence only shows once you add such a rule;
+write it in your own words, in Spanish like the rest of the screen.
+
 **Your organisation's name** (the sample's placeholder is `[Su organización]`) goes in every one of these places:
 
 - `lib/correos-host/brand.ts`: `name`, `logo.description`, the first of the `footerLines`, and `sender.name`;
@@ -450,8 +467,11 @@ on its own: no default text may.** Until they are written, the public form shows
 - **May this address be mailed**: `host.ts`, `noRefusedAddresses`. The sample has no rule of its own: the kit
   itself already leaves out blocked, erased and unsubscribed people. If your app has its own «never mail these»
   rule, put it there, failing closed (a failed lookup refuses).
-- **Where contacts can be brought in from**: `import-sources.ts` (empty in the sample). An app's own import screen
-  is listed there and its source named in the database (step 4.5).
+- **Where contacts can be brought in from**: `import-sources.ts`, one tab per entry after «Importar archivo». The
+  sample lists one, the kit's screen «Usuarios de la aplicación» (`/admin/correos/usuarios`), whose people come from
+  `people.ts` (step 5.5). An app's own further import screen is listed there too and its source named in the
+  database (step 4.5).
+- **Who your people are, for the screen «Usuarios de la aplicación»**: `people.ts`, step 5.5.
 - **The admin's name in the report** (who picked an A/B winner by hand): `admin-name.ts` reads `full_name` (else
   `name`) from the Supabase user's metadata; never an address.
 - **The frames**: `shell.tsx` holds `AdminShell` (the admin screens' frame: top bar, breadcrumbs) and `PublicShell`
@@ -468,6 +488,398 @@ A minimal email-and-password sign-in through Supabase, for an app that has none.
 that is a path on your site. If your app has its own sign-in page, set `SIGN_IN_PATH` in `page-guard.ts` to it. The
 kit's browser tests sign in through `/correos-login`: keep the page for them, or change `signInThroughThePage` in
 `tests/correos-e2e/support.ts` to your own page.
+
+### 5.5 `people.ts`: the screen «add the users of your platform»
+
+The kit has one screen for bringing in the people your app already knows (its users, members or customers):
+**Correos → Usuarios de la aplicación**, the page `pages/admin/correos/usuarios.tsx` at `/admin/correos/usuarios`,
+with its route `pages/api/admin/correos/usuarios.ts`. An admin searches and filters those people, ticks some of them
+(or everyone found), chooses lists, states where the permission comes from, and adds them; the route checks every
+person again at the moment of adding.
+
+Everything the screen knows about your people comes from **one file**, `lib/correos-host/people.ts`, which exports
+`PEOPLE`, of the type `PeopleHost<YourRow>` (the contract is `lib/correos/people-screen.ts`). It has two parts:
+
+- `PEOPLE.source`: where the people come from, the filters, the check of who may be mailed, the source name, the
+  reasons and the limits (the type `PeopleSource`, in `lib/correos/people-source.ts`; the answers the route gives the
+  screen are in `lib/correos/people-wire.ts`);
+- `PEOPLE.screen`: every word on the screen that is yours, and the table's columns.
+
+The file runs on the server only. The page reads it in `getServerSideProps` and passes only `screen` and
+`source.idsField` to the browser; the route calls your functions with `db`, the **service-role** Supabase client, so
+your tables need no row-security policy for it. Never import `people.ts` from browser code.
+
+**The sample's file** lists the app's own Supabase sign-in accounts (read with `auth.admin.listUsers`, searched and
+filtered in memory, which suits some thousands of accounts), offers those with a confirmed, valid address whose
+account is not suspended, has two filters, «Ciudad» and «Plan» (fixed options, read from each account's
+`app_metadata`), records people under the source name `host_users`, and has a ceiling of 5 000. It works as it is
+for a first run (step 11) and for the browser tests (step 14). Replace it with your own before real use; a
+sign-in account is not a permission to send a newsletter.
+
+#### 5.5.1 `PEOPLE.source` and `PEOPLE.screen`, field by field
+
+In `PEOPLE.source`, every field is required unless it says «optional».
+
+- `source` (a string; the type is `ContactSource`): the source name every person added is recorded under (the
+  contact's `source` and the membership's `joined_via`). Lower-case letters and `_`; never one of the kit's own
+  (`manual`, `csv_import`, `signup_form`). Two places must know it:
+  - TypeScript: declare it in `people.ts` itself, as the sample does for `host_users` (without it, `npx tsc --noEmit`
+    refuses the name):
+
+        declare module '../correos/contacts' {
+          interface CorreosHostSources {
+            club_members: true;
+          }
+        }
+
+  - the database: step 5.5.4.
+- `idsField` (a string): the name of the field that carries a group's ids in the route's POST body (the sample's is
+  `user_ids`). Any plain name; the screen takes it from the page.
+- `filters` (an array, may be empty): the filters, in the order the screen shows them. Each is drawn as a drop-down
+  beside the search box whose first choice is «Todos» (no filter); with an empty array no filter is drawn. Each
+  filter has:
+  - `key` (a string: letters, digits, `_`): its name in the route's address (`f.<key>=<value>`) and in the `filters`
+    object your functions receive;
+  - `label` (a string): the word beside the drop-down;
+  - `loadOptions(db)`: every value the filter accepts, as `{ ok: true, options }` with each option
+    `{ value, label }` (two strings: `value` travels, `label` is shown), or `{ ok: false }` when they cannot be read.
+    The route calls it when the screen opens and again on every request that uses that filter; a value that is not
+    among the options is refused (400, nothing read). The options may be fixed in the file (the sample) or read from
+    a table (the example in 5.5.6). When they cannot be read, the screen shows «No se pudieron cargar los filtros.»
+    and cannot add anyone until the page is reloaded.
+- `reason` (`{ allowed?, fromRecord }`): which legal bases the admin may give, and where the permission's time and
+  notice version come from. **With the kit's screen, write `reason: { fromRecord: false }` and leave `allowed` out**,
+  as the sample does. The screen always offers all three bases («Dio su consentimiento en un formulario»,
+  «Tiene una relación de trabajo con nosotros», and the third, `manual_verified`), with none chosen beforehand, and
+  asks for the notice version when the first is chosen; the page does not pass these two settings to it. A narrower
+  `allowed` is still enforced by the route (an add with another basis is refused before the database is called,
+  nothing written), but the screen keeps offering that basis. `fromRecord: true` (each row brings its own
+  `basis_recorded_at` and `consent_notice_version`, and a row without both is left out) is honoured by the route, but
+  the screen still asks for a notice version it then does not use. Nothing in your file may fill in a reason: the
+  admin chooses the basis and writes the note for every add, and an add without them is refused with nothing added.
+- `limits` (`{ groupSize, ceiling, confirmAbove }`):
+  - `groupSize` (a number, at least 1): the most ids one POST carries. The screen sends the ticked people in groups of
+    this size, one after another, with a progress line, and everything is frozen meanwhile. Take
+    `PEOPLE_DEFAULTS.groupSize` (250) unless your check is slow: one group must finish well inside one server call,
+    and the database takes at most 20 000 rows in one add;
+  - `ceiling` (a number, or `null` for none): the most people one add may carry, step 5.5.3;
+  - `confirmAbove` (a number): above this many ticked people the screen asks one more question, «¿Agregar a N
+    personas?», naming the number of people and of lists; «No, volver» keeps every tick and choice.
+    `PEOPLE_DEFAULTS.confirmAbove` is 200.
+- `messages.readFailed` (a string): the sentence the screen shows when reading your people fails (one of your read
+  functions answered `{ ok: false }`).
+- `listPage(db, { term, page, filters })`: one page of 25 (`PAGE_SIZE`, from `lib/correos/contacts.ts`) of what the
+  search and filters match. Answer `{ ok: true, items, hidden, total, pageSize }`, or `{ ok: false }` on any failure:
+  - `items`: the people of that page who **may be mailed** (the same rule as the check), each with `id` and the
+    fields your columns show. Every `id` must be a uuid, in lower case: the screen sends ids back and the route refuses
+    anything that is not a uuid;
+  - `hidden`: how many people of that page were read but may not be mailed. They are not listed; the screen says «En
+    esta página hay N personas que no se ofrecen: » followed by your `screen.hiddenReason`;
+  - `total`: how many people match in all, mailable or not (the pager, and the button «Marcar a todas las personas
+    encontradas (N)»);
+  - `pageSize`: 25.
+  `term` is the search as typed: `''` for none, at most 100 characters, to be matched literally (build the search
+  with `containsAny` from `lib/correos/address.ts`, as the example does). `filters` holds only declared keys with
+  valid values; a key that is absent means «Todos».
+- `readMatching(db, { term, filters, after, limit, count })`: the ids of everyone the search and filters match whose id
+  is greater than `after` (from the start when `after` is `null`), **in ascending id order**, at most `limit` (fewer is
+  fine), in lower case; no may-be-mailed check here. With `count` true, also `found`, how many match in all; else
+  `found: null`. Answer `{ ok: true, ids, found }` or `{ ok: false }`. It serves «everyone found»: the route reads step
+  by step from the last id it got, and checks each step with `checkGroup`.
+- `checkGroup(db, ids)`: the check of who may be mailed, made at the moment of adding for every group, and for every
+  step of «everyone found» (at most `groupSize` ids, or 500 in a step). Step 5.5.2.
+
+`PEOPLE.screen` holds your words and columns. It travels to the browser as the page's props, so it must be plain data:
+strings, arrays and plain objects, no function, and no field set to `undefined` (Next.js refuses `undefined` in
+props: leave an optional field out instead). Every field is required unless it says «optional»:
+
+- `pageTitle` (a string): the browser tab's title.
+- `title` (a string): the heading, the last breadcrumb, and the text the tab should show (the tab itself reads its
+  label from `lib/correos-host/import-sources.ts`, step 5.5.5: keep the two the same).
+- `description` (a string): the sentence under the heading: who is offered.
+- `searchLabel` (a string): the search box's label and placeholder.
+- `emptyDescription` (a string): the sentence under «Nadie coincide» when nobody matches the search and filters.
+- `hiddenReason` (a string): why some people of a page are not offered; it completes «En esta página hay N personas
+  que no se ofrecen: …». Write it without a final period (the screen adds it).
+- `noun` (`{ one, many }`): the word for one person and for many, in the pager, the counts and the result (for
+  example `NOUNS.usuario` from `lib/correos/labels.ts`, «usuario» and «usuarios», or your own `{ one: 'socio',
+  many: 'socios' }`).
+- `columns` (an array, at least one): the table's columns, in order. Each column has `header` (a string: the heading,
+  and the cell's label where the table stacks on a phone); `fields` (names of fields of your rows: their texts are
+  joined with one space, empty ones skipped); optional `fallback` (one field shown when every one of `fields` is
+  empty); optional `primary` (`true` on the main column: drawn in bold, and its text names the row's tick box; without
+  one, the first column names it); optional `address` (`true` when the cell is an email address, so a long one
+  wraps). The field names are checked by TypeScript against the type of your rows.
+
+#### 5.5.2 The check per person: three outcomes
+
+The contract (`lib/correos/people-source.ts`) says: «Three outcomes per person: may be mailed (in `may`), may not
+(absent from `may`), or could not be checked (`{ ok: false }`, which stops the whole group: nothing written).»
+
+So `checkGroup` answers either `{ ok: true, may }`, where `may` is a `Map` from the id of each person who may be
+mailed (as it was given, in lower case) to the row to add (`{ email, first_name, last_name, organization }`, all but
+`email` optional; they are copied as they are now), or `{ ok: false }` when your rule could not be applied to the whole
+group. Never answer with part of a group: if one read fails, the whole answer is `{ ok: false }`. Use the same rule
+here as in `listPage`, and fail closed: when in doubt whether a person may be mailed, leave them out of `may`.
+
+What the screen does with each:
+
+- **may be mailed**: added to the chosen lists. The result counts each such person under «Agregadas», «Repetidas o que
+  ya estaban en esas listas», «Bloqueadas (no se agregaron)», «Se dieron de baja por decisión propia, no se volvieron
+  a agregar» or «Direcciones mal escritas», by what the database found: the kit's own rules still keep out blocked,
+  erased and unsubscribed addresses;
+- **may not** (absent from `may`, and also an id you do not know): left out of the add, not written, and counted under
+  «No se agregaron porque ya no se les puede escribir». «Everyone found» does not tick them at all;
+- **could not be checked**: nothing of that group is written and nobody of it is counted as left out. The add stops
+  with «Se detuvo: se procesaron N de M personas.» and «Un grupo de N personas no se agregó: No pudimos comprobar a
+  quién se puede escribir. De este grupo no se agregó a nadie. Inténtalo de nuevo en un momento. Si continúas, se vuelve
+  a enviar ese grupo y luego los demás.», with two buttons: «Continuar» sends the same group again with the same lists
+  and reason, then the rest; «Dejar hasta aquí» ends the add there. During «everyone found» the screen says «No se pudo
+  marcar a todas las personas encontradas.» with a button «Intentar de nuevo»; the ticks already made stay.
+
+**An add refused whole, against an outcome not known.** When the database refuses a group's add with a refusal known
+to write nothing (the answer `add_refused`: a chosen list was archived or deleted meanwhile, or the source name is not
+registered, 5.5.4), nothing was written: the screen says «Un grupo de N personas no se agregó:» with the database's
+reason, counts that group as not added, and «Continuar» sends it again. When the add itself failed in any other way
+(no answer, the time ran out, an unexpected error), the screen cannot know whether the group was written: it says «No
+se sabe qué pasó con un grupo de N personas.», counts it neither as added nor as not added, and on «Continuar» anyone
+who had in fact been added shows as already on the list.
+
+#### 5.5.3 The ceiling: the most people one add may carry
+
+Set `limits.ceiling` to a number (the sample: `5_000`), or to `null` for no ceiling. Exactly the ceiling is allowed; one
+more is refused. It acts in two places:
+
+- **Ticked people**: with more people ticked than the ceiling, the screen shows «Son demasiadas personas para una
+  vez.» and «Marcaste N personas y el máximo por vez es C. Acota con los filtros o quita marcas.», and the add does not
+  start. (This check is the screen's: the route itself checks each POST only against `groupSize`.)
+- **«Everyone found»**: the route counts only the people who **may be added** (not everyone the search finds) and
+  refuses the step that would pass the ceiling; the screen shows «No se pudo marcar a todas las personas
+  encontradas.» with «Hay más de C personas que se pueden agregar y el máximo por vez es C. Acota la búsqueda con los
+  filtros. Las marcas que ya tenías siguen igual.», without a retry button, and ticks nobody more.
+
+#### 5.5.4 How the source name reaches the database
+
+The database accepts a contact's source only if it is one of the kit's own or one named by
+`public.correos_host_sources()` (step 4.5). The kit's migration `0014_correos_host_sources_people.sql` makes that
+function answer `host_users`, so with the sample's file, or any file that keeps `source: 'host_users'`, there is
+nothing to type.
+
+For a name of your own, add a migration of yours that sorts **after** the kit's `0014` (as in step 4.4: the same
+`$base` and a higher number, for example `supabase/migrations/${base}51_correos_people_source.sql`) holding the
+statement of `0014` with your full list, keeping `host_users`:
+
+    CREATE OR REPLACE FUNCTION public.correos_host_sources()
+    RETURNS text[] LANGUAGE sql IMMUTABLE SET search_path = public, pg_temp
+    AS $f$ SELECT ARRAY['host_users', 'club_members']::text[] $f$;
+
+then `supabase db reset --local`. This is the same statement as step 4.5: if you have other sources of your own, put
+every name in this one list. The text must be exactly `PEOPLE.source.source`. If the two disagree, the database refuses
+every add from the screen whole («Un grupo de N personas no se agregó: No se pudo registrar cómo llegaron estas
+personas. No se agregó nada.») and nothing is written.
+
+**Check:** `psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -c "select public.correos_host_sources();"`
+prints your names, among them the one in `PEOPLE.source.source`.
+
+On a person's page (Contactos), the line «Cómo llegó» knows only the kit's own sources: for `host_users` or a name of
+your own it shows «—».
+
+#### 5.5.5 The tab, and an app without the screen
+
+The tabs between the Correos screens (`components/correos/CorreosNav.tsx`) draw one tab per entry of
+`CORREOS_IMPORT_SOURCES` in `lib/correos-host/import-sources.ts`, right after «Importar archivo». The sample lists
+`{ key: 'usuarios', href: '/admin/correos/usuarios', label: 'Usuarios de la aplicación' }`, so the tabs read
+«Campañas», «Contactos», «Listas», «Importar archivo», «Usuarios de la aplicación», «Límite diario». Keep the key
+`usuarios` and the address (the page marks its own tab by that key); set `label` to the same text as your
+`screen.title`.
+
+There is no switch in `people.ts`. The page and its route import it, so **without the file** `npx tsc --noEmit` and
+`next build` fail (they cannot find `lib/correos-host/people.ts`). An app that does not want the screen
+chooses one of two:
+
+- **Hide the tab only**: make the list empty (`Object.freeze([])`) and keep `export type CorreosImportSourceKey =
+  'usuarios';`. No tab is drawn, but the page and its route still answer at `/admin/correos/usuarios` for an admin who
+  types the address, with whatever `people.ts` holds.
+- **Remove the screen**: delete `pages/admin/correos/usuarios.tsx`, `pages/api/admin/correos/usuarios.ts`,
+  `lib/correos-host/people.ts` and its browser test `tests/correos-e2e/usuarios.spec.ts`, make the list empty and set
+  `export type CorreosImportSourceKey = never;`. The address then answers 404.
+
+**Check:** `npx tsc --noEmit` exits 0, and the tabs of any Correos screen show your label (or no tab between
+«Importar archivo» and «Límite diario»).
+
+#### 5.5.6 A complete example: the members of a club, filtered by team
+
+An invented app keeps its members in a table of its own and its teams in another. The members who ticked «I want the
+newsletter» and have not left may be mailed. One filter, «Equipo», whose options are **read from the teams table**
+(the sample's are fixed in the file). Adapt the names to your tables.
+
+1. The tables (your app has its own; these are only for the example) and the source name, in a migration of yours
+   after the kit's (here written in one file; `$base` as in step 4.2):
+
+        cat > "supabase/migrations/${base}52_club_members.sql" <<'SQL'
+        CREATE TABLE public.club_teams (
+          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+          name text NOT NULL
+        );
+        CREATE TABLE public.club_members (
+          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+          full_name text,
+          email text,
+          team_id uuid REFERENCES public.club_teams(id),
+          newsletter_ok boolean NOT NULL DEFAULT false,
+          left_at timestamp with time zone
+        );
+        ALTER TABLE public.club_teams ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE public.club_members ENABLE ROW LEVEL SECURITY;
+
+        CREATE OR REPLACE FUNCTION public.correos_host_sources()
+        RETURNS text[] LANGUAGE sql IMMUTABLE SET search_path = public, pg_temp
+        AS $f$ SELECT ARRAY['host_users', 'club_members']::text[] $f$;
+        SQL
+        supabase db reset --local
+
+2. Replace `lib/correos-host/people.ts` with:
+
+        import type { SupabaseClient } from '@supabase/supabase-js';
+        import { containsAny, isValidAddress } from '../correos/address';
+        import { PAGE_SIZE, type ContactRowInput } from '../correos/contacts';
+        import type { PeopleHost } from '../correos/people-screen';
+        import { PEOPLE_DEFAULTS, READ_PAGE, readRowsByIds, type FilterValues, type GroupCheck, type PeopleSource } from '../correos/people-source';
+
+        // The source name, made known to TypeScript (the database learns it from your migration).
+        declare module '../correos/contacts' {
+          interface CorreosHostSources {
+            club_members: true;
+          }
+        }
+
+        /** One person as the screen lists them: the fields the columns show, and the id. */
+        export interface Member {
+          id: string;
+          full_name: string | null;
+          email: string;
+        }
+
+        /** One row of the table, as read. */
+        interface MemberRow {
+          id: string;
+          full_name: string | null;
+          email: string | null;
+          newsletter_ok: boolean;
+          left_at: string | null;
+        }
+
+        const COLUMNS = 'id, full_name, email, newsletter_ok, left_at';
+
+        /** The rule, the same for the list and for the check: ticked the box, still a member, a valid address. */
+        function mayBeMailed(row: MemberRow): boolean {
+          return row.newsletter_ok === true && row.left_at === null && isValidAddress(row.email);
+        }
+
+        /** Everyone the search and the filter match, mailable or not. */
+        function matching(db: SupabaseClient, term: string, filters: FilterValues, count: boolean) {
+          let query = db.from('club_members').select(COLUMNS, count ? { count: 'exact' } : undefined);
+          if (filters.equipo !== undefined) query = query.eq('team_id', filters.equipo);
+          if (term) query = query.or(containsAny(['full_name', 'email'], term));
+          return query;
+        }
+
+        /** The check, for one group: who may be mailed, each as the row to add. Any failed read: could not be checked. */
+        async function checkMembers(db: SupabaseClient, ids: string[]): Promise<GroupCheck> {
+          const read = await readRowsByIds<MemberRow>(
+            ids,
+            (part, after) => {
+              let query = db.from('club_members').select(COLUMNS).in('id', part);
+              if (after !== null) query = query.gt('id', after);
+              return query.order('id').limit(READ_PAGE);
+            },
+            (row) => row.id.toLowerCase(),
+            true
+          );
+          if (read.ok === false) return { ok: false };
+          const may = new Map<string, ContactRowInput>();
+          for (const row of read.rows) {
+            if (mayBeMailed(row)) may.set(row.id.toLowerCase(), { email: row.email as string, first_name: row.full_name, last_name: null });
+          }
+          return { ok: true, may };
+        }
+
+        const SOURCE: PeopleSource<Member> = {
+          source: 'club_members',
+          idsField: 'member_ids',
+          filters: [
+            {
+              key: 'equipo',
+              label: 'Equipo',
+              // Options read from a table on every use (the sample's are fixed in the file).
+              async loadOptions(db) {
+                const { data, error } = await db.from('club_teams').select('id, name').order('name');
+                if (error || !Array.isArray(data)) return { ok: false as const };
+                return { ok: true as const, options: data.map((team) => ({ value: String(team.id), label: String(team.name) })) };
+              },
+            },
+          ],
+          reason: { fromRecord: false },
+          limits: { groupSize: PEOPLE_DEFAULTS.groupSize, ceiling: 2_000, confirmAbove: PEOPLE_DEFAULTS.confirmAbove },
+          messages: { readFailed: 'No se pudo leer la lista de socios. Inténtalo de nuevo en un momento.' },
+          async listPage(db, { term, page, filters }) {
+            const from = (page - 1) * PAGE_SIZE;
+            const { data, error, count } = await matching(db, term, filters, true)
+              .order('email')
+              .order('id')
+              .range(from, from + PAGE_SIZE - 1);
+            if (error || !Array.isArray(data) || typeof count !== 'number') return { ok: false };
+            const rows = data as MemberRow[];
+            const items = rows
+              .filter(mayBeMailed)
+              .map((row) => ({ id: row.id.toLowerCase(), full_name: row.full_name, email: row.email as string }));
+            return { ok: true, items, hidden: rows.length - items.length, total: count, pageSize: PAGE_SIZE };
+          },
+          async readMatching(db, { term, filters, after, limit, count }) {
+            let query = matching(db, term, filters, count);
+            if (after !== null) query = query.gt('id', after);
+            const { data, error, count: found } = await query.order('id').limit(Math.min(limit, READ_PAGE));
+            if (error || !Array.isArray(data)) return { ok: false };
+            if (count && typeof found !== 'number') return { ok: false };
+            return { ok: true, ids: (data as MemberRow[]).map((row) => row.id.toLowerCase()), found: count ? found : null };
+          },
+          checkGroup: checkMembers,
+        };
+
+        export const PEOPLE: PeopleHost<Member> = {
+          source: SOURCE,
+          screen: {
+            pageTitle: 'Agregar socios del club',
+            title: 'Socios del club',
+            description: 'Agrega a socios que marcaron que quieren recibir el boletín. Se copian su nombre y su correo tal como están hoy.',
+            searchLabel: 'Buscar socios por nombre o correo',
+            emptyDescription: 'Solo aparecen socios activos que marcaron que quieren recibir el boletín.',
+            hiddenReason: 'no marcaron que quieren recibir el boletín, ya no son socios o su correo no es válido',
+            noun: { one: 'socio', many: 'socios' },
+            columns: [
+              { header: 'Nombre', fields: ['full_name'], fallback: 'email', primary: true },
+              { header: 'Correo', fields: ['email'], address: true },
+            ],
+          },
+        };
+
+3. In `lib/correos-host/import-sources.ts`, set the entry's label to the new title:
+   `{ key: 'usuarios', href: '/admin/correos/usuarios', label: 'Socios del club' }`.
+4. A few invented members (30, in two teams; every fifth did not tick the box):
+
+        psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -c "insert into public.club_teams (name) values ('Adultos'), ('Juveniles'); insert into public.club_members (full_name, email, team_id, newsletter_ok) select 'Socio Inventado ' || n, 'socio.' || n || '@example.com', (select id from public.club_teams order by name limit 1 offset n % 2), n % 5 <> 0 from generate_series(1, 30) n;"
+
+**Check:** `npx tsc --noEmit` exits 0. With the app running (step 11) and signed in as an admin, the tab «Socios del
+club» opens the screen; the drop-down «Equipo» offers «Todos», «Adultos» and «Juveniles»; the pager says «Mostrando
+1–25 de 30 socios», the two pages list 24 people in all, and a page that holds members who did not tick the box says
+how many «no se ofrecen». Choosing «Adultos» makes the button read «Marcar a todas las personas encontradas (15)».
+Ticking two, choosing a list, a reason and a note, and adding shows «Listo.» with 2
+«Agregadas»; the person's page under **Contactos** shows the list.
+
+**The browser tests and your own file**: `tests/correos-e2e/usuarios.spec.ts` tests the screen with the **sample's**
+file (its invented accounts, «Ciudad», «Plan» and its words). With a file of your own it fails; adapt it to your file,
+or take it out and test your screen by hand as in the check above. Run the browser tests with the sample's file first
+(step 14).
 
 **Check (whole step 5):** `npx tsc --noEmit` still exits 0.
 
@@ -650,6 +1062,10 @@ Send the first days to your most engaged people (recent sign-ups, people who ope
    The answer counts one group; the progress page shows «Enviada» after a reload, and the outbox has one message to
    `persona@example.org` with the headers `List-Unsubscribe` and `List-Unsubscribe-Post`.
 9. Open `http://localhost:3000/boletin`: the public form, with your wording.
+10. Back in the admin screens, tab **Usuarios de la aplicación** (with the sample's `people.ts`, step 5.5): the drop-downs
+    «Ciudad» and «Plan» stand beside the search box, both on «Todos», and the table lists the sign-in accounts with a
+    confirmed address, among them `admin@example.com` (with your own `people.ts`: your title, your filters and your
+    people).
 
 **Check:** each step shows what is written above.
 
@@ -690,11 +1106,13 @@ Tick every line:
 
 ## 14. The kit's browser tests
 
-The tests (`tests/correos-e2e/`, 30 tests in four files) cover the lists and contacts, the CSV import, the campaigns (a whole
+The tests (`tests/correos-e2e/`, 42 tests in five files) cover the lists and contacts, the CSV import, the campaigns (a whole
 campaign to the report, and an A/B test with a hand-picked winner), the three public pages at desktop and phone
-width, and that a signed-in non-admin and a visitor are kept out. They run against your **local** database only
-(they refuse any Supabase address that is not `127.0.0.1` or `localhost`), create invented users and contacts on
-`example.com` and `example.org`, and read mail from the outbox file: nothing is ever sent.
+width, the screen «Usuarios de la aplicación» with the sample's people file (`usuarios.spec.ts`: its filters, ticking
+a page and everyone found, the reason chosen by hand, the extra question above 200, an add in groups, the leave-out
+rule and a check that could not be made), and that a signed-in non-admin and a visitor are kept out. They run against
+your **local** database only (they refuse any Supabase address that is not `127.0.0.1` or `localhost`), create invented
+users and contacts on `example.com` and `example.org`, and read mail from the outbox file: nothing is ever sent.
 
 What they need from your app:
 
@@ -707,8 +1125,18 @@ What they need from your app:
   table `public.correos_admins`. If your admin rule is different, change that one function. The seed then asks
   `correos_is_admin` for both invented users and stops with a plain message if the answer is wrong.
 
+- for `usuarios.spec.ts`: the sample's `lib/correos-host/people.ts` and the sample's entry in
+  `lib/correos-host/import-sources.ts`, unchanged (with a file of your own, adapt or take out that spec, step 5.5.6),
+  and `host_users` among the names of `public.correos_host_sources()` (the kit's migration `0014` does that). Nothing
+  else to set.
+
 The seed also raises the local daily limit to 100 000 (each run mails about forty invented addresses into the
-outbox) and leaves its invented rows in the local database.
+outbox) and leaves its invented rows in the local database. `usuarios.spec.ts` seeds more, before its own tests:
+**620 invented sign-in accounts** `persona.plataforma.001@example.com` to `persona.plataforma.620@example.com`
+(confirmed, no password, «Ciudad» and «Plan» in their `app_metadata`, set again on every run), one invented suspended
+account `cuenta.suspendida.plataforma@example.com`, and four new lists per run named «Usuarios E2E …» with the run's
+time stamp. They stay in your local database (in its sign-in accounts too) until `supabase db reset --local`; their
+first run takes a few minutes longer while the accounts are created.
 
 Run them (the first command once, to download the browser; on a Linux distribution Playwright does not support
 directly it downloads a «fallback build» for a similar one, for example ubuntu24.04-arm64, which works):
@@ -738,7 +1166,7 @@ the Supabase address is not local, in your shell or in one of the env files abov
 the app with `RESEND_API_KEY` empty, whatever `.env.local` holds, with the outbox on and without any `VERCEL…`
 setting.
 
-**Check:** the summary says `33 passed` (the 30 tests and the 3 steps of the setup: the seed and the two sign-ins). A failure
+**Check:** the summary says `45 passed` (the 42 tests and the 3 steps of the setup: the seed and the two sign-ins). A failure
 leaves a trace and a screenshot in `.correos-e2e/test-results/`; `npx playwright show-report .correos-e2e/report`
 shows them.
 
@@ -777,3 +1205,9 @@ The kit's unit tests run with `npx vitest run lib/correos` (no settings needed; 
    between runs; once it has happened, wait an hour or reset. The same words («Hemos recibido muchos intentos») on
    the first run after a reset mean the five a minute from one address instead: the test server is not trusting the
    tests' `X-Forwarded-For` (step 14).
+8. **«Usuarios de la aplicación» stops with «No se pudo registrar cómo llegaron estas personas. No se agregó
+   nada.»**: the source name of your `people.ts` (`PEOPLE.source.source`) is not among the names of
+   `public.correos_host_sources()`: add it in a migration of yours after the kit's `0014` and reset (step 5.5.4).
+   Nothing was written. **`next build` or `tsc` cannot find the people file `lib/correos-host/people.ts`**: the page
+   and route of that screen need the file (step 5.5.5). **`tsc` refuses your source name** in `people.ts`: the
+   `declare module` block of step 5.5.1 is missing or names another text.

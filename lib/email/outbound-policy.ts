@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { resolveSchoolProviderDisposition } from '../simulation/tenant-policy';
+import { isQaSimulationSchoolId } from '../simulation/constants';
+import { parseSchoolTenantControls, SCHOOL_TENANT_CONTROLS_SELECT } from '../types/tenant-kind';
 
 export type OutboundEmailAuthorization =
   | {
@@ -83,6 +85,180 @@ export async function authorizeUserEmail(
     allowed = decision;
   }
   return allowed ?? { kind: 'refuse', reason: 'user_lookup_failed' };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The group form of authorizeUserEmail (Correos release 6)
+// ---------------------------------------------------------------------------------------------------------
+
+/** Ids per `.in(...)` list (request URLs stay small). */
+export const USER_GROUP_IN_CHUNK = 100;
+const GROUP_READ_PAGE = 1000;
+const GROUP_PARALLEL = 4;
+
+export type UsersEmailGroupResult =
+  | { ok: true; decisions: Map<string, OutboundEmailAuthorization> }
+  | { ok: false };
+
+async function boundedAll<T, R>(items: readonly T[], fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      out[index] = await fn(items[index]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(GROUP_PARALLEL, items.length) }, worker));
+  return out;
+}
+
+/**
+ * Every row whose key is in `keys`, read in chunks, each chunk in key order until a read returns nothing (or,
+ * for a unique key, until every key of the chunk came back). Never trusts the database to return as many rows as
+ * asked. null on any read error.
+ */
+async function readAllByKeys<K extends string | number, Row extends Record<string, unknown>>(
+  keys: readonly K[],
+  keyColumn: string,
+  unique: boolean,
+  build: (part: K[], after: K | null) => PromiseLike<{ data: unknown; error: unknown }>
+): Promise<Row[] | null> {
+  const parts: K[][] = [];
+  for (let index = 0; index < keys.length; index += USER_GROUP_IN_CHUNK) parts.push(keys.slice(index, index + USER_GROUP_IN_CHUNK));
+  const results = await boundedAll(parts, async (part) => {
+    const rows: Row[] = [];
+    const seen = new Set<unknown>();
+    let after: K | null = null;
+    for (let round = 0; round < 10_000; round += 1) {
+      const { data, error } = await build(part, after);
+      if (error || !Array.isArray(data)) return null;
+      if (data.length === 0) return rows;
+      for (const row of data as Row[]) {
+        rows.push(row);
+        seen.add(row[keyColumn]);
+      }
+      const last = (data as Row[])[data.length - 1][keyColumn] as K;
+      if (after !== null && !(last > after)) return null;
+      after = last;
+      if (unique && part.every((key) => seen.has(key))) return rows;
+    }
+    return null;
+  });
+  if (results.some((rows) => rows === null)) return null;
+  return (results as Row[][]).flat();
+}
+
+/** The same verdict `authorizeSchoolEmail` gives, from a row already read (or none). */
+function schoolDecisionFromRow(row: unknown, schoolId: number): OutboundEmailAuthorization {
+  const lookup = parseSchoolTenantControls(row, schoolId);
+  if (lookup.status !== 'found') return { kind: 'refuse', reason: 'school_lookup_failed' };
+  if (lookup.school.tenant_kind === 'qa') {
+    if (!isQaSimulationSchoolId(schoolId)) return { kind: 'refuse', reason: 'qa_school_not_allowlisted' };
+    return { kind: 'suppressed_qa', schoolId, reason: 'qa_tenant' };
+  }
+  return { kind: 'allow', scope: lookup.school.tenant_kind, schoolId };
+}
+
+/**
+ * `authorizeUserEmail` for many users at once, with the SAME verdict for each user (the profile's school and every
+ * active role's school; a QA association, a refused or an unknown school wins over any sendable one; no school at
+ * all is `unscoped_user`). It differs in one way only, on purpose: when a read fails, the answer is `{ ok: false }`
+ * for the whole group ("could not be checked"), never a per-user refusal, so a caller cannot mistake a database
+ * that did not answer for a person who may not be mailed. Reads: profiles, active roles and schools, each in
+ * chunks of `USER_GROUP_IN_CHUNK` ids, at most four at once. `authorizeUserEmail` itself is unchanged.
+ */
+export async function authorizeUsersEmailGroup(
+  client: SupabaseClient,
+  userIds: readonly string[]
+): Promise<UsersEmailGroupResult> {
+  const decisions = new Map<string, OutboundEmailAuthorization>();
+  const ids: string[] = [];
+  for (const id of new Set(userIds)) {
+    if (typeof id === 'string' && id.length > 0) ids.push(id);
+    else decisions.set(id, { kind: 'refuse', reason: 'user_lookup_failed' });
+  }
+  if (ids.length === 0) return { ok: true, decisions };
+
+  try {
+    const [profiles, roles] = await Promise.all([
+      readAllByKeys<string, { id: string; school_id: unknown }>(ids, 'id', true, (part, after) => {
+        let query = client.from('profiles').select('id, school_id').in('id', part).order('id', { ascending: true });
+        if (after !== null) query = query.gt('id', after);
+        return query.limit(GROUP_READ_PAGE);
+      }),
+      readAllByKeys<string, { id: string; user_id: string; school_id: unknown }>(ids, 'id', false, (part, after) => {
+        let query = client
+          .from('user_roles')
+          .select('id, user_id, school_id')
+          .in('user_id', part)
+          .eq('is_active', true)
+          .not('school_id', 'is', null)
+          .order('id', { ascending: true });
+        if (after !== null) query = query.gt('id', after);
+        return query.limit(GROUP_READ_PAGE);
+      }),
+    ]);
+    if (!profiles || !roles) return { ok: false };
+
+    // The school ids of each user, in the order authorizeUserEmail meets them: the profile's first, then the roles'.
+    const schoolsByUser = new Map<string, Set<number>>(ids.map((id) => [id, new Set<number>()]));
+    for (const profile of profiles) {
+      const profileSchoolId = Number(profile?.school_id);
+      const set = schoolsByUser.get(profile.id);
+      if (set && Number.isSafeInteger(profileSchoolId) && profileSchoolId > 0) set.add(profileSchoolId);
+    }
+    for (const role of roles) {
+      const roleSchoolId = Number(role?.school_id);
+      const set = schoolsByUser.get(role.user_id);
+      if (set && Number.isSafeInteger(roleSchoolId) && roleSchoolId > 0) set.add(roleSchoolId);
+    }
+
+    const schoolIds = [...new Set([...schoolsByUser.values()].flatMap((set) => [...set]))];
+    const schoolRows = await readAllByKeys<number, Record<string, unknown>>(schoolIds, 'id', true, (part, after) => {
+      let query = client.from('schools').select(SCHOOL_TENANT_CONTROLS_SELECT).in('id', part).order('id', { ascending: true });
+      if (after !== null) query = query.gt('id', after);
+      return query.limit(GROUP_READ_PAGE);
+    });
+    if (!schoolRows) return { ok: false };
+    const rowsBySchool = new Map<number, Record<string, unknown>[]>();
+    for (const row of schoolRows) {
+      const key = row.id as number;
+      rowsBySchool.set(key, [...(rowsBySchool.get(key) ?? []), row]);
+    }
+    const schoolDecisions = new Map<number, OutboundEmailAuthorization>();
+    for (const schoolId of schoolIds) {
+      const found = rowsBySchool.get(schoolId) ?? [];
+      // More than one row for one id is what a single-row read reports as an error: refused, as there.
+      schoolDecisions.set(
+        schoolId,
+        found.length > 1 ? { kind: 'refuse', reason: 'school_lookup_failed' } : schoolDecisionFromRow(found[0] ?? null, schoolId)
+      );
+    }
+
+    for (const id of ids) {
+      const schools = schoolsByUser.get(id) ?? new Set<number>();
+      if (schools.size === 0) {
+        decisions.set(id, { kind: 'allow', scope: 'unscoped_user' });
+        continue;
+      }
+      let decided: OutboundEmailAuthorization | null = null;
+      let allowed: OutboundEmailAuthorization | null = null;
+      for (const schoolId of schools) {
+        const decision = schoolDecisions.get(schoolId) ?? { kind: 'refuse', reason: 'school_lookup_failed' };
+        if (decision.kind === 'suppressed_qa' || decision.kind === 'refuse') {
+          decided = decision;
+          break;
+        }
+        allowed = decision;
+      }
+      decisions.set(id, decided ?? allowed ?? { kind: 'refuse', reason: 'user_lookup_failed' });
+    }
+    return { ok: true, decisions };
+  } catch {
+    return { ok: false };
+  }
 }
 
 /**

@@ -168,3 +168,33 @@ export {
   clickedLinkKind,
 } from './webhook';
 export type { CampaignEventType, CampaignEventVerdict, ResendWebhookEvent, CampaignLinkHost, CampaignLinkKind } from './webhook';
+
+// Release 6: people sources (who may be brought in from a host's own tables), their one route and its wire shapes.
+export {
+  peopleRoute,
+  readFilterValues,
+  readRowsByIds,
+  mapBounded,
+  chunk,
+  IN_CHUNK,
+  PARALLEL_READS,
+  READ_PAGE,
+  COLLECT_STEP,
+  PEOPLE_DEFAULTS,
+  PEOPLE_MESSAGES,
+} from './people-source';
+export type { PeopleSource, PeopleFilterSpec, FilterValues, GroupCheck, PeopleRequest, PeopleResponse, PeopleContext } from './people-source';
+export { PEOPLE_FILTER_PREFIX } from './people-wire';
+export type {
+  PeopleFilterOption,
+  PeopleFilterWire,
+  PeopleLimits,
+  PeopleSetupAnswer,
+  PeoplePageAnswer,
+  PeopleCollectAnswer,
+  PeopleGroupRequestBase,
+  PeopleGroupRequest,
+  PeopleGroupAnswer,
+  PeopleErrorCode,
+  PeopleErrorAnswer,
+} from './people-wire';

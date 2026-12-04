@@ -289,6 +289,20 @@ test.describe('Correos import, users and leads — admin', () => {
     await expect(page.getByTestId('correos-resultado')).toContainText('No se agregaron porque ya no se les puede escribir');
     await expect(page.getByTestId('correos-resultado-total')).toHaveText('2');
     await expect(page.getByTestId('correos-resultado-suma')).toContainText('suman 2, el total');
+    const numbers: Record<string, number> = {};
+    for (const key of ['aceptadas', 'repetidas', 'bloqueadas', 'bajas', 'invalidas']) {
+      const text = (await page.getByTestId(`correos-resultado-${key}`).textContent()) ?? '';
+      // Only the digits are kept (the screen may write thousands separators).
+      const digits = text.replace(/\D/g, '');
+      expect(digits, `the number «${key}» is shown`).not.toBe('');
+      numbers[key] = Number(digits);
+    }
+    // The one person not replaced must become a member (added now, or already there on a later local run): a
+    // result where nobody succeeds (for example that person blocked) fails here.
+    expect(numbers.aceptadas + numbers.repetidas, 'added or already there').toBe(1);
+    expect(numbers.bloqueadas, 'blocked').toBe(0);
+    expect(numbers.bajas, 'unsubscribed').toBe(0);
+    expect(numbers.invalidas, 'invalid').toBe(0);
   });
 
   test('pasantías leads: only the lead who ticked is offered; the other cannot be added directly', async ({ page }) => {

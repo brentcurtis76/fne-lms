@@ -151,7 +151,20 @@ export async function updateList(db: SupabaseClient, id: string, input: ListInpu
 // Bringing people in
 // ---------------------------------------------------------------------------------------------------------
 
-export type ContactSource = 'manual' | 'csv_import' | 'profiles' | 'pasantia_leads';
+/**
+ * The host's own contact sources (the names its people sources record people under), one key each. Empty here: a
+ * host file that defines a people source adds its name by declaration merging, next to the source, for example
+ *
+ *     declare module '../correos/contacts' {
+ *       interface CorreosHostSources { host_users: true }
+ *     }
+ *
+ * The database must accept the same names (`public.correos_host_sources()`).
+ */
+export interface CorreosHostSources {}
+
+/** Where a contact came from: the kit's own two ways in, or one of the host's own sources. */
+export type ContactSource = 'manual' | 'csv_import' | Extract<keyof CorreosHostSources, string>;
 
 export interface ContactRowInput {
   email: string;

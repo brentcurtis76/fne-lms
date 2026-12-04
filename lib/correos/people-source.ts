@@ -10,10 +10,14 @@
  *     check decides who a collect step returns. Three outcomes per person: may be mailed (in `may`), may not
  *     (absent from `may`), or could not be checked (`{ ok: false }`, which stops the whole group: nothing written).
  *   - "Everyone who matches" is resolved by the server in steps keyed by the person's id (a uuid), each step one
- *     read of at most `COLLECT_STEP` people after the previous step's last id. The database may return fewer rows
- *     than asked; collecting ends only on a read that returns nobody. The ceiling counts the people a collecting
- *     GIVES (who may be added), never everyone found: each step is told how many ids the earlier steps gave
- *     (`given`) and refuses once that number would pass the ceiling, so a collecting cannot go on without end.
+ *     read of at most `COLLECT_STEP` people whose id is after the highest id the previous step read (`next`). The
+ *     database may return fewer rows than asked, so a short read does not end a collecting: it ends with `done`
+ *     on a step whose read returns nobody, or when a step is refused (over the ceiling) or fails (a read or the
+ *     check). The ceiling counts the people a collecting GIVES (who may be added), never everyone found: each step
+ *     is told how many ids the earlier steps gave (`given`) and refuses once that number would pass the ceiling.
+ *     That bounds how many ids a collecting gives, not how many steps it takes (a source with no ceiling, or whose
+ *     people may not be mailed, gives nothing to count): the steps run out because `readMatching` returns only ids
+ *     after `after`, in id order, so each step reads further on.
  *   - Every failure says whether anything may have been written (`written`): only a failure of the add itself
  *     leaves that unknown.
  *   - Every `.in(...)` list holds at most `IN_CHUNK` ids (request URLs stay small) and at most `PARALLEL_READS`

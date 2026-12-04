@@ -113,19 +113,26 @@ export function PickPeople<T extends { id: string }>({
   searchLabel,
   emptyTitle,
   emptyDescription,
+  hiddenReason,
   allowed,
   versionFromForm = true,
   basisHelp,
   rowLabel,
 }: {
   api: string;
-  idsField: 'user_ids' | 'lead_ids';
+  /** The POST body field holding a group's ids: the people source's `idsField` (for example `user_ids`). */
+  idsField: string;
   testPrefix: string;
   columns: PickColumn<T>[];
   noun: Noun;
   searchLabel: string;
   emptyTitle: string;
   emptyDescription: string;
+  /**
+   * The host's words for why some people of a page are not offered, completing «En esta página hay N personas que
+   * no se ofrecen: …» (without the final period). Left out: the sentence ends after «no se ofrecen».
+   */
+  hiddenReason?: string;
   allowed?: readonly LegalBasis[];
   /** false: each person's record carries its own consent (time and notice version), so only basis and note are asked. */
   versionFromForm?: boolean;
@@ -561,8 +568,8 @@ export function PickPeople<T extends { id: string }>({
       )}
       {result?.hidden ? (
         <p className="text-sm text-gray-700" data-testid={`${testPrefix}-ocultas`}>
-          En esta página hay {formatCount(result.hidden)} {result.hidden === 1 ? 'persona que no se ofrece' : 'personas que no se ofrecen'}: no tienen
-          un correo válido o están vinculadas a un colegio de prueba.
+          En esta página hay {formatCount(result.hidden)} {result.hidden === 1 ? 'persona que no se ofrece' : 'personas que no se ofrecen'}
+          {hiddenReason ? `: ${hiddenReason}.` : '.'}
         </p>
       ) : null}
 

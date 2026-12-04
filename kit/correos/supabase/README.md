@@ -20,6 +20,7 @@ own latest migration (the numbers here are neutral; keep the order and the names
 | `0006_email_lists_seed.sql` | seed: the lists "Boletín general" (public) and "Directivos"; leave it out if you want no lists |
 | `0007` to `0011` | sending: state columns, the view of who would be mailed, the sending functions, schedule, start when due |
 | `0012`, `0013` | A/B tests: columns, guards, functions |
+| `0014_correos_host_sources_people.sql` | registers `host_users`, the source name of the kit's people screen with the sample's people file (`lib/correos-host/people.ts`), in `correos_host_sources` |
 
 Later files carry later versions of some functions (`CREATE OR REPLACE`), exactly as upstream; nothing was folded.
 
@@ -42,8 +43,12 @@ AS $f$ SELECT EXISTS (SELECT 1 FROM public.my_admins a WHERE a.user_id = uid AND
 ## How to add a contact source
 
 The generic sources are `manual` and `csv_import` (plus `other` on a contact and `signup_form` on a
-membership). A host's own source (for example its user table or a lead form) is added in ONE statement, which
-widens the contact rule, the membership rule and `email_add_contacts` together:
+membership). The kit's own migration `0014` registers one host source: `host_users`, the name the kit's people
+screen records people under with the sample's people file (`lib/correos-host/people.ts`), so a new installation
+accepts it with no statement typed by hand. A host's other sources (for example a lead form), or a people file
+that records under another name, are added in ONE statement, in a migration of yours after the kit's, which
+widens the contact rule, the membership rule and `email_add_contacts` together. List every name you use: keep
+`host_users` in the list while your people file records under it or rows already carry it:
 
 ```sql
 CREATE OR REPLACE FUNCTION public.correos_host_sources()
@@ -59,7 +64,8 @@ changes. `email_add_contacts` asks for a basis note only for `manual` and `csv_i
 1. `email_contacts.imported_by` and `email_campaigns.created_by` reference `auth.users(id)` (upstream: the host's
    user table), with the same `ON DELETE SET NULL`.
 2. The source lists (`email_contacts_source_check`, `email_list_members_joined_via_check`, the source test in
-   `email_add_contacts`) keep only the generic values and add `|| public.correos_host_sources()`.
+   `email_add_contacts`) keep only the generic values and add `|| public.correos_host_sources()`. The kit's
+   hook registers `host_users` (0014); the upstream app has its own source names instead.
 3. The admin check of the eight policies is `public.correos_is_admin(auth.uid())` (upstream: a query on the host's
    role table). The function is new (0001).
 4. The `updated_at` triggers call the kit's `public.email_set_updated_at()` (same body as the upstream host's
@@ -85,7 +91,7 @@ cp kit/correos/supabase/tests/*.sql <project>/supabase/tests/
 cd <project> && supabase db reset --local && supabase test db --local
 ```
 
-Expected: 16 files, 1533 tests, all passing.
+Expected: 16 files, 1534 tests, all passing.
 
 ## Proving "the same"
 

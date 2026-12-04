@@ -40,7 +40,7 @@ import type { AddCounts } from './contacts';
 /** The query key of a collect step's count of ids given so far (see `PeopleCollectAnswer`). */
 export const PEOPLE_GIVEN_PARAM = 'given';
 
-/** The prefix of a filter's query key: filter `colegio` travels as `f.colegio=<value>`. */
+/** The prefix of a filter's query key: a filter with the key `<key>` travels as `f.<key>=<value>`. */
 export const PEOPLE_FILTER_PREFIX = 'f.';
 
 // ---------------------------------------------------------------------------------------------------------

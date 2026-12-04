@@ -108,7 +108,8 @@ describe('a built kit', () => {
 
   it('leaves out the GENERA-only pages, routes and adapters, and has the neutral webhook in place of GENERA\'s', () => {
     for (const file of NEVER_IN_KIT) expect(files).not.toContain(file);
-    expect(files.some((file) => /usuarios|pasantias/.test(file))).toBe(false);
+    // Release 7: the screen «add the users of your platform» is the kit's; the pasantías screen stays GENERA's.
+    expect(files.some((file) => /pasantias/.test(file))).toBe(false);
     const webhook = readFileSync(join(target, 'pages/api/webhooks/resend.ts'), 'utf8');
     expect(webhook).toBe(readFileSync(join(REPO_ROOT, 'kit/correos/host-sample/pages/api/webhooks/resend.ts'), 'utf8'));
     expect(webhook).not.toMatch(/record_password_recovery_delivery|record_notification_email_bounce/);
@@ -136,7 +137,13 @@ describe('a built kit', () => {
   it('has the browser tests under tests/correos-e2e, their config and INSTALL.md at the root, and Playwright as a dev package', () => {
     const e2eSource = readdirSync(join(REPO_ROOT, 'kit/correos/tests/e2e')).sort();
     expect(files.filter((file) => file.startsWith('tests/correos-e2e/')).map((file) => file.slice('tests/correos-e2e/'.length))).toEqual(e2eSource);
-    expect(e2eSource.filter((name) => name.endsWith('.spec.ts'))).toEqual(['boletin.spec.ts', 'campanas.spec.ts', 'importar.spec.ts', 'listas-contactos.spec.ts']);
+    expect(e2eSource.filter((name) => name.endsWith('.spec.ts'))).toEqual([
+      'boletin.spec.ts',
+      'campanas.spec.ts',
+      'importar.spec.ts',
+      'listas-contactos.spec.ts',
+      'usuarios.spec.ts',
+    ]);
     // Byte for byte except its one import line, rewritten to the kit's layout (and that import resolves: the check passed).
     const configSource = readFileSync(join(REPO_ROOT, 'kit/correos/tests/playwright.correos.config.ts'), 'utf8');
     const configInKit = readFileSync(join(target, 'playwright.correos.config.ts'), 'utf8');
@@ -209,6 +216,37 @@ describe('a built kit', () => {
     for (const name of ['tailwindcss', 'typescript', 'vitest']) expect(manifest.devDependencies[name]?.range).toBe(all[name]);
   });
 
+  it('holds the screen «add the users of your platform», its route and the sample\'s people file, and none of GENERA\'s adapters (release 7)', () => {
+    const page = 'pages/admin/correos/usuarios.tsx';
+    const route = 'pages/api/admin/correos/usuarios.ts';
+    expect(files).toEqual(expect.arrayContaining([page, route, 'lib/correos-host/people.ts', 'lib/correos/people-screen.ts', 'lib/correos/people-source.ts', 'components/correos/PickPeople.tsx']));
+    // The page and the route are GENERA's files byte for byte; the people file is the sample's, never GENERA's.
+    for (const file of [page, route]) expect(readFileSync(join(target, file), 'utf8')).toBe(readFileSync(join(REPO_ROOT, file), 'utf8'));
+    const people = readFileSync(join(target, 'lib/correos-host/people.ts'), 'utf8');
+    expect(people).toBe(readFileSync(join(REPO_ROOT, 'kit/correos/host-sample/people.ts'), 'utf8'));
+    expect(people).not.toBe(readFileSync(join(REPO_ROOT, 'lib/correos-host/people.ts'), 'utf8'));
+    for (const adapter of ['lib/correos-host/staff.ts', 'lib/correos-host/pasantias.ts', 'pages/admin/correos/pasantias.tsx', 'pages/api/admin/correos/pasantias.ts']) {
+      expect(files).not.toContain(adapter);
+    }
+    // What the page and the route import: only the kit's parts and the host's one people file (plus the host's
+    // shell, guard and admin route, as every kit screen).
+    const importsOf = (file: string) => [...readFileSync(join(target, file), 'utf8').matchAll(/from '([^']+)'/g)].map((match) => match[1]);
+    expect(importsOf(page).filter((spec) => spec.includes('correos-host/'))).toEqual([
+      '../../../lib/correos-host/shell',
+      '../../../lib/correos-host/page-guard',
+      '../../../lib/correos-host/people',
+    ]);
+    expect(importsOf(route).filter((spec) => spec.includes('correos-host/'))).toEqual([
+      '../../../../lib/correos-host/admin-route',
+      '../../../../lib/correos-host/people',
+    ]);
+    // The kit's shared parts carry no GENERA word for people: such words arrive from the host file as data.
+    for (const file of files.filter((name) => /^(lib\/correos|components\/correos)\/[^_]/.test(name) && !name.includes('__tests__'))) {
+      const text = readFileSync(join(target, file), 'utf8');
+      expect(text, file).not.toMatch(/colegio de prueba|'profiles'|\bf\.colegio\b/i);
+    }
+  });
+
   it('finds the known core lines and nothing else of GENERA', () => {
     const result = checkKit(target, [...Object.keys(manifest.dependencies), ...Object.keys(manifest.devDependencies)]);
     expect(result.findings).toEqual([]);
@@ -271,6 +309,28 @@ describe('a built kit', () => {
       const undo = plant('lib/correos-host/staff.ts', 'export const x = 1;\n');
       try {
         expect(findingsOf()).toEqual([expect.objectContaining({ file: 'lib/correos-host/staff.ts', rule: 'excluded' })]);
+      } finally {
+        undo();
+      }
+    });
+
+    it("the kit's people route pointed at GENERA's adapter (release 7)", () => {
+      const route = join(target, 'pages/api/admin/correos/usuarios.ts');
+      const original = readFileSync(route, 'utf8');
+      writeFileSync(route, original.replace("lib/correos-host/people';", "lib/correos-host/staff';"));
+      try {
+        expect(findingsOf()).toEqual([
+          expect.objectContaining({ file: 'pages/api/admin/correos/usuarios.ts', rule: 'imports', message: expect.stringContaining('lib/correos-host/staff') }),
+        ]);
+      } finally {
+        writeFileSync(route, original);
+      }
+    });
+
+    it('the pasantías screen put back', () => {
+      const undo = plant('pages/admin/correos/pasantias.tsx', 'export default function P() { return null; }\n');
+      try {
+        expect(findingsOf()).toEqual([expect.objectContaining({ file: 'pages/admin/correos/pasantias.tsx', rule: 'excluded' })]);
       } finally {
         undo();
       }

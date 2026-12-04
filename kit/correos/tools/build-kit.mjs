@@ -27,10 +27,14 @@
  *     version of each, `excluded` (the repository's files left out, none of which is in the kit) and `replaced`
  *     (a path the kit holds with the sample's own file instead of the repository's: the Resend webhook).
  *
- * EXCLUDED (GENERA's alone): the «usuarios» and «pasantías» import pages and their API routes (their adapters,
- * `lib/correos-host/staff.ts` and `pasantias.ts`, are never copied: the host folder comes from the sample), and
- * GENERA's `pages/api/webhooks/resend.ts`, which also serves GENERA's own notification mail; the sample's webhook
- * route, with only the campaign part, takes its place.
+ * EXCLUDED (GENERA's alone): the «pasantías» import page and its API route, and GENERA's
+ * `pages/api/webhooks/resend.ts`, which also serves GENERA's own notification mail; the sample's webhook route, with
+ * only the campaign part, takes its place. The screen «add the users of your platform»
+ * (`pages/admin/correos/usuarios.tsx`) and its route ARE copied (release 7): they import only the kit and the host's
+ * one people file, `lib/correos-host/people.ts`, which comes from the sample like the rest of the host folder.
+ * GENERA's host files (among them its adapters `staff.ts` and `pasantias.ts`, and its own `people.ts`) are never
+ * copied: the host folder comes from the sample. NEVER_IN_KIT names the pasantías page and route and the two
+ * adapters by hand.
  *
  * THE CHECK ON THE RESULT (after copying; exit 1 on any finding, the target is left for inspection)
  *   a. every import of every source file resolves: a relative one to a file inside the target, a bare one to a
@@ -41,7 +45,7 @@
  *      GENERA's database, `lib/correos/` behaviour, owned by the core): each is matched by its exact text, reported
  *      on every run and recorded in the manifest, and an entry that no longer matches is itself a finding, so the
  *      list can only shrink;
- *   c. no excluded file and no GENERA host adapter is in the target.
+ *   c. no GENERA-only file (NEVER_IN_KIT: the pasantías page and route, GENERA's two host adapters) is in the target.
  *
  * Exit 0 = built and clean, 1 = built with findings, 2 = refused or could not run.
  */
@@ -60,17 +64,26 @@ export const REPO_ROOT = resolve(HERE, '..', '..', '..');
 
 const toPosix = (p) => p.split(sep).join('/');
 
-/** Thin-layer files that are GENERA's alone (or replaced by the sample's own). */
+/**
+ * Thin-layer files that are GENERA's alone (or replaced by the sample's own). The screen «add the users of your
+ * platform» and its route are not here since release 7: the kit holds them.
+ */
 export const EXCLUDED = [
-  'pages/admin/correos/usuarios.tsx',
   'pages/admin/correos/pasantias.tsx',
-  'pages/api/admin/correos/usuarios.ts',
   'pages/api/admin/correos/pasantias.ts',
   'pages/api/webhooks/resend.ts',
 ];
 
-/** Files that must never be in the kit, whatever the folders hold. */
-export const NEVER_IN_KIT = [...EXCLUDED.filter((file) => !file.startsWith('pages/api/webhooks/')), 'lib/correos-host/staff.ts', 'lib/correos-host/pasantias.ts'];
+/**
+ * Files that must never be in the kit, whatever the folders hold: the pasantías screen and route, and GENERA's
+ * two host adapters, named by hand (not derived from EXCLUDED, so a change there cannot let one in).
+ */
+export const NEVER_IN_KIT = [
+  'pages/admin/correos/pasantias.tsx',
+  'pages/api/admin/correos/pasantias.ts',
+  'lib/correos-host/staff.ts',
+  'lib/correos-host/pasantias.ts',
+];
 
 /** The folders copied whole, paths kept. */
 export const WHOLE_FOLDERS = ['lib/correos', 'components/correos', 'components/ui/kit', 'kit/correos/supabase', 'kit/correos/tailwind'];
@@ -95,13 +108,13 @@ export const KIT_BRAND_WORDS = [...BRAND_WORDS, /\bfne/i, /pasant/i, /tractor/i,
 
 /**
  * Lines of the core that still hold a GENERA word as data (release 5, part 4a). They are `lib/correos/` behaviour
- * (the label of GENERA's old contact sources and the source type of its two GENERA-only importers), not this tool's
- * to change. Each is matched by its exact trimmed text in its file.
+ * (the label of GENERA's old contact sources, and the source lists of the core's in-memory test database), not this
+ * tool's to change. Each is matched by its exact trimmed text in its file. Release 7 removed the source type's line:
+ * `ContactSource` no longer names GENERA's sources (each host adds its own by declaration merging).
  */
 export const KNOWN_CORE_LINES = [
   { file: 'lib/correos/labels.ts', text: "pasantia_leads: 'Interesada en pasantías'," },
   { file: 'lib/correos/labels.ts', text: "tractor_signups: 'Formulario antiguo'," },
-  { file: 'lib/correos/contacts.ts', text: "export type ContactSource = 'manual' | 'csv_import' | 'profiles' | 'pasantia_leads';" },
   {
     file: 'lib/correos/__tests__/memory-db.ts',
     text: "if (!oneOf(row.source, ['manual', 'csv_import', 'profiles', 'tractor_signups', 'pasantia_leads', 'other'])) return 'email_contacts_source_check';",

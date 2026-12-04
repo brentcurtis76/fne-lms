@@ -5,8 +5,10 @@
 --   H1  correos_is_admin answers FALSE for everyone until the host defines it,
 --       so a signed-in user reads no email row, whoever it is.
 --   H2  once the host defines it, exactly the users it names read the rows.
---   H3  correos_host_sources is empty by default: a source outside the generic
---       ones is refused by both rules and by email_add_contacts.
+--   H3  correos_host_sources holds by default only `host_users`, the source of
+--       the kit's people screen (migration 0014): email_add_contacts accepts it
+--       with no statement typed by hand, and any other source outside the
+--       generic ones is refused by both rules and by email_add_contacts.
 --   H4  one CREATE OR REPLACE of correos_host_sources is enough to add a
 --       source to all three places.
 --   H5  the grants: who may call the hooks, and that email_set_updated_at is
@@ -17,7 +19,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap;
 
-SELECT plan(23);
+SELECT plan(24);
 
 INSERT INTO auth.users (id, email, instance_id, aud, role) VALUES
   ('00000000-0000-0000-0000-0000000001aa', 'admin1@correos-prueba.invalid', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated'),
@@ -78,9 +80,15 @@ SELECT ok(NOT has_function_privilege('anon', 'public.correos_is_admin(uuid)', 'E
   'H2: and anon still cannot call it');
 
 -- -----------------------------------------------------------------------------
--- H3 No host source by default
+-- H3 By default only the people screen's source (0014)
 -- -----------------------------------------------------------------------------
-SELECT is(public.correos_host_sources(), '{}'::text[], 'H3: correos_host_sources is empty by default');
+SELECT is(public.correos_host_sources(), ARRAY['host_users']::text[],
+  'H3: by default correos_host_sources holds only host_users, the kit''s people screen''s source (0014)');
+SELECT is(
+  (public.email_add_contacts('[{"email": "h3d@example.test"}]'::jsonb,
+     ARRAY['00100000-0000-4000-8000-0000000000a1'::uuid], 'host_users', 'customer_relationship', 'nota de prueba', now(), NULL,
+     '00000000-0000-0000-0000-0000000001aa'::uuid))->>'accepted',
+  '1', 'H3: email_add_contacts accepts host_users with no statement typed by hand');
 SELECT throws_ok(
   $$INSERT INTO public.email_contacts (email, email_normalized, source, legal_basis, basis_recorded_at)
     VALUES ('h3@example.test', 'h3@example.test', 'crm_sync', 'manual_verified', now())$$,

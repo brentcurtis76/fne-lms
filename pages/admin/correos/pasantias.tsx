@@ -50,6 +50,8 @@ export default function CorreosPasantias() {
           searchLabel="Buscar interesados por correo, nombre o institución"
           emptyTitle="Nadie coincide"
           emptyDescription="Solo aparecen quienes marcaron la casilla del boletín."
+          // The same words this screen showed on release 6 (release 7 moved them out of the kit's picker).
+          hiddenReason="no tienen un correo válido o están vinculadas a un colegio de prueba"
           allowed={['consent_form']}
           versionFromForm={false}
           basisHelp="Marcaron la casilla del boletín en el formulario. La fecha y la versión del aviso de cada persona se guardan tal como quedaron."

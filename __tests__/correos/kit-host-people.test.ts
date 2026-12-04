@@ -1,19 +1,28 @@
 // @vitest-environment node
 /**
- * The sample's people file (`people.ts`), through the kit's one people route, with the sign-in accounts given by a
- * stand-in for the service-role client's admin API (no network, no database). Every person is invented, under
- * `example.com`.
+ * The kit's SAMPLE people file (`kit/correos/host-sample/people.ts`), through the kit's one people route, with the
+ * sign-in accounts given by a stand-in for the service-role client's admin API (no network, no database). Every
+ * person is invented, under `example.com`.
  *
  *   - Two filters, «Ciudad» and «Plan», each narrowing, both together narrowing together, with the search.
  *   - Who is offered: a valid, confirmed address, not suspended, not deleted; the others are counted as not offered.
  *   - The check at the moment of adding, three outcomes: added; left out and counted; could not be checked (503,
  *     nothing written).
  *   - "Everyone who matches" in id order, across reads; the source name `host_users`; no reason filled in.
+ *
+ * The sample's people file is written for its place in a built kit (`lib/correos-host/`), so its value imports of
+ * the core (`../correos/…`) do not resolve inside this repository; they are mapped to GENERA's own `lib/correos/`
+ * modules here (the kit copies exactly those files), as `kit-host-outbox.test.ts` does for the sample's `host.ts`.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { peopleRoute } from '../../correos/people-source';
-import { PEOPLE, SAMPLE_CITIES, SAMPLE_PLANS } from '../people';
+import { peopleRoute } from '../../lib/correos/people-source';
+import { PEOPLE, SAMPLE_CITIES, SAMPLE_PLANS } from '../../kit/correos/host-sample/people';
+
+vi.mock('../correos/address', async () => await import('../../lib/correos/address'));
+vi.mock('../correos/contacts', async () => await import('../../lib/correos/contacts'));
+vi.mock('../correos/labels', async () => await import('../../lib/correos/labels'));
+vi.mock('../correos/people-source', async () => await import('../../lib/correos/people-source'));
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 

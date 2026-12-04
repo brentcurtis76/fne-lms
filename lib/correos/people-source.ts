@@ -11,7 +11,11 @@
  *     (absent from `may`), or could not be checked (`{ ok: false }`, which stops the whole group: nothing written).
  *   - "Everyone who matches" is resolved by the server in steps keyed by the person's id (a uuid), each step one
  *     read of at most `COLLECT_STEP` people after the previous step's last id. The database may return fewer rows
- *     than asked; collecting ends only on a read that returns nobody.
+ *     than asked; collecting ends only on a read that returns nobody. The ceiling counts the people a collecting
+ *     GIVES (who may be added), never everyone found: each step is told how many ids the earlier steps gave
+ *     (`given`) and refuses once that number would pass the ceiling, so a collecting cannot go on without end.
+ *   - Every failure says whether anything may have been written (`written`): only a failure of the add itself
+ *     leaves that unknown.
  *   - Every `.in(...)` list holds at most `IN_CHUNK` ids (request URLs stay small) and at most `PARALLEL_READS`
  *     reads run at once.
  *   - The reason is never filled in: `parseReason` refuses an add without basis and note, as before.
@@ -23,6 +27,8 @@ import { CONTACT_MESSAGES } from './messages';
 import { parseReason, type LegalBasis } from './reason';
 import {
   PEOPLE_FILTER_PREFIX,
+  PEOPLE_GIVEN_PARAM,
+  PEOPLE_WRITTEN,
   type PeopleCollectAnswer,
   type PeopleErrorAnswer,
   type PeopleErrorCode,
@@ -193,21 +199,28 @@ export const PEOPLE_MESSAGES = {
   idsRequired: (max: number) => `Elige entre 1 y ${max} personas por grupo.`,
   badRequest: 'La petición no es válida.',
   badFilter: 'Ese filtro no existe o su valor no es una de sus opciones.',
-  overCeiling: (found: number, ceiling: number) =>
-    `Se encontraron ${found} personas y se pueden agregar como máximo ${ceiling} de una vez. Acota la búsqueda con los filtros.`,
+  overCeiling: (ceiling: number) =>
+    `Hay más de ${ceiling} personas que se pueden agregar y el máximo por vez es ${ceiling}. Acota la búsqueda con los filtros.`,
   checkFailed:
     'No pudimos comprobar a quién se puede escribir. De este grupo no se agregó a nadie. Inténtalo de nuevo en un momento.',
   optionsFailed: 'No se pudieron leer las opciones de los filtros. Inténtalo de nuevo en un momento.',
 } as const;
 
 function fail(res: PeopleResponse, status: number, code: PeopleErrorCode, error: string, extra: Partial<PeopleErrorAnswer> = {}) {
-  const body: PeopleErrorAnswer = { error, code, ...extra };
+  const body: PeopleErrorAnswer = { error, code, written: PEOPLE_WRITTEN[code], ...extra };
   return res.status(status).json(body);
 }
 
 function single(value: string | string[] | undefined): string | undefined | null {
   if (value === undefined) return undefined;
   return typeof value === 'string' ? value : null;
+}
+
+/** A whole number written in digits only (no sign, no point, no spaces), as a safe integer; null otherwise. */
+function readCount(value: string): number | null {
+  if (!/^\d{1,15}$/.test(value)) return null;
+  const count = Number(value);
+  return Number.isSafeInteger(count) ? count : null;
 }
 
 /**
@@ -265,20 +278,25 @@ export function peopleRoute<Item extends { id: string }>(source: PeopleSource<It
 
   async function collectStep(req: PeopleRequest, res: PeopleResponse, db: SupabaseClient, term: string, filters: FilterValues) {
     const rawAfter = single(req.query.after);
-    if (rawAfter === null || (rawAfter !== undefined && !isUuid(rawAfter))) {
+    const rawGiven = single(req.query[PEOPLE_GIVEN_PARAM]);
+    // `after` and `given` travel together (every step but the first) or not at all (the first).
+    if (rawAfter === null || rawGiven === null || (rawAfter === undefined) !== (rawGiven === undefined)) {
       return fail(res, 400, 'bad_request', PEOPLE_MESSAGES.badRequest);
     }
+    if (rawAfter !== undefined && !isUuid(rawAfter)) return fail(res, 400, 'bad_request', PEOPLE_MESSAGES.badRequest);
+    const given = rawGiven === undefined ? 0 : readCount(rawGiven);
+    if (given === null) return fail(res, 400, 'bad_request', PEOPLE_MESSAGES.badRequest);
     const after = rawAfter === undefined ? null : rawAfter.toLowerCase();
     const first = after === null;
+    const { ceiling } = source.limits;
+    // Already past the ceiling (only a screen that went on after a refusal can ask this): refused before reading.
+    if (ceiling !== null && given > ceiling) {
+      return fail(res, 422, 'over_ceiling', PEOPLE_MESSAGES.overCeiling(ceiling), { found: given, ceiling });
+    }
     const read = await source.readMatching(db, { term, filters, after, limit: COLLECT_STEP, count: first });
     if (read.ok === false) return fail(res, 500, 'read_failed', source.messages.readFailed);
-    if (first) {
-      if (read.found === null) return fail(res, 500, 'read_failed', source.messages.readFailed);
-      const { ceiling } = source.limits;
-      if (ceiling !== null && read.found > ceiling) {
-        return fail(res, 422, 'over_ceiling', PEOPLE_MESSAGES.overCeiling(read.found, ceiling), { found: read.found, ceiling });
-      }
-    }
+    // "Found" counts everyone matching, mailable or not: it is shown, and never refuses by itself.
+    if (first && read.found === null) return fail(res, 500, 'read_failed', source.messages.readFailed);
     const readIdsInStep = [...new Set(read.ids.map((id) => id.toLowerCase()))];
     if (readIdsInStep.length === 0) {
       const body: PeopleCollectAnswer = { ids: [], next: null, done: true, found: first ? read.found : null, read: 0 };
@@ -288,8 +306,13 @@ export function peopleRoute<Item extends { id: string }>(source: PeopleSource<It
     if (checked.ok === false) return fail(res, 503, 'check_failed', PEOPLE_MESSAGES.checkFailed);
     // The cursor moves on past everyone read, mailable or not.
     const next = readIdsInStep.reduce((max, id) => (id > max ? id : max), readIdsInStep[0]);
+    const ids = readIdsInStep.filter((id) => checked.may.has(id));
+    // The ceiling counts the people who may be added: exactly the ceiling is allowed, one more is refused.
+    if (ceiling !== null && given + ids.length > ceiling) {
+      return fail(res, 422, 'over_ceiling', PEOPLE_MESSAGES.overCeiling(ceiling), { found: given + ids.length, ceiling });
+    }
     const body: PeopleCollectAnswer = {
-      ids: readIdsInStep.filter((id) => checked.may.has(id)),
+      ids,
       next,
       done: false,
       found: first ? read.found : null,

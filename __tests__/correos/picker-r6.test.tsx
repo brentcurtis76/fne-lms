@@ -13,6 +13,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import '@testing-library/jest-dom';
 
 import { PickPeople } from '../../components/correos/PickPeople';
+import { isGroupAnswer, stopFor } from '../../components/correos/people-run';
 import { NOUNS } from '../../lib/correos/labels';
 import type { PeopleGroupAnswer, PeopleSetupAnswer } from '../../lib/correos/people-wire';
 
@@ -208,7 +209,10 @@ describe('the control for everyone found', () => {
     const steps = collects(calls);
     expect(steps).toHaveLength(4);
     expect(steps[0].url.searchParams.get('after')).toBeNull();
+    expect(steps[0].url.searchParams.get('given')).toBeNull();
     expect(steps[1].url.searchParams.get('after')).toBe(people(30)[9].id);
+    // Every later step says how many ids this collecting was given so far (the server's ceiling counts them).
+    expect(steps.slice(1).map((step) => step.url.searchParams.get('given'))).toEqual(['10', '20', '30']);
     // Rows already seen show as ticked.
     expect((screen.getByTestId('p-todos-pagina') as HTMLInputElement).checked).toBe(true);
   });
@@ -262,6 +266,23 @@ describe('the control for everyone found', () => {
     await waitFor(() => expect(counter()).toBe('Marcaste 30 personas.'));
   });
 
+  it('a step refused for the ceiling ticks nobody and offers no retry', async () => {
+    serve({
+      world: people(30),
+      step: 10,
+      collect: (_call, index) =>
+        index === 1
+          ? json({ error: 'Hay más de 15 personas que se pueden agregar.', code: 'over_ceiling', written: 'nothing', found: 20, ceiling: 15 }, 422)
+          : undefined,
+    });
+    renderUsers();
+    await ready(25);
+    fireEvent.click(screen.getByTestId('p-todos'));
+    await waitFor(() => expect(screen.getByTestId('p-reuniendo-error')).toHaveTextContent('Hay más de 15 personas que se pueden agregar.'));
+    expect(counter()).toBe('Todavía no marcaste a nadie.');
+    expect(screen.queryByTestId('p-todos-reintentar')).toBeNull();
+  });
+
   it('the reason is never filled in after either select all', async () => {
     serve({ world: people(30) });
     renderUsers();
@@ -281,6 +302,162 @@ describe('the control for everyone found', () => {
     await everyone();
     fireEvent.click(screen.getByTestId('p-quitar-marcas'));
     expect(counter()).toBe('Todavía no marcaste a nadie.');
+  });
+});
+
+describe('the box for the page at phone width', () => {
+  it('a copy with its words shown sits above the list, shown only under the kit\'s breakpoint, the header box only above it', async () => {
+    serve({ world: people(30) });
+    renderUsers();
+    await ready(25);
+    const narrow = screen.getByTestId('p-todos-pagina-movil') as HTMLInputElement;
+    const wide = screen.getByTestId('p-todos-pagina') as HTMLInputElement;
+    // Exactly one of the two is displayed (and so in the tab order) at any width: display none, not sr-only.
+    expect(screen.getByTestId('p-todos-pagina-movil-caja').className.split(' ')).toEqual(['hidden', 'max-[760px]:block']);
+    expect(screen.getByTestId('p-todos-pagina-caja').className.split(' ')).toEqual(['max-[760px]:hidden']);
+    // The narrow one is labelled with visible words (not hidden for screen readers only), above the table.
+    const label = narrow.closest('label')!;
+    expect(label).toHaveTextContent('Marcar a todas las personas de esta página');
+    expect(label.querySelector('.sr-only')).toBeNull();
+    // Both carry the same name (jsdom applies no style sheet, so it sees both; a browser shows one at a time).
+    expect(screen.getAllByRole('checkbox', { name: 'Marcar a todas las personas de esta página' })).toEqual([narrow, wide]);
+    const table = screen.getAllByTestId('p-fila')[0].closest('table')!;
+    expect(narrow.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(table.contains(narrow)).toBe(false);
+
+    // The same three states and the same behaviour as the header box, kept in step with it.
+    expect([narrow.checked, narrow.indeterminate]).toEqual([false, false]);
+    fireEvent.click(screen.getAllByTestId('p-elegir')[0]);
+    expect([narrow.checked, narrow.indeterminate]).toEqual([false, true]);
+    expect([wide.checked, wide.indeterminate]).toEqual([false, true]);
+    fireEvent.click(narrow);
+    expect(counter()).toBe('Marcaste 25 personas.');
+    expect([narrow.checked, narrow.indeterminate]).toEqual([true, false]);
+    expect([wide.checked, wide.indeterminate]).toEqual([true, false]);
+    fireEvent.click(narrow);
+    expect(counter()).toBe('Todavía no marcaste a nadie.');
+    expect(wide.checked).toBe(false);
+  });
+
+  it('is frozen with the rest while an add runs', async () => {
+    const answer = deferred();
+    serve({ world: people(30), post: () => answer.promise });
+    renderUsers();
+    await ready(25);
+    fireEvent.click(screen.getByTestId('p-todos-pagina-movil'));
+    await fillForm();
+    fireEvent.click(screen.getByTestId('p-agregar'));
+    await waitFor(() => expect(screen.getByTestId('p-todos-pagina-movil')).toBeDisabled());
+    await act(async () => answer.resolve(json({ counts: countsFor(25), left_out: 0, asked: 25 })));
+    await waitFor(() => expect(screen.getByTestId('correos-resultado-total')).toHaveTextContent('25'));
+  });
+});
+
+describe('a group answer is trusted only when its numbers hold together', () => {
+  const good = (size: number) => ({ counts: countsFor(size), left_out: 0, asked: size });
+
+  it('a well-formed answer for the group sent passes', () => {
+    expect(isGroupAnswer(good(250), 250)).toBe(true);
+    expect(isGroupAnswer({ counts: countsFor(240, { accepted: 230, duplicate: 5, blocked: 2, left: 2, invalid: 1 }), left_out: 10, asked: 250 }, 250)).toBe(true);
+    expect(isGroupAnswer({ counts: countsFor(0, { contacts_created: 0, memberships_created: 0 }), left_out: 3, asked: 3 }, 3)).toBe(true);
+  });
+
+  const bad: Array<[string, unknown]> = [
+    ['asked 1 for a group of 250', { counts: countsFor(1), left_out: 0, asked: 1 }],
+    ['asked larger than the group', { counts: countsFor(251), left_out: 0, asked: 251 }],
+    ['a fraction in the counts', { counts: countsFor(250, { accepted: 249.5, duplicate: 0.5 }), left_out: 0, asked: 250 }],
+    ['a fraction in left_out', { counts: countsFor(249.5), left_out: 0.5, asked: 250 }],
+    ['total + left_out not equal to asked', { counts: countsFor(200), left_out: 10, asked: 250 }],
+    ['the parts not adding up to the total', { counts: countsFor(250, { accepted: 100 }), left_out: 0, asked: 250 }],
+    ['parts larger than the total', { counts: countsFor(250, { duplicate: 5 }), left_out: 0, asked: 250 }],
+    ['a negative number', { counts: countsFor(250, { accepted: 251, invalid: -1 }), left_out: 0, asked: 250 }],
+    ['a number as text', { counts: countsFor(250, { accepted: '250' as unknown as number }), left_out: 0, asked: 250 }],
+    ['contacts_created missing', { counts: { ...countsFor(250), contacts_created: undefined }, left_out: 0, asked: 250 }],
+    ['an unsafe integer', { counts: countsFor(2 ** 53), left_out: 0, asked: 2 ** 53 }],
+    ['no counts', { left_out: 0, asked: 250 }],
+    ['not an object', 'listo'],
+  ];
+  for (const [label, body] of bad) {
+    it(`${label}: refused`, () => {
+      expect(isGroupAnswer(body, label === 'an unsafe integer' ? 2 ** 53 : 250)).toBe(false);
+    });
+  }
+
+  it('on the screen: a 200 with wrong numbers stops as "not known", and none of its numbers are taken', async () => {
+    serve({
+      world: people(30),
+      setup: setupOf({ groupSize: 10 }),
+      post: (_call, index) => (index === 1 ? json({ counts: countsFor(1), left_out: 0, asked: 1 }) : undefined),
+    });
+    renderUsers();
+    await ready(25);
+    fireEvent.click(screen.getByTestId('p-todos-pagina'));
+    await fillForm();
+    fireEvent.click(screen.getByTestId('p-agregar'));
+    await waitFor(() => expect(screen.getByTestId('p-detenido')).toBeInTheDocument());
+    expect(screen.getByTestId('p-detenido')).toHaveTextContent('No se sabe qué pasó con un grupo de 10 personas.');
+    expect(screen.getByTestId('p-progreso')).toHaveTextContent('Agregando: 10 de 25 personas');
+    fireEvent.click(screen.getByTestId('p-dejar'));
+    expect(screen.getByTestId('p-hasta-aqui')).toHaveTextContent('Se detuvo: se procesaron 10 de 25 personas.');
+    expect(screen.getByTestId('p-hasta-aqui')).toHaveTextContent('No se sabe qué pasó con un grupo de 10 personas.');
+    expect(screen.getByTestId('correos-resultado-total')).toHaveTextContent('10');
+    expect(screen.getByTestId('correos-resultado-aceptadas')).toHaveTextContent('10');
+  });
+});
+
+describe('an error answer: nothing written, or not known', () => {
+  const answered = (status: number, body: unknown) => stopFor({ status, body }, 10);
+
+  it('an error raised before the add (written: nothing) means the group was not added and may be sent again', () => {
+    for (const code of ['bad_request', 'bad_filter', 'over_ceiling', 'check_failed', 'read_failed']) {
+      expect(answered(code === 'check_failed' ? 503 : 400, { error: 'No se agregó (inventado).', code, written: 'nothing' })).toEqual({
+        kind: 'answered',
+        message: 'No se agregó (inventado).',
+        size: 10,
+      });
+    }
+  });
+
+  it('a failure of the add itself, or any error the screen does not know, is "not known"', () => {
+    const lost = { kind: 'lost', size: 10 };
+    expect(answered(500, { error: 'No se pudo agregar (inventado).', code: 'add_failed', written: 'unknown' })).toEqual(lost);
+    expect(answered(400, { error: 'La lista está archivada (inventado).', code: 'add_failed', written: 'unknown' })).toEqual(lost);
+    // No `written` at all: an older route, the admin wrapper, a proxy.
+    expect(answered(500, { error: 'Algo falló.', code: 'add_failed' })).toEqual(lost);
+    expect(answered(401, { error: 'No autorizado.' })).toEqual(lost);
+    expect(answered(502, { error: 'Bad gateway', written: 'maybe' })).toEqual(lost);
+    expect(answered(503, null)).toEqual(lost);
+    expect(answered(0, null)).toEqual(lost);
+    expect(answered(200, { error: 'raro', written: 'nothing' })).toEqual(lost);
+  });
+
+  it('on the screen: an add_failed group shows «No se sabe qué pasó…» and is never counted as not added', async () => {
+    const calls = serve({
+      world: people(30),
+      setup: setupOf({ groupSize: 10 }),
+      post: (_call, index) => {
+        if (index === 1) return json({ error: 'No se pudo agregar a este grupo (inventado).', code: 'add_failed', written: 'unknown' }, 500);
+        if (index === 2) return json({ counts: countsFor(10, { accepted: 0, duplicate: 10 }), left_out: 0, asked: 10 });
+        return undefined;
+      },
+    });
+    renderUsers();
+    await ready(25);
+    fireEvent.click(screen.getByTestId('p-todos-pagina'));
+    await fillForm();
+    fireEvent.click(screen.getByTestId('p-agregar'));
+    await waitFor(() => expect(screen.getByTestId('p-detenido')).toBeInTheDocument());
+    const stop = screen.getByTestId('p-detenido');
+    expect(stop).toHaveTextContent(
+      'No se sabe qué pasó con un grupo de 10 personas. Si continúas, quienes ya habían entrado aparecerán como "ya estaban en la lista".'
+    );
+    expect(stop).not.toHaveTextContent('no se agregó');
+    expect(screen.queryByTestId('correos-resultado')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('p-continuar'));
+    await waitFor(() => expect(screen.getByTestId('correos-resultado-total')).toHaveTextContent('25'));
+    expect(posts(calls)[2].body!.user_ids).toEqual(posts(calls)[1].body!.user_ids);
+    expect(screen.getByTestId('correos-resultado-repetidas')).toHaveTextContent('10');
   });
 });
 
@@ -427,7 +604,8 @@ describe('it stops halfway', () => {
     const calls = serve({
       world: people(30),
       setup: setupOf({ groupSize: 10 }),
-      post: (_call, index) => (index === 1 ? json({ error: 'No se pudo revisar a quién se puede escribir.', code: 'check_failed' }, 503) : undefined),
+      post: (_call, index) =>
+        index === 1 ? json({ error: 'No se pudo revisar a quién se puede escribir.', code: 'check_failed', written: 'nothing' }, 503) : undefined,
     });
     renderUsers();
     await ready(25);
@@ -483,7 +661,7 @@ describe('it stops halfway', () => {
     serve({
       world: people(30),
       setup: setupOf({ groupSize: 10 }),
-      post: (_call, index) => (index === 1 ? json({ error: 'No se pudo leer a las personas.', code: 'read_failed' }, 500) : undefined),
+      post: (_call, index) => (index === 1 ? json({ error: 'No se pudo leer a las personas.', code: 'read_failed', written: 'nothing' }, 500) : undefined),
     });
     renderUsers();
     await ready(25);
@@ -494,6 +672,7 @@ describe('it stops halfway', () => {
     fireEvent.click(screen.getByTestId('p-dejar'));
 
     expect(screen.getByTestId('p-hasta-aqui')).toHaveTextContent('Se detuvo: se procesaron 10 de 25 personas.');
+    expect(screen.getByTestId('p-hasta-aqui')).not.toHaveTextContent('No se sabe');
     expect(screen.getByTestId('correos-resultado-aceptadas')).toHaveTextContent('10');
     expect(screen.getByTestId('correos-resultado-total')).toHaveTextContent('10');
     expect(screen.queryByTestId('p-continuar')).toBeNull();

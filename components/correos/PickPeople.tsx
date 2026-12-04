@@ -18,7 +18,7 @@ import {
 } from '../ui/kit';
 import { formatCount, type Noun } from '../../lib/correos/labels';
 import type { LegalBasis } from '../../lib/correos/reason';
-import type { PeopleCollectAnswer, PeopleSetupAnswer } from '../../lib/correos/people-wire';
+import { PEOPLE_GIVEN_PARAM, type PeopleCollectAnswer, type PeopleSetupAnswer } from '../../lib/correos/people-wire';
 import { AddProgress } from './AddProgress';
 import { AddResult } from './AddResult';
 import { ListPicker } from './ListPicker';
@@ -226,7 +226,12 @@ export function PickPeople<T extends { id: string }>({
     for (;;) {
       const step = new URLSearchParams(params);
       step.set('view', 'collect');
-      if (after) step.set('after', after);
+      // Every step but the first says how many ids this collecting has given so far: the server refuses once the
+      // people who may be added would pass the ceiling.
+      if (after) {
+        step.set('after', after);
+        step.set(PEOPLE_GIVEN_PARAM, String(ids.length));
+      }
       const answer = await callApi<PeopleCollectAnswer>(`${api}?${step.toString()}`);
       // Given up meanwhile (a filter, the search, a tick removed): this answer is ignored, nothing is ticked.
       if (!isCurrent()) return;
@@ -297,7 +302,7 @@ export function PickPeople<T extends { id: string }>({
       const group = current.groups[current.next];
       const answer = await callApi(api, { method: 'POST', body: { ...current.body, [idsField]: group }, timeoutMs: GROUP_TIMEOUT_MS });
       if (!alive.current) return;
-      if (answer.status === 200 && isGroupAnswer(answer.body)) {
+      if (answer.status === 200 && isGroupAnswer(answer.body, group.length)) {
         current = { ...current, next: current.next + 1, done: current.done + group.length, totals: addGroup(current.totals, answer.body) };
         setRun(current);
         continue;
@@ -485,57 +490,74 @@ export function PickPeople<T extends { id: string }>({
           <EmptyState title={emptyTitle} description={emptyDescription} />
         )
       ) : (
-        <Table
-          stackOnPhone
-          aria-label={searchLabel}
-          footer={
-            <Pager
-              page={result.page}
-              pageSize={result.pageSize}
-              total={result.total}
-              onPageChange={setPage}
-              noun={noun}
-              data-testid={`${testPrefix}-paginas`}
+        <>
+          {/* At phone width the kit's table hides its header row (and with it the box above): this copy, with its
+              words shown, takes its place. Only one of the two is shown, and in the tab order, at any width. */}
+          <div className="hidden max-[760px]:block" data-testid={`${testPrefix}-todos-pagina-movil-caja`}>
+            <PageTickBox
+              checked={wholePage}
+              partly={tickedOnPage > 0}
+              disabled={frozen}
+              showLabel
+              onChange={(checked) => tick(pageIds, checked)}
+              data-testid={`${testPrefix}-todos-pagina-movil`}
             />
-          }
-        >
-          <TableHead>
-            <TableRow>
-              <TableHeaderCell>
-                <PageTickBox
-                  checked={wholePage}
-                  partly={tickedOnPage > 0}
-                  disabled={frozen}
-                  onChange={(checked) => tick(pageIds, checked)}
-                  data-testid={`${testPrefix}-todos-pagina`}
-                />
-              </TableHeaderCell>
-              {columns.map((column) => (
-                <TableHeaderCell key={column.header}>{column.header}</TableHeaderCell>
-              ))}
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {result.items.map((row) => (
-              <TableRow key={row.id} selected={picked.has(sameId(row.id))} data-testid={`${testPrefix}-fila`}>
-                <TableCell label="Elegir">
-                  <Checkbox
-                    label={<span className="sr-only">Elegir a {rowLabel(row)}</span>}
-                    checked={picked.has(sameId(row.id))}
-                    disabled={frozen}
-                    onChange={(event) => tick([row.id], event.currentTarget.checked)}
-                    data-testid={`${testPrefix}-elegir`}
-                  />
-                </TableCell>
+          </div>
+          <Table
+            stackOnPhone
+            aria-label={searchLabel}
+            footer={
+              <Pager
+                page={result.page}
+                pageSize={result.pageSize}
+                total={result.total}
+                onPageChange={setPage}
+                noun={noun}
+                data-testid={`${testPrefix}-paginas`}
+              />
+            }
+          >
+            <TableHead>
+              <TableRow>
+                <TableHeaderCell>
+                  {/* Hidden (not only visually) where the kit stacks the table, so it leaves the tab order too. */}
+                  <span className="max-[760px]:hidden" data-testid={`${testPrefix}-todos-pagina-caja`}>
+                    <PageTickBox
+                      checked={wholePage}
+                      partly={tickedOnPage > 0}
+                      disabled={frozen}
+                      onChange={(checked) => tick(pageIds, checked)}
+                      data-testid={`${testPrefix}-todos-pagina`}
+                    />
+                  </span>
+                </TableHeaderCell>
                 {columns.map((column) => (
-                  <TableCell key={column.header} label={column.header} primary={column.primary}>
-                    {column.cell(row)}
-                  </TableCell>
+                  <TableHeaderCell key={column.header}>{column.header}</TableHeaderCell>
                 ))}
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHead>
+            <TableBody>
+              {result.items.map((row) => (
+                <TableRow key={row.id} selected={picked.has(sameId(row.id))} data-testid={`${testPrefix}-fila`}>
+                  <TableCell label="Elegir">
+                    <Checkbox
+                      label={<span className="sr-only">Elegir a {rowLabel(row)}</span>}
+                      checked={picked.has(sameId(row.id))}
+                      disabled={frozen}
+                      onChange={(event) => tick([row.id], event.currentTarget.checked)}
+                      data-testid={`${testPrefix}-elegir`}
+                    />
+                  </TableCell>
+                  {columns.map((column) => (
+                    <TableCell key={column.header} label={column.header} primary={column.primary}>
+                      {column.cell(row)}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
       )}
       {result?.hidden ? (
         <p className="text-sm text-gray-700" data-testid={`${testPrefix}-ocultas`}>

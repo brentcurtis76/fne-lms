@@ -9,8 +9,11 @@
  *   - N profiles (1 <= N <= 50,000) with ids c0aa0000-0000-4000-8000-<12 hex digits of the number>, addresses
  *     carga-correos-<number>@example.test (RFC 2606 reserved domain), first name from a short list, last name
  *     «Carga <number>», profile school = the role's school;
- *   - one ACTIVE user_roles row each, ids c0aa0001-0000-4000-8000-<same digits>, alternating between the two
- *     schools, roles cycling docente, docente, docente, equipo_directivo, lider_comunidad, consultor.
+ *   - one ACTIVE user_roles row each, ids c0aa0001-0000-4000-8000-<same digits>; person number n has the role
+ *     number n % 6 of docente, docente, docente, equipo_directivo, lider_comunidad, consultor, and the school
+ *     number floor(n / 6) % 2 (Norte, then Sur, six people at a time), so every role is found in both schools
+ *     (with the school chosen by n % 2, as before, school and role never mixed: a role sat in one school only).
+ *     A database seeded before this change keeps its old schools (ON CONFLICT DO NOTHING): run --remove first.
  * Three bulk INSERT … SELECT FROM generate_series statements in one transaction; nothing is written one person at
  * a time. Running it again with the same or a smaller N adds nothing (ON CONFLICT DO NOTHING); with a larger N it
  * adds the missing ones.
@@ -99,7 +102,7 @@ async function seed(client, count) {
             ($2::text[])[1 + (g % array_length($2::text[], 1))],
             'Carga ' || lpad(g::text, 5, '0'),
             NULL,
-            CASE WHEN g % 2 = 0 THEN $3::int ELSE $4::int END,
+            CASE WHEN (g / 6) % 2 = 0 THEN $3::int ELSE $4::int END,
             'approved'
        FROM generate_series(1, $5::int) AS g
      ON CONFLICT (id) DO NOTHING`,
@@ -111,7 +114,7 @@ async function seed(client, count) {
      SELECT ($1::text || lpad(to_hex(g), 12, '0'))::uuid,
             ($2::text || lpad(to_hex(g), 12, '0'))::uuid,
             (($3::text[])[1 + (g % array_length($3::text[], 1))])::public.user_role_type,
-            CASE WHEN g % 2 = 0 THEN $4::int ELSE $5::int END,
+            CASE WHEN (g / 6) % 2 = 0 THEN $4::int ELSE $5::int END,
             true
        FROM generate_series(1, $6::int) AS g
      ON CONFLICT (id) DO NOTHING`,

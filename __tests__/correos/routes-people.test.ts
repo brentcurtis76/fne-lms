@@ -690,7 +690,7 @@ async function collectAll(handler: Handler, query: Record<string, string>) {
   for (;;) {
     steps += 1;
     if (steps > 50) throw new Error('collecting did not end');
-    const result = await call(handler, 'GET', { query: { ...query, view: 'collect', ...(after ? { after } : {}) } });
+    const result = await call(handler, 'GET', { query: { ...query, view: 'collect', ...(after ? { after, given: String(ids.length) } : {}) } });
     if (result.status !== 200) return { ids, steps, found, failed: result };
     if (steps === 1) found = result.json.found;
     else expect(result.json.found).toBeNull();
@@ -812,7 +812,7 @@ describe('E: collecting everyone who matches, in steps', () => {
 
   it('a step whose people are all unmailable still moves the cursor on', async () => {
     CAP = 2;
-    const third = await call(usuarios, 'GET', { query: { view: 'collect', after: NO_SCHOOL } });
+    const third = await call(usuarios, 'GET', { query: { view: 'collect', after: NO_SCHOOL, given: '3' } });
     expect(third.status).toBe(200);
     expect(third.json).toEqual({ ids: [], next: QA_NOT_LISTED, done: false, found: null, read: 2 });
   });
@@ -827,16 +827,57 @@ describe('E: collecting everyone who matches, in steps', () => {
     expect(both.ids).toEqual([B_DOCENTE]);
   });
 
-  it('more found than the ceiling: refused at the first step with the numbers, nothing collected', async () => {
+  it('more found than the ceiling is NOT refused: "found" counts people who may not be mailed too', async () => {
     COUNT_OVERRIDE = 50_001;
     const result = await call(usuarios, 'GET', { query: { view: 'collect' } });
-    expect(result.status).toBe(422);
-    expect(result.json).toMatchObject({ code: 'over_ceiling', found: 50_001, ceiling: 50_000 });
-    expect(result.json.ids).toBeUndefined();
+    expect(result.status).toBe(200);
+    expect(result.json.found).toBe(50_001);
+    expect(result.json.ids).toEqual([STAFF_OK, TWO_ROLES, NO_SCHOOL, B_DOCENTE, OPERATOR]);
   });
 
+  // Before the step: 49,995 given. The step reads the five mailable people and four who may not be mailed.
+  const START = '00000000-0000-4000-8000-000000000000';
+  it('the ceiling exactly, with people who may not be mailed in the same step: allowed', async () => {
+    const result = await call(usuarios, 'GET', { query: { view: 'collect', after: START, given: '49995' } });
+    expect(result.status).toBe(200);
+    expect(result.json.ids).toHaveLength(5);
+    expect(result.json.read).toBeGreaterThan(5);
+  });
+
+  it('one mailable person past the ceiling: 422 over_ceiling, nothing given, nothing written', async () => {
+    const result = await call(usuarios, 'GET', { query: { view: 'collect', after: START, given: '49996' } });
+    expect(result.status).toBe(422);
+    expect(result.json).toMatchObject({ code: 'over_ceiling', found: 50_001, ceiling: 50_000, written: 'nothing' });
+    expect(result.json.error).toMatch(/más de 50000 personas que se pueden agregar/);
+    expect(result.json.ids).toBeUndefined();
+    expect(auth.db.rpcs).toEqual([]);
+  });
+
+  it('already past the ceiling: refused before anyone is read', async () => {
+    const result = await call(usuarios, 'GET', { query: { view: 'collect', after: START, given: '50001' } });
+    expect(result.status).toBe(422);
+    expect(result.json.code).toBe('over_ceiling');
+    expect(auth.db.queries.some((q: QueryRecord) => q.table === 'profiles' || q.table === 'user_roles')).toBe(false);
+  });
+
+  for (const [label, query] of [
+    ['an after without given', { after: START }],
+    ['a given without after', { given: '0' }],
+    ['a given that is not a whole number', { after: START, given: '1.5' }],
+    ['a negative given', { after: START, given: '-1' }],
+    ['a given that is not a number', { after: START, given: 'muchas' }],
+    ['a given far too large', { after: START, given: '1234567890123456789' }],
+  ] as const) {
+    it(`${label}: 400 bad_request, nothing read`, async () => {
+      const result = await call(usuarios, 'GET', { query: { view: 'collect', ...query } });
+      expect(result.status).toBe(400);
+      expect(result.json).toMatchObject({ code: 'bad_request', written: 'nothing' });
+      expect(auth.db.queries.some((q: QueryRecord) => q.table === 'profiles' || q.table === 'user_roles')).toBe(false);
+    });
+  }
+
   it('a cursor that is not an id is refused', async () => {
-    const result = await call(usuarios, 'GET', { query: { view: 'collect', after: "x' OR '1'='1" } });
+    const result = await call(usuarios, 'GET', { query: { view: 'collect', after: "x' OR '1'='1", given: '0' } });
     expect(result.status).toBe(400);
     expect(auth.db.queries).toEqual([]);
   });
@@ -920,6 +961,36 @@ describe('G and L: one group per POST; left out, not refused', () => {
       expect(result.json.left_out).toBeUndefined();
       expect(auth.db.rpcs).toEqual([]);
       expect(auth.db.writes()).toEqual([]);
+    });
+  }
+
+  it('every failure BEFORE the add says nothing was written (written: nothing)', async () => {
+    const noReason = await call(usuarios, 'POST', { body: { user_ids: [STAFF_OK], list_ids: [LIST_A] } });
+    expect(noReason.status).toBe(400);
+    expect(noReason.json).toMatchObject({ code: 'bad_request', written: 'nothing' });
+    const noIds = await call(usuarios, 'POST', { body: { user_ids: ['no-es-un-id'], list_ids: [LIST_A], ...REASON } });
+    expect(noIds.json).toMatchObject({ code: 'bad_request', written: 'nothing' });
+    failOn = (record) => record.table === 'profiles';
+    const checkFailed = await call(usuarios, 'POST', { body: { user_ids: [STAFF_OK], list_ids: [LIST_A], ...REASON } });
+    expect(checkFailed.status).toBe(503);
+    expect(checkFailed.json).toMatchObject({ code: 'check_failed', written: 'nothing' });
+    expect(auth.db.rpcs).toEqual([]);
+  });
+
+  for (const [label, answer] of [
+    ['the database refuses the add (list archived meanwhile)', { error: { code: '22023', message: 'email_add_contacts: list_not_found_or_archived' } }],
+    ['the add fails without a known code', { error: { message: 'la conexión se cortó (inventado)' } }],
+    ['the add answers numbers that cannot be read', { data: { total: 'muchos' } }],
+    ['the add answers nothing', { data: null }],
+  ] as const) {
+    it(`${label}: add_failed says the outcome is NOT known (written: unknown)`, async () => {
+      rpcResult = () => answer;
+      const result = await call(usuarios, 'POST', { body: { user_ids: [STAFF_OK, TWO_ROLES], list_ids: [LIST_A], ...REASON } });
+      expect(result.status).toBeGreaterThanOrEqual(400);
+      expect(result.json).toMatchObject({ code: 'add_failed', written: 'unknown' });
+      expect(typeof result.json.error).toBe('string');
+      expect(result.json.counts).toBeUndefined();
+      expect(addCalls()).toHaveLength(1);
     });
   }
 

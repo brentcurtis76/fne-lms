@@ -184,7 +184,7 @@ export {
   PEOPLE_MESSAGES,
 } from './people-source';
 export type { PeopleSource, PeopleFilterSpec, FilterValues, GroupCheck, PeopleRequest, PeopleResponse, PeopleContext } from './people-source';
-export { PEOPLE_FILTER_PREFIX } from './people-wire';
+export { PEOPLE_FILTER_PREFIX, PEOPLE_GIVEN_PARAM, PEOPLE_WRITTEN } from './people-wire';
 export type {
   PeopleFilterOption,
   PeopleFilterWire,
@@ -197,4 +197,5 @@ export type {
   PeopleGroupAnswer,
   PeopleErrorCode,
   PeopleErrorAnswer,
+  PeopleWritten,
 } from './people-wire';

@@ -13,7 +13,10 @@ import { formatCount } from '../../lib/correos/labels';
  * It expects exactly N invented people seeded by `scripts/ci/seed-correos-many.mjs` (addresses
  * carga-correos-<number>@example.test) and nobody else whose address matches the search. It searches for them,
  * presses the control for everyone, confirms the extra yes, waits for the add in groups to finish, checks that the
- * result's numbers add up to N and prints the seconds taken. The list is CORREOS_SIZE_LIST (default «Boletín
+ * result's numbers add up to N, that nobody was blocked, had left, had a malformed address or was left out (all 0
+ * for this seed), and that added + already on the list === N, and prints the seconds taken. (That each seeded
+ * address is a member of the list in the database is checked by the lead by hand; this spec opens no database
+ * connection.) The list is CORREOS_SIZE_LIST (default «Boletín
  * general»). Running it twice is harmless: the second time everyone is «already on the list».
  */
 const N = Number(process.env.CORREOS_SIZE_N ?? '0');
@@ -64,10 +67,23 @@ test.describe('Correos size proof (by hand only)', () => {
 
     await expect(page.getByTestId('correos-resultado-total')).toHaveText(formatCount(N));
     await expect(page.getByTestId('correos-resultado-suma')).toContainText(`suman ${formatCount(N)}, el total`);
-    const numbers: Record<string, string> = {};
+    const numbers: Record<string, number> = {};
     for (const key of ['aceptadas', 'repetidas', 'bloqueadas', 'bajas', 'invalidas', 'fuera', 'total']) {
-      numbers[key] = (await page.getByTestId(`correos-resultado-${key}`).textContent()) ?? '';
+      const text = (await page.getByTestId(`correos-resultado-${key}`).textContent()) ?? '';
+      // The screen writes numbers with thousands separators («5.000»): only the digits are kept.
+      const digits = text.replace(/\D/g, '');
+      expect(digits, `the number «${key}» is shown`).not.toBe('');
+      numbers[key] = Number(digits);
     }
+    // Every seeded person may be mailed and has a good address: nobody blocked, gone, malformed or left out, and
+    // everyone either added now or already on the list (a second run). A result where nobody became a member
+    // (for example everyone blocked) fails here.
+    expect(numbers.bloqueadas, 'blocked').toBe(0);
+    expect(numbers.bajas, 'unsubscribed').toBe(0);
+    expect(numbers.invalidas, 'invalid').toBe(0);
+    expect(numbers.fuera, 'left out').toBe(0);
+    expect(numbers.aceptadas + numbers.repetidas, 'added + already on the list').toBe(N);
+    expect(numbers.total, 'total').toBe(N);
     console.log(
       `[correos-size] N=${N} collecting ${collectSeconds.toFixed(1)} s, adding ${addSeconds.toFixed(1)} s, result ${JSON.stringify(numbers)}`
     );

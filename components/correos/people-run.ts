@@ -49,34 +49,45 @@ export const NO_TOTALS: AddTotals = Object.freeze({
 
 const COUNT_KEYS: (keyof AddCounts)[] = ['total', 'accepted', 'duplicate', 'blocked', 'left', 'invalid', 'contacts_created', 'memberships_created'];
 
-const isCount = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
-/** A group's 200 answer as the wire promises it; anything else is not trusted as a count. */
-export function isGroupAnswer(body: unknown): body is PeopleGroupAnswer {
+/**
+ * A group's 200 answer, trusted only when it is the answer for THIS group (`size` = the number of ids sent in it)
+ * and its numbers hold together: every number a safe non-negative whole number, `asked === size`,
+ * `counts.total + left_out === asked`, and accepted + duplicate + blocked + left + invalid === `counts.total`.
+ * Anything else is not trusted as a count: the group stops as "not known".
+ */
+export function isGroupAnswer(body: unknown, size: number): body is PeopleGroupAnswer {
   if (!body || typeof body !== 'object') return false;
   const answer = body as Partial<PeopleGroupAnswer>;
   if (!isCount(answer.left_out) || !isCount(answer.asked) || !answer.counts || typeof answer.counts !== 'object') return false;
-  const counts = answer.counts as Partial<AddCounts>;
-  return ['total', 'accepted', 'duplicate', 'blocked', 'left', 'invalid'].every((key) => isCount(counts[key as keyof AddCounts]));
+  const counts = answer.counts as Partial<Record<keyof AddCounts, unknown>>;
+  if (!COUNT_KEYS.every((key) => isCount(counts[key]))) return false;
+  const sure = counts as AddCounts;
+  if (answer.asked !== size || sure.total + answer.left_out !== answer.asked) return false;
+  return sure.accepted + sure.duplicate + sure.blocked + sure.left + sure.invalid === sure.total;
 }
 
 export function addGroup(totals: AddTotals, answer: PeopleGroupAnswer): AddTotals {
   const counts = { ...totals.counts };
-  for (const key of COUNT_KEYS) counts[key] += Number(answer.counts[key] ?? 0) || 0;
+  for (const key of COUNT_KEYS) counts[key] += answer.counts[key];
   return { counts, leftOut: totals.leftOut + answer.left_out, asked: totals.asked + answer.asked };
 }
 
 /**
- * Why a group stopped. `answered`: the server answered with an error (`{ error }`), so that group wrote nothing
- * (every failure of the wire is "nothing was written"). `lost`: no answer that can be read arrived (no
- * connection, the time ran out, a gateway page instead of the route's answer): what happened to the group is not
- * known, and no number is made up for it.
+ * Why a group stopped. `answered`: the route answered with an error that says nothing was written
+ * (`written: 'nothing'`: it failed before the add was attempted), so the same group may be sent again and it is
+ * counted as not added. `lost`: anything else (no connection, the time ran out, a gateway page instead of the
+ * route's answer, a failure of the add itself, an error without `written`, a 200 whose numbers do not hold
+ * together): what happened to the group is not known, it is counted neither as added nor as not added, and no
+ * number is made up for it.
  */
 export type GroupStop = { kind: 'answered'; message: string; size: number } | { kind: 'lost'; size: number };
 
 export function stopFor(answer: ApiAnswer, size: number): GroupStop {
-  const error = answer.body && typeof answer.body === 'object' ? (answer.body as { error?: unknown }).error : undefined;
-  if (answer.status !== 0 && answer.status !== 200 && typeof error === 'string' && error) {
+  const body = answer.body && typeof answer.body === 'object' ? (answer.body as { error?: unknown; written?: unknown }) : null;
+  const nothingWritten = body !== null && body.written === 'nothing' && typeof body.error === 'string' && body.error !== '';
+  if (answer.status >= 400 && answer.status <= 599 && nothingWritten) {
     return { kind: 'answered', message: failureText(answer), size };
   }
   return { kind: 'lost', size };

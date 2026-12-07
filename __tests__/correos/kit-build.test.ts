@@ -219,6 +219,46 @@ describe('a built kit', () => {
     for (const name of ['tailwindcss', 'typescript', 'vitest']) expect(manifest.devDependencies[name]?.range).toBe(all[name]);
   });
 
+  it("names the editor's packages (release 8, K3) with GENERA's range and the installed version, as run-time packages", () => {
+    const declared = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'));
+    const all = { ...declared.devDependencies, ...declared.dependencies };
+    const editor = ['@tiptap/core', '@tiptap/extension-link', '@tiptap/extension-text-align', '@tiptap/react', '@tiptap/starter-kit'];
+    for (const name of editor) {
+      expect(manifest.dependencies[name]?.range, name).toBe(all[name]);
+      expect(manifest.dependencies[name]?.installed, name).toMatch(/^\d+\.\d+\.\d+/);
+      expect(manifest.devDependencies[name], name).toBeUndefined();
+    }
+    // Every editor package the kit imports is one of these (the list above is the whole list, not a sample).
+    expect(Object.keys(manifest.dependencies).filter((name) => name.startsWith('@tiptap/'))).toEqual(editor);
+    // INSTALL.md's package step names each of them, as it names the others.
+    const install = readFileSync(join(target, 'INSTALL.md'), 'utf8');
+    const step = install.slice(install.indexOf('### 2.3'), install.indexOf('### 2.4'));
+    for (const name of editor) expect(step, name).toContain(`\`${name}\``);
+  });
+
+  it("holds none of GENERA's colours (hex or as Tailwind's three numbers) and none of its logo or picture files (release 8, K4)", () => {
+    const brandSource = readFileSync(join(REPO_ROOT, 'lib/correos-host/brand.ts'), 'utf8');
+    // GENERA's brand colours, less the two the kit's sample shares by nature: white and Tailwind's grey-500.
+    const shared = new Set(['#ffffff', '#6b7280']);
+    const colours = [...new Set((brandSource.match(/#[0-9a-fA-F]{6}\b/g) ?? []).map((value) => value.toLowerCase()))].filter((value) => !shared.has(value));
+    expect(colours.length).toBeGreaterThanOrEqual(7);
+    const triplets = colours.map((value) => [1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16)).join(' '));
+    const pictures = [...brandSource.matchAll(/'\/(?:logos|images)\/([^']+)'/g)].map((match) => match[1]);
+    expect(pictures).toEqual(expect.arrayContaining(['correos-logo-gold.png']));
+    const found: string[] = [];
+    for (const file of files) {
+      const buffer = readFileSync(join(target, file));
+      if (buffer.includes(0)) continue; // a picture: no text to search
+      const text = buffer.toString('utf8').toLowerCase();
+      for (const value of [...colours, ...triplets, ...pictures.map((name) => name.toLowerCase())]) {
+        if (text.includes(value)) found.push(`${file}: ${value}`);
+      }
+    }
+    expect(found).toEqual([]);
+    // The kit's pictures are the sample's own, never GENERA's logos.
+    for (const file of files.filter((name) => name.startsWith('public/'))) expect(file.startsWith('public/correos/'), file).toBe(true);
+  });
+
   it('holds the screen «add the users of your platform», its route and the sample\'s people file, and none of GENERA\'s adapters (release 7)', () => {
     const page = 'pages/admin/correos/usuarios.tsx';
     const route = 'pages/api/admin/correos/usuarios.ts';

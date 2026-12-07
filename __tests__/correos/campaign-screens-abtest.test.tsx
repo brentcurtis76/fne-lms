@@ -7,7 +7,7 @@
  */
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
 const router = { push: vi.fn(), replace: vi.fn(), query: {} as Record<string, string>, asPath: '/' };
@@ -40,9 +40,11 @@ import {
   type ReportCounts,
 } from '../../components/correos/campaign-screens';
 import { CampaignEditor } from '../../components/correos/CampaignEditor';
+import { LIVE_PREVIEW_URL } from '../../components/correos/LiveEmail';
 import type { CampaignDetail } from '../../components/correos/CampaignFrame';
 import type { Block } from '../../lib/correos/types';
 import { CAMPAIGN_MESSAGES } from '../../lib/correos/campaigns';
+import { stringToRich } from '../../lib/correos/rich';
 import CorreosCampanaContenido from '../../pages/admin/correos/campanas/[id]/index';
 import CorreosCampanaEnvio from '../../pages/admin/correos/campanas/[id]/envio';
 import CorreosCampanaProgreso from '../../pages/admin/correos/campanas/[id]/progreso';
@@ -58,6 +60,21 @@ const BLOCKS: Block[] = [
   { kind: 'text', title: 'Hola A', body: 'El texto **A** inventado.' },
   { kind: 'button', label: 'Ver más', link: 'https://example.test/mas' },
 ];
+
+/**
+ * Release 8 (T7, changed on purpose): what a save from the editor stores for these blocks. A text written before
+ * release 8 opens formatted in the rich editor and is saved in its rich form (`stringToRich`); other kinds as they are.
+ */
+const SAVED: Block[] = BLOCKS.map((block) => (block.kind === 'text' && typeof block.body === 'string' ? { ...block, body: stringToRich(block.body) } : block));
+
+/** Writes into a rich text editor as the admin's typing does: the editor's own change, which reaches the form. */
+function writeRich(element: HTMLElement, content: Array<{ type: 'text'; text: string; marks?: { type: string }[] }>) {
+  const editor = (element as unknown as { editor?: { commands: { setContent: (doc: unknown, emit: boolean) => boolean } } }).editor;
+  if (!editor) throw new Error('not a rich text editor');
+  act(() => {
+    editor.commands.setContent({ type: 'doc', content: [{ type: 'paragraph', content }] }, true);
+  });
+}
 
 function campaignOf(overrides: Partial<CampaignDetail> = {}): CampaignDetail {
   return {
@@ -186,6 +203,11 @@ function fakeFetch(handler: Handler) {
 }
 
 const CAMPAIGN_URL = `/api/admin/correos/campanas/${ID}`;
+/**
+ * Release 8 (changed on purpose): the calls that could store something. The live email beside the form (part 8d2)
+ * asks its route a moment after each change; that route stores nothing, so «nothing sent» leaves it out.
+ */
+const saving = (calls: { url: string; method: string; body: unknown }[]) => calls.filter((call) => call.url !== LIVE_PREVIEW_URL);
 const patches = (calls: { url: string; method: string; body: unknown }[]) => calls.filter((call) => call.method === 'PATCH').map((call) => call.body as Record<string, unknown>);
 
 beforeEach(() => {
@@ -216,14 +238,14 @@ describe('A1: the A/B option is off by default; off stores nothing about it', ()
     render(<CampaignEditor campaign={campaignOf()} />);
     fireEvent.click(screen.getByTestId('correos-editor-guardar'));
     await screen.findByText('Cambios guardados.');
-    expect(patches(calls)).toEqual([{ subject: 'Asunto A inventado', previewLine: 'Línea A', blocks: BLOCKS, listIds: [LIST_A] }]);
+    expect(patches(calls)).toEqual([{ subject: 'Asunto A inventado', previewLine: 'Línea A', blocks: SAVED, listIds: [LIST_A] }]);
   });
 
   it('a new campaign: the created body carries no A/B field', async () => {
     const calls = fakeFetch((url, init) => (url === '/api/admin/correos/campanas' && init?.method === 'POST' ? { status: 201, body: { id: ID } } : undefined));
     render(<CampaignEditor campaign={null} />);
     fireEvent.change(screen.getByTestId('correos-editor-asunto'), { target: { value: 'Nueva inventada' } });
-    fireEvent.change(screen.getByTestId('correos-bloque-texto'), { target: { value: 'Un texto inventado.' } });
+    writeRich(screen.getByTestId('correos-bloque-texto'), [{ type: 'text', text: 'Un texto inventado.' }]);
     fireEvent.click(screen.getByTestId('correos-editor-guardar'));
     await waitFor(() => expect(router.replace).toHaveBeenCalled());
     const post = calls.find((call) => call.method === 'POST')!.body as Record<string, unknown>;
@@ -250,7 +272,7 @@ describe('A1: the A/B option is off by default; off stores nothing about it', ()
     fireEvent.click(screen.getByRole('switch', { name: /Prueba A\/B/ }));
     fireEvent.click(screen.getByTestId('correos-editor-guardar'));
     await screen.findByText('Cambios guardados.');
-    expect(patches(calls)).toEqual([{ subject: 'Asunto A inventado', previewLine: 'Línea A', blocks: BLOCKS, listIds: [LIST_A], abtestOn: false }]);
+    expect(patches(calls)).toEqual([{ subject: 'Asunto A inventado', previewLine: 'Línea A', blocks: SAVED, listIds: [LIST_A], abtestOn: false }]);
   });
 });
 
@@ -326,7 +348,7 @@ describe('A2: on, version B’s fields, the defaults and its own content', () =>
     fireEvent.click(screen.getByTestId('correos-editor-guardar'));
     await screen.findByText('No se guardó.');
     expect(screen.getByTestId('correos-editor-asunto-b')).toHaveAccessibleDescription(expect.stringContaining('Escribe el asunto de la versión B'));
-    expect(calls).toHaveLength(0);
+    expect(saving(calls)).toHaveLength(0);
   });
 
   it('a share or a wait out of range is refused by the form, nothing sent', async () => {
@@ -340,7 +362,7 @@ describe('A2: on, version B’s fields, the defaults and its own content', () =>
       fireEvent.click(screen.getByTestId('correos-editor-guardar'));
       await screen.findByText('No se guardó.');
     }
-    expect(calls).toHaveLength(0);
+    expect(saving(calls)).toHaveLength(0);
   });
 
   it('own content starts as a copy of A’s blocks, then differs; the same block editor', async () => {
@@ -351,12 +373,17 @@ describe('A2: on, version B’s fields, the defaults and its own content', () =>
     fireEvent.click(screen.getByTestId('correos-editor-ab-propio'));
     const bSection = screen.getByTestId('correos-editor-bloques-b');
     expect(within(bSection).getAllByTestId('correos-b-bloque').map((card) => card.getAttribute('data-kind'))).toEqual(['text', 'button']);
-    expect(within(bSection).getByTestId('correos-b-bloque-texto')).toHaveValue('El texto **A** inventado.');
+    // Release 8 (changed on purpose): the rich editor shows the copy formatted (bold, no symbols).
+    expect(within(bSection).getByTestId('correos-b-bloque-texto')).toHaveTextContent('El texto A inventado.');
     // A later change to A does not reach B.
-    fireEvent.change(screen.getByTestId('correos-bloque-texto'), { target: { value: 'A cambió después.' } });
-    expect(within(bSection).getByTestId('correos-b-bloque-texto')).toHaveValue('El texto **A** inventado.');
+    writeRich(screen.getByTestId('correos-bloque-texto'), [{ type: 'text', text: 'A cambió después.' }]);
+    expect(within(bSection).getByTestId('correos-b-bloque-texto')).toHaveTextContent('El texto A inventado.');
     // B is edited with the same editor: moved, changed.
-    fireEvent.change(within(bSection).getByTestId('correos-b-bloque-texto'), { target: { value: 'El texto **B** propio.' } });
+    writeRich(within(bSection).getByTestId('correos-b-bloque-texto'), [
+      { type: 'text', text: 'El texto ' },
+      { type: 'text', text: 'B', marks: [{ type: 'bold' }] },
+      { type: 'text', text: ' propio.' },
+    ]);
     fireEvent.click(within(bSection).getByRole('button', { name: 'Bajar el bloque 1 de la versión B' }));
     fireEvent.click(screen.getByTestId('correos-editor-guardar'));
     await screen.findByText('Cambios guardados.');
@@ -364,12 +391,12 @@ describe('A2: on, version B’s fields, the defaults and its own content', () =>
       {
         subject: 'Asunto A inventado',
         previewLine: 'Línea A',
-        blocks: [{ kind: 'text', title: 'Hola A', body: 'A cambió después.' }, BLOCKS[1]],
+        blocks: [{ kind: 'text', title: 'Hola A', body: stringToRich('A cambió después.') }, BLOCKS[1]],
         listIds: [LIST_A],
         abtestOn: true,
         subjectB: 'Asunto B inventado',
         previewLineB: '',
-        blocksB: [BLOCKS[1], { kind: 'text', title: 'Hola A', body: 'El texto **B** propio.' }],
+        blocksB: [BLOCKS[1], { kind: 'text', title: 'Hola A', body: stringToRich('El texto **B** propio.') }],
         abtestShare: 10,
         abtestWaitHours: 4,
       },
@@ -435,7 +462,9 @@ describe('A2: on, version B’s fields, the defaults and its own content', () =>
     expect(box).toHaveTextContent(abtestPlanSentence(15, 6));
     expect(screen.queryByRole('switch')).toBeNull();
     expect(screen.queryByTestId('correos-editor-ab-porcentaje')).toBeNull();
-    expect(screen.getByTestId('correos-b-bloque-texto')).toHaveAttribute('readonly');
+    // Release 8 (changed on purpose): the rich editor's surface cannot be written in and says so.
+    expect(screen.getByTestId('correos-b-bloque-texto')).toHaveAttribute('contenteditable', 'false');
+    expect(screen.getByTestId('correos-b-bloque-texto')).toHaveAttribute('aria-readonly', 'true');
     expect(screen.queryByTestId('correos-b-agregar-texto')).toBeNull();
   });
 
@@ -475,7 +504,7 @@ describe('A scheduled campaign without A/B cannot get one in the editor', () => 
     expect(onToggle).toBeEnabled();
     fireEvent.click(onToggle);
     expect(screen.getByRole('switch', { name: /Prueba A\/B/ })).toBeDisabled();
-    expect(calls).toHaveLength(0);
+    expect(saving(calls)).toHaveLength(0);
   });
 
   it('scheduled, A/B off: saving the content without A/B still works as today', async () => {
@@ -483,7 +512,7 @@ describe('A scheduled campaign without A/B cannot get one in the editor', () => 
     render(<CampaignEditor campaign={campaignOf({ ...SCHEDULED })} />);
     fireEvent.click(screen.getByTestId('correos-editor-guardar'));
     await screen.findByText('Cambios guardados.');
-    expect(patches(calls)).toEqual([{ subject: 'Asunto A inventado', previewLine: 'Línea A', blocks: BLOCKS, listIds: [LIST_A] }]);
+    expect(patches(calls)).toEqual([{ subject: 'Asunto A inventado', previewLine: 'Línea A', blocks: SAVED, listIds: [LIST_A] }]);
   });
 
   it('scheduled, A/B on: version B can still be edited, and the test turned off', async () => {
@@ -503,7 +532,7 @@ describe('A scheduled campaign without A/B cannot get one in the editor', () => 
     expect(screen.getByRole('switch', { name: /Prueba A\/B/ })).toBeEnabled();
     fireEvent.click(screen.getByTestId('correos-editor-guardar'));
     await waitFor(() => expect(patches(calls)).toHaveLength(2));
-    expect(patches(calls)[1]).toEqual({ subject: 'Asunto A inventado', previewLine: 'Línea A', blocks: BLOCKS, listIds: [LIST_A], abtestOn: false });
+    expect(patches(calls)[1]).toEqual({ subject: 'Asunto A inventado', previewLine: 'Línea A', blocks: SAVED, listIds: [LIST_A], abtestOn: false });
   });
 
   it('the server keeps the same sentence as the screens (the kit holds its own copy)', () => {

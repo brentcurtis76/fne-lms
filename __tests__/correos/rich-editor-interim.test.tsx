@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
- * Release 8, part 8b: what the type change forces on today's editor, until the rich editor of part 8d. A text
- * block whose body is rich shows its plain text, read-only, and saving sends the rich body back unchanged.
+ * Release 8, part 8b: what the type change forced on the editor until the rich editor; since part 8d2 (changed on
+ * purpose, the stopgap is replaced) a rich body opens formatted in the rich editor, writable, and a save without
+ * a change sends it back unchanged; an old symbol body opens formatted too and is saved in its rich form (T7).
  * Invented data.
  */
 import React from 'react';
@@ -15,6 +16,7 @@ vi.mock('next/router', () => ({ useRouter: () => router }));
 import { CampaignEditor } from '../../components/correos/CampaignEditor';
 import type { CampaignDetail } from '../../components/correos/CampaignFrame';
 import type { Block, RichBody } from '../../lib/correos/types';
+import { stringToRich } from '../../lib/correos/rich';
 
 const ID = '33333333-3333-4333-8333-333333333333';
 const RICH: RichBody = {
@@ -56,26 +58,31 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('a rich body in today\'s editor', () => {
-  it('shows its plain text read-only, keeps the old body editable, and saves the rich body unchanged', async () => {
-    const calls: { method: string; body: unknown }[] = [];
+describe('a rich body in the editor (part 8d2 replaces 8b\'s read-only stopgap)', () => {
+  it('opens rich and old bodies formatted and writable, and saves the rich body unchanged and the old one in rich form', async () => {
+    const calls: { method: string; url: string; body: unknown }[] = [];
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (_url: string, init?: RequestInit) => {
-        calls.push({ method: init?.method ?? 'GET', body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined });
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ method: init?.method ?? 'GET', url: String(url), body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined });
         return new Response(JSON.stringify({ ok: true }), { status: 200 });
       })
     );
     render(<CampaignEditor campaign={campaignOf()} />);
     const [richArea, oldArea] = screen.getAllByTestId('correos-bloque-texto');
-    expect(richArea).toHaveValue('Título\n\nHola sitio (https://example.test/a)\n\n- uno');
-    expect(richArea).toHaveAttribute('readonly');
-    expect(oldArea).toHaveValue('Un **texto** viejo');
-    expect(oldArea).not.toHaveAttribute('readonly');
+    expect(richArea.querySelector('h2')).toHaveTextContent('Título');
+    expect(richArea.querySelector('p[style*="center"]')).toHaveTextContent('Hola sitio');
+    expect(richArea.querySelector('a strong, strong a, a')).toHaveAttribute('href', 'https://example.test/a');
+    expect(richArea.querySelectorAll('li')).toHaveLength(1);
+    expect(richArea).toHaveAttribute('contenteditable', 'true');
+    expect(oldArea).toHaveTextContent('Un texto viejo');
+    expect(oldArea).not.toHaveTextContent('**');
+    expect(oldArea.querySelector('strong')).toHaveTextContent('texto');
+    expect(oldArea).toHaveAttribute('contenteditable', 'true');
 
     fireEvent.click(screen.getByTestId('correos-editor-guardar'));
     await screen.findByText('Cambios guardados.');
     const saved = calls.find((call) => call.method === 'PATCH')?.body as { blocks: Block[] };
-    expect(saved.blocks).toEqual(BLOCKS);
+    expect(saved.blocks).toEqual([BLOCKS[0], { kind: 'text', body: stringToRich('Un **texto** viejo') }]);
   });
 });

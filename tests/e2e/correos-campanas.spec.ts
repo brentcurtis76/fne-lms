@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { ensureStorageState, storageStatePath } from './helpers/auth';
 import { E2E_MAIL_OUTBOX } from '../../playwright.config';
@@ -107,6 +107,36 @@ async function expectNoSidewaysScroll(page: Page) {
 }
 
 /**
+ * Release 8: a text body is written in the rich editor (a writing surface with a toolbar, test id unchanged), no
+ * longer in a textarea. Replaces what the surface holds with plain words, typed as a person types them.
+ */
+async function writeRich(page: Page, surface: Locator, words: string) {
+  await surface.click();
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type(words);
+}
+
+/** The first text written in the rich editor with its toolbar: words, bold words, a link, then two bullets. */
+async function writeFormattedText(page: Page, block: Locator, link: string) {
+  await writeRich(page, block.getByTestId('correos-bloque-texto'), 'Un texto ');
+  await block.getByTestId('correos-texto-negrita').click();
+  await page.keyboard.type('inventado');
+  await block.getByTestId('correos-texto-negrita').click();
+  await page.keyboard.type(' con un enlace');
+  for (let i = 0; i < 'un enlace'.length; i += 1) await page.keyboard.press('Shift+ArrowLeft');
+  await block.getByTestId('correos-texto-enlace').click();
+  await block.getByTestId('correos-texto-enlace-campo').fill(link);
+  await block.getByTestId('correos-texto-enlace-poner').click();
+  await block.getByTestId('correos-bloque-texto').press('End');
+  await page.keyboard.press('Enter');
+  await block.getByTestId('correos-texto-vinetas').click();
+  await page.keyboard.type('uno');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('dos');
+}
+
+/**
  * The A/B part of the report fits its boxes: in each version's box (and the rest's), neither the box nor any
  * scrolling wrapper inside it is wider than it shows, and every drawn heading and cell lies inside its box and
  * inside the window. At desktop width the three column headings of both versions are drawn and checked by name.
@@ -209,7 +239,7 @@ test.describe('Correos campaigns — admin', () => {
     await page.getByTestId('correos-editor-asunto').fill(subject);
     await page.getByTestId('correos-editor-vista-previa').fill('Una línea inventada');
     await page.getByTestId('correos-bloque-titulo').fill('Hola');
-    await page.getByTestId('correos-bloque-texto').fill('Un texto **inventado** con [un enlace](https://example.test/a)\n\n- uno\n- dos');
+    await writeFormattedText(page, page.getByTestId('correos-bloque').first(), 'https://example.test/a');
     await page.getByTestId('correos-editor-guardar').click();
     await expect(page).toHaveURL(/\/admin\/correos\/campanas\/[0-9a-f-]{36}\?guardada=1$/, { timeout: 30_000 });
     const campaignId = /campanas\/([0-9a-f-]{36})/.exec(page.url())![1];
@@ -373,6 +403,121 @@ test.describe('Correos campaigns — admin', () => {
     }
   });
 
+  test('r8 E3, B8, E1: a new email with a heading, bold, a link, two columns and a highlighted box, drawn live before saving, saved, reloaded, unchanged', async ({ page }) => {
+    const subject = `Correo r8 inventado ${STAMP}`;
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/admin/correos/campanas/nueva');
+    await expect(page.getByTestId('correos-campana-nueva')).toBeVisible({ timeout: 30_000 });
+    const blocks = page.getByTestId('correos-bloque');
+    const live = page.getByTestId('correos-editor-correo');
+
+    // Before a subject, the right side says so quietly.
+    await expect(page.getByTestId('correos-editor-vista-viva-aviso')).toContainText('Escribe un asunto para ver el correo');
+    await page.getByTestId('correos-editor-asunto').fill(subject);
+
+    // The text block: a large heading, then words with a bold word and a link, all with the toolbar.
+    const textBlock = blocks.first();
+    const surface = textBlock.getByTestId('correos-bloque-texto');
+    await surface.click();
+    await textBlock.getByTestId('correos-texto-titulo-grande').click();
+    await page.keyboard.type('Un título inventado');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Palabras en ');
+    await textBlock.getByTestId('correos-texto-negrita').click();
+    await page.keyboard.type('negrita');
+    await textBlock.getByTestId('correos-texto-negrita').click();
+    await page.keyboard.type(' y un enlace');
+    for (let i = 0; i < 'un enlace'.length; i += 1) await page.keyboard.press('Shift+ArrowLeft');
+    await textBlock.getByTestId('correos-texto-enlace').click();
+    // A link the server would refuse is refused in the field, in plain words.
+    await textBlock.getByTestId('correos-texto-enlace-campo').fill('javascript:alert(1)');
+    await textBlock.getByTestId('correos-texto-enlace-poner').click();
+    await expect(textBlock.getByTestId('correos-texto-enlace-error')).toBeVisible();
+    await textBlock.getByTestId('correos-texto-enlace-campo').fill('https://example.test/enlace-r8');
+    await textBlock.getByTestId('correos-texto-enlace-poner').click();
+    await expect(surface.locator('h2')).toHaveText('Un título inventado');
+    await expect(surface.locator('strong')).toHaveText('negrita');
+    await expect(surface.locator('a')).toHaveAttribute('href', 'https://example.test/enlace-r8');
+
+    // Two columns: a text on the left, a button on the right.
+    await page.getByTestId('correos-agregar-columnas').click();
+    const columns = blocks.nth(1);
+    await expect(columns).toHaveAttribute('data-kind', 'columns');
+    await columns.getByTestId('correos-columna-izquierda-con-texto').check();
+    await writeRich(page, columns.getByTestId('correos-columna-izquierda-texto'), 'Lado izquierdo inventado');
+    await columns.getByTestId('correos-columna-derecha-con-boton').check();
+    await columns.getByTestId('correos-columna-derecha-boton-texto').fill('Ver columnas');
+    await columns.getByTestId('correos-columna-derecha-boton-enlace').fill('https://example.test/columnas');
+
+    // A highlighted box.
+    await page.getByTestId('correos-agregar-recuadro').click();
+    const box = blocks.nth(2);
+    await expect(box).toHaveAttribute('data-kind', 'highlight');
+    await writeRich(page, box.getByTestId('correos-bloque-recuadro-texto'), 'Un recuadro inventado');
+
+    // E3: the real email on the right shows all of it, before anything is saved (still the new-email page).
+    await expect(live).toHaveAttribute('sandbox', '', { timeout: 30_000 });
+    await expect(live).toHaveAttribute('srcdoc', /Un recuadro inventado/, { timeout: 30_000 });
+    for (const piece of [/Un título inventado/, /negrita/, /https:\/\/example\.test\/enlace-r8/, /Lado izquierdo inventado/, /Ver columnas/]) {
+      await expect(live).toHaveAttribute('srcdoc', piece);
+    }
+    await expect(page).toHaveURL(/\/admin\/correos\/campanas\/nueva$/);
+    const listed = await page.request.get('/api/admin/correos/campanas');
+    expect(listed.status()).toBe(200);
+    expect(JSON.stringify(await listed.json())).not.toContain(subject);
+
+    // E1 at 1280: the form on the left, the email on the right, nothing sideways.
+    const formBox = (await textBlock.boundingBox())!;
+    const liveBox = (await page.getByTestId('correos-editor-vista-viva').boundingBox())!;
+    expect(liveBox.x, 'the email is right of the form').toBeGreaterThanOrEqual(formBox.x + formBox.width - 1);
+    expect(liveBox.x + liveBox.width).toBeLessThanOrEqual(1280);
+    await expectNoSidewaysScroll(page);
+    // The phone-width switch.
+    await page.getByTestId('correos-editor-ancho-telefono').click();
+    await expect(live).toHaveAttribute('style', /width: 375px/);
+    await page.getByTestId('correos-editor-ancho-computador').click();
+
+    // Saved: the first save creates it.
+    await page.getByTestId('correos-editor-guardar').click();
+    await expect(page).toHaveURL(/\/admin\/correos\/campanas\/[0-9a-f-]{36}\?guardada=1$/, { timeout: 30_000 });
+    const campaignId = /campanas\/([0-9a-f-]{36})/.exec(page.url())![1];
+    const read = async () => {
+      const answer = await page.request.get(`/api/admin/correos/campanas/${campaignId}`);
+      expect(answer.status()).toBe(200);
+      return ((await answer.json()) as { campaign: { blocks: Array<Record<string, unknown>> } }).campaign.blocks;
+    };
+    const first = await read();
+    expect(first.map((block) => block.kind)).toEqual(['text', 'columns', 'highlight']);
+    const body = JSON.stringify(first[0]);
+    expect(body).toContain('"type":"heading","level":2');
+    expect(body).toContain('"bold":true');
+    expect(body).toContain('"link":"https://example.test/enlace-r8"');
+    expect(first[1]).toMatchObject({ kind: 'columns', right: { button: { label: 'Ver columnas', link: 'https://example.test/columnas' } } });
+    expect(first[1].right).not.toHaveProperty('text');
+
+    // B8: reloaded, shown the same, saved again, unchanged.
+    await page.goto(`/admin/correos/campanas/${campaignId}`);
+    await expect(blocks).toHaveCount(3, { timeout: 30_000 });
+    await expect(blocks.first().getByTestId('correos-bloque-texto').locator('h2')).toHaveText('Un título inventado');
+    await expect(blocks.nth(1).getByTestId('correos-columna-izquierda-texto')).toContainText('Lado izquierdo inventado');
+    await expect(blocks.nth(2).getByTestId('correos-bloque-recuadro-texto')).toContainText('Un recuadro inventado');
+    await page.getByTestId('correos-editor-guardar').click();
+    await expect(page.getByTestId('correos-editor-resultado')).toContainText('Cambios guardados', { timeout: 30_000 });
+    expect(await read()).toEqual(first);
+
+    // E1 at 390: the email below the form, nothing sideways.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await expect(blocks).toHaveCount(3, { timeout: 30_000 });
+    await expect(live).toHaveAttribute('srcdoc', /Un recuadro inventado/, { timeout: 30_000 });
+    const saveBox = (await page.getByTestId('correos-editor-guardar').boundingBox())!;
+    const liveBelow = (await page.getByTestId('correos-editor-vista-viva').boundingBox())!;
+    expect(liveBelow.y, 'the email is below the form').toBeGreaterThan(saveBox.y);
+    await page.getByTestId('correos-editor-vista-viva').scrollIntoViewIfNeeded();
+    await expectNoSidewaysScroll(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
   test('an A/B campaign: version B written, previewed and tested, the test groups, the hand pick, the rest and the report', async ({ page }) => {
     test.setTimeout(420_000);
     expect(CRON_SECRET, 'CRON_SECRET of the local stand').not.toBe('');
@@ -392,7 +537,7 @@ test.describe('Correos campaigns — admin', () => {
     await expect(page.getByTestId('correos-editor-asunto-b')).toHaveCount(0);
     await page.getByTestId('correos-editor-asunto').fill(subjectA);
     await page.getByTestId('correos-bloque-titulo').fill('Hola');
-    await page.getByTestId('correos-bloque-texto').fill('Un texto **de la versión A** inventado con [un enlace](https://example.test/a)');
+    await writeRich(page, page.getByTestId('correos-bloque-texto'), 'Un texto de la versión A inventado');
     await page.getByTestId('correos-editor-guardar').click();
     await expect(page).toHaveURL(/\/admin\/correos\/campanas\/[0-9a-f-]{36}\?guardada=1$/, { timeout: 30_000 });
     const campaignId = /campanas\/([0-9a-f-]{36})/.exec(page.url())![1];
@@ -409,8 +554,8 @@ test.describe('Correos campaigns — admin', () => {
     await page.getByTestId('correos-editor-asunto-b').fill(subjectB);
     await page.getByTestId('correos-editor-ab-propio').check();
     const bBlocks = page.getByTestId('correos-editor-bloques-b');
-    await expect(bBlocks.getByTestId('correos-b-bloque-texto')).toHaveValue(/de la versión A/);
-    await bBlocks.getByTestId('correos-b-bloque-texto').fill('Un texto **propio de la versión B** inventado con [un enlace](https://example.test/b)');
+    await expect(bBlocks.getByTestId('correos-b-bloque-texto')).toContainText(/de la versión A/);
+    await writeRich(page, bBlocks.getByTestId('correos-b-bloque-texto'), 'Un texto propio de la versión B inventado');
     await page.getByTestId('correos-editor-guardar').click();
     await expect(page.getByTestId('correos-editor-resultado')).toContainText('Cambios guardados', { timeout: 30_000 });
 
@@ -419,8 +564,8 @@ test.describe('Correos campaigns — admin', () => {
     await expect(abSwitch).toBeChecked({ timeout: 30_000 });
     await expect(page.getByTestId('correos-editor-asunto-b')).toHaveValue(subjectB);
     await expect(page.getByTestId('correos-editor-ab-propio')).toBeChecked();
-    await expect(page.getByTestId('correos-b-bloque-texto')).toHaveValue(/propio de la versión B/);
-    await expect(page.getByTestId('correos-bloque-texto')).toHaveValue(/de la versión A/);
+    await expect(page.getByTestId('correos-b-bloque-texto')).toContainText(/propio de la versión B/);
+    await expect(page.getByTestId('correos-bloque-texto')).toContainText(/de la versión A/);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await expect(page.getByTestId('correos-editor-ab-campos')).toBeVisible({ timeout: 30_000 });

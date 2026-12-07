@@ -6,7 +6,8 @@
  * Every number shown comes from the routes. The only arithmetic here is the percentages of the report, and a
  * percentage with nothing to divide by is «—».
  */
-import type { Block, ColumnSide } from '../../lib/correos/types';
+import type { Block, ColumnSide, TextBody } from '../../lib/correos/types';
+import { asRich, emptyRich, hasText } from './rich-convert';
 
 // ---------------------------------------------------------------------------------------------------------
 // States
@@ -217,13 +218,13 @@ function nextKey(): string {
 }
 
 export function newBlock(kind: Block['kind']): EditorBlock {
-  if (kind === 'text') return { kind: 'text', title: '', body: '', key: nextKey() };
+  if (kind === 'text') return { kind: 'text', title: '', body: emptyRich(), key: nextKey() };
   if (kind === 'picture') return { kind: 'picture', url: '', description: '', link: '', key: nextKey() };
   if (kind === 'columns') return { kind: 'columns', left: {}, right: {}, key: nextKey() };
   if (kind === 'divider') return { kind: 'divider', key: nextKey() };
   if (kind === 'spacer') return { kind: 'spacer', height: 'medium', key: nextKey() };
   if (kind === 'header-picture') return { kind: 'header-picture', url: '', description: '', key: nextKey() };
-  if (kind === 'highlight') return { kind: 'highlight', body: '', key: nextKey() };
+  if (kind === 'highlight') return { kind: 'highlight', body: emptyRich(), key: nextKey() };
   return { kind: 'button', label: '', link: '', key: nextKey() };
 }
 
@@ -232,44 +233,78 @@ function background(value: unknown): { background?: string } {
   return typeof value === 'string' ? { background: value } : {};
 }
 
-/** A copy of one side of a two-column block: its picture, text and button, each only when present. */
-function copySide(side: ColumnSide | undefined): ColumnSide {
+/**
+ * A copy of one side of a two-column block for the screen: its picture, text and button, each only when present.
+ * With `openText`, an old symbol-string text opens as a rich body (as a text block does).
+ */
+function copySide(side: ColumnSide | undefined, openText = false): ColumnSide {
   const out: ColumnSide = {};
   if (!side || typeof side !== 'object') return out;
   if (side.picture) {
     out.picture = { url: side.picture.url, description: side.picture.description, ...(side.picture.link && side.picture.link.trim() ? { link: side.picture.link } : {}) };
   }
-  if (side.text !== undefined && side.text !== null) out.text = side.text;
+  if (side.text !== undefined && side.text !== null) out.text = openText ? asRich(side.text) : side.text;
   if (side.button) out.button = { label: side.button.label, link: side.button.link };
+  return out;
+}
+
+const blank = (value: string | undefined) => !value || !value.trim();
+
+/**
+ * One side of a two-column block as it is stored: a part the admin left empty (a picture with no address, no
+ * description and no link; a text with no visible word; a button with no label and no link) is LEFT OUT, because
+ * the server refuses a present but empty part. A part that is only partly filled is sent, so the server says what
+ * is missing beside it.
+ */
+function storeSide(side: ColumnSide | undefined): ColumnSide {
+  const out: ColumnSide = {};
+  if (!side || typeof side !== 'object') return out;
+  const picture = side.picture;
+  if (picture && !(blank(picture.url) && blank(picture.description) && blank(picture.link))) {
+    out.picture = { url: picture.url, description: picture.description, ...(picture.link && picture.link.trim() ? { link: picture.link } : {}) };
+  }
+  if (side.text !== undefined && side.text !== null && hasText(side.text)) out.text = side.text;
+  const button = side.button;
+  if (button && !(blank(button.label) && blank(button.link))) out.button = { label: button.label, link: button.link };
   return out;
 }
 
 /**
  * Stored blocks as the screen's blocks: a branch per kind, so that every kind and every field comes through
- * (release 8: a kind the editor cannot change yet is carried as it is, never turned into another kind).
+ * (release 8: a kind the screen does not know is carried as it is, never turned into another kind).
+ *
+ * `openText` (release 8, part 8d2, scenario T7; the campaign editor passes it): a text body written before
+ * release 8 (a symbol string) opens as the rich body `stringToRich` gives, so the editor shows it formatted and
+ * a save from the editor stores the rich form; nothing is stored until the admin saves. Without it (the send
+ * step's save of the lists) every body is carried exactly as stored.
  */
-export function toEditorBlocks(blocks: Block[]): EditorBlock[] {
+export function toEditorBlocks(blocks: Block[], options: { openText?: boolean } = {}): EditorBlock[] {
+  const open = options.openText === true;
+  const body = (value: TextBody): TextBody => (open ? asRich(value) : value);
   return blocks.map((block): EditorBlock => {
-    if (block.kind === 'text') return { kind: 'text', title: block.title ?? '', body: block.body, ...background(block.background), key: nextKey() };
+    if (block.kind === 'text') return { kind: 'text', title: block.title ?? '', body: body(block.body), ...background(block.background), key: nextKey() };
     if (block.kind === 'picture') return { kind: 'picture', url: block.url, description: block.description, link: block.link ?? '', key: nextKey() };
     if (block.kind === 'button') return { kind: 'button', label: block.label, link: block.link, ...background(block.background), key: nextKey() };
-    if (block.kind === 'columns') return { kind: 'columns', left: copySide(block.left), right: copySide(block.right), ...background(block.background), key: nextKey() };
+    if (block.kind === 'columns') return { kind: 'columns', left: copySide(block.left, open), right: copySide(block.right, open), ...background(block.background), key: nextKey() };
     if (block.kind === 'divider') return { kind: 'divider', key: nextKey() };
     if (block.kind === 'spacer') return { kind: 'spacer', height: block.height, key: nextKey() };
     if (block.kind === 'header-picture') return { kind: 'header-picture', url: block.url, description: block.description, key: nextKey() };
-    if (block.kind === 'highlight') return { kind: 'highlight', body: block.body, ...background(block.background), key: nextKey() };
+    if (block.kind === 'highlight') return { kind: 'highlight', body: body(block.body), ...background(block.background), key: nextKey() };
     // A kind this screen does not know is carried as it is (the server refuses it on save), never turned into another.
     return { ...(block as Block), key: nextKey() };
   });
 }
 
-/** What is sent to the routes: the blocks without the screen's keys and without empty optional fields. */
+/**
+ * What is sent to the routes (saving and the live email): the blocks without the screen's keys, without empty
+ * optional fields, and without the empty parts of a two-column side.
+ */
 export function toStoredBlocks(blocks: EditorBlock[]): Block[] {
   return blocks.map((block): Block => {
     if (block.kind === 'text') return { kind: 'text', ...(block.title && block.title.trim() ? { title: block.title } : {}), body: block.body, ...background(block.background) };
     if (block.kind === 'picture') return { kind: 'picture', url: block.url, description: block.description, ...(block.link && block.link.trim() ? { link: block.link } : {}) };
     if (block.kind === 'button') return { kind: 'button', label: block.label, link: block.link, ...background(block.background) };
-    if (block.kind === 'columns') return { kind: 'columns', left: copySide(block.left), right: copySide(block.right), ...background(block.background) };
+    if (block.kind === 'columns') return { kind: 'columns', left: storeSide(block.left), right: storeSide(block.right), ...background(block.background) };
     if (block.kind === 'divider') return { kind: 'divider' };
     if (block.kind === 'spacer') return { kind: 'spacer', height: block.height };
     if (block.kind === 'header-picture') return { kind: 'header-picture', url: block.url, description: block.description };

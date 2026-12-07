@@ -1,5 +1,35 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { BASIS_NOTE, expectNoSidewaysScroll, messagesTo as outboxTo, storageStatePath, USERS, waitFor } from './support';
+
+/**
+ * Release 8: a text body is written in the rich editor (a writing surface with a toolbar, test id unchanged), no
+ * longer in a textarea. Replaces what the surface holds with plain words, typed as a person types them.
+ */
+async function writeRich(page: Page, surface: Locator, words: string) {
+  await surface.click();
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type(words);
+}
+
+/** The first text written in the rich editor with its toolbar: words, bold words, a link, then two bullets. */
+async function writeFormattedText(page: Page, block: Locator, link: string) {
+  await writeRich(page, block.getByTestId('correos-bloque-texto'), 'Un texto ');
+  await block.getByTestId('correos-texto-negrita').click();
+  await page.keyboard.type('inventado');
+  await block.getByTestId('correos-texto-negrita').click();
+  await page.keyboard.type(' con un enlace');
+  for (let i = 0; i < 'un enlace'.length; i += 1) await page.keyboard.press('Shift+ArrowLeft');
+  await block.getByTestId('correos-texto-enlace').click();
+  await block.getByTestId('correos-texto-enlace-campo').fill(link);
+  await block.getByTestId('correos-texto-enlace-poner').click();
+  await block.getByTestId('correos-bloque-texto').press('End');
+  await page.keyboard.press('Enter');
+  await block.getByTestId('correos-texto-vinetas').click();
+  await page.keyboard.type('uno');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('dos');
+}
 
 /**
  * The campaign screens as the invented admin, with invented people only: a campaign with the three kinds of block,
@@ -157,7 +187,7 @@ test.describe('Correos campaigns — admin', () => {
     await page.getByTestId('correos-editor-asunto').fill(subject);
     await page.getByTestId('correos-editor-vista-previa').fill('Una línea inventada');
     await page.getByTestId('correos-bloque-titulo').fill('Hola');
-    await page.getByTestId('correos-bloque-texto').fill('Un texto **inventado** con [un enlace](https://example.org/a)\n\n- uno\n- dos');
+    await writeFormattedText(page, page.getByTestId('correos-bloque').first(), 'https://example.org/a');
     await page.getByTestId('correos-editor-guardar').click();
     await expect(page).toHaveURL(/\/admin\/correos\/campanas\/[0-9a-f-]{36}\?guardada=1$/, { timeout: 30_000 });
     const campaignId = /campanas\/([0-9a-f-]{36})/.exec(page.url())![1];
@@ -339,7 +369,7 @@ test.describe('Correos campaigns — admin', () => {
     await expect(page.getByTestId('correos-editor-asunto-b')).toHaveCount(0);
     await page.getByTestId('correos-editor-asunto').fill(subjectA);
     await page.getByTestId('correos-bloque-titulo').fill('Hola');
-    await page.getByTestId('correos-bloque-texto').fill('Un texto **de la versión A** inventado con [un enlace](https://example.org/a)');
+    await writeRich(page, page.getByTestId('correos-bloque-texto'), 'Un texto de la versión A inventado');
     await page.getByTestId('correos-editor-guardar').click();
     await expect(page).toHaveURL(/\/admin\/correos\/campanas\/[0-9a-f-]{36}\?guardada=1$/, { timeout: 30_000 });
     const campaignId = /campanas\/([0-9a-f-]{36})/.exec(page.url())![1];
@@ -356,8 +386,8 @@ test.describe('Correos campaigns — admin', () => {
     await page.getByTestId('correos-editor-asunto-b').fill(subjectB);
     await page.getByTestId('correos-editor-ab-propio').check();
     const bBlocks = page.getByTestId('correos-editor-bloques-b');
-    await expect(bBlocks.getByTestId('correos-b-bloque-texto')).toHaveValue(/de la versión A/);
-    await bBlocks.getByTestId('correos-b-bloque-texto').fill('Un texto **propio de la versión B** inventado con [un enlace](https://example.org/b)');
+    await expect(bBlocks.getByTestId('correos-b-bloque-texto')).toContainText(/de la versión A/);
+    await writeRich(page, bBlocks.getByTestId('correos-b-bloque-texto'), 'Un texto propio de la versión B inventado');
     await page.getByTestId('correos-editor-guardar').click();
     await expect(page.getByTestId('correos-editor-resultado')).toContainText('Cambios guardados', { timeout: 30_000 });
 
@@ -366,8 +396,8 @@ test.describe('Correos campaigns — admin', () => {
     await expect(abSwitch).toBeChecked({ timeout: 30_000 });
     await expect(page.getByTestId('correos-editor-asunto-b')).toHaveValue(subjectB);
     await expect(page.getByTestId('correos-editor-ab-propio')).toBeChecked();
-    await expect(page.getByTestId('correos-b-bloque-texto')).toHaveValue(/propio de la versión B/);
-    await expect(page.getByTestId('correos-bloque-texto')).toHaveValue(/de la versión A/);
+    await expect(page.getByTestId('correos-b-bloque-texto')).toContainText(/propio de la versión B/);
+    await expect(page.getByTestId('correos-bloque-texto')).toContainText(/de la versión A/);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await expect(page.getByTestId('correos-editor-ab-campos')).toBeVisible({ timeout: 30_000 });

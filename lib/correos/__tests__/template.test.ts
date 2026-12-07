@@ -19,6 +19,13 @@ function leakValues(brand: Brand): string[] {
     brand.pageBackgroundColor,
     brand.sheetBackgroundColor,
     brand.ruleColor,
+    brand.headerBackgroundColor,
+    brand.headingColor,
+    brand.linkColor,
+    brand.footerBackgroundColor,
+    brand.footerTextColor,
+    brand.footerLinkColor,
+    ...brand.palette.map((entry) => entry.value),
   ];
 }
 
@@ -66,7 +73,7 @@ describe('L2: inline styles, no rem, nothing external', () => {
     expect(withoutStyleBlocks).toMatch(new RegExp(`<a[^>]*href="https://example.test/boton"[^>]*style="[^"]*color:${AURORA.onAccentColor}`));
     expect(withoutStyleBlocks).toMatch(/<a[^>]*href="https:\/\/example.test\/boton"[^>]*style="[^"]*padding/);
     const style = (tag: RegExp) => (withoutStyleBlocks.match(tag)?.[1] ?? '').split(';');
-    expect(style(/<h2[^>]*style="([^"]*)"/)).toEqual(expect.arrayContaining(['font-size:20px', `color:${AURORA.textColor}`]));
+    expect(style(/<h2[^>]*style="([^"]*)"/)).toEqual(expect.arrayContaining(['font-size:20px', `color:${AURORA.headingColor}`]));
     expect(style(/<h2[^>]*style="([^"]*)"/).join(';')).toContain('font-family:Georgia');
     expect(style(/<p[^>]*style="([^"]*)"/)).toEqual(expect.arrayContaining(['font-size:16px', 'line-height:24px']));
     expect(style(/<p[^>]*style="([^"]*)"/).join(';')).toContain('font-family:Georgia');
@@ -169,12 +176,22 @@ describe('L4: the brand drives everything visible, and only that', () => {
 
   const cases: Array<[string, Partial<Brand>, Array<[string, string]>]> = [
     ['accent colour', { accentColor: '#123456' }, [[AURORA.accentColor, '#123456']]],
-    ['text on accent', { onAccentColor: '#abcdef' }, [[AURORA.onAccentColor, '#abcdef']]],
+    ['text on accent', { onAccentColor: '#fbfcfd' }, [[AURORA.onAccentColor, '#fbfcfd']]],
     ['text colour', { textColor: '#010203' }, [[AURORA.textColor, '#010203']]],
-    ['muted text colour', { mutedTextColor: '#040506' }, [[AURORA.mutedTextColor, '#040506']]],
+    // Release 8: the frame no longer draws the muted colour (the footer has its own colours), so changing it
+    // changes nothing drawn.
+    ['muted text colour', { mutedTextColor: '#040506' }, []],
     ['page background', { pageBackgroundColor: '#070809' }, [[AURORA.pageBackgroundColor, '#070809']]],
-    ['sheet background', { sheetBackgroundColor: '#0a0b0c' }, [[AURORA.sheetBackgroundColor, '#0a0b0c']]],
+    // Release 8: a near-black sheet would make the text unreadable, which validateBrand now refuses.
+    ['sheet background', { sheetBackgroundColor: '#fafafa' }, [[AURORA.sheetBackgroundColor, '#fafafa']]],
     ['rule colour', { ruleColor: '#0d0e0f' }, [[AURORA.ruleColor, '#0d0e0f']]],
+    ['header band', { headerBackgroundColor: '#102030' }, [[AURORA.headerBackgroundColor, '#102030']]],
+    ['heading colour', { headingColor: '#203040' }, [[AURORA.headingColor, '#203040']]],
+    ['link colour', { linkColor: '#304050' }, [[AURORA.linkColor, '#304050']]],
+    ['footer background', { footerBackgroundColor: '#405060' }, [[AURORA.footerBackgroundColor, '#405060']]],
+    ['footer text', { footerTextColor: '#fefefd' }, [[AURORA.footerTextColor, '#fefefd']]],
+    // The sample has no list links, so the footer's link colour draws nothing here.
+    ['footer link colour', { footerLinkColor: '#fdfefe' }, []],
     [
       'logo',
       { logo: { ...AURORA.logo, url: 'https://otro.example.test/l.png' } },
@@ -210,7 +227,19 @@ describe('L4: the brand drives everything visible, and only that', () => {
   it('refuses a brand it cannot draw', async () => {
     expect(validateBrand(AURORA)).toEqual([]);
     expect(validateBrand({ ...AURORA, accentColor: 'red' }).length).toBeGreaterThan(0);
-    for (const field of ['textColor', 'mutedTextColor', 'pageBackgroundColor', 'sheetBackgroundColor', 'ruleColor'] as const) {
+    for (const field of [
+      'textColor',
+      'mutedTextColor',
+      'pageBackgroundColor',
+      'sheetBackgroundColor',
+      'ruleColor',
+      'headerBackgroundColor',
+      'headingColor',
+      'linkColor',
+      'footerBackgroundColor',
+      'footerTextColor',
+      'footerLinkColor',
+    ] as const) {
       expect(validateBrand({ ...AURORA, [field]: 'gray' }), field).toHaveLength(1);
       expect(validateBrand({ ...AURORA, [field]: undefined } as unknown as Brand), field).toHaveLength(1);
       await expect(renderEmail({ ...AURORA, [field]: '#fff; background:url(x)' }, SAMPLE), field).rejects.toThrow();

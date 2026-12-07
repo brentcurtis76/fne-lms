@@ -38,14 +38,32 @@ export function sampleBrand(baseUrl: string): Brand {
       width: 180,
       height: 64,
     },
-    // REPLACE: the accent (buttons, the top rule) and the text colour that reads on it.
+    // REPLACE: the accent (buttons) and the text colour that reads on it.
     accentColor: '#38bdf8',
     onAccentColor: '#111827',
+    // REPLACE: the frame. Each text colour must read on its background at 4.5 to 1 or better (validateBrand
+    // refuses the brand otherwise): text, headings and links on the sheet, the footer's text and links on it.
+    headerBackgroundColor: '#374151', // the band behind the logo (the sample's grey logo shows on it)
     textColor: '#1f2937',
+    headingColor: '#111827',
+    linkColor: '#0369a1',
     mutedTextColor: '#6b7280',
     pageBackgroundColor: '#f9fafb',
     sheetBackgroundColor: '#ffffff',
     ruleColor: '#e5e7eb',
+    footerBackgroundColor: '#f3f4f6',
+    footerTextColor: '#374151',
+    footerLinkColor: '#1f2937',
+    // REPLACE: the named colours an admin may use for text and block backgrounds (2 to 8; keys of lowercase
+    // letters, digits and hyphens; labels in the brand's language). Every one used as a background must carry a
+    // readable text colour of the list.
+    palette: [
+      { key: 'tinta', label: 'Tinta', value: '#111827' },
+      { key: 'gris', label: 'Gris', value: '#4b5563' },
+      { key: 'celeste', label: 'Celeste', value: '#38bdf8' },
+      { key: 'claro', label: 'Gris claro', value: '#f3f4f6' },
+      { key: 'blanco', label: 'Blanco', value: '#ffffff' },
+    ],
     fontStack:
       'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif',
     footerLines: ['[Su organización]', FOOTER_LEGAL_LINE], // REPLACE

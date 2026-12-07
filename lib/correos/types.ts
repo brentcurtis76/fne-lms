@@ -6,6 +6,16 @@
  * app-specific (who is asking, how a message goes out, the brand itself) comes in through `CorreosHost`.
  */
 
+/** One named colour of a brand's palette. */
+export interface BrandColor {
+  /** A stable key: lowercase letters, digits and hyphens (stored in emails, never shown). */
+  key: string;
+  /** The name an admin sees in the editor, in the brand's language. */
+  label: string;
+  /** The colour, as `#rrggbb`. */
+  value: string;
+}
+
 /** One client's look and identity. One brand file per client, kept by the host app. */
 export interface Brand {
   /** The brand's own name (shown nowhere by default; used for the logo's fallback text). */
@@ -20,24 +30,44 @@ export interface Brand {
     /** Height drawn in the email, in pixels. */
     height: number;
   };
-  /** The one accent colour (buttons, the top rule), as `#rrggbb`. */
+  /** The one accent colour (buttons), as `#rrggbb`. */
   accentColor: string;
   /** The text colour that reads on the accent colour, as `#rrggbb`. */
   onAccentColor: string;
   /**
-   * The neutral colours, each as `#rrggbb`. An email cannot read CSS variables, so the template draws these
-   * literal values; they belong to the brand so the kit itself holds no colour of its own.
+   * The frame's colours, each as `#rrggbb`. An email cannot read CSS variables, so the template draws these
+   * literal values; they belong to the brand so the kit itself holds no colour of its own. `validateBrand`
+   * refuses a brand whose frame pairs are not readable (4.5 to 1): text, heading and link on the sheet, the
+   * text on the accent, the footer's text and links on the footer background.
    */
-  /** Body text, headings and inline links. */
+  /** The band behind the logo, full sheet width, at the top of the email. */
+  headerBackgroundColor: string;
+  /** Body text on the sheet. */
   textColor: string;
-  /** Small text: the legal footer and the list links. */
+  /** Headings (a text block's title) on the sheet. */
+  headingColor: string;
+  /** Inline links on the sheet. */
+  linkColor: string;
+  /** Secondary text, kept for blocks that need a quieter line (the frame itself does not draw it). */
   mutedTextColor: string;
   /** The background around the sheet (the whole window of the email). */
   pageBackgroundColor: string;
-  /** The background of the 600 px sheet that holds the email. */
+  /** The background of the 600 px sheet that holds the email's blocks. */
   sheetBackgroundColor: string;
-  /** The thin rule above the footer. */
+  /** The thin rule between the blocks and the footer. */
   ruleColor: string;
+  /** The footer band's background. */
+  footerBackgroundColor: string;
+  /** The footer's text (the legal lines) on the footer background. */
+  footerTextColor: string;
+  /** The footer's links (unsubscribe, preferences) on the footer background. */
+  footerLinkColor: string;
+  /**
+   * The named colours an admin may use for text and for block backgrounds: 2 to 8 entries, keys unique.
+   * Every entry used as a background must carry at least one readable text colour and a readable link colour
+   * of the palette, and every entry must be readable as text on at least one background (see `contrast.ts`).
+   */
+  palette: BrandColor[];
   /** One CSS font stack. No web font is loaded: the stack must end in fonts every reader has. */
   fontStack: string;
   /** The legal footer, one line each (legal name first). */

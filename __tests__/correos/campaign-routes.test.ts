@@ -270,7 +270,7 @@ describe('W2: the preview', () => {
     expect(result.status).toBe(200);
     expect(result.json.subject).toBe('Asunto inventado');
     expect(result.json.html).toContain('https://genera.example.test/api/boletin/baja?t=00000000-0000-4000-8000-000000000000&amp;s=00000000-0000-4000-8000-000000000001');
-    expect(result.json.html).toContain('https://genera.example.test/logos/fne-logo-bw.png');
+    expect(result.json.html).toContain('https://genera.example.test/logos/correos-logo-gold.png');
   });
 
   it('draws unsaved content (POST) without storing anything', async () => {

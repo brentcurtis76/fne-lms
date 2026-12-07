@@ -22,6 +22,17 @@ const AURORA: Brand = {
   pageBackgroundColor: '#efe9df',
   sheetBackgroundColor: '#fffdf8',
   ruleColor: '#d8cfc0',
+  headerBackgroundColor: '#f3ede2',
+  headingColor: '#1a4d3a',
+  linkColor: '#14664a',
+  footerBackgroundColor: '#3b2f24',
+  footerTextColor: '#f7f1e6',
+  footerLinkColor: '#e9d8b4',
+  palette: [
+    { key: 'bosque', label: 'Bosque', value: '#0f3d2c' },
+    { key: 'crema', label: 'Crema', value: '#fbf6ec' },
+    { key: 'arcilla', label: 'Arcilla', value: '#9c4a1f' },
+  ],
   fontStack: 'Georgia, "Times New Roman", serif',
   footerLines: ['Corporación Educacional Aurora'],
   sender: { name: 'Boletín Aurora', address: 'boletin@aurora.example.test' },
@@ -42,6 +53,13 @@ function leakValues(brand: Brand): string[] {
     brand.pageBackgroundColor,
     brand.sheetBackgroundColor,
     brand.ruleColor,
+    brand.headerBackgroundColor,
+    brand.headingColor,
+    brand.linkColor,
+    brand.footerBackgroundColor,
+    brand.footerTextColor,
+    brand.footerLinkColor,
+    ...brand.palette.map((entry) => entry.value),
   ];
 }
 
@@ -59,13 +77,27 @@ describe("GENERA's brand file", () => {
   it('carries the agreed sender, language, colours and a footer marked as not final', () => {
     expect(genera.sender).toEqual({ name: 'Fundación Nueva Educación', address: 'novedades@boletin.nuevaeducacion.org' });
     expect(genera.language).toBe('es');
-    expect(genera.accentColor).toBe('#fbbf24');
+    // Release 8: the public website's blue and gold (styles/sitio.css); gold is the only accent.
+    expect(GENERA_LOGO_PATH).toBe('/logos/correos-logo-gold.png');
+    expect(genera.accentColor).toBe('#fdb933');
+    expect(genera.onAccentColor).toBe('#00243e');
+    expect([genera.headerBackgroundColor, genera.headingColor, genera.linkColor]).toEqual(['#00365b', '#00365b', '#00365b']);
+    expect([genera.footerBackgroundColor, genera.footerTextColor, genera.footerLinkColor]).toEqual(['#00243e', '#f4f2ef', '#fdb933']);
     expect([genera.textColor, genera.mutedTextColor, genera.pageBackgroundColor, genera.sheetBackgroundColor, genera.ruleColor]).toEqual([
-      '#1f1f1f',
+      '#0d2a40',
       '#6b7280',
-      '#f9fafb',
+      '#f4f2ef',
       '#ffffff',
-      '#e5e7eb',
+      '#e8e5e2',
+    ]);
+    expect(genera.palette.map((entry) => [entry.key, entry.value])).toEqual([
+      ['azul', '#00365b'],
+      ['azul-profundo', '#00243e'],
+      ['dorado', '#fdb933'],
+      ['ocre', '#8a5200'],
+      ['tinta', '#0d2a40'],
+      ['papel', '#f4f2ef'],
+      ['blanco', '#ffffff'],
     ]);
     expect(genera.footerLines[0]).toBe('Fundación Nueva Educación');
     expect(genera.footerLines[1]).toBe('Fundación Instituto Relacional · Carlos Silva Vildósola 10448, La Reina, Santiago');

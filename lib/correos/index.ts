@@ -9,6 +9,7 @@ export type {
   AdminIdentity,
   Block,
   Brand,
+  BrandColor,
   ButtonBlock,
   CorreosHost,
   EmailContent,
@@ -28,7 +29,9 @@ export type {
 export { parseBody, bodyToText, safeUrl } from './markup';
 export type { BodyNode, Inline } from './markup';
 export { validateBlocks, validateContent, MAX_BLOCKS } from './validate';
-export { renderEmail, renderText, validateBrand, EmailDocument, EMAIL_WIDTH, CONTENT_WIDTH } from './template';
+export { renderEmail, renderText, validateBrand, EmailDocument, EMAIL_WIDTH, CONTENT_WIDTH, MIN_PALETTE, MAX_PALETTE } from './template';
+export { contrastRatio, relativeLuminance, isReadable, isReadablePaletteText, paletteColor, readableOn, MIN_CONTRAST } from './contrast';
+export type { ReadableColors } from './contrast';
 export { sendTestEmail, TEST_SUBJECT_PREFIX } from './test-send';
 export type { TestSendResult } from './test-send';
 export { sampleContent } from './sample';

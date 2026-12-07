@@ -1,32 +1,26 @@
 /**
  * The one base template: a brand and an email's content in, the HTML and a plain-text version out.
  *
- * Email clients are not browsers, so the look follows their rules: every style is inline on its element
- * (no `<style>` rule carries the look), sizes are in pixels (never `rem`), there is no stylesheet link, no
- * script and no web font, the preview line is hidden in the body, the width is 600 px and shrinks on a
- * phone, pictures carry `alt`, a fixed maximum width and `height:auto`, and the button is React Email's
- * padded link, which carries Outlook's own padding hints.
+ * Email clients are not browsers, so the look follows their rules: the frame is tables, every style is inline
+ * on its element (the one `<style>` rule only declares the colour scheme), every background colour on a table
+ * or cell is given twice (style and `bgcolor` attribute, for Outlook), sizes are in pixels (never `rem`), there
+ * is no stylesheet link, no script, no web font, no flex and no grid, the preview line is hidden in the body,
+ * the width is 600 px and shrinks on a phone, pictures carry `alt`, a fixed maximum width and `height:auto`, and
+ * the button is a coloured table cell (which Outlook on Windows draws, square) holding React Email's padded
+ * link (which carries Outlook's own padding hints).
  *
- * Everything a reader sees that belongs to a client comes from the brand: logo, accent colour and the text
- * colour on it, the neutral colours (text, muted text, page and sheet backgrounds, the rule), font stack,
- * legal footer, language. The template holds no colour of its own.
+ * The frame: a header band with the logo, the blocks on the sheet, the footer band with the legal lines and
+ * the list links. `color-scheme: light` is declared so that mail programs in dark mode do not invert it.
+ *
+ * Everything a reader sees that belongs to a client comes from the brand: logo, header band, accent colour and
+ * the text colour on it, text, heading and link colours, page and sheet backgrounds, the rule, the footer's
+ * colours, font stack, legal footer, language. The template holds no colour of its own.
  */
 import * as React from 'react';
-import {
-  Body,
-  Button,
-  Container,
-  Head,
-  Heading,
-  Html,
-  Img,
-  Link,
-  Preview,
-  Section,
-  Text,
-} from '@react-email/components';
+import { Button, Head, Heading, Html, Img, Link, Preview, Section, Text } from '@react-email/components';
 import { render } from '@react-email/render';
 import { bodyToText, parseBody, safeUrl, type Inline } from './markup';
+import { contrastRatio, isReadable, MIN_CONTRAST, readableOn } from './contrast';
 import type { Block, Brand, EmailContent, ListLinks, RenderedEmail } from './types';
 
 export const EMAIL_WIDTH = 600;
@@ -40,6 +34,100 @@ const LIST_LINK_WORDS: Record<string, { unsubscribe: string; preferences: string
 };
 
 const COLOR = /^#[0-9a-fA-F]{6}$/;
+const PALETTE_KEY = /^[a-z0-9-]+$/;
+export const MIN_PALETTE = 2;
+export const MAX_PALETTE = 8;
+const MAX_PALETTE_LABEL = 40;
+
+/** The frame's colour fields and the plain message for a value that is not `#rrggbb`. */
+const COLOR_FIELDS: Array<[keyof Brand, string]> = [
+  ['accentColor', 'El color de acento de la marca debe ser #rrggbb.'],
+  ['onAccentColor', 'El color del texto sobre el acento debe ser #rrggbb.'],
+  ['headerBackgroundColor', 'El color de la franja del logo debe ser #rrggbb.'],
+  ['textColor', 'El color del texto de la marca debe ser #rrggbb.'],
+  ['headingColor', 'El color de los títulos de la marca debe ser #rrggbb.'],
+  ['linkColor', 'El color de los enlaces de la marca debe ser #rrggbb.'],
+  ['mutedTextColor', 'El color del texto secundario de la marca debe ser #rrggbb.'],
+  ['pageBackgroundColor', 'El color de fondo de la página debe ser #rrggbb.'],
+  ['sheetBackgroundColor', 'El color de fondo de la hoja debe ser #rrggbb.'],
+  ['ruleColor', 'El color de la línea divisoria debe ser #rrggbb.'],
+  ['footerBackgroundColor', 'El color de fondo del pie debe ser #rrggbb.'],
+  ['footerTextColor', 'El color del texto del pie debe ser #rrggbb.'],
+  ['footerLinkColor', 'El color de los enlaces del pie debe ser #rrggbb.'],
+];
+
+/** The frame's pairs that must read (the logo band aside): [text field, background field, message]. */
+const FRAME_PAIRS: Array<[keyof Brand, keyof Brand, string]> = [
+  ['textColor', 'sheetBackgroundColor', 'El texto no se lee sobre el fondo de la hoja'],
+  ['headingColor', 'sheetBackgroundColor', 'Los títulos no se leen sobre el fondo de la hoja'],
+  ['linkColor', 'sheetBackgroundColor', 'Los enlaces no se leen sobre el fondo de la hoja'],
+  ['onAccentColor', 'accentColor', 'El texto de los botones no se lee sobre el color de acento'],
+  ['footerTextColor', 'footerBackgroundColor', 'El texto del pie no se lee sobre su fondo'],
+  ['footerLinkColor', 'footerBackgroundColor', 'Los enlaces del pie no se leen sobre su fondo'],
+];
+
+const contrastNote = ` (contraste menor que ${String(MIN_CONTRAST).replace('.', ',')} a 1).`;
+
+function isColor(value: unknown): value is string {
+  return typeof value === 'string' && COLOR.test(value);
+}
+
+/** Plain messages for the palette's shape; empty when every entry is well formed and the keys are unique. */
+function validatePalette(palette: unknown): string[] {
+  if (!Array.isArray(palette) || palette.length < MIN_PALETTE || palette.length > MAX_PALETTE) {
+    return [`La paleta de la marca debe tener entre ${MIN_PALETTE} y ${MAX_PALETTE} colores.`];
+  }
+  const errors: string[] = [];
+  const seen = new Set<string>();
+  palette.forEach((raw, index) => {
+    const entry = raw as { key?: unknown; label?: unknown; value?: unknown } | null;
+    const place = index + 1;
+    const key = entry && typeof entry.key === 'string' ? entry.key : '';
+    if (!PALETTE_KEY.test(key)) {
+      errors.push(`El color ${place} de la paleta necesita una clave de letras minúsculas, números o guiones.`);
+    } else if (seen.has(key)) {
+      errors.push(`La clave «${key}» se repite en la paleta.`);
+    }
+    seen.add(key);
+    const label = entry && typeof entry.label === 'string' ? entry.label.trim() : '';
+    if (!label || label.length > MAX_PALETTE_LABEL) {
+      errors.push(`El color ${place} de la paleta necesita un nombre de hasta ${MAX_PALETTE_LABEL} caracteres.`);
+    }
+    if (!isColor(entry?.value)) errors.push(`El color ${place} de la paleta debe ser #rrggbb.`);
+  });
+  return errors;
+}
+
+/**
+ * The readable pairs, checked only between colours that are themselves valid (a malformed colour already
+ * has its own message): the frame's pairs, every palette background carrying a readable text and link colour
+ * of the palette, and every palette colour readable as text on at least one background (palette or sheet).
+ */
+function validateReadability(brand: Brand, paletteValid: boolean): string[] {
+  const errors: string[] = [];
+  for (const [text, background, message] of FRAME_PAIRS) {
+    const a = brand[text];
+    const b = brand[background];
+    if (isColor(a) && isColor(b) && !isReadable(a, b)) errors.push(`${message}${contrastNote}`);
+  }
+  if (!paletteValid) return errors;
+  for (const entry of brand.palette) {
+    const there = readableOn(brand, entry.key);
+    if (!there || there.textKeys.length === 0) {
+      errors.push(`Sobre el color «${entry.label}» de la paleta no se lee ningún color de texto de la paleta.`);
+    } else if (!isReadable(there.link, there.background)) {
+      errors.push(`Sobre el color «${entry.label}» de la paleta no se lee ningún color de enlace.`);
+    }
+  }
+  const backgrounds = brand.palette.map((entry) => entry.value);
+  if (isColor(brand.sheetBackgroundColor)) backgrounds.push(brand.sheetBackgroundColor);
+  for (const entry of brand.palette) {
+    if (!backgrounds.some((background) => contrastRatio(entry.value, background) >= MIN_CONTRAST)) {
+      errors.push(`El color «${entry.label}» de la paleta no se lee sobre ningún fondo de la marca.`);
+    }
+  }
+  return errors;
+}
 
 /** Plain messages for a brand that cannot be drawn; empty when it is fine. */
 export function validateBrand(brand: Brand): string[] {
@@ -49,16 +137,15 @@ export function validateBrand(brand: Brand): string[] {
   if (!safeUrl(brand.logo?.url)) errors.push('El logo de la marca necesita una dirección https:// o http:// completa.');
   if (!brand.logo?.description?.trim()) errors.push('El logo de la marca necesita una descripción.');
   if (!(brand.logo?.width > 0) || !(brand.logo?.height > 0)) errors.push('El logo de la marca necesita ancho y alto.');
-  if (!COLOR.test(brand.accentColor ?? '')) errors.push('El color de acento de la marca debe ser #rrggbb.');
-  if (!COLOR.test(brand.onAccentColor ?? '')) errors.push('El color del texto sobre el acento debe ser #rrggbb.');
-  if (!COLOR.test(brand.textColor ?? '')) errors.push('El color del texto de la marca debe ser #rrggbb.');
-  if (!COLOR.test(brand.mutedTextColor ?? '')) errors.push('El color del texto secundario de la marca debe ser #rrggbb.');
-  if (!COLOR.test(brand.pageBackgroundColor ?? '')) errors.push('El color de fondo de la página debe ser #rrggbb.');
-  if (!COLOR.test(brand.sheetBackgroundColor ?? '')) errors.push('El color de fondo de la hoja debe ser #rrggbb.');
-  if (!COLOR.test(brand.ruleColor ?? '')) errors.push('El color de la línea divisoria debe ser #rrggbb.');
+  for (const [field, message] of COLOR_FIELDS) {
+    if (!isColor(brand[field])) errors.push(message);
+  }
+  const paletteErrors = validatePalette(brand.palette);
+  errors.push(...paletteErrors);
   if (!brand.fontStack?.trim()) errors.push('La marca no tiene tipografía.');
   if (!Array.isArray(brand.footerLines) || brand.footerLines.length === 0) errors.push('La marca no tiene pie legal.');
   if (!brand.language?.trim()) errors.push('La marca no tiene idioma.');
+  errors.push(...validateReadability(brand, paletteErrors.length === 0));
   return errors;
 }
 
@@ -89,12 +176,26 @@ function InlineParts({ parts, linkColor }: { parts: Inline[]; linkColor: string 
   );
 }
 
-function TextBlockView({ title, body, font, color }: { title?: string; body: string; font: string; color: string }) {
+function TextBlockView({
+  title,
+  body,
+  font,
+  color,
+  headingColor,
+  linkColor,
+}: {
+  title?: string;
+  body: string;
+  font: string;
+  color: string;
+  headingColor: string;
+  linkColor: string;
+}) {
   const text = { fontFamily: font, fontSize: '16px', lineHeight: '24px', color };
   return (
     <Section style={{ padding: '0 0 8px 0' }} data-block="text">
       {title?.trim() ? (
-        <Heading as="h2" style={{ ...text, fontSize: '20px', lineHeight: '28px', fontWeight: 700, margin: '0 0 8px 0' }}>
+        <Heading as="h2" style={{ ...text, color: headingColor, fontSize: '20px', lineHeight: '28px', fontWeight: 700, margin: '0 0 8px 0' }}>
           {title.trim()}
         </Heading>
       ) : null}
@@ -104,7 +205,7 @@ function TextBlockView({ title, body, font, color }: { title?: string; body: str
             {node.lines.map((line, lineIndex) => (
               <React.Fragment key={lineIndex}>
                 {lineIndex > 0 ? <br /> : null}
-                <InlineParts parts={line} linkColor={color} />
+                <InlineParts parts={line} linkColor={linkColor} />
               </React.Fragment>
             ))}
           </Text>
@@ -112,7 +213,7 @@ function TextBlockView({ title, body, font, color }: { title?: string; body: str
           <ul key={index} style={{ ...text, margin: '0 0 16px 0', padding: '0 0 0 24px' }}>
             {node.items.map((item, itemIndex) => (
               <li key={itemIndex} style={{ ...text, margin: '0 0 4px 0' }}>
-                <InlineParts parts={item} linkColor={color} />
+                <InlineParts parts={item} linkColor={linkColor} />
               </li>
             ))}
           </ul>
@@ -146,7 +247,12 @@ function ButtonBlockView({ label, link, brand }: { label: string; link: string; 
   if (!href || !label?.trim()) return null;
   return (
     <Section style={{ padding: '0 0 24px 0' }} data-block="button">
-      <Button
+      {/* The coloured cell is what Outlook on Windows draws (square); the padded link inside it is the rest. */}
+      <table role="presentation" border={0} cellPadding={0} cellSpacing={0} style={{ borderCollapse: 'separate' }}>
+        <tbody>
+          <tr>
+            <td align="center" {...cellBackground(brand.accentColor)} style={{ backgroundColor: brand.accentColor, borderRadius: '6px' }}>
+              <Button
         href={href}
         style={{
           backgroundColor: brand.accentColor,
@@ -160,22 +266,51 @@ function ButtonBlockView({ label, link, brand }: { label: string; link: string; 
           padding: '12px 24px',
         }}
       >
-        {label.trim()}
-      </Button>
+                {label.trim()}
+              </Button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </Section>
   );
 }
 
 function BlockView({ block, brand }: { block: Block; brand: Brand }) {
-  if (block.kind === 'text') return <TextBlockView title={block.title} body={block.body} font={brand.fontStack} color={brand.textColor} />;
+  if (block.kind === 'text') {
+    return (
+      <TextBlockView
+        title={block.title}
+        body={block.body}
+        font={brand.fontStack}
+        color={brand.textColor}
+        headingColor={brand.headingColor}
+        linkColor={brand.linkColor}
+      />
+    );
+  }
   if (block.kind === 'picture') return <PictureBlockView url={block.url} description={block.description} link={block.link} />;
   if (block.kind === 'button') return <ButtonBlockView label={block.label} link={block.link} brand={brand} />;
   return null;
 }
 
+/**
+ * The `bgcolor` attribute of a cell (React's types know it only on tables), for the mail programs that ignore
+ * the style's background colour; it always goes with the same `background-color` in the style.
+ */
+function cellBackground(color: string): React.TdHTMLAttributes<HTMLTableCellElement> {
+  return { bgcolor: color } as React.TdHTMLAttributes<HTMLTableCellElement>;
+}
+
+/** A table that only lays out (no borders, no spacing), as mail programs expect. */
+const LAYOUT = { role: 'presentation', border: 0, cellPadding: 0, cellSpacing: 0 } as const;
+
+/** Declares the light scheme so that dark-mode mail programs leave the colours (and the logo band) alone. */
+const COLOR_SCHEME_STYLE = ':root { color-scheme: light; supported-color-schemes: light; }';
+
 export function EmailDocument({ brand, content, links = {} }: { brand: Brand; content: EmailContent; links?: ListLinks }) {
   const font = brand.fontStack;
-  const small = { fontFamily: font, fontSize: '13px', lineHeight: '20px', color: brand.mutedTextColor, margin: '0 0 4px 0' };
+  const small = { fontFamily: font, fontSize: '16px', lineHeight: '24px', color: brand.footerTextColor, margin: '0 0 4px 0' };
   const unsubscribe = links.unsubscribeUrl ? safeUrl(links.unsubscribeUrl) : null;
   const preferences = links.preferencesUrl ? safeUrl(links.preferencesUrl) : null;
   const words = listLinkWords(brand.language);
@@ -183,61 +318,101 @@ export function EmailDocument({ brand, content, links = {} }: { brand: Brand; co
     <Html lang={brand.language} dir="ltr">
       <Head>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="color-scheme" content="light" />
+        <meta name="supported-color-schemes" content="light" />
+        <style>{COLOR_SCHEME_STYLE}</style>
         <title>{content.subject}</title>
       </Head>
       {content.previewLine ? <Preview>{content.previewLine}</Preview> : null}
-      <Body style={{ margin: '0', padding: '24px 0', backgroundColor: brand.pageBackgroundColor, fontFamily: font, color: brand.textColor }}>
-        <Container
-          style={{
-            width: '100%',
-            maxWidth: `${EMAIL_WIDTH}px`,
-            margin: '0 auto',
-            backgroundColor: brand.sheetBackgroundColor,
-            borderTop: `4px solid ${brand.accentColor}`,
-          }}
-        >
-          <Section style={{ padding: `24px ${GUTTER}px 16px ${GUTTER}px` }} data-part="logo">
-            <Img
-              src={safeUrl(brand.logo.url) ?? undefined}
-              alt={brand.logo.description || brand.name}
-              width={brand.logo.width}
-              height={brand.logo.height}
-              style={{ display: 'block', maxWidth: '100%', height: 'auto', border: '0' }}
-            />
-          </Section>
-          <Section style={{ padding: `8px ${GUTTER}px 8px ${GUTTER}px` }} data-part="blocks">
-            {content.blocks.map((block, index) => (
-              <BlockView key={index} block={block} brand={brand} />
-            ))}
-          </Section>
-          <Section style={{ padding: `16px ${GUTTER}px 24px ${GUTTER}px`, borderTop: `1px solid ${brand.ruleColor}` }} data-part="footer">
-            {brand.footerLines.map((line, index) => (
-              <Text key={index} style={small}>
-                {line}
-              </Text>
-            ))}
-            {/*
-              RELEASE 2 SLOT: the unsubscribe and preferences links. Drawn only when given; absent, nothing
-              appears here. Release 2 passes them (and the matching List-Unsubscribe headers) per recipient.
-            */}
-            {unsubscribe || preferences ? (
-              <Text style={{ ...small, margin: '12px 0 0 0' }} data-part="list-links">
-                {unsubscribe ? (
-                  <Link href={unsubscribe} style={{ color: brand.mutedTextColor, textDecoration: 'underline' }}>
-                    {words.unsubscribe}
-                  </Link>
-                ) : null}
-                {unsubscribe && preferences ? ' · ' : null}
-                {preferences ? (
-                  <Link href={preferences} style={{ color: brand.mutedTextColor, textDecoration: 'underline' }}>
-                    {words.preferences}
-                  </Link>
-                ) : null}
-              </Text>
-            ) : null}
-          </Section>
-        </Container>
-      </Body>
+      <body style={{ margin: '0', padding: '0', backgroundColor: brand.pageBackgroundColor, fontFamily: font, color: brand.textColor }}>
+        <table {...LAYOUT} width="100%" bgcolor={brand.pageBackgroundColor} style={{ width: '100%', backgroundColor: brand.pageBackgroundColor }}>
+          <tbody>
+            <tr>
+              <td align="center" style={{ padding: '24px 0' }}>
+                <table
+                  {...LAYOUT}
+                  width={EMAIL_WIDTH}
+                  align="center"
+                  bgcolor={brand.sheetBackgroundColor}
+                  style={{ width: '100%', maxWidth: `${EMAIL_WIDTH}px`, margin: '0 auto', backgroundColor: brand.sheetBackgroundColor }}
+                >
+                  <tbody>
+                    <tr>
+                      <td
+                        data-part="logo"
+                        align="left"
+                        {...cellBackground(brand.headerBackgroundColor)}
+                        style={{ padding: `24px ${GUTTER}px 24px ${GUTTER}px`, backgroundColor: brand.headerBackgroundColor }}
+                      >
+                        <Img
+                          src={safeUrl(brand.logo.url) ?? undefined}
+                          alt={brand.logo.description || brand.name}
+                          width={brand.logo.width}
+                          height={brand.logo.height}
+                          style={{ display: 'block', maxWidth: '100%', height: 'auto', border: '0' }}
+                        />
+                      </td>
+                    </tr>
+                    <tr>
+                      <td
+                        data-part="blocks"
+                        {...cellBackground(brand.sheetBackgroundColor)}
+                        style={{
+                          padding: `32px ${GUTTER}px 8px ${GUTTER}px`,
+                          backgroundColor: brand.sheetBackgroundColor,
+                          fontFamily: font,
+                          color: brand.textColor,
+                        }}
+                      >
+                        {content.blocks.map((block, index) => (
+                          <BlockView key={index} block={block} brand={brand} />
+                        ))}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td
+                        data-part="footer"
+                        {...cellBackground(brand.footerBackgroundColor)}
+                        style={{
+                          padding: `24px ${GUTTER}px 24px ${GUTTER}px`,
+                          backgroundColor: brand.footerBackgroundColor,
+                          borderTop: `1px solid ${brand.ruleColor}`,
+                        }}
+                      >
+                        {brand.footerLines.map((line, index) => (
+                          <Text key={index} style={small}>
+                            {line}
+                          </Text>
+                        ))}
+                        {/*
+                          RELEASE 2 SLOT: the unsubscribe and preferences links. Drawn only when given; absent,
+                          nothing appears here. Release 2 passes them (and the matching List-Unsubscribe headers)
+                          per recipient.
+                        */}
+                        {unsubscribe || preferences ? (
+                          <Text style={{ ...small, margin: '12px 0 0 0' }} data-part="list-links">
+                            {unsubscribe ? (
+                              <Link href={unsubscribe} style={{ color: brand.footerLinkColor, textDecoration: 'underline' }}>
+                                {words.unsubscribe}
+                              </Link>
+                            ) : null}
+                            {unsubscribe && preferences ? ' · ' : null}
+                            {preferences ? (
+                              <Link href={preferences} style={{ color: brand.footerLinkColor, textDecoration: 'underline' }}>
+                                {words.preferences}
+                              </Link>
+                            ) : null}
+                          </Text>
+                        ) : null}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </body>
     </Html>
   );
 }

@@ -214,8 +214,9 @@ const LEFT_ON_PURPOSE: ReadonlyArray<{ file: string; values: Readonly<Record<str
   { file: 'pages/registro-tractor.tsx', values: { d1d5db: 1, '9ca3af': 1 }, reason: 'in a code comment, not drawn' },
   {
     file: 'lib/correos-host/brand.ts',
-    values: { f9fafb: 1, e5e7eb: 1 },
-    reason: 'email template colours cannot use CSS variables (page background gray-50 and rule gray-200 of the Correos brand)',
+    values: { '00365b': 4, fdb933: 3, '00243e': 3, '0d2a40': 2, f4f2ef: 3, e8e5e2: 1, '8a5200': 1 },
+    reason:
+      'email template colours cannot use CSS variables (release 8: the Correos brand wears the public website colours of styles/sitio.css, azul, azul profundo, sol, tinta, papel, gris and ocre)',
   },
   // Not colours at all.
   { file: 'components/contracts/ContractForm.tsx', values: { '3b1191d3': 1 }, reason: 'an error report number in a comment' },

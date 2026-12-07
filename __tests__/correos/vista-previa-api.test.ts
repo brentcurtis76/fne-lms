@@ -138,8 +138,8 @@ describe('L6: who gets in', () => {
     const result = await call('GET');
     expect(result.status).toBe(200);
     expect(result.json.subject).toBe('Novedades de este mes');
-    expect(result.json.html).toContain('https://genera.example.test/logos/fne-logo-bw.png');
-    expect(result.json.html).toContain('#fbbf24');
+    expect(result.json.html).toContain('https://genera.example.test/logos/correos-logo-gold.png');
+    expect(result.json.html).toContain('#fdb933');
     expect(result.json.html).toContain('Fundación Nueva Educación');
     expect(result.json.html).toContain('https://genera.example.test/images/collaborative-photo.png');
     expect(result.json.text).toContain('Ver las actividades');
@@ -171,7 +171,7 @@ describe('L7: send me a test', () => {
     expect(message.from).not.toContain('boletin');
     // Replies go to the brand file's approved mailbox.
     expect(message.reply_to).toBe(BOLETIN_PRIVACY_REPLY_MAILBOX);
-    expect(message.html).toContain('fne-logo-bw.png');
+    expect(message.html).toContain('correos-logo-gold.png');
     expect(typeof message.text).toBe('string');
     expect(message).not.toHaveProperty('cc');
     expect(message).not.toHaveProperty('bcc');

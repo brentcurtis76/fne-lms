@@ -200,6 +200,76 @@ function blocksOf(nodes: DocNode[], colors: readonly string[], out: RichNode[]):
   return out;
 }
 
+// ---------------------------------------------------------------------------------------------------------
+// Lists in the editor as the stored tree holds them (release 8, fix round 1, scenario T2)
+// ---------------------------------------------------------------------------------------------------------
+
+function isTrailingBreak(node: DocNode | undefined): boolean {
+  return Boolean(node) && node?.type === 'hardBreak';
+}
+
+/** The inline content of each bullet, in the editor's own nodes (marks kept), exactly as `itemsOf` reads a list. */
+function itemsAsDoc(list: DocNode, items: DocNode[][] = []): DocNode[][] {
+  for (const item of children(list)) {
+    if (!ITEM_TYPES.has(item.type ?? '')) {
+      items.push(flattenToInline(item));
+      continue;
+    }
+    const own: DocNode[] = [];
+    const nested: DocNode[] = [];
+    for (const part of children(item)) {
+      if (LIST_TYPES.has(part.type ?? '')) {
+        nested.push(part);
+        continue;
+      }
+      if (own.length > 0) own.push({ type: 'hardBreak' });
+      own.push(...flattenToInline(part));
+    }
+    items.push(own);
+    for (const inner of nested) itemsAsDoc(inner, items);
+  }
+  return items.map((content) => {
+    let end = content.length;
+    while (end > 0 && isTrailingBreak(content[end - 1])) end -= 1;
+    return content.slice(0, end);
+  });
+}
+
+/** Does this list hold something the stored tree cannot (a list inside an item, an aligned or second block, …)? */
+function listNeedsShape(list: DocNode): boolean {
+  return children(list).some((item) => {
+    if (item.type !== 'listItem') return true;
+    const parts = children(item);
+    if (parts.length !== 1 || parts[0].type !== 'paragraph') return true;
+    const align = isObject(parts[0].attrs) ? parts[0].attrs.textAlign : undefined;
+    return align !== undefined && align !== null;
+  });
+}
+
+/**
+ * The editor's document with every list in the one shape the stored tree holds: one level of bullets, each a
+ * single paragraph with no alignment. A list inside a bullet (Tab, pasted content, «- » typed in a bullet) becomes
+ * bullets after it, at the same level; an aligned bullet loses its alignment; a bullet's second block joins it as
+ * a new line. That is exactly what `docToRich` keeps, so what the editor shows is what is saved. Top-level nodes
+ * keep their places (one in, one out); `changed` is false when nothing needed it.
+ */
+export function listsAsStored(doc: DocNode): { doc: DocNode; changed: boolean } {
+  if (!isObject(doc)) return { doc, changed: false };
+  let changed = false;
+  const content = children(doc).map((node) => {
+    if (!LIST_TYPES.has(node.type ?? '') || !listNeedsShape(node)) return node;
+    changed = true;
+    return {
+      ...node,
+      content: itemsAsDoc(node).map((inline) => ({
+        type: 'listItem',
+        content: [withContent({ type: 'paragraph', attrs: { textAlign: null } }, inline)],
+      })),
+    };
+  });
+  return changed ? { doc: { ...doc, content }, changed } : { doc, changed };
+}
+
 function isEmptyLine(node: RichNode): boolean {
   return node.type !== 'list' && node.content.length === 0;
 }

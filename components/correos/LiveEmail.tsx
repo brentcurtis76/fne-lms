@@ -4,9 +4,10 @@
  * after the last change, and shows the HTML the server drew in a sandboxed frame (`srcDoc`, no scripts). Nothing
  * is stored: it works on a new email before the first save.
  *
- *   - About 0.7 s after the last change one request goes out; a newer request cancels the one still waiting, and
- *     an answer older than the one already shown is ignored (a sequence number), so an older email NEVER
- *     replaces a newer one (E6). Leaving the page cancels everything.
+ *   - About 0.7 s after the last change one request goes out. Every change of the content is a new revision and
+ *     cancels everything of the previous one: its wait, its request in flight and its retry timer; an answer or a
+ *     retry checks its revision first, so an older email NEVER replaces a newer one (E6, fix round 1). Leaving the
+ *     page cancels everything.
  *   - 422: the frame KEEPS the last email that could be drawn and says quietly above it what is missing (the
  *     server's own messages, at most three). 429 or no connection: it keeps the email and tries again later
  *     (after the `Retry-After` the server gives), without an error page. Never blank once an email was drawn.
@@ -83,32 +84,31 @@ export function useLiveEmail(payload: LivePayload | null, options: { delayMs?: n
   const retryMs = options.retryMs ?? LIVE_RETRY_MS;
   const [state, setState] = useState<LiveState>(EMPTY);
   const key = payload ? JSON.stringify(payload) : null;
-  const sequence = useRef(0);
-  const shown = useRef(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const inFlight = useRef<AbortController | null>(null);
+  // The revision of the content: every change of `key` starts a new one and ends the previous one. Everything of a
+  // revision (its wait, its request, its retry) checks that it is still the current one before it does anything.
+  const revision = useRef(0);
   const alive = useRef(true);
 
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
-      if (timer.current) clearTimeout(timer.current);
-      inFlight.current?.abort();
     };
   }, []);
 
   useEffect(() => {
-    if (timer.current) clearTimeout(timer.current);
+    revision.current += 1;
+    const mine = revision.current;
     if (key === null) return undefined;
+    const current = () => alive.current && revision.current === mine;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let controller: AbortController | null = null;
 
     const send = async () => {
-      timer.current = null;
-      sequence.current += 1;
-      const mine = sequence.current;
-      inFlight.current?.abort();
-      const controller = typeof AbortController === 'function' ? new AbortController() : null;
-      inFlight.current = controller;
+      timer = null;
+      if (!current()) return;
+      const request = typeof AbortController === 'function' ? new AbortController() : null;
+      controller = request;
       let status = 0;
       let body: unknown = null;
       let retryAfter: number | null = null;
@@ -118,7 +118,7 @@ export function useLiveEmail(payload: LivePayload | null, options: { delayMs?: n
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
           body: key,
-          ...(controller ? { signal: controller.signal } : {}),
+          ...(request ? { signal: request.signal } : {}),
         });
         status = response.status;
         const header = Number(response.headers?.get?.('Retry-After'));
@@ -126,13 +126,12 @@ export function useLiveEmail(payload: LivePayload | null, options: { delayMs?: n
         const fromBody = body && typeof body === 'object' ? Number((body as { retryAfter?: unknown }).retryAfter) : NaN;
         retryAfter = Number.isFinite(header) && header > 0 ? header : Number.isFinite(fromBody) && fromBody > 0 ? fromBody : null;
       } catch {
-        if (controller?.signal.aborted) return; // a newer request or leaving the page: nothing to say
+        if (request?.signal.aborted) return; // a newer content or leaving the page: nothing to say
         status = 0;
       }
-      // An answer older than the one shown, or one that came after leaving the page, changes nothing.
-      if (!alive.current || mine < shown.current || mine !== sequence.current) return;
-      shown.current = mine;
-      if (inFlight.current === controller) inFlight.current = null;
+      // An answer of an older content (or after leaving the page) changes nothing and schedules nothing (E6).
+      if (!current()) return;
+      if (controller === request) controller = null;
       if (status === 200 && body && typeof body === 'object' && typeof (body as { html?: unknown }).html === 'string') {
         const answer = body as { html: string; subject?: unknown; tooLarge?: unknown };
         setState({ html: answer.html, subject: typeof answer.subject === 'string' ? answer.subject : '', tooLarge: answer.tooLarge === true, problems: [], retrying: false });
@@ -140,18 +139,21 @@ export function useLiveEmail(payload: LivePayload | null, options: { delayMs?: n
       }
       if (status === 422 || status === 401 || status === 403 || status === 413) {
         const said = messagesOf(body);
-        setState((current) => ({ ...current, problems: said.length > 0 ? said : ['El correo tiene algo que no se puede mostrar.'], retrying: false }));
+        setState((shown) => ({ ...shown, problems: said.length > 0 ? said : ['El correo tiene algo que no se puede mostrar.'], retrying: false }));
         return;
       }
-      // 429, no connection, a server failure: keep what is shown and try again later.
-      setState((current) => ({ ...current, retrying: true }));
+      // 429, no connection, a server failure: keep what is shown and try THIS content again later.
+      setState((shown) => ({ ...shown, retrying: true }));
       const wait = status === 429 && retryAfter ? Math.min(retryAfter * 1000, LIVE_RETRY_MAX_MS) : retryMs;
-      timer.current = setTimeout(() => void send(), wait);
+      timer = setTimeout(() => void send(), wait);
     };
 
-    timer.current = setTimeout(() => void send(), delayMs);
+    timer = setTimeout(() => void send(), delayMs);
+    // A change of the content (or leaving the page) cancels everything of this one: its wait or retry, its request.
     return () => {
-      if (timer.current) clearTimeout(timer.current);
+      revision.current += 1;
+      if (timer) clearTimeout(timer);
+      controller?.abort();
     };
   }, [key, delayMs, retryMs]);
 

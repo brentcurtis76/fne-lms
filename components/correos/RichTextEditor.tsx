@@ -16,9 +16,10 @@ import StarterKit from '@tiptap/starter-kit';
 import Link from '@tiptap/extension-link';
 import TextAlign from '@tiptap/extension-text-align';
 import { safeUrl } from '../../lib/correos/markup';
-import { MAX_RICH_LINK_LENGTH, RICH_SIZES } from '../../lib/correos/rich';
-import type { RichBody, RichSize, TextBody } from '../../lib/correos/types';
-import { asRich, COLOR_MARK, docToRich, richToDoc, SIZE_MARK } from './rich-convert';
+import { MAX_RICH_LINK_LENGTH, RICH_SIZES, stringToRich } from '../../lib/correos/rich';
+import { openTextBody, validateRichBody } from '../../lib/correos/validate';
+import type { RichSize, TextBody } from '../../lib/correos/types';
+import { asRich, COLOR_MARK, docToRich, listsAsStored, richToDoc, SIZE_MARK, type DocNode } from './rich-convert';
 import { surfaceOf, textKeysFor, type EditorBrand, type EditorColor } from './editor-brand';
 
 /** The words of the toolbar and the link field. */
@@ -44,6 +45,9 @@ export const RICH_EDITOR_WORDS = Object.freeze({
   cancel: 'Cancelar',
   linkRefused: 'Esa dirección no sirve: escribe una dirección completa que empiece con https://, http:// o mailto:.',
   noColors: 'Ningún color de la marca se lee sobre este fondo.',
+  oldTooLong:
+    'Este texto se escribió antes del editor nuevo y es más largo de lo que el editor nuevo permite, así que lo ves tal como se escribió, con sus símbolos (**negrita**, [texto](dirección), «- » para una viñeta). Puedes guardar el correo así: se enviará igual que antes. Cuando lo acortes y lo guardes, la próxima vez que abras el correo se abrirá con formato.',
+  oldTooLongWhy: 'Lo que pasa del límite:',
 });
 
 const SIZE_STYLE: Record<RichSize, string | null> = { small: '0.875em', normal: null, large: '1.25em' };
@@ -142,8 +146,11 @@ type Tester = (name: string) => string;
 export interface RichTextEditorProps {
   /** The body as it is (an old symbol string opens formatted, scenario T7). */
   value: TextBody;
-  /** Every change, as a rich body that holds only allowed keys. */
-  onChange: (body: RichBody) => void;
+  /**
+   * Every change: a rich body that holds only allowed keys; or, for an old text kept as its string because the
+   * rich body's limits would refuse it (`openTextBody`), the string as the admin edits it.
+   */
+  onChange: (body: TextBody) => void;
   /** The brand's colours, from the page; without it no colour is offered. */
   brand?: EditorBrand | null;
   /** The block's background key (`null`: the sheet). The colour list holds only the colours readable on it. */
@@ -161,8 +168,88 @@ export interface RichTextEditorProps {
   nameSuffix?: string;
 }
 
-/** The text editor with its toolbar. */
-export function RichTextEditor({ value, onChange, brand, background = null, label, help, error, required, readOnly = false, testId, t = (name) => name, nameSuffix = '' }: RichTextEditorProps) {
+/**
+ * The text editor with its toolbar; or, for an old text that the rich body's limits would refuse (release 8, fix
+ * round 1, scenario T7), the text as it was written, in a plain field with a short notice: it is saved back
+ * unchanged and the admin is never made to delete anything merely to save. Once shown that way, the field stays
+ * while the admin shortens it (no switch under the cursor); the next opening shows it formatted.
+ */
+export function RichTextEditor(props: RichTextEditorProps) {
+  const { value, readOnly = false } = props;
+  const keptOld = useRef(false);
+  const old = !readOnly && typeof value === 'string' && (keptOld.current || typeof openTextBody(value) === 'string');
+  keptOld.current = old;
+  return old ? <OldTextField {...props} value={value as string} /> : <RichSurface {...props} />;
+}
+
+/** An old symbol text kept as it is (see `RichTextEditor`). */
+function OldTextField({ value, onChange, label, help, error, required, testId }: RichTextEditorProps & { value: string }) {
+  const auto = useId();
+  const fieldId = `${auto}-campo`;
+  const noticeId = `${auto}-aviso`;
+  const helpId = help ? `${auto}-help` : undefined;
+  const errorId = error ? `${auto}-error` : undefined;
+  const why = validateRichBody(stringToRich(value), null)[0] ?? null;
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <label htmlFor={fieldId} className="text-sm font-medium text-gray-700 nuevo:text-[0.8125rem] nuevo:font-semibold nuevo:text-brand_primary">
+        {label}
+        {required ? (
+          <span aria-hidden="true" className="text-red-600 nuevo:ml-[2px]">
+            *
+          </span>
+        ) : null}
+      </label>
+      <p id={noticeId} role="note" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-gray-800" data-testid={`${testId}-antiguo`}>
+        {RICH_EDITOR_WORDS.oldTooLong}
+        {why ? ` ${RICH_EDITOR_WORDS.oldTooLongWhy} ${why}` : null}
+      </p>
+      <textarea
+        id={fieldId}
+        value={value}
+        onChange={(event) => onChange(event.currentTarget.value)}
+        rows={12}
+        aria-describedby={[noticeId, helpId, errorId].filter(Boolean).join(' ')}
+        aria-invalid={error ? true : undefined}
+        aria-required={required ? true : undefined}
+        className="min-h-[7rem] rounded-lg border border-gray-300 px-3 py-2 font-mono text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand_accent aria-[invalid=true]:border-red-500"
+        data-testid={testId}
+      />
+      {help ? (
+        <span id={helpId} className="mt-1 block text-xs text-gray-500 nuevo:mt-0 nuevo:text-gray-600">
+          {help}
+        </span>
+      ) : null}
+      {error ? (
+        <span id={errorId} className="mt-1 text-sm text-red-600 nuevo:mt-0 nuevo:text-xs">
+          {error}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** Puts every list of the editor into the stored tree's shape at once (`listsAsStored`); true when it changed any. */
+function shapeLists(editor: Editor): boolean {
+  const { doc: wanted, changed } = listsAsStored(editor.getJSON() as DocNode);
+  if (!changed) return false;
+  const content = wanted.content ?? [];
+  editor.commands.command(({ tr, state }) => {
+    const top: { offset: number; size: number; index: number; json: string }[] = [];
+    state.doc.forEach((node, offset, index) => top.push({ offset, size: node.nodeSize, index, json: JSON.stringify(node.toJSON()) }));
+    // From the end, so the earlier offsets stay right; only the lists that changed are replaced.
+    for (const entry of top.reverse()) {
+      const want = content[entry.index];
+      if (!want || JSON.stringify(want) === entry.json) continue;
+      tr.replaceWith(entry.offset, entry.offset + entry.size, state.schema.nodeFromJSON(want));
+    }
+    return true;
+  });
+  return true;
+}
+
+/** The toolbar editor itself. */
+function RichSurface({ value, onChange, brand, background = null, label, help, error, required, readOnly = false, testId, t = (name) => name, nameSuffix = '' }: RichTextEditorProps) {
   const auto = useId();
   const labelId = `${auto}-label`;
   const helpId = help ? `${auto}-help` : undefined;
@@ -202,6 +289,9 @@ export function RichTextEditor({ value, onChange, brand, background = null, labe
       immediatelyRender: typeof window !== 'undefined',
       editorProps: { attributes: attributes() },
       onUpdate: ({ editor: current }) => {
+        // A list shape the stored tree cannot hold (a list inside a bullet, an aligned bullet: pasted content, «- »
+        // typed in a bullet) is put right in the editor at once, visibly; that change calls this again.
+        if (shapeLists(current)) return;
         const body = docToRich(current.getJSON(), { colors: allowedRef.current });
         lastValue.current = body;
         onChangeRef.current(body);
@@ -216,6 +306,20 @@ export function RichTextEditor({ value, onChange, brand, background = null, labe
     lastValue.current = value;
     editor.commands.setContent(richToDoc(asRich(value)) as JSONContent, false);
   }, [editor, value]);
+
+  // Tab in a bullet does not make a list inside it (the stored tree has one level of bullets): the key is kept
+  // from the editor, so it moves the focus on as it does everywhere else.
+  const surfaceBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = surfaceBox.current;
+    if (!box || !editor) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (!editor.isDestroyed && editor.isActive('listItem')) event.stopPropagation();
+    };
+    box.addEventListener('keydown', onKey, true);
+    return () => box.removeEventListener('keydown', onKey, true);
+  }, [editor]);
 
   // The surface's names, colours and state follow the props.
   const attributeKey = JSON.stringify(attributes());
@@ -236,7 +340,7 @@ export function RichTextEditor({ value, onChange, brand, background = null, labe
         ) : null}
       </span>
       {readOnly ? null : <Toolbar editor={editor} brand={brand} allowed={allowed} t={t} nameSuffix={nameSuffix} />}
-      <div className={readOnly ? 'rounded-lg border border-gray-200 [&>div>div]:rounded-lg [&>div>div]:border-0' : ''}>
+      <div ref={surfaceBox} className={readOnly ? 'rounded-lg border border-gray-200 [&>div>div]:rounded-lg [&>div>div]:border-0' : ''}>
         <EditorContent editor={editor} />
       </div>
       {help ? (
@@ -332,6 +436,8 @@ function Toolbar({ editor, brand, allowed, t, nameSuffix }: { editor: Editor | n
     return RICH_SIZES.includes(size) ? size : 'normal';
   };
   const centred = Boolean(editor?.isActive({ textAlign: 'center' }));
+  // Bullets are always at the left (the stored tree has no alignment inside a list): no alignment there.
+  const inList = active('bulletList');
   // Turning a line into a heading (or back) makes a new block; a centred line stays centred.
   const keepCentre = (chain: ReturnType<Editor['chain']>) => (centred ? chain.setTextAlign('center') : chain);
   const colorKey = (editor?.getAttributes(COLOR_MARK).key as string | undefined) ?? null;
@@ -448,10 +554,22 @@ function Toolbar({ editor, brand, allowed, t, nameSuffix }: { editor: Editor | n
           </span>
         </ToolButton>
         <span className="mx-1 h-5 w-px bg-gray-300" aria-hidden="true" />
-        <ToolButton label={n(RICH_EDITOR_WORDS.left)} pressed={!centred} disabled={off} onPress={() => run((c) => c.unsetTextAlign())} testId={t('correos-texto-izquierda')}>
+        <ToolButton
+          label={n(RICH_EDITOR_WORDS.left)}
+          pressed={!centred}
+          disabled={off || inList}
+          onPress={() => run((c) => c.unsetTextAlign())}
+          testId={t('correos-texto-izquierda')}
+        >
           <span aria-hidden="true">⇤</span>
         </ToolButton>
-        <ToolButton label={n(RICH_EDITOR_WORDS.center)} pressed={centred} disabled={off} onPress={() => run((c) => c.setTextAlign('center'))} testId={t('correos-texto-centro')}>
+        <ToolButton
+          label={n(RICH_EDITOR_WORDS.center)}
+          pressed={centred}
+          disabled={off || inList}
+          onPress={() => run((c) => c.setTextAlign('center'))}
+          testId={t('correos-texto-centro')}
+        >
           <span aria-hidden="true">↔</span>
         </ToolButton>
         <ToolButton label={n(RICH_EDITOR_WORDS.bullets)} pressed={active('bulletList')} disabled={off} onPress={() => run((c) => c.toggleBulletList())} testId={t('correos-texto-vinetas')}>

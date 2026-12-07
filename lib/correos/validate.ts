@@ -40,8 +40,9 @@ import {
   RICH_SIZES,
   RICH_TEXT_KEYS,
   RICH_VERSION,
+  stringToRich,
 } from './rich';
-import type { Brand, EmailContent, RichNode, SpacerHeight } from './types';
+import type { Brand, EmailContent, RichNode, SpacerHeight, TextBody } from './types';
 
 export const MAX_BLOCKS = 50;
 
@@ -120,9 +121,13 @@ export function validateRichBody(body: unknown, brand: Brand | null, options: Ri
         if (inHeading) return `${name} tiene un título con tamaño de letra; los títulos tienen su propio tamaño.`;
       }
       if (raw.link !== undefined) {
-        if (typeof raw.link !== 'string' || raw.link.length > MAX_RICH_LINK_LENGTH || !safeUrl(raw.link, { allowMailto: true })) {
-          return `${name} tiene un enlace que no empieza con https://, http:// o mailto:.`;
+        // The ceiling holds for the address as it will be stored: `cleanRichBody` stores `safeUrl`'s normalised
+        // form, which can be much longer than what was typed (an «ñ» becomes «%C3%B1»).
+        const href = typeof raw.link === 'string' && raw.link.length <= MAX_RICH_LINK_LENGTH ? safeUrl(raw.link, { allowMailto: true }) : null;
+        if (typeof raw.link === 'string' && (raw.link.length > MAX_RICH_LINK_LENGTH || (href !== null && href.length > MAX_RICH_LINK_LENGTH))) {
+          return `${name} tiene un enlace de más de ${formatWhole(MAX_RICH_LINK_LENGTH)} caracteres.`;
         }
+        if (!href) return `${name} tiene un enlace que no empieza con https://, http:// o mailto:.`;
       }
       if (raw.color !== undefined) {
         if (typeof raw.color !== 'string' || !brand || paletteColor(brand, raw.color) === undefined) {
@@ -174,6 +179,22 @@ export function validateTextBody(body: unknown, brand: Brand | null, options: Ri
   if (isRichBody(body)) return validateRichBody(body, brand, options);
   if (body === undefined || body === null) return [`${name} no tiene texto.`];
   return [`${name} tiene un formato que no se reconoce.`];
+}
+
+/**
+ * The body an old text opens with in the editor (release 8, scenario T7; fix round 1). An old symbol string becomes
+ * the rich body `stringToRich` gives, so it opens formatted, but ONLY when that rich body passes the rich body's
+ * own checks: an old string that was valid as a string yet is longer than the rich body allows (more than
+ * `MAX_RICH_CHARACTERS` characters, `MAX_RICH_NODES` paragraphs, `MAX_RICH_LIST_ITEMS` bullets in one list, a link
+ * longer than `MAX_RICH_LINK_LENGTH`, …) is KEPT as its string, so it is saved back unchanged and drawn exactly as
+ * before; the admin is never made to delete content merely to save. A string with no text (never valid) converts
+ * as before. A rich body is returned as it is.
+ */
+export function openTextBody(body: TextBody): TextBody {
+  if (typeof body !== 'string') return body;
+  const rich = stringToRich(body);
+  if (!filled(body) || validateRichBody(rich, null).length === 0) return rich;
+  return body;
 }
 
 /** «texto, imagen, botón, … ni recuadro destacado»: every kind's name, for the kind gate's message. */

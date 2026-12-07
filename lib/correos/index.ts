@@ -49,7 +49,7 @@ export type {
 } from './types';
 export { parseBody, bodyToText, safeUrl } from './markup';
 export type { BodyNode, Inline } from './markup';
-export { validateBlocks, validateContent, validateRichBody, validateTextBody, MAX_BLOCKS } from './validate';
+export { validateBlocks, validateContent, validateRichBody, validateTextBody, openTextBody, MAX_BLOCKS } from './validate';
 export type { RichCheckOptions } from './validate';
 export {
   RICH_FORMAT,

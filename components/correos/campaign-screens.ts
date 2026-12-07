@@ -7,7 +7,8 @@
  * percentage with nothing to divide by is «—».
  */
 import type { Block, ColumnSide, TextBody } from '../../lib/correos/types';
-import { asRich, emptyRich, hasText } from './rich-convert';
+import { openTextBody } from '../../lib/correos/validate';
+import { emptyRich, hasText } from './rich-convert';
 
 // ---------------------------------------------------------------------------------------------------------
 // States
@@ -243,7 +244,7 @@ function copySide(side: ColumnSide | undefined, openText = false): ColumnSide {
   if (side.picture) {
     out.picture = { url: side.picture.url, description: side.picture.description, ...(side.picture.link && side.picture.link.trim() ? { link: side.picture.link } : {}) };
   }
-  if (side.text !== undefined && side.text !== null) out.text = openText ? asRich(side.text) : side.text;
+  if (side.text !== undefined && side.text !== null) out.text = openText ? openTextBody(side.text) : side.text;
   if (side.button) out.button = { label: side.button.label, link: side.button.link };
   return out;
 }
@@ -275,12 +276,14 @@ function storeSide(side: ColumnSide | undefined): ColumnSide {
  *
  * `openText` (release 8, part 8d2, scenario T7; the campaign editor passes it): a text body written before
  * release 8 (a symbol string) opens as the rich body `stringToRich` gives, so the editor shows it formatted and
- * a save from the editor stores the rich form; nothing is stored until the admin saves. Without it (the send
- * step's save of the lists) every body is carried exactly as stored.
+ * a save from the editor stores the rich form; nothing is stored until the admin saves. An old string that the
+ * rich body's limits would refuse stays a string (`openTextBody`, fix round 1): it is saved back unchanged and the
+ * editor says why it is not formatted. Without the option (the send step's save of the lists) every body is
+ * carried exactly as stored.
  */
 export function toEditorBlocks(blocks: Block[], options: { openText?: boolean } = {}): EditorBlock[] {
   const open = options.openText === true;
-  const body = (value: TextBody): TextBody => (open ? asRich(value) : value);
+  const body = (value: TextBody): TextBody => (open ? openTextBody(value) : value);
   return blocks.map((block): EditorBlock => {
     if (block.kind === 'text') return { kind: 'text', title: block.title ?? '', body: body(block.body), ...background(block.background), key: nextKey() };
     if (block.kind === 'picture') return { kind: 'picture', url: block.url, description: block.description, link: block.link ?? '', key: nextKey() };

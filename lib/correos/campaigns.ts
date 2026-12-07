@@ -315,6 +315,8 @@ function parseAbtest(value: Record<string, unknown>, brand: Brand | null): { fie
     else {
       blocksB = cleanBlocks(value.blocksB as Block[]);
       if (!blocksB) errors.push(`${CAMPAIGN_MESSAGES.abtestBlocksBPrefix}${UNKNOWN_BLOCK}`);
+      // What is about to be stored passes the same checks (release 8, fix round 1): cleaning normalises links.
+      else errors.push(...validateBlocks(blocksB, brand).map((e) => `${CAMPAIGN_MESSAGES.abtestBlocksBPrefix}${e}`));
     }
   }
   const share = wholeIn(value.abtestShare, ABTEST_SHARE);
@@ -353,6 +355,9 @@ export function parseCampaignInput(body: unknown, brand: Brand | null): { ok: tr
 
   const blocks = errors.length > 0 ? null : cleanBlocks(value.blocks as Block[]);
   if (errors.length === 0 && !blocks) errors.push(UNKNOWN_BLOCK);
+  // Release 8, fix round 1: the cleaned blocks are what is stored (links in `safeUrl`'s normalised form), so they
+  // must pass the same checks themselves; if not, nothing is stored and the block's own message is answered.
+  if (errors.length === 0 && blocks) errors.push(...validateBlocks(blocks, brand));
   if (errors.length > 0 || !blocks) return { ...fail(422, errors[0]), errors };
   return {
     ok: true,

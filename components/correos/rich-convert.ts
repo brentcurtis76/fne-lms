@@ -134,7 +134,11 @@ function holdsInline(node: DocNode): boolean {
   return inner.length === 0 || inner.some((child) => child.type === 'text' || child.type === 'hardBreak');
 }
 
-/** The bullets of a list: one item per list item; a list inside an item adds its own items after it. */
+/**
+ * The bullets of a list, in the order of the words: one item per list item. A list inside an item is read where
+ * it stands: the item's text before it is one item, the inner list's items follow (to any depth), and the text
+ * after it is a new item. In an item that holds a list, a piece with no text gives no item.
+ */
 function itemsOf(list: DocNode, colors: readonly string[], items: RichInline[][] = []): RichInline[][] {
   for (const item of children(list)) {
     if (!ITEM_TYPES.has(item.type ?? '')) {
@@ -142,18 +146,24 @@ function itemsOf(list: DocNode, colors: readonly string[], items: RichInline[][]
       items.push(trimBreaks(inlineOf(flattenToInline(item), false, colors)));
       continue;
     }
-    const own: RichInline[] = [];
-    const nested: DocNode[] = [];
-    for (const part of children(item)) {
+    const parts = children(item);
+    const holdsList = parts.some((part) => LIST_TYPES.has(part.type ?? ''));
+    let own: RichInline[] = [];
+    const flush = () => {
+      const content = trimBreaks(own);
+      if (!holdsList || content.some((inline) => inline.type === 'text')) items.push(content);
+      own = [];
+    };
+    for (const part of parts) {
       if (LIST_TYPES.has(part.type ?? '')) {
-        nested.push(part);
+        flush();
+        itemsOf(part, colors, items);
         continue;
       }
       if (own.length > 0) own.push({ type: 'break' });
       inlineOf(flattenToInline(part), false, colors, own);
     }
-    items.push(trimBreaks(own));
-    for (const list of nested) itemsOf(list, colors, items);
+    flush();
   }
   return items;
 }
@@ -208,31 +218,46 @@ function isTrailingBreak(node: DocNode | undefined): boolean {
   return Boolean(node) && node?.type === 'hardBreak';
 }
 
+/** Does this inline content hold any text, at any depth (as `inlineOf` would read it)? */
+function holdsText(nodes: DocNode[]): boolean {
+  return nodes.some((node) =>
+    node.type === 'text' ? typeof node.text === 'string' && node.text.length > 0 : node.type !== 'hardBreak' && Array.isArray(node.content) && holdsText(children(node)),
+  );
+}
+
+function trimDocBreaks(content: DocNode[]): DocNode[] {
+  let end = content.length;
+  while (end > 0 && isTrailingBreak(content[end - 1])) end -= 1;
+  return content.slice(0, end);
+}
+
 /** The inline content of each bullet, in the editor's own nodes (marks kept), exactly as `itemsOf` reads a list. */
 function itemsAsDoc(list: DocNode, items: DocNode[][] = []): DocNode[][] {
   for (const item of children(list)) {
     if (!ITEM_TYPES.has(item.type ?? '')) {
-      items.push(flattenToInline(item));
+      items.push(trimDocBreaks(flattenToInline(item)));
       continue;
     }
-    const own: DocNode[] = [];
-    const nested: DocNode[] = [];
-    for (const part of children(item)) {
+    const parts = children(item);
+    const holdsList = parts.some((part) => LIST_TYPES.has(part.type ?? ''));
+    let own: DocNode[] = [];
+    const flush = () => {
+      const content = trimDocBreaks(own);
+      if (!holdsList || holdsText(content)) items.push(content);
+      own = [];
+    };
+    for (const part of parts) {
       if (LIST_TYPES.has(part.type ?? '')) {
-        nested.push(part);
+        flush();
+        itemsAsDoc(part, items);
         continue;
       }
       if (own.length > 0) own.push({ type: 'hardBreak' });
       own.push(...flattenToInline(part));
     }
-    items.push(own);
-    for (const inner of nested) itemsAsDoc(inner, items);
+    flush();
   }
-  return items.map((content) => {
-    let end = content.length;
-    while (end > 0 && isTrailingBreak(content[end - 1])) end -= 1;
-    return content.slice(0, end);
-  });
+  return items;
 }
 
 /** Does this list hold something the stored tree cannot (a list inside an item, an aligned or second block, …)? */
@@ -249,8 +274,8 @@ function listNeedsShape(list: DocNode): boolean {
 /**
  * The editor's document with every list in the one shape the stored tree holds: one level of bullets, each a
  * single paragraph with no alignment. A list inside a bullet (Tab, pasted content, «- » typed in a bullet) becomes
- * bullets after it, at the same level; an aligned bullet loses its alignment; a bullet's second block joins it as
- * a new line. That is exactly what `docToRich` keeps, so what the editor shows is what is saved. Top-level nodes
+ * bullets where it stands, at the same level and in the order of the words (the bullet's text after it becomes a
+ * bullet of its own); an aligned bullet loses its alignment; a bullet's second block joins it as a new line. That is exactly what `docToRich` keeps, so what the editor shows is what is saved. Top-level nodes
  * keep their places (one in, one out); `changed` is false when nothing needed it.
  */
 export function listsAsStored(doc: DocNode): { doc: DocNode; changed: boolean } {

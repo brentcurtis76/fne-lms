@@ -350,6 +350,73 @@ describe('point 6 (T2): lists are shown as they are saved', () => {
     expect(bodies[bodies.length - 1]).toEqual(docToRich(shown, { colors: EDITOR_BRAND.sheetTextKeys }));
   });
 
+  // Fix round 2 (T2): a list inside a bullet is read where it stands, so the words keep the order they were pasted in,
+  // and a piece of a bullet that holds no text gives no bullet.
+  /** The editor's document as lines: «- » and the text for a bullet, the text alone for a paragraph. */
+  function linesOf(element: HTMLElement): string[] {
+    const textOf = (node: { text?: string; content?: unknown[] }): string =>
+      typeof node.text === 'string' ? node.text : (node.content ?? []).map((child) => textOf(child as never)).join('');
+    const doc = editorOf(element).getJSON() as { content: { type: string; content?: unknown[] }[] };
+    return doc.content.flatMap((node) =>
+      node.type === 'bulletList' || node.type === 'orderedList' ? (node.content ?? []).map((item) => `- ${textOf(item as never)}`) : [textOf(node)],
+    );
+  }
+  /** The stored body as the same lines. */
+  function storedLines(body: TextBody): string[] {
+    if (typeof body === 'string' || body.format !== 'rich') throw new Error('not a rich body');
+    const text = (content: { type: string; text?: string }[]) => content.map((inline) => (inline.type === 'text' ? inline.text : '\n')).join('');
+    return body.nodes.flatMap((node) => (node.type === 'list' ? node.items.map((item) => `- ${text(item)}`) : [text(node.content)]));
+  }
+
+  const PASTED_IN_ORDER: [string, string, string[]][] = [
+    ['text, a nested list, more text', '<ul><li><p>A</p><ul><li><p>B</p></li></ul><p>C</p></li></ul>', ['- A', '- B', '- C']],
+    [
+      'two levels, with text around each nested list',
+      '<ul><li><p>A</p><ul><li><p>B</p><ul><li><p>C</p></li></ul><p>D</p></li></ul><p>E</p></li></ul>',
+      ['- A', '- B', '- C', '- D', '- E'],
+    ],
+    // The editor's paste itself lifts the text after the inner list out of the list; the order holds and no empty bullet.
+    ['a nested list with no text before it', '<ul><li><ul><li><p>B</p></li></ul><p>C</p></li></ul>', ['- B', 'C']],
+  ];
+
+  function pastedIntoEmptyEditor(put: (surface: HTMLElement) => void) {
+    const bodies: TextBody[] = [];
+    render(<ListEditor onBody={(body) => bodies.push(body)} />);
+    const surface = screen.getByTestId('correos-bloque-texto');
+    act(() => {
+      editorOf(surface).commands.selectAll();
+    });
+    act(() => {
+      put(surface);
+    });
+    return { surface, body: bodies[bodies.length - 1] };
+  }
+
+  it.each(PASTED_IN_ORDER)('pasted nested bullets keep the order of the words: %s', (_name, html, expected) => {
+    const { surface, body } = pastedIntoEmptyEditor((element) => paste(element, html));
+    expect(surface.querySelectorAll('ul ul')).toHaveLength(0);
+    expect(linesOf(surface)).toEqual(expected);
+    const { shown, stored } = shownAndStored(surface);
+    expect(shown).toEqual(stored);
+    expect(body).toEqual(docToRich(shown, { colors: EDITOR_BRAND.sheetTextKeys }));
+    expect(storedLines(body)).toEqual(expected);
+  });
+
+  it('a bullet whose nested list has no text before it gives no empty bullet', () => {
+    const item = (...content: unknown[]) => ({ type: 'listItem', content });
+    const para = (text?: string) => (text ? { type: 'paragraph', content: [{ type: 'text', text }] } : { type: 'paragraph' });
+    const list = (...items: unknown[]) => ({ type: 'bulletList', content: items });
+    const { surface, body } = pastedIntoEmptyEditor((element) => {
+      editorOf(element).commands.insertContent([list(item(para('A')), item(para(), list(item(para('B'))), para('C')), item(para(), list(item(para('D')))))]);
+    });
+    expect(surface.querySelectorAll('ul ul')).toHaveLength(0);
+    expect(linesOf(surface)).toEqual(['- A', '- B', '- C', '- D']);
+    const { shown, stored } = shownAndStored(surface);
+    expect(shown).toEqual(stored);
+    expect(body).toEqual(docToRich(shown, { colors: EDITOR_BRAND.sheetTextKeys }));
+    expect(storedLines(body)).toEqual(['- A', '- B', '- C', '- D']);
+  });
+
   it('a list typed inside a bullet («- ») is flattened too', () => {
     render(<ListEditor />);
     const surface = screen.getByTestId('correos-bloque-texto');

@@ -1,7 +1,7 @@
 # Sitio público (nuevaeducacion.org pages; not part of the platform redesign)
 
 Area `20-sitio-publico`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `22738565d` (2026-12-03).
+Read from commit `60c05cc12` (2026-12-07).
 
 Redesigned separately and live since 12 Nov 2026. Listed so that every file under pages/ has a place.
 
@@ -59,7 +59,7 @@ File `pages/boletin/confirmar.tsx` · 110 lines · frame: none · getServerSideP
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `BoletinShell` |  |  |  | shell · l.71 |
+| `PublicShell` |  |  |  | shell · l.71 |
 | `LoadingBlock` |  | `view === 'loading'` |  | BoletinConfirmar · l.77 |
 | `InvalidLink` |  | `view === 'invalid'` |  | BoletinConfirmar · l.89 |
 | `Notice` | tone: error | `view === 'failed'` | `testid=boletin-confirmar-error` | BoletinConfirmar · l.97 |
@@ -86,7 +86,7 @@ File `pages/boletin/confirmar.tsx` · 110 lines · frame: none · getServerSideP
 - `components/PrivacyPolicyModal.tsx`
 - `components/TermsOfUseModal.tsx`
 - `components/boletin/BoletinShell.tsx`
-- `components/boletin/InvalidLink.tsx`
+- `components/correos/boletin/InvalidLink.tsx`
 - `components/site/SiteLayout.tsx`
 - `components/site/useSiteEffects.ts`
 - `components/ui/kit/Button.tsx`
@@ -158,8 +158,8 @@ File `pages/boletin/index.tsx` · 192 lines · frame: none
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `BoletinShell` |  | `received` |  | BoletinPage · l.95 |
-| `BoletinShell` |  |  |  | BoletinPage · l.109 |
+| `PublicShell` |  | `received` |  | BoletinPage · l.95 |
+| `PublicShell` |  |  |  | BoletinPage · l.109 |
 | `Field` |  |  |  | BoletinPage · l.111 |
 | `Field` |  |  |  | BoletinPage · l.124 |
 | `Notice` | tone: error | `problem` | `testid=boletin-error` | BoletinPage · l.178 |
@@ -262,7 +262,7 @@ File `pages/boletin/preferencias.tsx` · 204 lines · frame: none · getServerSi
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `BoletinShell` |  |  |  | shell · l.93 |
+| `PublicShell` |  |  |  | shell · l.93 |
 | `LoadingBlock` |  | `answer === 'loading'` |  | BoletinPreferencias · l.98 |
 | `InvalidLink` |  | `answer === 'invalid'` |  | BoletinPreferencias · l.99 |
 | `Notice` | tone: error | `answer === 'failed'` | `testid=boletin-preferencias-error` | BoletinPreferencias · l.104 |
@@ -301,7 +301,7 @@ File `pages/boletin/preferencias.tsx` · 204 lines · frame: none · getServerSi
 - `components/PrivacyPolicyModal.tsx`
 - `components/TermsOfUseModal.tsx`
 - `components/boletin/BoletinShell.tsx`
-- `components/boletin/InvalidLink.tsx`
+- `components/correos/boletin/InvalidLink.tsx`
 - `components/site/SiteLayout.tsx`
 - `components/site/useSiteEffects.ts`
 - `components/ui/kit/Button.tsx`
@@ -1686,7 +1686,7 @@ Used by: `/boletin/confirmar`, `/boletin`, `/boletin/preferencias`
 - `{lead}` — BoletinShell · l.45, when `lead`
 - `{children}` — BoletinShell · l.52, when `children`
 
-### components/boletin/InvalidLink.tsx
+### components/correos/boletin/InvalidLink.tsx
 
 Used by: `/boletin/confirmar`, `/boletin/preferencias`
 
@@ -2653,7 +2653,7 @@ Used by: `/noticias`
 
 | Address | File | Methods | Screens that call it | Also named in |
 |---|---|---|---|---|
-| `/api/boletin/baja` | `pages/api/boletin/baja.ts` |  | **no screen** | `__tests__/api/cron/correos-envios.test.ts`, `__tests__/api/webhooks/resend-campaign-links.test.ts`, `__tests__/correos/boletin-routes.test.ts`, `__tests__/correos/campaign-host.test.ts`, `__tests__/correos/campaign-routes.test.ts` +5 |
+| `/api/boletin/baja` | `pages/api/boletin/baja.ts` |  | **no screen** | `__tests__/api/cron/correos-envios.test.ts`, `__tests__/api/webhooks/resend-campaign-links.test.ts`, `__tests__/correos/boletin-routes.test.ts`, `__tests__/correos/campaign-host.test.ts`, `__tests__/correos/campaign-routes.test.ts` +9 |
 | `/api/boletin/confirmar` | `pages/api/boletin/confirmar.ts` |  | `/boletin/confirmar` | `__tests__/correos/boletin-pages.test.tsx`, `__tests__/correos/boletin-routes.test.ts`, `pages/boletin/confirmar.tsx` |
 | `/api/boletin/preferencias` | `pages/api/boletin/preferencias.ts` |  | `/boletin/preferencias` | `__tests__/correos/boletin-pages.test.tsx`, `__tests__/correos/boletin-routes.test.ts`, `__tests__/correos/campaign-unsubscribe.test.ts`, `pages/boletin/preferencias.tsx` |
 | `/api/boletin/suscribir` | `pages/api/boletin/suscribir.ts` |  | `/boletin` | `__tests__/correos/boletin-pages.test.tsx`, `__tests__/correos/boletin-routes.test.ts`, `pages/boletin/index.tsx`, `tests/e2e/correos-boletin.spec.ts` |

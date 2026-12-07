@@ -4,8 +4,8 @@
  "note": "Redesigned separately and live since 12 Nov 2026. Listed so that every file under pages/ has a place.",
  "routesOnly": false,
  "readFrom": {
-  "commit": "22738565da1c6b3930966896ab4f7cd7f46de5aa",
-  "date": "2026-12-03T00:47:09-03:00"
+  "commit": "60c05cc12ae8d12b1ed5bbf8183c9b785523ddc4",
+  "date": "2026-12-07T19:07:41-03:00"
  },
  "screens": [
   {
@@ -97,7 +97,7 @@
      "line": 71,
      "in": "shell",
      "text": "",
-     "tag": "BoletinShell"
+     "tag": "PublicShell"
     },
     {
      "kind": "value",
@@ -187,7 +187,7 @@
     "components/PrivacyPolicyModal.tsx",
     "components/TermsOfUseModal.tsx",
     "components/boletin/BoletinShell.tsx",
-    "components/boletin/InvalidLink.tsx",
+    "components/correos/boletin/InvalidLink.tsx",
     "components/site/SiteLayout.tsx",
     "components/site/useSiteEffects.ts",
     "components/ui/kit/Button.tsx",
@@ -334,7 +334,7 @@
      "in": "BoletinPage",
      "when": "received",
      "text": "",
-     "tag": "BoletinShell"
+     "tag": "PublicShell"
     },
     {
      "kind": "hook",
@@ -366,7 +366,7 @@
      "line": 109,
      "in": "BoletinPage",
      "text": "",
-     "tag": "BoletinShell"
+     "tag": "PublicShell"
     },
     {
      "kind": "form",
@@ -624,7 +624,7 @@
      "line": 93,
      "in": "shell",
      "text": "",
-     "tag": "BoletinShell"
+     "tag": "PublicShell"
     },
     {
      "kind": "value",
@@ -828,7 +828,7 @@
     "components/PrivacyPolicyModal.tsx",
     "components/TermsOfUseModal.tsx",
     "components/boletin/BoletinShell.tsx",
-    "components/boletin/InvalidLink.tsx",
+    "components/correos/boletin/InvalidLink.tsx",
     "components/site/SiteLayout.tsx",
     "components/site/useSiteEffects.ts",
     "components/ui/kit/Button.tsx",
@@ -5778,7 +5778,7 @@
    ],
    "db": []
   },
-  "components/boletin/InvalidLink.tsx": {
+  "components/correos/boletin/InvalidLink.tsx": {
    "usedBy": [
     "/boletin/confirmar",
     "/boletin/preferencias"
@@ -8979,6 +8979,10 @@
     "__tests__/correos/campaign-host.test.ts",
     "__tests__/correos/campaign-routes.test.ts",
     "__tests__/correos/campaign-unsubscribe.test.ts",
+    "__tests__/correos/designs-r8.test.ts",
+    "__tests__/correos/frame-r8.test.ts",
+    "__tests__/correos/kit-sample-brand-r8.test.ts",
+    "__tests__/correos/vista-previa-viva.test.ts",
     "lib/correos-host/host.ts",
     "scripts/correos/prueba-abtest.ts",
     "scripts/correos/prueba-envio.ts",

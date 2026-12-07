@@ -1,7 +1,7 @@
 # Personas (users, schools, networks, roles, profile)
 
 Area `14-personas`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `22738565d` (2026-12-03).
+Read from commit `60c05cc12` (2026-12-07).
 
 7 screen files, 33 API files, 24 pieces.
 
@@ -422,14 +422,14 @@ File `pages/admin/school-users.tsx` · 821 lines · frame: MainLayout · getServ
 
 ### Who reaches it
 
-- Menu: «Usuarios del Colegio» → `/admin/school-users` — roles: equipo_directivo (`Sidebar.tsx` l.390)
+- Menu: «Usuarios del Colegio» → `/admin/school-users` — roles: equipo_directivo (`Sidebar.tsx` l.398)
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
   - l.49 `server redirect → /login  (when !user)`
   - l.54 `if (await isGlobalAdmin(service, user.id)) { return { redirect: { destination: '/admin/user-management', permanent: false } }; }`
   - l.60 `server redirect → /dashboard  (when schoolId === null)`
   - l.268 `router.push → /login`
-- Linked from: `components/layout/Sidebar.tsx:393`, `middleware.ts:235`
+- Linked from: `components/layout/Sidebar.tsx:401`, `middleware.ts:235`
 - Tests: no browser test that CI runs; unit tests of the page: `__tests__/lib/api-auth.server-side-user.test.ts`.
 
 | Role | Sees it in the menu | Middleware |
@@ -879,14 +879,14 @@ File `pages/admin/tractor-signups.tsx` · 776 lines · frame: MainLayout · getS
 
 ### Who reaches it
 
-- Menu: Personas › «Registros» → `/admin/tractor-signups` — admin only; the group: admin only (`Sidebar.tsx` l.413)
+- Menu: Personas › «Registros» → `/admin/tractor-signups` — admin only; the group: admin only (`Sidebar.tsx` l.421)
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
   - l.65 `server redirect → /login  (when !user)`
   - l.69 `isAdmin = await isGlobalAdmin(service, user.id)`
   - l.69 `isAdmin = await isGlobalAdmin(service, user.id)`
   - l.71 `server redirect → /dashboard  (when !isAdmin)`
-- Linked from: `components/layout/Sidebar.tsx:415`
+- Linked from: `components/layout/Sidebar.tsx:423`
 - Tests: browser tests that CI runs: `tests/e2e/auth-lifecycle.spec.ts`; unit tests of the page: `__tests__/components/TractorSignupsPage.grantWarning.test.tsx`, `__tests__/lib/api-auth.server-side-user.test.ts`.
 
 | Role | Sees it in the menu | Middleware |
@@ -1099,7 +1099,7 @@ File `pages/admin/user-management.tsx` · 1028 lines · frame: MainLayout
 
 ### Who reaches it
 
-- Menu: Personas › «Usuarios» → `/admin/user-management` — admin only; the group: admin only (`Sidebar.tsx` l.405)
+- Menu: Personas › «Usuarios» → `/admin/user-management` — admin only; the group: admin only (`Sidebar.tsx` l.413)
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
   - l.321 `router.push → /login  (when !session?.user)`
@@ -1108,7 +1108,7 @@ File `pages/admin/user-management.tsx` · 1028 lines · frame: MainLayout
   - l.340 `router.push → /dashboard  (when !adminRole)`
   - l.676 `router.push → /login`
   - l.741 `Solo administradores pueden acceder a la gestión de usuarios.`
-- Linked from: `components/layout/Sidebar.tsx:407`, `components/notifications/ModernNotificationCenter.tsx:316`, `components/notifications/NotificationDropdown.tsx:145`, `pages/admin/qa/index.tsx:875`, `pages/admin/qa/index.tsx:876`, `pages/admin/qa/index.tsx:893`, `pages/admin/qa/index.tsx:894`, `pages/admin/school-users.tsx:55`, `pages/api/qa/seed-codebase-index.ts:18`, `pages/notifications.tsx:277`
+- Linked from: `components/layout/Sidebar.tsx:415`, `components/notifications/ModernNotificationCenter.tsx:316`, `components/notifications/NotificationDropdown.tsx:145`, `pages/admin/qa/index.tsx:875`, `pages/admin/qa/index.tsx:876`, `pages/admin/qa/index.tsx:893`, `pages/admin/qa/index.tsx:894`, `pages/admin/school-users.tsx:55`, `pages/api/qa/seed-codebase-index.ts:18`, `pages/notifications.tsx:277`
 - Tests: browser tests that CI runs: `tests/e2e/auth-lifecycle.spec.ts`; unit tests of the page: `__tests__/pages/admin/user-management.expense-access.test.tsx`.
 - QA scenarios that name this address: admin 2, community_manager 1, consultor 1, equipo_directivo 1, lider_comunidad 1, lider_generacion 1, supervisor_de_red 1.
 

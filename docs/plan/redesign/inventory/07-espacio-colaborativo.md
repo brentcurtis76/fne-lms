@@ -1,7 +1,7 @@
 # Espacio Colaborativo y comunidades
 
 Area `07-espacio-colaborativo`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `22738565d` (2026-12-03).
+Read from commit `60c05cc12` (2026-12-07).
 
 4 screen files, 21 API files, 73 pieces.
 
@@ -260,7 +260,7 @@ File `pages/admin/growth-communities/index.tsx` · 1071 lines · frame: MainLayo
 
 ### Who reaches it
 
-- Menu: «Comunidades» → `/admin/growth-communities` — roles: admin, equipo_directivo (`Sidebar.tsx` l.382)
+- Menu: «Comunidades» → `/admin/growth-communities` — roles: admin, equipo_directivo (`Sidebar.tsx` l.390)
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
   - l.67 `server redirect → /login  (when !user)`
@@ -268,7 +268,7 @@ File `pages/admin/growth-communities/index.tsx` · 1071 lines · frame: MainLayo
   - l.93 `server redirect → /dashboard  (when !edRow \|\| edRow.school_id === null \|\| edRow.school_id === undefined)`
   - l.99 `server redirect → /dashboard  (when !Number.isFinite(schoolId))`
   - l.256 `router.push → /login`
-- Linked from: `components/layout/Sidebar.tsx:385`, `middleware.ts:238`, `pages/admin/growth-communities/[id]/members.tsx:509`
+- Linked from: `components/layout/Sidebar.tsx:393`, `middleware.ts:238`, `pages/admin/growth-communities/[id]/members.tsx:509`
 - Tests: no browser test that CI runs; unit tests of the page: `__tests__/components/GrowthCommunitiesIndexPage.crud.test.tsx`, `__tests__/lib/api-auth.server-side-user.test.ts`.
 
 | Role | Sees it in the menu | Middleware |

@@ -1,43 +1,43 @@
 # Comunicación (news and events)
 
 Area `15-comunicacion`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `22738565d` (2026-12-03).
+Read from commit `60c05cc12` (2026-12-07).
 
-17 screen files, 26 API files, 34 pieces.
+17 screen files, 27 API files, 57 pieces.
 
 ## Screens
 
 | Address | File | Lines | Menu | Marks |
 |---|---|---|---|---|
-| `/admin/correos/campanas/[id]/envio` | `pages/admin/correos/campanas/[id]/envio.tsx` | 329 | — |  |
-| `/admin/correos/campanas/[id]` | `pages/admin/correos/campanas/[id]/index.tsx` | 22 | — |  |
-| `/admin/correos/campanas/[id]/informe` | `pages/admin/correos/campanas/[id]/informe.tsx` | 122 | — |  |
-| `/admin/correos/campanas/[id]/progreso` | `pages/admin/correos/campanas/[id]/progreso.tsx` | 203 | — |  |
-| `/admin/correos/campanas/[id]/vista-previa` | `pages/admin/correos/campanas/[id]/vista-previa.tsx` | 145 | — |  |
-| `/admin/correos/campanas` | `pages/admin/correos/campanas/index.tsx` | 205 | Personas › Correos |  |
-| `/admin/correos/campanas/nueva` | `pages/admin/correos/campanas/nueva.tsx` | 34 | — |  |
+| `/admin/correos/campanas/[id]/envio` | `pages/admin/correos/campanas/[id]/envio.tsx` | 536 | — |  |
+| `/admin/correos/campanas/[id]` | `pages/admin/correos/campanas/[id]/index.tsx` | 40 | — |  |
+| `/admin/correos/campanas/[id]/informe` | `pages/admin/correos/campanas/[id]/informe.tsx` | 194 | — |  |
+| `/admin/correos/campanas/[id]/progreso` | `pages/admin/correos/campanas/[id]/progreso.tsx` | 281 | — |  |
+| `/admin/correos/campanas/[id]/vista-previa` | `pages/admin/correos/campanas/[id]/vista-previa.tsx` | 185 | — |  |
+| `/admin/correos/campanas` | `pages/admin/correos/campanas/index.tsx` | 213 | Comunicación › Correos |  |
+| `/admin/correos/campanas/nueva` | `pages/admin/correos/campanas/nueva.tsx` | 70 | — |  |
 | `/admin/correos/contactos/[id]` | `pages/admin/correos/contactos/[id].tsx` | 105 | — |  |
 | `/admin/correos/contactos` | `pages/admin/correos/contactos/index.tsx` | 352 | — |  |
 | `/admin/correos/importar` | `pages/admin/correos/importar.tsx` | 152 | — |  |
 | `/admin/correos/limite-diario` | `pages/admin/correos/limite-diario.tsx` | 115 | — |  |
 | `/admin/correos/listas` | `pages/admin/correos/listas.tsx` | 249 | — |  |
-| `/admin/correos/pasantias` | `pages/admin/correos/pasantias.tsx` | 90 | — |  |
-| `/admin/correos/usuarios` | `pages/admin/correos/usuarios.tsx` | 59 | — |  |
-| `/admin/correos/vista-previa` | `pages/admin/correos/vista-previa.tsx` | 192 | — |  |
+| `/admin/correos/pasantias` | `pages/admin/correos/pasantias.tsx` | 92 | — |  |
+| `/admin/correos/usuarios` | `pages/admin/correos/usuarios.tsx` | 77 | — |  |
+| `/admin/correos/vista-previa` | `pages/admin/correos/vista-previa.tsx` | 177 | — |  |
 | `/admin/events` | `pages/admin/events.tsx` | 580 | Comunicación › Eventos |  |
 | `/admin/news` | `pages/admin/news.tsx` | 655 | Comunicación › Noticias |  |
 
 ## /admin/correos/campanas/[id]/envio
 
-File `pages/admin/correos/campanas/[id]/envio.tsx` · 329 lines · frame: none · getServerSideProps
+File `pages/admin/correos/campanas/[id]/envio.tsx` · 536 lines · frame: none · getServerSideProps
 
 ### Who reaches it
 
 - Menu: no entry.
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
-- Linked from: `components/correos/campaign-screens.ts:80`
-- Tests: no browser test that CI runs; unit tests of the page: `__tests__/correos/campaign-screens.test.tsx`.
+- Linked from: `components/correos/campaign-screens.ts:82`
+- Tests: browser tests that CI runs: `tests/e2e/correos-campanas.spec.ts`; unit tests of the page: `__tests__/correos/campaign-screens-abtest.test.tsx`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/envio-gmail-r8.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -53,95 +53,119 @@ File `pages/admin/correos/campanas/[id]/envio.tsx` · 329 lines · frame: none �
 
 ### What the page file itself draws
 
-**Buttons** (3)
+**Buttons** (5)
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «Continuar» | `{toConfirm}` | `step === 'lists'` | `{listIds.length === 0 \|\| busy}` | `testid=correos-envio-continuar` | SendStep · l.247 |
-| «Enviar ahora / Programar» | `{mode === 'now' ? sendNow : schedule}` | `!(step === 'lists')` | `{blocked !== null \|\| busy}` | `testid=correos-envio-enviar` | SendStep · l.292 |
-| «Cambiar las listas» | `{backToLists}` | `!(step === 'lists')` | `{busy}` | `testid=correos-envio-volver` | SendStep · l.302 |
+| «Continuar» | `{toConfirm}` | `step === 'lists'` | `{listIds.length === 0 \|\| busy}` | `testid=correos-envio-continuar` | SendStep · l.413 |
+| «Enviar sin prueba A/B» | `{sendWithoutAb}` | `!(step === 'lists') && tooSmall` | `{busy}` | `testid=correos-envio-sin-ab` | SendStep · l.457 |
+| «Cambiar las listas» | `{backToLists}` | `!(step === 'lists') && tooSmall` | `{busy}` | `testid=correos-envio-volver` | SendStep · l.460 |
+| «Enviar ahora / Programar» | `{mode === 'now' ? sendNow : schedule}` | `!(step === 'lists') && !(tooSmall)` | `{blocked !== null \|\| busy}` | `testid=correos-envio-enviar` | SendStep · l.497 |
+| «Cambiar las listas» | `{backToLists}` | `!(step === 'lists') && !(tooSmall)` | `{busy}` | `testid=correos-envio-volver` | SendStep · l.507 |
 
 **Links** (1)
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
-| «Ver su progreso» | `/admin/correos/campanas/[*]/progreso` | `campaign.state !== 'draft'` |  | SendStep · l.87 |
+| «Ver su progreso» | `/admin/correos/campanas/[*]/progreso` | `campaign.state !== 'draft'` |  | SendStep · l.145 |
 
 **Fields** (2)
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
-|  | date | `min={chileToday()}` |  | `!(step === 'lists') && mode === 'later'` | `testid=correos-envio-fecha` | SendStep · l.283 |
-|  | time |  |  | `!(step === 'lists') && mode === 'later'` | `testid=correos-envio-hora` | SendStep · l.286 |
+|  | date | `min={chileToday()}` |  | `!(step === 'lists') && !(tooSmall) && mode === 'later'` | `testid=correos-envio-fecha` | SendStep · l.488 |
+|  | time |  |  | `!(step === 'lists') && !(tooSmall) && mode === 'later'` | `testid=correos-envio-hora` | SendStep · l.491 |
 
-**Browser confirm()** (2)
+**Browser confirm()** (3)
 
 | Question | When | Where |
 |---|---|---|
-| «¿Enviar ahora a {countPeople(people)}? / El envío empieza de inmediato, por partes y dentro del límite diario. Una vez que empieza, el contenido ya no se puede cambiar. / Enviar ahora» |  | sendNow · l.165 |
-| «¿Programar el envío para el {when} (hora de Chile)? / Hoy serían {countPeople(people)}. Quién lo recibe se fija a esa hora. Puedes cancelar la programación hasta que empiece. / Programar» |  | schedule · l.206 |
+| «¿Enviar ahora a {countPeople(people)}? / El envío empieza de inmediato, por partes y dentro del límite diario. Una vez que empieza, el contenido ya no se puede cambiar. / Enviar ahora» |  | sendNow · l.266 |
+| «¿Enviar sin prueba A/B? / Se quita la prueba A/B de esta campaña: todas las personas recibirán la versión A. Todavía no se envía nada; después confirmas el envío como siempre. / Quitar la prueba A/B / Volver» |  | sendWithoutAb · l.306 |
+| «¿Programar el envío para el {when} (hora de Chile)? / Hoy serían {countPeople(people)}. Quién lo recibe se fija a esa hora. Puedes cancelar la programación hasta que empiece. / Programar» |  | schedule · l.361 |
 
 **Moves to another page from code** (2)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/admin/correos/campanas/[*]/progreso` | `router.push` | `answer.status === 200 && answer.body?.ok` | sendNow · l.183 |
-| `/admin/correos/campanas/[*]/progreso` | `router.push` | `answer.status === 200 && answer.body?.ok` | schedule · l.224 |
+| `/admin/correos/campanas/[*]/progreso` | `router.push` | `answer.status === 200 && answer.body?.ok` | sendNow · l.288 |
+| `/admin/correos/campanas/[*]/progreso` | `router.push` | `answer.status === 200 && answer.body?.ok` | schedule · l.383 |
 
-**Draws nothing when** (2)
+**Draws nothing when** (3)
 
 | Condition | Where |
 |---|---|
-| `step !== 'confirm' \|\| stored === null` | SendStep · l.68 |
-| `!alive` | SendStep · l.72 |
+| `step !== 'confirm' \|\| stored === null` | SendStep · l.109 |
+| `!alive` | SendStep · l.114 |
+| `step !== 'confirm'` | SendStep · l.130 |
 
-**Pieces placed here, with the texts and settings handed to them** (13)
+**Pieces placed here, with the texts and settings handed to them** (16)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `Notice` | tone: neutral · title: Esta campaña ya no es un borrador. | `campaign.state !== 'draft'` | `testid=correos-envio-no-borrador` | SendStep · l.86 |
-| `ResultNotice` |  | `outcome` |  | SendStep · l.237 |
-| `Card` |  | `step === 'lists'` |  | SendStep · l.243 |
-| `CardBody` |  | `step === 'lists'` |  | SendStep · l.244 |
-| `ListPicker` | idPrefix: correos-envio · help: Elige una o más. Cada persona recibe el correo una sola vez, aunque esté en varias. | `step === 'lists'` |  | SendStep · l.245 |
-| `Card` |  | `!(step === 'lists')` |  | SendStep · l.266 |
-| `CardBody` |  | `!(step === 'lists')` |  | SendStep · l.267 |
-| `Field` | label: Cuándo | `!(step === 'lists')` |  | SendStep · l.275 |
-| `Radio` | label: Enviar ahora | `!(step === 'lists')` | `testid=correos-envio-modo-ahora` | SendStep · l.276 |
-| `Radio` | label: Programar | `!(step === 'lists')` | `testid=correos-envio-modo-programar` | SendStep · l.277 |
-| `Field` | label: Fecha · help: En hora de Chile. | `!(step === 'lists') && mode === 'later'` |  | SendStep · l.282 |
-| `Field` | label: Hora · help: En hora de Chile (24 horas). | `!(step === 'lists') && mode === 'later'` |  | SendStep · l.285 |
-| `CampaignFrame` | current: envio · title: Listas y envío |  |  | CorreosCampanaEnvio · l.324 |
+| `Notice` | tone: neutral · title: Esta campaña ya no es un borrador. | `campaign.state !== 'draft'` | `testid=correos-envio-no-borrador` | SendStep · l.144 |
+| `ResultNotice` |  | `outcome` |  | SendStep · l.403 |
+| `Card` |  | `step === 'lists'` |  | SendStep · l.409 |
+| `CardBody` |  | `step === 'lists'` |  | SendStep · l.410 |
+| `ListPicker` | idPrefix: correos-envio · help: Elige una o más. Cada persona recibe el correo una sola vez, aunque esté en varias. | `step === 'lists'` |  | SendStep · l.411 |
+| `Card` |  | `!(step === 'lists')` |  | SendStep · l.432 |
+| `CardBody` |  | `!(step === 'lists')` |  | SendStep · l.433 |
+| `Notice` | tone: warning | `!(step === 'lists') && (clippedA \|\| clippedB)` | `testid=correos-envio-gmail-cortado` | SendStep · l.442 |
+| `Notice` | tone: warning | `!(step === 'lists') && tooSmall` |  | SendStep · l.452 |
+| `Notice` | tone: warning | `!(step === 'lists') && !(tooSmall) && groups && abtestSizeHint(groups.perVersion)` | `testid=correos-envio-ab-orientacion` | SendStep · l.473 |
+| `Field` | label: Cuándo | `!(step === 'lists') && !(tooSmall)` |  | SendStep · l.480 |
+| `Radio` | label: Enviar ahora | `!(step === 'lists') && !(tooSmall)` | `testid=correos-envio-modo-ahora` | SendStep · l.481 |
+| `Radio` | label: Programar | `!(step === 'lists') && !(tooSmall)` | `testid=correos-envio-modo-programar` | SendStep · l.482 |
+| `Field` | label: Fecha · help: En hora de Chile. | `!(step === 'lists') && !(tooSmall) && mode === 'later'` |  | SendStep · l.487 |
+| `Field` | label: Hora · help: En hora de Chile (24 horas). | `!(step === 'lists') && !(tooSmall) && mode === 'later'` |  | SendStep · l.490 |
+| `CampaignFrame` | current: envio · title: Listas y envío |  |  | CorreosCampanaEnvio · l.531 |
 
-**Other texts written in the code (safety net: not tied to an element by the script)** (4)
+**Texts kept in lists and helpers in the code (labels, options, status names)** (2)
+
+| Name | Texts | Where |
+|---|---|---|
+| `AUDIENCE_CHANGED` | «La cantidad de personas cambió. Revisa el número y confirma de nuevo.» | l.64 |
+| `clippedWhich` | «Pasa con las versiones A y B. / Pasa con la versión A. / Pasa con la versión B.» | SendStep · l.158 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (6)
 
 | Text | Where |
 |---|---|
-| «No se pudo leer la campaña guardada.» | SendStep · l.139 |
-| «Vuelve a intentarlo con «Continuar».» | SendStep · l.139 |
-| «No se envió.» | SendStep · l.178 |
-| «No se programó.» | SendStep · l.219 |
+| «No se pudo leer la campaña guardada.» | SendStep · l.206 |
+| «Vuelve a intentarlo con «Continuar».» | SendStep · l.206 |
+| «No se envió.» | SendStep · l.273 |
+| «No se quitó la prueba A/B.» | SendStep · l.324 |
+| «Vuelve a intentarlo.» | SendStep · l.334 |
+| «No se programó.» | SendStep · l.368 |
 
-**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (4)
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (8)
 
 | Kind | What | Where |
 |---|---|---|
-| mark | `testid=correos-envio-por-que id=correos-envio-por-que` | SendStep · l.258 |
-| mark | `testid=correos-envio-numero` | SendStep · l.268 |
-| mark | `testid=correos-envio-bloqueado id=correos-envio-bloqueado` | SendStep · l.306 |
+| mark | `testid=correos-envio-por-que id=correos-envio-por-que` | SendStep · l.424 |
+| mark | `testid=correos-envio-numero` | SendStep · l.434 |
+| mark | `testid=correos-envio-gmail-cortado-version` | SendStep · l.443 |
+| mark | `testid=correos-envio-ab-pequena` | SendStep · l.451 |
+| mark | `testid=correos-envio-ab` | SendStep · l.468 |
+| mark | `testid=correos-envio-ab-grupos` | SendStep · l.469 |
+| mark | `testid=correos-envio-bloqueado id=correos-envio-bloqueado` | SendStep · l.511 |
 | address value | `[id] (part of the address)` | l.1 |
 
-**Values shown from data** (3)
+**Values shown from data** (6)
 
-- `{outcome.text}` — SendStep · l.237, when `outcome`
-- `{noListReason}` — SendStep · l.258, when `step === 'lists' && noListReason`
-- `{blocked}` — SendStep · l.306, when `!(step === 'lists') && blocked`
+- `{outcome.text}` — SendStep · l.403, when `outcome`
+- `{noListReason}` — SendStep · l.424, when `step === 'lists' && noListReason`
+- `{clippedWhich}` — SendStep · l.443, when `!(step === 'lists') && (clippedA \|\| clippedB)`
+- `{abtestGroupsSentence(groups.perVers…}` — SendStep · l.469, when `!(step === 'lists') && !(tooSmall) && groups`
+- `{abtestSizeHint(groups.perVersion)}` — SendStep · l.473, when `!(step === 'lists') && !(tooSmall) && groups && abtestSizeHint(groups.perVersion)`
+- `{blocked}` — SendStep · l.511, when `!(step === 'lists') && !(tooSmall) && blocked`
 
-**Other texts on screen** (3)
+**Other texts on screen** (4)
 
-- «Solo un borrador se envía o se programa.» — SendStep · l.87, when `campaign.state !== 'draft'`
-- «Contando a las personas… / {peopleSentence(people)}.» — SendStep · l.268, when `!(step === 'lists')`
-- «Es el número de ahora: personas suscritas y confirmadas en las listas elegidas, cada una una sola vez, sin las bloqueadas.» — SendStep · l.272, when `!(step === 'lists')`
+- «Solo un borrador se envía o se programa.» — SendStep · l.145, when `campaign.state !== 'draft'`
+- «Contando a las personas… / {peopleSentence(people)}.» — SendStep · l.434, when `!(step === 'lists')`
+- «Es el número de ahora: personas suscritas y confirmadas en las listas elegidas, cada una una sola vez, sin las bloqueadas.» — SendStep · l.438, when `!(step === 'lists')`
+- «Una prueba A/B necesita al menos una persona para cada versión. Puedes enviar esta campaña sin prueba A/B: todas las personas recibirán la versión A. No se ha enviado nada.» — SendStep · l.453, when `!(step === 'lists') && tooSmall`
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
@@ -161,7 +185,10 @@ File `pages/admin/correos/campanas/[id]/envio.tsx` · 329 lines · frame: none �
 - `components/ui/kit/Tabs.tsx`
 - `lib/api-auth.ts`
 - `lib/auth/forced-password-change.ts`
+- `lib/correos-host/import-sources.ts`
 - `lib/correos-host/page-guard.ts`
+- `lib/correos/limits.ts`
+- `lib/correos/validate.ts`
 - `types/roles.ts`
 - `utils/roleUtils.ts`
 
@@ -169,21 +196,21 @@ File `pages/admin/correos/campanas/[id]/envio.tsx` · 329 lines · frame: none �
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/admin/correos/campanas/[id]` | ? | `components/correos/CampaignFrame.tsx:29` |
-| `/api/admin/correos/campanas/destinatarios` | POST | `pages/admin/correos/campanas/[id]/envio.tsx:71` |
+| `/api/admin/correos/campanas/[id]` | ? | `components/correos/CampaignFrame.tsx:40` |
+| `/api/admin/correos/campanas/destinatarios` | POST | `pages/admin/correos/campanas/[id]/envio.tsx:113` |
 | `/api/admin/correos/listas` | ? | `components/correos/ListPicker.tsx:34` |
 
 ## /admin/correos/campanas/[id]
 
-File `pages/admin/correos/campanas/[id]/index.tsx` · 22 lines · frame: none · getServerSideProps
+File `pages/admin/correos/campanas/[id]/index.tsx` · 40 lines · frame: none · getServerSideProps
 
 ### Who reaches it
 
 - Menu: no entry.
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
-- Linked from: `components/correos/CampaignEditor.tsx:68`, `components/correos/campaign-screens.ts:55`, `components/correos/campaign-screens.ts:80`
-- Tests: browser tests that CI runs: `tests/e2e/correos-campanas.spec.ts`.
+- Linked from: `components/correos/CampaignEditor.tsx:180`, `components/correos/campaign-screens.ts:57`, `components/correos/campaign-screens.ts:82`
+- Tests: browser tests that CI runs: `tests/e2e/correos-campanas.spec.ts`; unit tests of the page: `__tests__/correos/campaign-screens-abtest.test.tsx`, `__tests__/correos/design-picker-r8.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -203,8 +230,8 @@ File `pages/admin/correos/campanas/[id]/index.tsx` · 22 lines · frame: none ·
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `CampaignFrame` | current: contenido · title: Contenido de la campaña |  |  | CorreosCampanaContenido · l.17 |
-| `CampaignEditor` |  |  |  | CorreosCampanaContenido · l.18 |
+| `CampaignFrame` | current: contenido · title: Contenido de la campaña |  |  | CorreosCampanaContenido · l.35 |
+| `CampaignEditor` |  |  |  | CorreosCampanaContenido · l.36 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
 
@@ -214,13 +241,19 @@ File `pages/admin/correos/campanas/[id]/index.tsx` · 22 lines · frame: none ·
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
+- `components/correos/BlockSettings.tsx`
 - `components/correos/CampaignEditor.tsx`
 - `components/correos/CampaignFrame.tsx`
 - `components/correos/CorreosNav.tsx`
+- `components/correos/LiveEmail.tsx`
+- `components/correos/RichTextEditor.tsx`
 - `components/correos/api.ts`
 - `components/correos/campaign-screens.ts`
+- `components/correos/rich-convert.ts`
 - `components/ui/kit/Button.tsx`
 - `components/ui/kit/Card.tsx`
+- `components/ui/kit/ConfirmDialog.tsx`
+- `components/ui/kit/Dialog.tsx`
 - `components/ui/kit/Field.tsx`
 - `components/ui/kit/Loading.tsx`
 - `components/ui/kit/Notice.tsx`
@@ -228,6 +261,147 @@ File `pages/admin/correos/campanas/[id]/index.tsx` · 22 lines · frame: none ·
 - `components/ui/kit/Tabs.tsx`
 - `lib/api-auth.ts`
 - `lib/auth/forced-password-change.ts`
+- `lib/correos-host/brand.ts`
+- `lib/correos-host/import-sources.ts`
+- `lib/correos-host/page-guard.ts`
+- `lib/correos/blocks.ts`
+- `lib/correos/limits.ts`
+- `lib/correos/validate.ts`
+- `lib/legal/privacy-notice.ts`
+- `lib/utils/app-url.ts`
+- `types/roles.ts`
+- `utils/roleUtils.ts`
+
+### API addresses it calls
+
+| Address | Method | Called from |
+|---|---|---|
+| `/api/admin/correos/campanas` | POST | `components/correos/CampaignEditor.tsx:177` |
+| `/api/admin/correos/campanas/[id]` | ? | `components/correos/CampaignFrame.tsx:40` |
+| `/api/admin/correos/campanas/vista-previa-viva` | ? | `components/correos/LiveEmail.tsx:23` |
+
+## /admin/correos/campanas/[id]/informe
+
+File `pages/admin/correos/campanas/[id]/informe.tsx` · 194 lines · frame: none · getServerSideProps
+
+### Who reaches it
+
+- Menu: no entry.
+- Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
+- In the page: no access check found by the script.
+- Linked from: nothing in the code (reached by typing the address, or from outside)
+- Tests: no browser test that CI runs; unit tests of the page: `__tests__/correos/campaign-screens-abtest.test.tsx`, `__tests__/correos/campaign-screens.test.tsx`.
+
+| Role | Sees it in the menu | Middleware |
+|---|---|---|
+| admin | — | pass |
+| consultor | — | sent to /dashboard |
+| equipo_directivo | — | sent to /dashboard |
+| lider_generacion | — | sent to /dashboard |
+| lider_comunidad | — | sent to /dashboard |
+| supervisor_de_red | — | sent to /dashboard |
+| community_manager | — | sent to /dashboard |
+| docente | — | sent to /dashboard |
+| encargado_licitacion | — | sent to /dashboard |
+
+### What the page file itself draws
+
+**Titles** (5)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «Prueba A/B» | h2 |  | AbtestPart · l.81 |
+| «Versión {version} (grupo de prueba, {countPeople(abtest.slices[VERSION_S…} ) Ganadora» | h3 | `each (['A', 'B'] as AbtestVersion[])` | AbtestPart · l.97 |
+| «Resto de las personas, versión {abtest.winner} / Resto de las personas (esperan la versión ganadora) ( {countPeople(abtest.slices.rest.peop…} )» | h3 |  | AbtestPart · l.107 |
+| «Toda la campaña» | h2 | `report.abtest` | Report · l.163 |
+| «Por qué se omitió a algunas personas» | h2 |  | Report · l.170 |
+
+**Draws nothing when** (1)
+
+| Condition | Where |
+|---|---|
+| `!alive` | Report · l.125 |
+
+**Pieces placed here, with the texts and settings handed to them** (21)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Table` |  |  |  | Rows · l.44 |
+| `TableHead` |  |  |  | Rows · l.45 |
+| `TableRow` |  |  |  | Rows · l.46 |
+| `TableHeaderCell` |  |  |  | Rows · l.47 |
+| `TableHeaderCell` |  |  |  | Rows · l.48 |
+| `TableHeaderCell` |  |  |  | Rows · l.49 |
+| `TableBody` |  |  |  | Rows · l.52 |
+| `TableRow` |  | `each rows` | `testid={testPrefix}-{row.key}` | Rows · l.54 |
+| `TableCell` | label: Qué | `each rows` |  | Rows · l.55 |
+| `TableCell` | label: Cantidad | `each rows` |  | Rows · l.59 |
+| `TableCell` | label: Porcentaje | `each rows` |  | Rows · l.62 |
+| `Notice` | tone: warning | `hint` | `testid=correos-informe-ab-orientacion` | AbtestPart · l.90 |
+| `Badge` | tone: success | `each (['A', 'B'] as AbtestVersion[]) && abtest.winner === version` |  | AbtestPart · l.100 |
+| `Rows` | label: Versión {version}, grupo de prueba | `each (['A', 'B'] as AbtestVersion[])` |  | AbtestPart · l.102 |
+| `Rows` | label: Resto de las personas · testPrefix: correos-informe-resto |  |  | AbtestPart · l.111 |
+| `Notice` | tone: error · title: No se pudo leer el informe. | `error` |  | Report · l.138 |
+| `LoadingBlock` | label: Cargando el informe | `!report` |  | Report · l.143 |
+| `Notice` | tone: neutral · title: La campaña todavía se está enviando. | `report.state === 'sending'` |  | Report · l.156 |
+| `Rows` | label: Informe de la campaña · testPrefix: correos-informe |  |  | Report · l.168 |
+| `Rows` | label: Personas omitidas, por motivo · testPrefix: correos-informe-omitido |  |  | Report · l.174 |
+| `CampaignFrame` | current: informe · title: Informe de la campaña |  |  | CorreosCampanaInforme · l.189 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (9)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=correos-informe-cantidad` | Rows · l.60 |
+| mark | `testid=correos-informe-porcentaje` | Rows · l.63 |
+| mark | `testid=correos-informe-ab` | AbtestPart · l.80 |
+| mark | `testid=correos-informe-ab-resultado` | AbtestPart · l.85 |
+| mark | `testid=correos-informe-version-{version.toLowerCase()}` | AbtestPart · l.96 |
+| mark | `testid=correos-informe-resto` | AbtestPart · l.106 |
+| mark | `testid=correos-informe-resumen` | Report · l.147 |
+| mark | `testid=correos-informe-personas` | Report · l.153 |
+| address value | `[id] (part of the address)` | l.1 |
+
+**Values shown from data** (8)
+
+- `{row.label}` — Rows · l.56, when `each rows`
+- `{row.note}` — Rows · l.57, when `each rows && row.note`
+- `{formatWhole(row.count)}` — Rows · l.60, when `each rows`
+- `{row.percent}` — Rows · l.63, when `each rows`
+- `{verdict}` — AbtestPart · l.85, when `verdict`
+- `{hint}` — AbtestPart · l.90, when `hint`
+- `{error}` — Report · l.138, when `error`
+- `{countPeople(report.counts.people)}` — Report · l.153
+
+**Other texts on screen** (10)
+
+- «Qué» — Rows · l.47
+- «Cantidad» — Rows · l.48
+- «Porcentaje» — Rows · l.49
+- «· empezó el {formatChileDateTime(report.…}» — Report · l.149
+- «· terminó el {formatChileDateTime(report.…}» — Report · l.150
+- «· se detuvo el {formatChileDateTime(report.…}» — Report · l.151
+- «en total.» — Report · l.153
+- «Los números cambian mientras sale. Vuelve a cargar la página para verlos al día.» — Report · l.157, when `report.state === 'sending'`
+- «Porcentajes sobre el total de omitidos.» — Report · l.173
+- «Enviados, omitidos, resultado desconocido, no enviados y fallidos se cuentan sobre el total de personas; entregados, aperturas, clics, rebotes, spam y bajas, sobre los enviados.» — Report · l.177
+
+### Pieces it uses (each is listed once, under "Pieces" below)
+
+- `components/correos/CampaignFrame.tsx`
+- `components/correos/CorreosNav.tsx`
+- `components/correos/api.ts`
+- `components/correos/campaign-screens.ts`
+- `components/ui/kit/Button.tsx`
+- `components/ui/kit/Field.tsx`
+- `components/ui/kit/Loading.tsx`
+- `components/ui/kit/Notice.tsx`
+- `components/ui/kit/PageHeader.tsx`
+- `components/ui/kit/Table.tsx`
+- `components/ui/kit/Tabs.tsx`
+- `lib/api-auth.ts`
+- `lib/auth/forced-password-change.ts`
+- `lib/correos-host/import-sources.ts`
 - `lib/correos-host/page-guard.ts`
 - `types/roles.ts`
 - `utils/roleUtils.ts`
@@ -236,20 +410,19 @@ File `pages/admin/correos/campanas/[id]/index.tsx` · 22 lines · frame: none ·
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/admin/correos/campanas` | POST | `components/correos/CampaignEditor.tsx:65` |
-| `/api/admin/correos/campanas/[id]` | ? | `components/correos/CampaignFrame.tsx:29` |
+| `/api/admin/correos/campanas/[id]` | ? | `components/correos/CampaignFrame.tsx:40` |
 
-## /admin/correos/campanas/[id]/informe
+## /admin/correos/campanas/[id]/progreso
 
-File `pages/admin/correos/campanas/[id]/informe.tsx` · 122 lines · frame: none · getServerSideProps
+File `pages/admin/correos/campanas/[id]/progreso.tsx` · 281 lines · frame: none · getServerSideProps
 
 ### Who reaches it
 
 - Menu: no entry.
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
-- Linked from: nothing in the code (reached by typing the address, or from outside)
-- Tests: no browser test that CI runs; unit tests of the page: `__tests__/correos/campaign-screens.test.tsx`.
+- Linked from: `pages/admin/correos/campanas/[id]/envio.tsx:145`, `pages/admin/correos/campanas/[id]/envio.tsx:288`, `pages/admin/correos/campanas/[id]/envio.tsx:383`
+- Tests: no browser test that CI runs; unit tests of the page: `__tests__/correos/campaign-screens-abtest.test.tsx`, `__tests__/correos/campaign-screens.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -269,194 +442,99 @@ File `pages/admin/correos/campanas/[id]/informe.tsx` · 122 lines · frame: none
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
-| «Por qué se omitió a algunas personas» | h2 |  | Report · l.98 |
+| «Prueba A/B» | h2 | `!(!report) && !(state === 'scheduled') && report.abtest` | Progress · l.215 |
+
+**Buttons** (3)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Cancelar programación» | `{cancel}` | `!(!report) && state === 'scheduled'` |  | `testid=correos-progreso-cancelar` | Progress · l.173 |
+| «Elegir la versión {version}» | `{() => pick(version)}` | `!(state === 'scheduled') && report.abtest && canPickWinner(report) && each (['A', 'B'] as AbtestVersion[])` |  | `testid=correos-progreso-elegir-{version.toLowerCase()}` | Progress · l.238 |
+| «Detener el resto» | `{stop}` | `!(!report) && !(state === 'scheduled') && state === 'sending'` |  | `testid=correos-progreso-detener` | Progress · l.257 |
+
+**Browser confirm()** (3)
+
+| Question | When | Where |
+|---|---|---|
+| «¿Detener el resto de esta campaña? / Es definitivo y no se puede deshacer: {countPeople(waiting)} que todavía esperan no recibirán este correo, y la campaña no se puede volver a enviar. Lo que ya salió no se recupera. / Detener el resto / danger» |  | stop · l.91 |
+| «¿Elegir la versión {version}? / La versión {version} se enviará al resto de las personas. Esta decisión no se puede cambiar. / Elegir la versión {version} / Volver» |  | pick · l.111 |
+| «¿Cancelar la programación? / Es definitivo: esta campaña no se enviará nunca. Si quieres enviarla más adelante, tendrás que escribir una campaña nueva. / Cancelar programación / Volver / danger» |  | cancel · l.134 |
 
 **Draws nothing when** (1)
 
 | Condition | Where |
 |---|---|
-| `!alive` | Report · l.63 |
+| `!shouldRefresh(state, hidden)` | Progress · l.81 |
 
-**Pieces placed here, with the texts and settings handed to them** (17)
+**Pieces placed here, with the texts and settings handed to them** (10)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `Table` |  |  |  | Rows · l.28 |
-| `TableHead` |  |  |  | Rows · l.29 |
-| `TableRow` |  |  |  | Rows · l.30 |
-| `TableHeaderCell` |  |  |  | Rows · l.31 |
-| `TableHeaderCell` |  |  |  | Rows · l.32 |
-| `TableHeaderCell` |  |  |  | Rows · l.33 |
-| `TableBody` |  |  |  | Rows · l.36 |
-| `TableRow` |  | `each rows` | `testid={testPrefix}-{row.key}` | Rows · l.38 |
-| `TableCell` | label: Qué | `each rows` |  | Rows · l.39 |
-| `TableCell` | label: Cantidad | `each rows` |  | Rows · l.43 |
-| `TableCell` | label: Porcentaje | `each rows` |  | Rows · l.46 |
-| `Notice` | tone: error · title: No se pudo leer el informe. | `error` |  | Report · l.74 |
-| `LoadingBlock` | label: Cargando el informe | `!report` |  | Report · l.79 |
-| `Notice` | tone: neutral · title: La campaña todavía se está enviando. | `report.state === 'sending'` |  | Report · l.92 |
-| `Rows` | label: Informe de la campaña · testPrefix: correos-informe |  |  | Report · l.96 |
-| `Rows` | label: Personas omitidas, por motivo · testPrefix: correos-informe-omitido |  |  | Report · l.102 |
-| `CampaignFrame` | current: informe · title: Informe de la campaña |  |  | CorreosCampanaInforme · l.117 |
+| `ResultNotice` |  | `outcome` |  | Progress · l.154 |
+| `Notice` | tone: error · title: No se pudo leer el progreso. | `error` |  | Progress · l.159 |
+| `LoadingBlock` | label: Cargando el progreso | `!report && !(error)` |  | Progress · l.164 |
+| `Card` |  | `!(!report) && state === 'scheduled'` |  | Progress · l.166 |
+| `CardBody` |  | `!(!report) && state === 'scheduled'` |  | Progress · l.167 |
+| `Card` |  | `!(!report) && !(state === 'scheduled')` |  | Progress · l.181 |
+| `CardBody` |  | `!(!report) && !(state === 'scheduled')` |  | Progress · l.182 |
+| `Card` |  | `!(!report) && !(state === 'scheduled') && report.abtest` | `testid=correos-progreso-ab` | Progress · l.213 |
+| `CardBody` |  | `!(!report) && !(state === 'scheduled') && report.abtest` |  | Progress · l.214 |
+| `CampaignFrame` | current: progreso · title: Progreso de la campaña |  |  | CorreosCampanaProgreso · l.276 |
 
-**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (5)
+**Other texts written in the code (safety net: not tied to an element by the script)** (7)
+
+| Text | Where |
+|---|---|
+| «Envío detenido.» | Progress · l.103 |
+| «Elegiste la versión {version}.» | Progress · l.125 |
+| «El resto de las personas la recibe en los próximos minutos, dentro del límite diario.» | Progress · l.125 |
+| «No se eligió la versión.» | Progress · l.127 |
+| «Programación cancelada.» | Progress · l.145 |
+| «Esta campaña no se enviará.» | Progress · l.145 |
+| «No se canceló.» | Progress · l.146 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (12)
 
 | Kind | What | Where |
 |---|---|---|
-| mark | `testid=correos-informe-cantidad` | Rows · l.44 |
-| mark | `testid=correos-informe-porcentaje` | Rows · l.47 |
-| mark | `testid=correos-informe-resumen` | Report · l.83 |
-| mark | `testid=correos-informe-personas` | Report · l.89 |
+| listener | `document.addEventListener('visibilitychange')` | Progress · l.75 |
+| timer | `setInterval(…, PROGRESS_REFRESH_MS)` | Progress · l.82 |
+| mark | `testid=correos-progreso-programada` | Progress · l.168 |
+| mark | `testid=correos-progreso-estado` | Progress · l.184 |
+| mark | `testid=correos-progreso-numeros` | Progress · l.189 |
+| mark | `testid=correos-progreso-{row.key}` | Progress · l.193 |
+| mark | `testid=correos-progreso-hoy` | Progress · l.200 |
+| mark | `testid=correos-progreso-ab-fase` | Progress · l.216 |
+| mark | `testid=correos-progreso-ab-decision` | Progress · l.220 |
+| mark | `testid=correos-progreso-ab-ganador` | Progress · l.225 |
+| mark | `testid=correos-progreso-ab-resto` | Progress · l.229 |
 | address value | `[id] (part of the address)` | l.1 |
 
 **Values shown from data** (6)
 
-- `{row.label}` — Rows · l.40, when `each rows`
-- `{row.note}` — Rows · l.41, when `each rows && row.note`
-- `{formatWhole(row.count)}` — Rows · l.44, when `each rows`
-- `{row.percent}` — Rows · l.47, when `each rows`
-- `{error}` — Report · l.74, when `error`
-- `{countPeople(report.counts.people)}` — Report · l.89
+- `{outcome.text}` — Progress · l.154, when `outcome`
+- `{error}` — Progress · l.159, when `error`
+- `{stateWord(report.state, report.canc…}` — Progress · l.184, when `!(!report) && !(state === 'scheduled')`
+- `{row.label}` — Progress · l.192, when `!(!report) && !(state === 'scheduled') && each progressRows(report.counts)`
+- `{formatWhole(row.count)}` — Progress · l.193, when `!(!report) && !(state === 'scheduled') && each progressRows(report.counts)`
+- `{winnerSentence(report.abtest, picke…}` — Progress · l.225, when `!(!report) && !(state === 'scheduled') && report.abtest && report.abtest.winner`
 
-**Other texts on screen** (10)
+**Other texts on screen** (14)
 
-- «Qué» — Rows · l.31
-- «Cantidad» — Rows · l.32
-- «Porcentaje» — Rows · l.33
-- «· empezó el {formatChileDateTime(report.…}» — Report · l.85
-- «· terminó el {formatChileDateTime(report.…}» — Report · l.86
-- «· se detuvo el {formatChileDateTime(report.…}» — Report · l.87
-- «en total.» — Report · l.89
-- «Los números cambian mientras sale. Vuelve a cargar la página para verlos al día.» — Report · l.93, when `report.state === 'sending'`
-- «Porcentajes sobre el total de omitidos.» — Report · l.101
-- «Enviados, omitidos, resultado desconocido, no enviados y fallidos se cuentan sobre el total de personas; entregados, aperturas, clics, rebotes, spam y bajas, sobre los enviados.» — Report · l.105
-
-### Pieces it uses (each is listed once, under "Pieces" below)
-
-- `components/correos/CampaignFrame.tsx`
-- `components/correos/CorreosNav.tsx`
-- `components/correos/api.ts`
-- `components/correos/campaign-screens.ts`
-- `components/ui/kit/Button.tsx`
-- `components/ui/kit/Field.tsx`
-- `components/ui/kit/Loading.tsx`
-- `components/ui/kit/Notice.tsx`
-- `components/ui/kit/PageHeader.tsx`
-- `components/ui/kit/Table.tsx`
-- `components/ui/kit/Tabs.tsx`
-- `lib/api-auth.ts`
-- `lib/auth/forced-password-change.ts`
-- `lib/correos-host/page-guard.ts`
-- `types/roles.ts`
-- `utils/roleUtils.ts`
-
-### API addresses it calls
-
-| Address | Method | Called from |
-|---|---|---|
-| `/api/admin/correos/campanas/[id]` | ? | `components/correos/CampaignFrame.tsx:29` |
-
-## /admin/correos/campanas/[id]/progreso
-
-File `pages/admin/correos/campanas/[id]/progreso.tsx` · 203 lines · frame: none · getServerSideProps
-
-### Who reaches it
-
-- Menu: no entry.
-- Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
-- In the page: no access check found by the script.
-- Linked from: `pages/admin/correos/campanas/[id]/envio.tsx:183`, `pages/admin/correos/campanas/[id]/envio.tsx:224`, `pages/admin/correos/campanas/[id]/envio.tsx:87`
-- Tests: no browser test that CI runs; unit tests of the page: `__tests__/correos/campaign-screens.test.tsx`.
-
-| Role | Sees it in the menu | Middleware |
-|---|---|---|
-| admin | — | pass |
-| consultor | — | sent to /dashboard |
-| equipo_directivo | — | sent to /dashboard |
-| lider_generacion | — | sent to /dashboard |
-| lider_comunidad | — | sent to /dashboard |
-| supervisor_de_red | — | sent to /dashboard |
-| community_manager | — | sent to /dashboard |
-| docente | — | sent to /dashboard |
-| encargado_licitacion | — | sent to /dashboard |
-
-### What the page file itself draws
-
-**Buttons** (2)
-
-| Text | Does | Shown when | Disabled when | Hook | Where |
-|---|---|---|---|---|---|
-| «Cancelar programación» | `{cancel}` | `!(!report) && state === 'scheduled'` |  | `testid=correos-progreso-cancelar` | Progress · l.137 |
-| «Detener el resto» | `{stop}` | `!(!report) && !(state === 'scheduled') && state === 'sending'` |  | `testid=correos-progreso-detener` | Progress · l.179 |
-
-**Browser confirm()** (2)
-
-| Question | When | Where |
-|---|---|---|
-| «¿Detener el resto de esta campaña? / Es definitivo y no se puede deshacer: {countPeople(waiting)} que todavía esperan no recibirán este correo, y la campaña no se puede volver a enviar. Lo que ya salió no se recupera. / Detener el resto / danger» |  | stop · l.79 |
-| «¿Cancelar la programación? / Es definitivo: esta campaña no se enviará nunca. Si quieres enviarla más adelante, tendrás que escribir una campaña nueva. / Cancelar programación / Volver / danger» |  | cancel · l.98 |
-
-**Draws nothing when** (1)
-
-| Condition | Where |
-|---|---|
-| `!shouldRefresh(state, hidden)` | Progress · l.69 |
-
-**Pieces placed here, with the texts and settings handed to them** (8)
-
-| Piece | Texts and settings | Shown when | Hook | Where |
-|---|---|---|---|---|
-| `ResultNotice` |  | `outcome` |  | Progress · l.118 |
-| `Notice` | tone: error · title: No se pudo leer el progreso. | `error` |  | Progress · l.123 |
-| `LoadingBlock` | label: Cargando el progreso | `!report && !(error)` |  | Progress · l.128 |
-| `Card` |  | `!(!report) && state === 'scheduled'` |  | Progress · l.130 |
-| `CardBody` |  | `!(!report) && state === 'scheduled'` |  | Progress · l.131 |
-| `Card` |  | `!(!report) && !(state === 'scheduled')` |  | Progress · l.145 |
-| `CardBody` |  | `!(!report) && !(state === 'scheduled')` |  | Progress · l.146 |
-| `CampaignFrame` | current: progreso · title: Progreso de la campaña |  |  | CorreosCampanaProgreso · l.198 |
-
-**Other texts written in the code (safety net: not tied to an element by the script)** (4)
-
-| Text | Where |
-|---|---|
-| «Envío detenido.» | Progress · l.91 |
-| «Programación cancelada.» | Progress · l.109 |
-| «Esta campaña no se enviará.» | Progress · l.109 |
-| «No se canceló.» | Progress · l.110 |
-
-**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (8)
-
-| Kind | What | Where |
-|---|---|---|
-| listener | `document.addEventListener('visibilitychange')` | Progress · l.63 |
-| timer | `setInterval(…, PROGRESS_REFRESH_MS)` | Progress · l.70 |
-| mark | `testid=correos-progreso-programada` | Progress · l.132 |
-| mark | `testid=correos-progreso-estado` | Progress · l.148 |
-| mark | `testid=correos-progreso-numeros` | Progress · l.153 |
-| mark | `testid=correos-progreso-{row.key}` | Progress · l.157 |
-| mark | `testid=correos-progreso-hoy` | Progress · l.164 |
-| address value | `[id] (part of the address)` | l.1 |
-
-**Values shown from data** (5)
-
-- `{outcome.text}` — Progress · l.118, when `outcome`
-- `{error}` — Progress · l.123, when `error`
-- `{stateWord(report.state, report.canc…}` — Progress · l.148, when `!(!report) && !(state === 'scheduled')`
-- `{row.label}` — Progress · l.156, when `!(!report) && !(state === 'scheduled') && each progressRows(report.counts)`
-- `{formatWhole(row.count)}` — Progress · l.157, when `!(!report) && !(state === 'scheduled') && each progressRows(report.counts)`
-
-**Other texts on screen** (10)
-
-- «Programada para el {formatChileDateTime(report.schedule…} (hora de Chile).» — Progress · l.132, when `!(!report) && state === 'scheduled'`
-- «Empieza sola a esa hora, en no más de dos minutos. Quién la recibe se fija en ese momento.» — Progress · l.135, when `!(!report) && state === 'scheduled'`
-- «Estado:» — Progress · l.148, when `!(!report) && !(state === 'scheduled')`
-- «· empezó el» — Progress · l.149, when `!(!report) && !(state === 'scheduled') && report.send_started_at`
-- «en total» — Progress · l.151, when `!(!report) && !(state === 'scheduled')`
-- «Resultado desconocido: {UNKNOWN_EXPLANATION}» — Progress · l.163, when `!(!report) && !(state === 'scheduled') && report.counts.unknown > 0`
-- «Hoy (día de Chile) salieron {formatWhole(report.went_today)} correos de campañas, de un límite diario de {formatWhole(report.daily_limit)} . De esta campaña, hoy: {formatWhole(report.counts.went_toda…} .» — Progress · l.164, when `!(!report) && !(state === 'scheduled')`
-- «Se alcanzó el límite de hoy: lo que espera sale mañana.» — Progress · l.169, when `!(!report) && !(state === 'scheduled') && state === 'sending' && report.counts.waiting > 0 && report.went_today >= report.daily_limit`
-- «La página está oculta: los números se actualizan al volver. / Los números se actualizan solos cada pocos segundos.» — Progress · l.172, when `!(!report) && !(state === 'scheduled') && shouldRefresh(state, false)`
-- «Detener es definitivo: quienes todavía esperan no recibirán este correo.» — Progress · l.183, when `!(!report) && !(state === 'scheduled') && state === 'sending'`
+- «Programada para el {formatChileDateTime(report.schedule…} (hora de Chile).» — Progress · l.168, when `!(!report) && state === 'scheduled'`
+- «Empieza sola a esa hora, en no más de dos minutos. Quién la recibe se fija en ese momento.» — Progress · l.171, when `!(!report) && state === 'scheduled'`
+- «Estado:» — Progress · l.184, when `!(!report) && !(state === 'scheduled')`
+- «· empezó el» — Progress · l.185, when `!(!report) && !(state === 'scheduled') && report.send_started_at`
+- «en total» — Progress · l.187, when `!(!report) && !(state === 'scheduled')`
+- «Resultado desconocido: {UNKNOWN_EXPLANATION}» — Progress · l.199, when `!(!report) && !(state === 'scheduled') && report.counts.unknown > 0`
+- «Hoy (día de Chile) salieron {formatWhole(report.went_today)} correos de campañas, de un límite diario de {formatWhole(report.daily_limit)} . De esta campaña, hoy: {formatWhole(report.counts.went_toda…} .» — Progress · l.200, when `!(!report) && !(state === 'scheduled')`
+- «Se alcanzó el límite de hoy: lo que espera sale mañana.» — Progress · l.205, when `!(!report) && !(state === 'scheduled') && state === 'sending' && report.counts.waiting > 0 && report.went_today >= report.daily_limit`
+- «La página está oculta: los números se actualizan al volver. / Los números se actualizan solos cada pocos segundos.» — Progress · l.208, when `!(!report) && !(state === 'scheduled') && shouldRefresh(state, false)`
+- «{phaseSentence(report.state, report.…} / La prueba empieza cuando la campaña empiece a enviarse.» — Progress · l.216, when `!(!report) && !(state === 'scheduled') && report.abtest`
+- «La versión ganadora se elige sola el {formatChileDateTime(report.abtest.d…} (hora de Chile).» — Progress · l.220, when `!(!report) && !(state === 'scheduled') && report.abtest && report.abtest.phase === 'waiting' && !report.abtest.winner`
+- «Esperan la versión ganadora: {countPeople(report.abtest.slices.re…} .» — Progress · l.229, when `!(state === 'scheduled') && report.abtest && !(report.abtest.winner) && (report.abtest.phase === 'testing' \|\| report.abtest.phase === 'waiting')`
+- «Puedes elegir la versión ganadora a mano, sin esperar. Es definitivo.» — Progress · l.235, when `!(!report) && !(state === 'scheduled') && report.abtest && canPickWinner(report)`
+- «Detener es definitivo: quienes todavía esperan no recibirán este correo.» — Progress · l.261, when `!(!report) && !(state === 'scheduled') && state === 'sending'`
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
@@ -475,6 +553,7 @@ File `pages/admin/correos/campanas/[id]/progreso.tsx` · 203 lines · frame: non
 - `components/ui/kit/Tabs.tsx`
 - `lib/api-auth.ts`
 - `lib/auth/forced-password-change.ts`
+- `lib/correos-host/import-sources.ts`
 - `lib/correos-host/page-guard.ts`
 - `types/roles.ts`
 - `utils/roleUtils.ts`
@@ -483,11 +562,11 @@ File `pages/admin/correos/campanas/[id]/progreso.tsx` · 203 lines · frame: non
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/admin/correos/campanas/[id]` | ? | `components/correos/CampaignFrame.tsx:29` |
+| `/api/admin/correos/campanas/[id]` | ? | `components/correos/CampaignFrame.tsx:40` |
 
 ## /admin/correos/campanas/[id]/vista-previa
 
-File `pages/admin/correos/campanas/[id]/vista-previa.tsx` · 145 lines · frame: none · getServerSideProps
+File `pages/admin/correos/campanas/[id]/vista-previa.tsx` · 185 lines · frame: none · getServerSideProps
 
 ### Who reaches it
 
@@ -495,7 +574,7 @@ File `pages/admin/correos/campanas/[id]/vista-previa.tsx` · 145 lines · frame:
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
 - Linked from: nothing in the code (reached by typing the address, or from outside)
-- Tests: no browser test that CI runs; unit tests of the page: `__tests__/correos/campaign-screens.test.tsx`.
+- Tests: no browser test that CI runs; unit tests of the page: `__tests__/correos/campaign-screens-abtest.test.tsx`, `__tests__/correos/campaign-screens.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -511,69 +590,78 @@ File `pages/admin/correos/campanas/[id]/vista-previa.tsx` · 145 lines · frame:
 
 ### What the page file itself draws
 
-**Buttons** (2)
+**Buttons** (3)
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «Enviarme una prueba» | `{sendTest}` |  | `{!preview}` | `testid=correos-campana-prueba` | Preview · l.69 |
-| «{WIDTHS[key].label}» | `{() => setWidth(key)}` | `each (Object.keys(WIDTHS) as WidthKey[])` |  | `testid=correos-campana-ancho-{key}` | Preview · l.85 |
+| «Versión {key}» | `{() => { setVersion(key); setOutcome(null); }}` | `abOn && each (['A', 'B'] as Version[])` | `{sending}` | `testid=correos-campana-version-{key.toLowerCase()}` | Preview · l.89 |
+| «Enviarme una prueba de la versión {version} / Enviarme una prueba» | `{sendTest}` |  | `{!preview}` | `testid=correos-campana-prueba` | Preview · l.109 |
+| «{WIDTHS[key].label}» | `{() => setWidth(key)}` | `each (Object.keys(WIDTHS) as WidthKey[])` |  | `testid=correos-campana-ancho-{key}` | Preview · l.125 |
 
 **Embedded media** (1)
 
 | What | Shown when | Hook | Where |
 |---|---|---|---|
-| iframe · {`Vista previa del correo «${preview.subject}»`} | `!(loadError) && preview` | `testid=correos-campana-marco` | Preview · l.119 |
+| iframe · {`Vista previa del correo «${preview.subject}»`} | `!(loadError) && preview` | `testid=correos-campana-marco` | Preview · l.159 |
 
 **Draws nothing when** (1)
 
 | Condition | Where |
 |---|---|
-| `!alive` | Preview · l.37 |
+| `!alive` | Preview · l.46 |
 
 **Pieces placed here, with the texts and settings handed to them** (4)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `ResultNotice` |  | `outcome` |  | Preview · l.78 |
-| `Notice` | tone: error · title: No se pudo mostrar el correo. | `loadError` |  | Preview · l.107 |
-| `LoadingBlock` | label: Dibujando la vista previa | `!(loadError) && !(preview)` |  | Preview · l.128 |
-| `CampaignFrame` | current: vista-previa · title: Vista previa de la campaña |  |  | CorreosCampanaVistaPrevia · l.140 |
+| `ResultNotice` |  | `outcome` |  | Preview · l.118 |
+| `Notice` | tone: error · title: No se pudo mostrar el correo. | `loadError` |  | Preview · l.147 |
+| `LoadingBlock` | label: Dibujando la vista previa | `!(loadError) && !(preview)` |  | Preview · l.168 |
+| `CampaignFrame` | current: vista-previa · title: Vista previa de la campaña |  |  | CorreosCampanaVistaPrevia · l.180 |
 
-**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+**Texts kept in lists and helpers in the code (labels, options, status names)** (2)
 
 | Name | Texts | Where |
 |---|---|---|
-| `WIDTHS` | «Escritorio», «Teléfono» | l.18 |
+| `WIDTHS` | «Escritorio», «Teléfono» | l.21 |
+| `where` | «solo a tu dirección{answer.body.to ? `, ${answe…}» | sendTest · l.66 |
 
-**Other texts written in the code (safety net: not tied to an element by the script)** (3)
+**Other texts written in the code (safety net: not tied to an element by the script)** (6)
 
 | Text | Where |
 |---|---|
-| «Prueba enviada.» | Preview · l.55 |
-| «La enviamos solo a tu dirección{answer.body.to ? `, ${answe…}. Revisa tu bandeja de entrada.» | Preview · l.56 |
-| «No se envió la prueba.» | Preview · l.60 |
+| «Prueba de la versión {sent} enviada.» | Preview · l.69 |
+| «Prueba enviada.» | Preview · l.69 |
+| «Enviamos la versión {sent} {where}. Revisa tu bandeja de entrada.» | Preview · l.70 |
+| «La enviamos {where}. Revisa tu bandeja de entrada.» | Preview · l.70 |
+| «No se envió la prueba de la versión {sent}.» | Preview · l.76 |
+| «No se envió la prueba.» | Preview · l.76 |
 
-**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (5)
 
 | Kind | What | Where |
 |---|---|---|
-| role | `role=group` | Preview · l.83 |
-| mark | `testid=correos-campana-preview-asunto` | Preview · l.101 |
+| role | `role=group` | Preview · l.87 |
+| mark | `testid=correos-campana-version` | Preview · l.87 |
+| role | `role=group` | Preview · l.123 |
+| mark | `testid=correos-campana-preview-asunto` | Preview · l.141 |
 | address value | `[id] (part of the address)` | l.1 |
 
 **Values shown from data** (3)
 
-- `{outcome.text}` — Preview · l.78, when `outcome`
-- `{preview.subject}` — Preview · l.101, when `preview`
-- `{message}` — Preview · l.111, when `loadError && loadError.length > 1 && each loadError`
+- `{outcome.text}` — Preview · l.118, when `outcome`
+- `{preview.subject}` — Preview · l.141, when `preview`
+- `{message}` — Preview · l.151, when `loadError && loadError.length > 1 && each loadError`
 
-**Other texts on screen** (5)
+**Other texts on screen** (7)
 
-- «La prueba llega solo a tu propia dirección, con «[PRUEBA]» en el asunto. No cuenta para el límite diario ni cambia la campaña.» — Preview · l.74
-- «Ancho de la vista previa» (aria-label) — Preview · l.83
-- «{frameWidth} px» — Preview · l.96
-- «Asunto:» — Preview · l.101, when `preview`
-- «Vuelve a cargar la página en un momento.» — Preview · l.108, when `loadError`
+- «Versión que se muestra y se prueba» (aria-label) — Preview · l.87, when `abOn`
+- «La vista previa y la prueba son de la versión {version} .» — Preview · l.104, when `abOn`
+- «La prueba llega solo a tu propia dirección, con «[PRUEBA]» en el asunto. No cuenta para el límite diario ni cambia la campaña.» — Preview · l.114
+- «Ancho de la vista previa» (aria-label) — Preview · l.123
+- «{frameWidth} px» — Preview · l.136
+- «Asunto:» — Preview · l.141, when `preview`
+- «Vuelve a cargar la página en un momento.» — Preview · l.148, when `loadError`
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
@@ -589,6 +677,7 @@ File `pages/admin/correos/campanas/[id]/vista-previa.tsx` · 145 lines · frame:
 - `components/ui/kit/Tabs.tsx`
 - `lib/api-auth.ts`
 - `lib/auth/forced-password-change.ts`
+- `lib/correos-host/import-sources.ts`
 - `lib/correos-host/page-guard.ts`
 - `types/roles.ts`
 - `utils/roleUtils.ts`
@@ -597,19 +686,19 @@ File `pages/admin/correos/campanas/[id]/vista-previa.tsx` · 145 lines · frame:
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/admin/correos/campanas/[id]` | ? | `components/correos/CampaignFrame.tsx:29` |
+| `/api/admin/correos/campanas/[id]` | ? | `components/correos/CampaignFrame.tsx:40` |
 
 ## /admin/correos/campanas
 
-File `pages/admin/correos/campanas/index.tsx` · 205 lines · frame: MainLayout · getServerSideProps
+File `pages/admin/correos/campanas/index.tsx` · 213 lines · frame: none · getServerSideProps
 
 ### Who reaches it
 
-- Menu: Personas › «Correos» → `/admin/correos/campanas` — admin only; the group: admin only (`Sidebar.tsx` l.445)
+- Menu: Comunicación › «Correos» → `/admin/correos/campanas` — admin only; the group: everyone signed in (`Sidebar.tsx` l.380)
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
-- Linked from: `components/correos/CampaignFrame.tsx:84`, `components/correos/CorreosNav.tsx:11`, `components/layout/Sidebar.tsx:447`, `pages/admin/correos/campanas/nueva.tsx:18`, `pages/admin/correos/limite-diario.tsx:64`
-- Tests: browser tests that CI runs: `tests/e2e/correos-campanas.spec.ts`, `tests/e2e/correos-listas-contactos.spec.ts`; unit tests of the page: `__tests__/correos/campaign-screens.test.tsx`.
+- Linked from: `components/correos/CampaignFrame.tsx:98`, `components/correos/CorreosNav.tsx:21`, `components/layout/Sidebar.tsx:382`, `pages/admin/correos/campanas/nueva.tsx:50`, `pages/admin/correos/limite-diario.tsx:64`
+- Tests: browser tests that CI runs: `tests/e2e/correos-campanas.spec.ts`, `tests/e2e/correos-listas-contactos.spec.ts`; unit tests of the page: `__tests__/correos/campaign-screens-abtest.test.tsx`, `__tests__/correos/campaign-screens.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -629,69 +718,72 @@ File `pages/admin/correos/campanas/index.tsx` · 205 lines · frame: MainLayout 
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
-| «{row.subject} / Campaña sin asunto» | `{campaignHref(row.id, row.state)}` | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` |  | CorreosCampanas · l.165 |
+| «{row.subject} / Campaña sin asunto» | `{campaignHref(row.id, row.state)}` | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` |  | CorreosCampanas · l.167 |
 
 **Moves to another page from code** (1)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/admin/correos/campanas/nueva` | `router.push` |  | CorreosCampanas · l.131 |
+| `/admin/correos/campanas/nueva` | `router.push` |  | CorreosCampanas · l.133 |
 
 **Draws nothing when** (1)
 
 | Condition | Where |
 |---|---|
-| `!isCurrent()` | CorreosCampanas · l.103 |
+| `!isCurrent()` | CorreosCampanas · l.105 |
 
-**Pieces placed here, with the texts and settings handed to them** (21)
+**Pieces placed here, with the texts and settings handed to them** (22)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` | pageTitle: Campañas de correo · breadcrumbs: Administración / Correos / Campañas |  |  | CorreosCampanas · l.119 |
-| `PageHeader` | eyebrow: Correos · title: Campañas · description: Los correos a las listas: escríbelos, revísalos y envíalos. Las campañas no se borran. · primaryAction: Nueva campaña |  |  | CorreosCampanas · l.125 |
-| `CorreosNav` | current: campanas |  |  | CorreosCampanas · l.135 |
-| `Notice` | tone: error · title: No se pudieron cargar las campañas. | `error` |  | CorreosCampanas · l.139 |
-| `LoadingBlock` | label: Cargando las campañas | `!(error) && !data` |  | CorreosCampanas · l.143 |
-| `EmptyState` | title: Todavía no hay campañas · description: Escribe la primera con «Nueva campaña». Nada se envía hasta que lo confirmes. | `!(error) && !(!data) && data.total === 0` | `testid=correos-campanas-vacio` | CorreosCampanas · l.145 |
-| `Table` | aria-label: Campañas de correo | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.152 |
-| `TableHead` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.153 |
-| `TableRow` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.154 |
-| `TableHeaderCell` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.155 |
-| `TableHeaderCell` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.156 |
+| `AdminShell` | pageTitle: Campañas de correo · breadcrumbs: Administración / Correos / Campañas |  |  | CorreosCampanas · l.121 |
+| `PageHeader` | eyebrow: Correos · title: Campañas · description: Los correos a las listas: escríbelos, revísalos y envíalos. Las campañas no se borran. · primaryAction: Nueva campaña |  |  | CorreosCampanas · l.127 |
+| `CorreosNav` | current: campanas |  |  | CorreosCampanas · l.137 |
+| `Notice` | tone: error · title: No se pudieron cargar las campañas. | `error` |  | CorreosCampanas · l.141 |
+| `LoadingBlock` | label: Cargando las campañas | `!(error) && !data` |  | CorreosCampanas · l.145 |
+| `EmptyState` | title: Todavía no hay campañas · description: Escribe la primera con «Nueva campaña». Nada se envía hasta que lo confirmes. | `!(error) && !(!data) && data.total === 0` | `testid=correos-campanas-vacio` | CorreosCampanas · l.147 |
+| `Table` | aria-label: Campañas de correo | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.154 |
+| `TableHead` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.155 |
+| `TableRow` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.156 |
 | `TableHeaderCell` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.157 |
 | `TableHeaderCell` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.158 |
-| `TableBody` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.161 |
-| `TableRow` |  | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` | `testid=correos-campana-fila` | CorreosCampanas · l.163 |
-| `TableCell` | label: Asunto | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` |  | CorreosCampanas · l.164 |
-| `TableCell` | label: Estado | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` |  | CorreosCampanas · l.169 |
-| `Badge` |  | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` | `testid=correos-campana-fila-estado` | CorreosCampanas · l.170 |
-| `TableCell` | label: Cuándo | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` |  | CorreosCampanas · l.174 |
-| `TableCell` | label: Personas | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` |  | CorreosCampanas · l.175 |
-| `Pager` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.197 |
+| `TableHeaderCell` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.159 |
+| `TableHeaderCell` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.160 |
+| `TableBody` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.163 |
+| `TableRow` |  | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` | `testid=correos-campana-fila` | CorreosCampanas · l.165 |
+| `TableCell` | label: Asunto | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` |  | CorreosCampanas · l.166 |
+| `Badge` | tone: info | `!(!data) && !(data.total === 0) && each data.campaigns && row.abtest_on` | `testid=correos-campana-fila-ab` | CorreosCampanas · l.171 |
+| `TableCell` | label: Estado | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` |  | CorreosCampanas · l.177 |
+| `Badge` |  | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` | `testid=correos-campana-fila-estado` | CorreosCampanas · l.178 |
+| `TableCell` | label: Cuándo | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` |  | CorreosCampanas · l.182 |
+| `TableCell` | label: Personas | `!(error) && !(!data) && !(data.total === 0) && each data.campaigns` |  | CorreosCampanas · l.183 |
+| `Pager` |  | `!(error) && !(!data) && !(data.total === 0)` |  | CorreosCampanas · l.205 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
 
 | Kind | What | Where |
 |---|---|---|
-| mark | `testid=correos-campanas` | CorreosCampanas · l.124 |
-| mark | `testid=correos-campana-fila-personas` | CorreosCampanas · l.178 |
-| mark | `testid=correos-campana-fila-personas-error` | CorreosCampanas · l.182 |
+| mark | `testid=correos-campanas` | CorreosCampanas · l.126 |
+| mark | `testid=correos-campana-fila-personas` | CorreosCampanas · l.186 |
+| mark | `testid=correos-campana-fila-personas-error` | CorreosCampanas · l.190 |
 
 **Values shown from data** (3)
 
-- `{error}` — CorreosCampanas · l.139, when `error`
-- `{stateWord(row.state, row.cancel_rea…}` — CorreosCampanas · l.170, when `!(error) && !(!data) && !(data.total === 0) && each data.campaigns`
-- `{campaignWhen(row)}` — CorreosCampanas · l.174, when `!(error) && !(!data) && !(data.total === 0) && each data.campaigns`
+- `{error}` — CorreosCampanas · l.141, when `error`
+- `{stateWord(row.state, row.cancel_rea…}` — CorreosCampanas · l.178, when `!(error) && !(!data) && !(data.total === 0) && each data.campaigns`
+- `{campaignWhen(row)}` — CorreosCampanas · l.182, when `!(error) && !(!data) && !(data.total === 0) && each data.campaigns`
 
-**Other texts on screen** (7)
+**Other texts on screen** (9)
 
-- «Asunto» — CorreosCampanas · l.155, when `!(error) && !(!data) && !(data.total === 0)`
-- «Estado» — CorreosCampanas · l.156, when `!(error) && !(!data) && !(data.total === 0)`
-- «Cuándo» — CorreosCampanas · l.157, when `!(error) && !(!data) && !(data.total === 0)`
-- «Personas» — CorreosCampanas · l.158, when `!(error) && !(!data) && !(data.total === 0)`
-- «No se pudo cargar» — CorreosCampanas · l.183, when `!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && people[row.id] === 'failed'`
-- «el número de personas» — CorreosCampanas · l.183, when `!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && people[row.id] === 'failed'`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
-- «Todavía no se fija: se cuenta al enviar» — CorreosCampanas · l.188, when `!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && !(people[row.id] === 'failed')`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
+- «Asunto» — CorreosCampanas · l.157, when `!(error) && !(!data) && !(data.total === 0)`
+- «Estado» — CorreosCampanas · l.158, when `!(error) && !(!data) && !(data.total === 0)`
+- «Cuándo» — CorreosCampanas · l.159, when `!(error) && !(!data) && !(data.total === 0)`
+- «Personas» — CorreosCampanas · l.160, when `!(error) && !(!data) && !(data.total === 0)`
+- «A/B» — CorreosCampanas · l.172, when `!(!data) && !(data.total === 0) && each data.campaigns && row.abtest_on`
+- «Prueba A/B» — CorreosCampanas · l.173, when `!(!data) && !(data.total === 0) && each data.campaigns && row.abtest_on`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
+- «No se pudo cargar» — CorreosCampanas · l.191, when `!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && people[row.id] === 'failed'`
+- «el número de personas» — CorreosCampanas · l.191, when `!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && people[row.id] === 'failed'`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
+- «Todavía no se fija: se cuenta al enviar» — CorreosCampanas · l.196, when `!(data.total === 0) && each data.campaigns && !(typeof people[row.id] === 'number') && !(people[row.id] === 'failed')`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
@@ -709,6 +801,7 @@ File `pages/admin/correos/campanas/index.tsx` · 205 lines · frame: MainLayout 
 - `components/ui/kit/Tabs.tsx`
 - `lib/api-auth.ts`
 - `lib/auth/forced-password-change.ts`
+- `lib/correos-host/import-sources.ts`
 - `lib/correos-host/page-guard.ts`
 - `types/roles.ts`
 - `utils/roleUtils.ts`
@@ -717,19 +810,19 @@ File `pages/admin/correos/campanas/index.tsx` · 205 lines · frame: MainLayout 
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/admin/correos/campanas` | ? | `pages/admin/correos/campanas/index.tsx:63` |
+| `/api/admin/correos/campanas` | ? | `pages/admin/correos/campanas/index.tsx:65` |
 
 ## /admin/correos/campanas/nueva
 
-File `pages/admin/correos/campanas/nueva.tsx` · 34 lines · frame: MainLayout · getServerSideProps
+File `pages/admin/correos/campanas/nueva.tsx` · 70 lines · frame: none · getServerSideProps
 
 ### Who reaches it
 
 - Menu: no entry.
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
-- Linked from: `pages/admin/correos/campanas/index.tsx:131`
-- Tests: browser tests that CI runs: `tests/e2e/correos-campanas.spec.ts`.
+- Linked from: `pages/admin/correos/campanas/index.tsx:133`
+- Tests: browser tests that CI runs: `tests/e2e/correos-campanas.spec.ts`; unit tests of the page: `__tests__/correos/design-picker-r8.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -745,37 +838,53 @@ File `pages/admin/correos/campanas/nueva.tsx` · 34 lines · frame: MainLayout �
 
 ### What the page file itself draws
 
-**Pieces placed here, with the texts and settings handed to them** (4)
+**Pieces placed here, with the texts and settings handed to them** (5)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` | pageTitle: Nueva campaña · breadcrumbs: Administración / Correos / Nueva campaña |  |  | CorreosCampanaNueva · l.15 |
-| `PageHeader` | eyebrow: Correos · Campaña · title: Nueva campaña · description: Escribe el asunto y el contenido. Guardar no envía nada: las listas y el envío vienen después. |  |  | CorreosCampanaNueva · l.21 |
-| `CorreosNav` | current: campanas |  |  | CorreosCampanaNueva · l.26 |
-| `CampaignEditor` |  |  |  | CorreosCampanaNueva · l.28 |
+| `AdminShell` | pageTitle: Nueva campaña · breadcrumbs: Administración / Correos / Nueva campaña |  |  | CorreosCampanaNueva · l.47 |
+| `PageHeader` | eyebrow: Correos · Campaña · title: Nueva campaña · description: Escribe el asunto y el contenido. Guardar no envía nada: las listas y el envío vienen después. |  |  | CorreosCampanaNueva · l.53 |
+| `CorreosNav` | current: campanas |  |  | CorreosCampanaNueva · l.58 |
+| `StartingDesignPicker` |  | `start === null` |  | CorreosCampanaNueva · l.61 |
+| `CampaignEditor` |  | `!(start === null)` |  | CorreosCampanaNueva · l.63 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
 
 | Kind | What | Where |
 |---|---|---|
-| mark | `testid=correos-campana-nueva` | CorreosCampanaNueva · l.20 |
+| mark | `testid=correos-campana-nueva` | CorreosCampanaNueva · l.52 |
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
+- `components/correos/BlockSettings.tsx`
 - `components/correos/CampaignEditor.tsx`
 - `components/correos/CampaignFrame.tsx`
 - `components/correos/CorreosNav.tsx`
+- `components/correos/LiveEmail.tsx`
+- `components/correos/RichTextEditor.tsx`
+- `components/correos/StartingDesignPicker.tsx`
 - `components/correos/api.ts`
 - `components/correos/campaign-screens.ts`
+- `components/correos/rich-convert.ts`
 - `components/ui/kit/Button.tsx`
 - `components/ui/kit/Card.tsx`
+- `components/ui/kit/ConfirmDialog.tsx`
+- `components/ui/kit/Dialog.tsx`
 - `components/ui/kit/Field.tsx`
 - `components/ui/kit/Notice.tsx`
 - `components/ui/kit/PageHeader.tsx`
 - `components/ui/kit/Tabs.tsx`
 - `lib/api-auth.ts`
 - `lib/auth/forced-password-change.ts`
+- `lib/correos-host/brand.ts`
+- `lib/correos-host/import-sources.ts`
 - `lib/correos-host/page-guard.ts`
+- `lib/correos/blocks.ts`
+- `lib/correos/designs.ts`
+- `lib/correos/limits.ts`
+- `lib/correos/validate.ts`
+- `lib/legal/privacy-notice.ts`
+- `lib/utils/app-url.ts`
 - `types/roles.ts`
 - `utils/roleUtils.ts`
 
@@ -783,12 +892,13 @@ File `pages/admin/correos/campanas/nueva.tsx` · 34 lines · frame: MainLayout �
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/admin/correos/campanas` | POST | `components/correos/CampaignEditor.tsx:65` |
-| `/api/admin/correos/campanas/[id]` | ? | `components/correos/CampaignFrame.tsx:29` |
+| `/api/admin/correos/campanas` | POST | `components/correos/CampaignEditor.tsx:177` |
+| `/api/admin/correos/campanas/[id]` | ? | `components/correos/CampaignFrame.tsx:40` |
+| `/api/admin/correos/campanas/vista-previa-viva` | ? | `components/correos/LiveEmail.tsx:23` |
 
 ## /admin/correos/contactos/[id]
 
-File `pages/admin/correos/contactos/[id].tsx` · 105 lines · frame: MainLayout · getServerSideProps
+File `pages/admin/correos/contactos/[id].tsx` · 105 lines · frame: none · getServerSideProps
 
 ### Who reaches it
 
@@ -834,7 +944,7 @@ File `pages/admin/correos/contactos/[id].tsx` · 105 lines · frame: MainLayout 
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` | pageTitle: Contacto de correo · breadcrumbs: Administración / Correos / Contactos / Persona |  |  | CorreosPersona · l.58 |
+| `AdminShell` | pageTitle: Contacto de correo · breadcrumbs: Administración / Correos / Contactos / Persona |  |  | CorreosPersona · l.58 |
 | `PageHeader` | eyebrow: Correos · title: Persona borrada / Persona · description: Sus listas, el permiso registrado y si está bloqueada. |  |  | CorreosPersona · l.64 |
 | `CorreosNav` | current: contactos |  |  | CorreosPersona · l.76 |
 | `Notice` |  | `outcome` | `testid=correos-persona-aviso` | CorreosPersona · l.84 |
@@ -870,6 +980,7 @@ File `pages/admin/correos/contactos/[id].tsx` · 105 lines · frame: MainLayout 
 - `components/ui/kit/Tabs.tsx`
 - `lib/api-auth.ts`
 - `lib/auth/forced-password-change.ts`
+- `lib/correos-host/import-sources.ts`
 - `lib/correos-host/page-guard.ts`
 - `lib/correos/labels.ts`
 - `lib/correos/reason.ts`
@@ -885,14 +996,14 @@ File `pages/admin/correos/contactos/[id].tsx` · 105 lines · frame: MainLayout 
 
 ## /admin/correos/contactos
 
-File `pages/admin/correos/contactos/index.tsx` · 352 lines · frame: MainLayout · getServerSideProps
+File `pages/admin/correos/contactos/index.tsx` · 352 lines · frame: none · getServerSideProps
 
 ### Who reaches it
 
 - Menu: no entry.
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
-- Linked from: `components/correos/CorreosNav.tsx:12`, `pages/admin/correos/contactos/[id].tsx:61`, `pages/admin/correos/contactos/[id].tsx:78`
+- Linked from: `components/correos/CorreosNav.tsx:22`, `pages/admin/correos/contactos/[id].tsx:61`, `pages/admin/correos/contactos/[id].tsx:78`
 - Tests: browser tests that CI runs: `tests/e2e/correos-importar.spec.ts`, `tests/e2e/correos-listas-contactos.spec.ts`; unit tests of the page: `__tests__/correos/parked-x.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
@@ -972,7 +1083,7 @@ File `pages/admin/correos/contactos/index.tsx` · 352 lines · frame: MainLayout
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` | pageTitle: Contactos de correo · breadcrumbs: Administración / Correos / Contactos |  |  | CorreosContactos · l.180 |
+| `AdminShell` | pageTitle: Contactos de correo · breadcrumbs: Administración / Correos / Contactos |  |  | CorreosContactos · l.180 |
 | `PageHeader` | eyebrow: Correos · title: Contactos · description: Las personas a quienes podemos escribir. Busca por parte del correo, del nombre o de la organización. · searchPlaceholder: Buscar personas... · searchLabel: Buscar personas · primaryAction: Agregar persona |  |  | CorreosContactos · l.186 |
 | `CorreosNav` | current: contactos |  |  | CorreosContactos · l.200 |
 | `Notice` |  | `outcome` | `testid=correos-contactos-aviso` | CorreosContactos · l.203 |
@@ -1049,6 +1160,7 @@ File `pages/admin/correos/contactos/index.tsx` · 352 lines · frame: MainLayout
 - `components/ui/kit/Tabs.tsx`
 - `lib/api-auth.ts`
 - `lib/auth/forced-password-change.ts`
+- `lib/correos-host/import-sources.ts`
 - `lib/correos-host/page-guard.ts`
 - `lib/correos/reason.ts`
 - `types/roles.ts`
@@ -1063,14 +1175,14 @@ File `pages/admin/correos/contactos/index.tsx` · 352 lines · frame: MainLayout
 
 ## /admin/correos/importar
 
-File `pages/admin/correos/importar.tsx` · 152 lines · frame: MainLayout · getServerSideProps
+File `pages/admin/correos/importar.tsx` · 152 lines · frame: none · getServerSideProps
 
 ### Who reaches it
 
 - Menu: no entry.
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
-- Linked from: `components/correos/CorreosNav.tsx:14`
+- Linked from: `components/correos/CorreosNav.tsx:24`
 - Tests: browser tests that CI runs: `tests/e2e/correos-importar.spec.ts`; unit tests of the page: `__tests__/correos/parked-x.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
@@ -1117,7 +1229,7 @@ File `pages/admin/correos/importar.tsx` · 152 lines · frame: MainLayout · get
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` | pageTitle: Importar contactos · breadcrumbs: Administración / Correos / Importar archivo |  |  | CorreosImportar · l.89 |
+| `AdminShell` | pageTitle: Importar contactos · breadcrumbs: Administración / Correos / Importar archivo |  |  | CorreosImportar · l.89 |
 | `PageHeader` | eyebrow: Correos · title: Importar un archivo · description: Agrega muchas personas de una vez desde un archivo CSV. Las direcciones bloqueadas y quienes se dieron de baja no se agregan. |  |  | CorreosImportar · l.95 |
 | `CorreosNav` | current: importar |  |  | CorreosImportar · l.100 |
 | `AddResult` |  | `counts` |  | CorreosImportar · l.104 |
@@ -1170,6 +1282,7 @@ File `pages/admin/correos/importar.tsx` · 152 lines · frame: MainLayout · get
 - `components/ui/kit/Tabs.tsx`
 - `lib/api-auth.ts`
 - `lib/auth/forced-password-change.ts`
+- `lib/correos-host/import-sources.ts`
 - `lib/correos-host/page-guard.ts`
 - `lib/correos/labels.ts`
 - `lib/correos/reason.ts`
@@ -1185,14 +1298,14 @@ File `pages/admin/correos/importar.tsx` · 152 lines · frame: MainLayout · get
 
 ## /admin/correos/limite-diario
 
-File `pages/admin/correos/limite-diario.tsx` · 115 lines · frame: MainLayout · getServerSideProps
+File `pages/admin/correos/limite-diario.tsx` · 115 lines · frame: none · getServerSideProps
 
 ### Who reaches it
 
 - Menu: no entry.
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
-- Linked from: `components/correos/CorreosNav.tsx:17`
+- Linked from: `components/correos/CorreosNav.tsx:27`
 - Tests: browser tests that CI runs: `tests/e2e/correos-campanas.spec.ts`.
 
 | Role | Sees it in the menu | Middleware |
@@ -1237,7 +1350,7 @@ File `pages/admin/correos/limite-diario.tsx` · 115 lines · frame: MainLayout �
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` | pageTitle: Límite diario de correos · breadcrumbs: Administración / Correos / Límite diario |  |  | CorreosLimiteDiario · l.61 |
+| `AdminShell` | pageTitle: Límite diario de correos · breadcrumbs: Administración / Correos / Límite diario |  |  | CorreosLimiteDiario · l.61 |
 | `PageHeader` | eyebrow: Correos · title: Límite diario · description: Cuántos correos de campañas pueden salir en un día de Chile, entre todas las campañas. Las confirmaciones y las pruebas no cuentan. |  |  | CorreosLimiteDiario · l.67 |
 | `CorreosNav` | current: limite |  |  | CorreosLimiteDiario · l.72 |
 | `ResultNotice` | tone: success · title: Límite guardado. | `saved` |  | CorreosLimiteDiario · l.75 |
@@ -1286,6 +1399,7 @@ File `pages/admin/correos/limite-diario.tsx` · 115 lines · frame: MainLayout �
 - `components/ui/kit/Tabs.tsx`
 - `lib/api-auth.ts`
 - `lib/auth/forced-password-change.ts`
+- `lib/correos-host/import-sources.ts`
 - `lib/correos-host/page-guard.ts`
 - `types/roles.ts`
 - `utils/roleUtils.ts`
@@ -1298,14 +1412,14 @@ File `pages/admin/correos/limite-diario.tsx` · 115 lines · frame: MainLayout �
 
 ## /admin/correos/listas
 
-File `pages/admin/correos/listas.tsx` · 249 lines · frame: MainLayout · getServerSideProps
+File `pages/admin/correos/listas.tsx` · 249 lines · frame: none · getServerSideProps
 
 ### Who reaches it
 
 - Menu: no entry.
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
-- Linked from: `components/correos/CorreosNav.tsx:13`
+- Linked from: `components/correos/CorreosNav.tsx:23`
 - Tests: browser tests that CI runs: `tests/e2e/correos-listas-contactos.spec.ts`.
 
 | Role | Sees it in the menu | Middleware |
@@ -1368,7 +1482,7 @@ File `pages/admin/correos/listas.tsx` · 249 lines · frame: MainLayout · getSe
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` | pageTitle: Listas de correo · breadcrumbs: Administración / Correos / Listas |  |  | CorreosListas · l.104 |
+| `AdminShell` | pageTitle: Listas de correo · breadcrumbs: Administración / Correos / Listas |  |  | CorreosListas · l.104 |
 | `PageHeader` | eyebrow: Correos · title: Listas · description: Cada persona puede estar en una o más listas. Las listas no se borran: se archivan. · primaryAction: Nueva lista |  |  | CorreosListas · l.110 |
 | `CorreosNav` | current: listas |  |  | CorreosListas · l.123 |
 | `Notice` | tone: neutral | `notice` | `testid=correos-listas-aviso` | CorreosListas · l.126 |
@@ -1446,6 +1560,7 @@ File `pages/admin/correos/listas.tsx` · 249 lines · frame: MainLayout · getSe
 - `components/ui/kit/Tabs.tsx`
 - `lib/api-auth.ts`
 - `lib/auth/forced-password-change.ts`
+- `lib/correos-host/import-sources.ts`
 - `lib/correos-host/page-guard.ts`
 - `types/roles.ts`
 - `utils/roleUtils.ts`
@@ -1458,14 +1573,14 @@ File `pages/admin/correos/listas.tsx` · 249 lines · frame: MainLayout · getSe
 
 ## /admin/correos/pasantias
 
-File `pages/admin/correos/pasantias.tsx` · 90 lines · frame: MainLayout · getServerSideProps
+File `pages/admin/correos/pasantias.tsx` · 92 lines · frame: none · getServerSideProps
 
 ### Who reaches it
 
 - Menu: no entry.
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
-- Linked from: `components/correos/CorreosNav.tsx:16`
+- Linked from: `lib/correos-host/import-sources.ts:20`
 - Tests: browser tests that CI runs: `tests/e2e/correos-importar.spec.ts`.
 
 | Role | Sees it in the menu | Middleware |
@@ -1486,40 +1601,45 @@ File `pages/admin/correos/pasantias.tsx` · 90 lines · frame: MainLayout · get
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` | pageTitle: Agregar interesados en pasantías · breadcrumbs: Administración / Correos / Interesados en pasantías |  |  | CorreosPasantias · l.33 |
+| `AdminShell` | pageTitle: Agregar interesados en pasantías · breadcrumbs: Administración / Correos / Interesados en pasantías |  |  | CorreosPasantias · l.33 |
 | `PageHeader` | eyebrow: Correos · title: Interesados en pasantías · description: Solo aparecen quienes marcaron, en el formulario de pasantías, la casilla para recibir el boletín. |  |  | CorreosPasantias · l.39 |
 | `CorreosNav` | current: pasantias |  |  | CorreosPasantias · l.44 |
-| `PickPeople` | api: /api/admin/correos/pasantias · idsField: lead_ids · testPrefix: correos-pasantias · searchLabel: Buscar interesados por correo, nombre o institución · emptyTitle: Nadie coincide · emptyDescription: Solo aparecen quienes marcaron la casilla del boletín. · basisHelp: Marcaron la casilla del boletín en el formulario. La fecha y la versión del aviso de cada persona se guardan tal como quedaron. · columns: Nombre e institución / Correo / Marcó la casilla |  |  | CorreosPasantias · l.45 |
-| `AddressText` |  |  |  | CorreosPasantias · l.74 |
+| `PickPeople` | api: /api/admin/correos/pasantias · idsField: lead_ids · testPrefix: correos-pasantias · searchLabel: Buscar interesados por correo, nombre o institución · emptyTitle: Nadie coincide · emptyDescription: Solo aparecen quienes marcaron la casilla del boletín. · hiddenReason: no tienen un correo válido o están vinculadas a un colegio de prueba · basisHelp: Marcaron la casilla del boletín en el formulario. La fecha y la versión del aviso de cada persona se guardan tal como quedaron. · columns: Nombre e institución / Correo / Marcó la casilla |  |  | CorreosPasantias · l.45 |
+| `AddressText` |  |  |  | CorreosPasantias · l.76 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (2)
 
 | Kind | What | Where |
 |---|---|---|
 | mark | `testid=correos-pasantias` | CorreosPasantias · l.38 |
-| mark | `testid=correos-pasantias-institucion` | CorreosPasantias · l.67 |
+| mark | `testid=correos-pasantias-institucion` | CorreosPasantias · l.69 |
 
 **Values shown from data** (3)
 
-- `{nameOf(row)}` — CorreosPasantias · l.65
-- `{row.institution}` — CorreosPasantias · l.67, when `row.institution`
-- `{formatDate(row.marketing_opt_in_at)}` — CorreosPasantias · l.79
+- `{nameOf(row)}` — CorreosPasantias · l.67
+- `{row.institution}` — CorreosPasantias · l.69, when `row.institution`
+- `{formatDate(row.marketing_opt_in_at)}` — CorreosPasantias · l.81
 
 **Other texts on screen** (1)
 
-- «aviso {row.marketing_notice_version}» — CorreosPasantias · l.80
+- «aviso {row.marketing_notice_version}» — CorreosPasantias · l.82
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
+- `components/correos/AddProgress.tsx`
 - `components/correos/AddResult.tsx`
 - `components/correos/CorreosNav.tsx`
 - `components/correos/ListPicker.tsx`
+- `components/correos/PageTickBox.tsx`
 - `components/correos/Pager.tsx`
+- `components/correos/PeopleFilters.tsx`
 - `components/correos/PickPeople.tsx`
 - `components/correos/ReasonFields.tsx`
 - `components/correos/api.ts`
 - `components/ui/kit/Button.tsx`
 - `components/ui/kit/Card.tsx`
+- `components/ui/kit/ConfirmDialog.tsx`
+- `components/ui/kit/Dialog.tsx`
 - `components/ui/kit/EmptyState.tsx`
 - `components/ui/kit/Field.tsx`
 - `components/ui/kit/Loading.tsx`
@@ -1529,6 +1649,7 @@ File `pages/admin/correos/pasantias.tsx` · 90 lines · frame: MainLayout · get
 - `components/ui/kit/Tabs.tsx`
 - `lib/api-auth.ts`
 - `lib/auth/forced-password-change.ts`
+- `lib/correos-host/import-sources.ts`
 - `lib/correos-host/page-guard.ts`
 - `lib/correos/reason.ts`
 - `types/roles.ts`
@@ -1543,15 +1664,15 @@ File `pages/admin/correos/pasantias.tsx` · 90 lines · frame: MainLayout · get
 
 ## /admin/correos/usuarios
 
-File `pages/admin/correos/usuarios.tsx` · 59 lines · frame: MainLayout · getServerSideProps
+File `pages/admin/correos/usuarios.tsx` · 77 lines · frame: none · getServerSideProps
 
 ### Who reaches it
 
 - Menu: no entry.
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
-- Linked from: `components/correos/CorreosNav.tsx:15`
-- Tests: browser tests that CI runs: `tests/e2e/correos-importar.spec.ts`.
+- Linked from: `lib/correos-host/import-sources.ts:19`
+- Tests: browser tests that CI runs: `tests/e2e/correos-importar.spec.ts`; browser tests CI skips: `tests/e2e/correos-size.spec.ts`; unit tests of the page: `__tests__/correos/people-move-r7.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -1571,33 +1692,38 @@ File `pages/admin/correos/usuarios.tsx` · 59 lines · frame: MainLayout · getS
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` | pageTitle: Agregar usuarios de la plataforma · breadcrumbs: Administración / Correos / Usuarios de la plataforma |  |  | CorreosUsuarios · l.29 |
-| `PageHeader` | eyebrow: Correos · title: Usuarios de la plataforma · description: Agrega a personas del equipo y de los colegios que tienen un rol activo. Se copian su nombre y su correo tal como están hoy. |  |  | CorreosUsuarios · l.35 |
-| `CorreosNav` | current: usuarios |  |  | CorreosUsuarios · l.40 |
-| `PickPeople` | api: /api/admin/correos/usuarios · idsField: user_ids · testPrefix: correos-usuarios · searchLabel: Buscar usuarios por correo o nombre · emptyTitle: Nadie coincide · emptyDescription: Solo aparecen usuarios con un rol activo y un correo válido. · columns: Nombre / Correo |  |  | CorreosUsuarios · l.41 |
-| `AddressText` |  |  |  | CorreosUsuarios · l.52 |
+| `AddressText` |  | `each screen.columns && column.address` |  | CorreosUsuarios · l.45 |
+| `AdminShell` | breadcrumbs: Administración / Correos |  |  | CorreosUsuarios · l.50 |
+| `PageHeader` | eyebrow: Correos |  |  | CorreosUsuarios · l.56 |
+| `CorreosNav` | current: usuarios |  |  | CorreosUsuarios · l.57 |
+| `PickPeople` | api: /api/admin/correos/usuarios · testPrefix: correos-usuarios · emptyTitle: Nadie coincide |  |  | CorreosUsuarios · l.58 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
 
 | Kind | What | Where |
 |---|---|---|
-| mark | `testid=correos-usuarios` | CorreosUsuarios · l.34 |
+| mark | `testid=correos-usuarios` | CorreosUsuarios · l.55 |
 
 **Values shown from data** (1)
 
-- `{nameOf(row)}` — CorreosUsuarios · l.51
+- `{text}` — CorreosUsuarios · l.46, when `each screen.columns && column.primary`
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
+- `components/correos/AddProgress.tsx`
 - `components/correos/AddResult.tsx`
 - `components/correos/CorreosNav.tsx`
 - `components/correos/ListPicker.tsx`
+- `components/correos/PageTickBox.tsx`
 - `components/correos/Pager.tsx`
+- `components/correos/PeopleFilters.tsx`
 - `components/correos/PickPeople.tsx`
 - `components/correos/ReasonFields.tsx`
 - `components/correos/api.ts`
 - `components/ui/kit/Button.tsx`
 - `components/ui/kit/Card.tsx`
+- `components/ui/kit/ConfirmDialog.tsx`
+- `components/ui/kit/Dialog.tsx`
 - `components/ui/kit/EmptyState.tsx`
 - `components/ui/kit/Field.tsx`
 - `components/ui/kit/Loading.tsx`
@@ -1607,8 +1733,16 @@ File `pages/admin/correos/usuarios.tsx` · 59 lines · frame: MainLayout · getS
 - `components/ui/kit/Tabs.tsx`
 - `lib/api-auth.ts`
 - `lib/auth/forced-password-change.ts`
+- `lib/correos-host/import-sources.ts`
 - `lib/correos-host/page-guard.ts`
+- `lib/correos-host/people.ts`
+- `lib/correos-host/staff.ts`
+- `lib/correos/address.ts`
+- `lib/correos/people-screen.ts`
 - `lib/correos/reason.ts`
+- `lib/email/outbound-policy.ts`
+- `lib/signups.ts`
+- `lib/types/tenant-kind.ts`
 - `types/roles.ts`
 - `utils/roleUtils.ts`
 
@@ -1617,20 +1751,17 @@ File `pages/admin/correos/usuarios.tsx` · 59 lines · frame: MainLayout · getS
 | Address | Method | Called from |
 |---|---|---|
 | `/api/admin/correos/listas` | ? | `components/correos/ListPicker.tsx:34` |
-| `/api/admin/correos/usuarios` | ? | `pages/admin/correos/usuarios.tsx:42` |
+| `/api/admin/correos/usuarios` | ? | `pages/admin/correos/usuarios.tsx:59` |
 
 ## /admin/correos/vista-previa
 
-File `pages/admin/correos/vista-previa.tsx` · 192 lines · frame: MainLayout · getServerSideProps
+File `pages/admin/correos/vista-previa.tsx` · 177 lines · frame: none · getServerSideProps
 
 ### Who reaches it
 
 - Menu: no entry.
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
-- In the page:
-  - l.21 `server redirect → /login?next=[*]  (when !viewer)`
-  - l.28 `if (!(await isGlobalAdmin(service, viewer.id))) { return { redirect: { destination: '/dashboard', permanent: false } }; }`
-  - l.29 `server redirect → /dashboard  (when !(await isGlobalAdmin(service, viewer.id)))`
+- In the page: no access check found by the script.
 - Linked from: nothing in the code (reached by typing the address, or from outside)
 - Tests: no browser test that CI runs.
 
@@ -1652,77 +1783,62 @@ File `pages/admin/correos/vista-previa.tsx` · 192 lines · frame: MainLayout ·
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «Enviarme una prueba» | `{sendTest}` |  |  | `testid=correos-enviar-prueba` | CorreosVistaPrevia · l.136 |
-| «{WIDTHS[key].label}» | `{() => setWidth(key)}` | `each (Object.keys(WIDTHS) as WidthKey[])` |  | `testid=correos-ancho-{key}` | CorreosVistaPrevia · l.150 |
+| «Enviarme una prueba» | `{sendTest}` |  |  | `testid=correos-enviar-prueba` | CorreosVistaPrevia · l.121 |
+| «{WIDTHS[key].label}» | `{() => setWidth(key)}` | `each (Object.keys(WIDTHS) as WidthKey[])` |  | `testid=correos-ancho-{key}` | CorreosVistaPrevia · l.135 |
 
 **Embedded media** (1)
 
 | What | Shown when | Hook | Where |
 |---|---|---|---|
-| iframe · Correo de ejemplo | `!(loadError) && preview` | `testid=correos-marco` | CorreosVistaPrevia · l.176 |
-
-**Moves to another page from code** (3)
-
-| Goes to | How | When | Where |
-|---|---|---|---|
-| `/login?next=[*]` | `server redirect` | `!viewer` | getServerSideProps · l.21 |
-| `{forcedChangeRedirectPath(verdict)}` | `server redirect` | `verdict !== 'allowed'` | getServerSideProps · l.26 |
-| `/dashboard` | `server redirect` | `!(await isGlobalAdmin(service, viewer.id))` | getServerSideProps · l.29 |
-
-**Access checks in the code** (1)
-
-| Line of code | Where |
-|---|---|
-| `if (!(await isGlobalAdmin(service, viewer.id))) { return { redirect: { destination: '/dashboard', permanent: false } }; }` | getServerSideProps · l.28 |
+| iframe · Correo de ejemplo | `!(loadError) && preview` | `testid=correos-marco` | CorreosVistaPrevia · l.161 |
 
 **Pieces placed here, with the texts and settings handed to them** (5)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` | pageTitle: Vista previa de correos · breadcrumbs: Administración / Correos / Vista previa |  |  | CorreosVistaPrevia · l.125 |
-| `PageHeader` | eyebrow: Correos · title: Vista previa del correo · description: Así se ve un correo de ejemplo con la marca de la Fundación. Puedes enviarte una prueba a tu propia dirección. |  |  | CorreosVistaPrevia · l.131 |
-| `Notice` |  | `outcome` | `testid=correos-resultado` | CorreosVistaPrevia · l.143 |
-| `Notice` | tone: error · title: No se pudo mostrar el correo. | `loadError` |  | CorreosVistaPrevia · l.172 |
-| `LoadingBlock` | label: Cargando el correo de ejemplo | `!(loadError) && !(preview)` |  | CorreosVistaPrevia · l.185 |
+| `AdminShell` | pageTitle: Vista previa de correos · breadcrumbs: Administración / Correos / Vista previa |  |  | CorreosVistaPrevia · l.110 |
+| `PageHeader` | eyebrow: Correos · title: Vista previa del correo · description: Así se ve un correo de ejemplo con la marca de la Fundación. Puedes enviarte una prueba a tu propia dirección. |  |  | CorreosVistaPrevia · l.116 |
+| `Notice` |  | `outcome` | `testid=correos-resultado` | CorreosVistaPrevia · l.128 |
+| `Notice` | tone: error · title: No se pudo mostrar el correo. | `loadError` |  | CorreosVistaPrevia · l.157 |
+| `LoadingBlock` | label: Cargando el correo de ejemplo | `!(loadError) && !(preview)` |  | CorreosVistaPrevia · l.170 |
 
 **Texts kept in lists and helpers in the code (labels, options, status names)** (1)
 
 | Name | Texts | Where |
 |---|---|---|
-| `WIDTHS` | «Escritorio», «Teléfono» | l.36 |
+| `WIDTHS` | «Escritorio», «Teléfono» | l.21 |
 
-**Other texts written in the code (safety net: not tied to an element by the script)** (10)
+**Other texts written in the code (safety net: not tied to an element by the script)** (9)
 
 | Text | Where |
 |---|---|
-| «Prueba enviada.» | describeSend · l.54 |
-| «La enviamos a tu dirección{body.to ? `, ${body.to}` : …}. Revisa tu bandeja de entrada.» | describeSend · l.54 |
-| «No se envió.» | describeSend · l.59 |
-| «El servicio de correo no está configurado en este entorno, así que no salió ningún mensaje.» | describeSend · l.60 |
-| «Tu cuenta está vinculada a un colegio de prueba, y a esas cuentas no les enviamos correos reales.» | describeSend · l.68 |
-| «Tu cuenta no tiene una dirección de correo registrada.» | describeSend · l.72 |
-| «El servicio de correo no aceptó el mensaje o no pudimos comprobar tu cuenta. Inténtalo de nuevo más tarde.» | describeSend · l.77 |
-| «Tu sesión terminó. Vuelve a iniciar sesión.» | describeSend · l.80 |
-| «Solo un administrador puede enviar la prueba.» | describeSend · l.81 |
-| «Algo falló al enviar la prueba. Inténtalo de nuevo más tarde.» | describeSend · l.82 |
+| «Prueba enviada.» | describeSend · l.39 |
+| «La enviamos a tu dirección{body.to ? `, ${body.to}` : …}. Revisa tu bandeja de entrada.» | describeSend · l.39 |
+| «No se envió.» | describeSend · l.44 |
+| «El servicio de correo no está configurado en este entorno, así que no salió ningún mensaje.» | describeSend · l.45 |
+| «Tu cuenta no tiene una dirección de correo registrada.» | describeSend · l.57 |
+| «El servicio de correo no aceptó el mensaje o no pudimos comprobar tu cuenta. Inténtalo de nuevo más tarde.» | describeSend · l.62 |
+| «Tu sesión terminó. Vuelve a iniciar sesión.» | describeSend · l.65 |
+| «Solo un administrador puede enviar la prueba.» | describeSend · l.66 |
+| «Algo falló al enviar la prueba. Inténtalo de nuevo más tarde.» | describeSend · l.67 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (2)
 
 | Kind | What | Where |
 |---|---|---|
-| mark | `testid=correos-vista-previa` | CorreosVistaPrevia · l.130 |
-| role | `role=group` | CorreosVistaPrevia · l.148 |
+| mark | `testid=correos-vista-previa` | CorreosVistaPrevia · l.115 |
+| role | `role=group` | CorreosVistaPrevia · l.133 |
 
 **Values shown from data** (1)
 
-- `{outcome.text}` — CorreosVistaPrevia · l.143, when `outcome`
+- `{outcome.text}` — CorreosVistaPrevia · l.128, when `outcome`
 
 **Other texts on screen** (4)
 
-- «Ancho de la vista previa» (aria-label) — CorreosVistaPrevia · l.148
-- «{frameWidth} px» — CorreosVistaPrevia · l.161
-- «Asunto:» — CorreosVistaPrevia · l.166, when `preview`
-- «Vuelve a cargar la página en un momento.» — CorreosVistaPrevia · l.173, when `loadError`
+- «Ancho de la vista previa» (aria-label) — CorreosVistaPrevia · l.133
+- «{frameWidth} px» — CorreosVistaPrevia · l.146
+- «Asunto:» — CorreosVistaPrevia · l.151, when `preview`
+- «Vuelve a cargar la página en un momento.» — CorreosVistaPrevia · l.158, when `loadError`
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
@@ -1733,6 +1849,8 @@ File `pages/admin/correos/vista-previa.tsx` · 192 lines · frame: MainLayout ·
 - `components/ui/kit/PageHeader.tsx`
 - `lib/api-auth.ts`
 - `lib/auth/forced-password-change.ts`
+- `lib/correos-host/brand.ts`
+- `lib/correos-host/page-guard.ts`
 - `types/roles.ts`
 - `utils/roleUtils.ts`
 
@@ -1740,7 +1858,7 @@ File `pages/admin/correos/vista-previa.tsx` · 192 lines · frame: MainLayout ·
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/admin/correos/vista-previa` | ? | `pages/admin/correos/vista-previa.tsx:34` |
+| `/api/admin/correos/vista-previa` | ? | `pages/admin/correos/vista-previa.tsx:19` |
 
 ## /admin/events
 
@@ -2094,6 +2212,33 @@ File `pages/admin/news.tsx` · 655 lines · frame: MainLayout
 
 Components and helpers the screens above draw from. Each is listed once.
 
+### components/correos/AddProgress.tsx
+
+Used by: `/admin/correos/pasantias`, `/admin/correos/usuarios`
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `words` | «Agregando: {formatCount(done)} de {formatCount(total)} {peopleWord(total)}» | AddProgress · l.11 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (4)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid={testId}` | AddProgress · l.13 |
+| role | `role=progressbar` | AddProgress · l.14 |
+| role | `role=status aria-live=polite` | AddProgress · l.25 |
+| mark | `testid={testId ? '${testId}-texto' : undefined}` | AddProgress · l.25 |
+
+**Values shown from data** (1)
+
+- `{words}` — AddProgress · l.25
+
+**Other texts on screen** (1)
+
+- «Agregando a las personas marcadas» (aria-label) — AddProgress · l.14
+
 ### components/correos/AddResult.tsx
 
 Used by: `/admin/correos/importar`, `/admin/correos/pasantias`, `/admin/correos/usuarios`
@@ -2102,42 +2247,136 @@ Used by: `/admin/correos/importar`, `/admin/correos/pasantias`, `/admin/correos/
 
 | Condition | Where |
 |---|---|
-| `!element` | AddResult · l.27 |
+| `!element` | AddResult · l.44 |
 
 **Pieces placed here, with the texts and settings handed to them** (1)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `Notice` | title: Listo. |  |  | AddResult · l.42 |
+| `Notice` | title: Listo. |  |  | AddResult · l.61 |
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (2)
+
+| Name | Texts | Where |
+|---|---|---|
+| `ROWS` | «Agregadas», «Repetidas o que ya estaban en esas listas», «Bloqueadas (no se agregaron)», «Se dieron de baja por decisión propia, no se volvieron a agregar», «Direcciones mal escritas» | l.6 |
+| `LEFT_OUT_LABEL` | «No se agregaron porque ya no se les puede escribir» | l.24 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (7)
+
+| Kind | What | Where |
+|---|---|---|
+| scroll | `element.scrollIntoView()` | AddResult · l.45 |
+| role | `role=status aria-live=polite` | AddResult · l.53 |
+| mark | `testid=correos-resultado` | AddResult · l.53 |
+| mark | `testid=correos-resultado-{row.testId}` | AddResult · l.69 |
+| mark | `testid=correos-resultado-fuera` | AddResult · l.77 |
+| mark | `testid=correos-resultado-total` | AddResult · l.84 |
+| mark | `testid=correos-resultado-suma` | AddResult · l.89 |
+
+**Values shown from data** (5)
+
+- `{row.label}` — AddResult · l.68, when `each ROWS`
+- `{fmt(counts[row.key])}` — AddResult · l.69, when `each ROWS`
+- `{LEFT_OUT_LABEL}` — AddResult · l.76, when `withLeftOut`
+- `{fmt(leftOut ?? 0)}` — AddResult · l.77, when `withLeftOut`
+- `{fmt(total)}` — AddResult · l.84
+
+**Other texts on screen** (3)
+
+- «Se revisó / Se revisaron {countOf(total, noun)} . Se agregó / Se agregaron {fmt(counts.accepted)} .» — AddResult · l.61
+- «Total» — AddResult · l.83
+- «Las {withLeftOut ? 'seis' : 'cin…} cifras suman {fmt(sum)}, el total. / Las cifras suman {fmt(sum)} y el total es {fmt(total)}: avisa al equipo técnico.» — AddResult · l.89
+
+### components/correos/BlockSettings.tsx
+
+Used by: `/admin/correos/campanas/[id]`, `/admin/correos/campanas/nueva`
+
+**Buttons** (3)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «{SETTINGS_WORDS.noBackground}» | `{() => onChoose(null)}` |  |  | `testid={t('correos-bloque-fondo-ninguno')}` | BackgroundField · l.116 |
+| «{entry.label}» | `{() => onChoose(entry.key)}` | `each offered` |  | `testid={t('correos-bloque-fondo-${entry.key}')}` | BackgroundField · l.121 |
+| «Cambiar imagen / Subir imagen» · aria «{nameSuffix ? `${value.url ? 'Cambiar imagen' : 'Subir imagen'}${nameSuffix}` : …}» | `{() => inputRef.current?.click()}` | `!(readOnly)` | `{!canUpload}` |  | PictureFields · l.239 |
+
+**Fields** (8)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+| «Imagen» | file | disabled: `{!canUpload \|\| uploading}` · accepts `image/png,image/jpeg,image/gif,image/webp` |  | `!(readOnly)` · hidden by its class (`sr-only`); another control opens it or it is for screen readers | `testid={ids.file}` | PictureFields · l.224 |
+|  | text | `readOnly={readOnly}` |  |  | `testid={ids.description}` | PictureFields · l.265 |
+|  | url | `readOnly={readOnly}` |  | `withLink` | `testid={ids.link}` | PictureFields · l.269 |
+| «{`${SETTINGS_WORDS.picture}${of}`}» | checkbox |  |  | `each COLUMN_SIDES && !(readOnly)` | `testid={t('${base}-con-imagen')}` | ColumnsFields · l.338 |
+| «{`${SETTINGS_WORDS.text}${of}`}» | checkbox |  |  | `each COLUMN_SIDES && !(readOnly)` | `testid={t('${base}-con-texto')}` | ColumnsFields · l.345 |
+| «{`${SETTINGS_WORDS.button}${of}`}» | checkbox |  |  | `each COLUMN_SIDES && !(readOnly)` | `testid={t('${base}-con-boton')}` | ColumnsFields · l.352 |
+| «{`Texto del botón${of}`}» | text | `readOnly={readOnly}` |  | `each COLUMN_SIDES && value.button` | `testid={t('${base}-boton-texto')}` | ColumnsFields · l.405 |
+| «{`Enlace del botón${of}`}» | url | `readOnly={readOnly}` |  | `each COLUMN_SIDES && value.button` | `testid={t('${base}-boton-enlace')}` | ColumnsFields · l.417 |
+
+**Embedded media** (1)
+
+| What | Shown when | Hook | Where |
+|---|---|---|---|
+| img · alt {value.description \|\| 'Imagen del bloque, todavía sin descripción'} · {value.url} | `value.url` |  | PictureFields · l.220 |
+
+**Pieces placed here, with the texts and settings handed to them** (7)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Field` | label: Altura del espacio |  |  | SpacerField · l.151 |
+| `Radio` | label: {capital(SPACER_HEIGHT_NAMES…} ({SPACER_PIXELS[height]} px) | `each SPACER_HEIGHTS` | `testid={t('correos-bloque-espacio-${SPACER_IDS[height]}')}` | SpacerField · l.153 |
+| `Field` | label: Descripción de la imagen · help: Obligatoria. La leen los lectores de pantalla y se muestra cuando las imágenes están bloqueadas. |  |  | PictureFields · l.259 |
+| `Field` | label: Enlace de la imagen · help: Opcional. Adónde lleva la imagen al hacer clic. | `withLink` |  | PictureFields · l.268 |
+| `RichTextEditor` | label: Texto del {name} | `each COLUMN_SIDES && value.text !== undefined` |  | ColumnsFields · l.390 |
+| `Field` | label: Texto del botón | `each COLUMN_SIDES && value.button` |  | ColumnsFields · l.404 |
+| `Field` | label: Enlace del botón · help: Empieza con https://, http:// o mailto:. | `each COLUMN_SIDES && value.button` |  | ColumnsFields · l.416 |
 
 **Texts kept in lists and helpers in the code (labels, options, status names)** (1)
 
 | Name | Texts | Where |
 |---|---|---|
-| `ROWS` | «Agregadas», «Repetidas o que ya estaban en esas listas», «Bloqueadas (no se agregaron)», «Se dieron de baja por decisión propia, no se volvieron a agregar», «Direcciones mal escritas» | l.6 |
+| `of` | «del {name}{nameSuffix}» | ColumnsFields · l.324 |
 
-**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (6)
+**Other texts written in the code (safety net: not tied to an element by the script)** (9)
+
+| Text | Where |
+|---|---|
+| «Color de fondo» | SETTINGS_WORDS · l.20 |
+| «Sin fondo» | SETTINGS_WORDS · l.21 |
+| «Solo los colores de la marca sobre los que el texto se lee bien.» | SETTINGS_WORDS · l.22 |
+| «Se quitó el color de algunas palabras porque no se leía sobre el nuevo fondo.» | SETTINGS_WORDS · l.23 |
+| «Una línea fina de lado a lado, en el color de la marca. No tiene nada que ajustar.» | SETTINGS_WORDS · l.25 |
+| «Qué lleva este lado» | SETTINGS_WORDS · l.26 |
+| «Este lado está vacío. Un lado puede quedar vacío, pero no los dos.» | SETTINGS_WORDS · l.27 |
+| «Botón» | SETTINGS_WORDS · l.30 |
+| «Guarda la campaña una vez para poder subir imágenes.» | SETTINGS_WORDS · l.31 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (7)
 
 | Kind | What | Where |
 |---|---|---|
-| scroll | `element.scrollIntoView()` | AddResult · l.28 |
-| role | `role=status aria-live=polite` | AddResult · l.34 |
-| mark | `testid=correos-resultado` | AddResult · l.34 |
-| mark | `testid=correos-resultado-{row.testId}` | AddResult · l.50 |
-| mark | `testid=correos-resultado-total` | AddResult · l.57 |
-| mark | `testid=correos-resultado-suma` | AddResult · l.62 |
+| mark | `testid={t('correos-bloque-fondo-actual')}` | BackgroundField · l.103 |
+| role | `role=group` | BackgroundField · l.111 |
+| role | `role=status` | BackgroundField · l.137 |
+| mark | `testid={t('correos-bloque-color-quitado')}` | BackgroundField · l.137 |
+| mark | `testid={ids.error} id={inputId}-error` | PictureFields · l.254 |
+| mark | `testid={t(base)}` | ColumnsFields · l.334 |
+| role | `role=group` | ColumnsFields · l.337 |
 
-**Values shown from data** (3)
+**Values shown from data** (7)
 
-- `{row.label}` — AddResult · l.49, when `each ROWS`
-- `{fmt(counts[row.key])}` — AddResult · l.50, when `each ROWS`
-- `{fmt(counts.total)}` — AddResult · l.57
+- `{SETTINGS_WORDS.background} : {SETTINGS_WORDS.noBackground.toLower…} / {chosen?.label} / {current}` — BackgroundField · l.103, when `readOnly \|\| !brand`
+- `{SETTINGS_WORDS.background}` — BackgroundField · l.112
+- `{SETTINGS_WORDS.backgroundHelp}` — BackgroundField · l.134
+- `{notice}` — BackgroundField · l.137, when `notice`
+- `{SETTINGS_WORDS.uploadKinds} / {SETTINGS_WORDS.uploadHint}` — PictureFields · l.249, when `!(readOnly)`
+- `{errors.url}` — PictureFields · l.254, when `errors.url`
+- `{SETTINGS_WORDS.sideEmpty}` — ColumnsFields · l.361, when `each COLUMN_SIDES && !sideHasSomething(value)`
 
-**Other texts on screen** (3)
+**Other texts on screen** (2)
 
-- «Se revisó / Se revisaron {countOf(counts.total, noun)} . Se agregó / Se agregaron {fmt(counts.accepted)} .» — AddResult · l.42
-- «Total» — AddResult · l.56
-- «Las cinco cifras suman {fmt(sum)}, el total. / Las cifras suman {fmt(sum)} y el total es {fmt(counts.total)}: avisa al equipo técnico.» — AddResult · l.62
+- «Imagen» (label) — PictureFields · l.215
+- «{label}» (label) — ColumnsFields · l.335, when `each COLUMN_SIDES`
 
 ### components/correos/CampaignEditor.tsx
 
@@ -2147,122 +2386,166 @@ Used by: `/admin/correos/campanas/[id]`, `/admin/correos/campanas/nueva`
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
-| «Bloques del correo» | h2 |  | CampaignEditor · l.171 |
+| «Bloques de la versión B / Bloques del correo» | h2 |  | BlocksEditor · l.582 |
 
-**Buttons** (8)
+**Buttons** (5)
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «Subir» · aria «{`Subir el bloque ${place}`}» | `{() => { setErrors(NO_ERRORS); setBlocks((current) => moveBlock(current, index, …}` | `each blocks && !(readOnly)` | `{index === 0}` | `testid=correos-bloque-subir` | CampaignEditor · l.191 |
-| «Bajar» · aria «{`Bajar el bloque ${place}`}» | `{() => { setErrors(NO_ERRORS); setBlocks((current) => moveBlock(current, index, …}` | `each blocks && !(readOnly)` | `{index === blocks.length - 1}` | `testid=correos-bloque-bajar` | CampaignEditor · l.205 |
-| «Quitar» · aria «{`Quitar el bloque ${place}`}» | `{() => { setErrors(NO_ERRORS); setBlocks((current) => removeBlock(current, index…}` | `each blocks && !(readOnly)` |  | `testid=correos-bloque-quitar` | CampaignEditor · l.219 |
-| «Agregar texto» | `{() => add('text')}` | `!(readOnly)` |  | `testid=correos-agregar-texto` | CampaignEditor · l.303 |
-| «Agregar imagen» | `{() => { if (campaign !== null) add('picture'); }}` | `!(readOnly)` | `{campaign === null}` | `testid=correos-agregar-imagen` | CampaignEditor · l.306 |
-| «Agregar botón» | `{() => add('button')}` | `!(readOnly)` |  | `testid=correos-agregar-boton` | CampaignEditor · l.318 |
-| «Guardar cambios / Guardar campaña» (submits the form) |  | `!(readOnly)` |  | `testid=correos-editor-guardar` | CampaignEditor · l.332 |
-| «Cambiar imagen / Subir imagen» | `{() => inputRef.current?.click()}` | `!(readOnly)` | `{!canUpload}` |  | PictureFields · l.391 |
+| «Guardar cambios / Guardar campaña» (submits the form) |  | `!(readOnly)` |  | `testid=correos-editor-guardar` | CampaignEditor · l.455 |
+| «Subir» · aria «{`Subir el bloque ${place}${of}`}» | `{() => { clearErrors(); setBlocks((current) => moveBlock(current, index, -1)); }}` | `each blocks && !(readOnly)` | `{index === 0}` | `testid={t('correos-bloque-subir')}` | BlocksEditor · l.618 |
+| «Bajar» · aria «{`Bajar el bloque ${place}${of}`}» | `{() => { clearErrors(); setBlocks((current) => moveBlock(current, index, 1)); }}` | `each blocks && !(readOnly)` | `{index === blocks.length - 1}` | `testid={t('correos-bloque-bajar')}` | BlocksEditor · l.632 |
+| «Quitar» · aria «{`Quitar el bloque ${place}${of}`}» | `{() => { clearErrors(); setBlocks((current) => removeBlock(current, index)); }}` | `each blocks && !(readOnly)` |  | `testid={t('correos-bloque-quitar')}` | BlocksEditor · l.646 |
+| «{capital(name)}» · aria «{`Agregar ${name}${of}`}» | `{() => { if (!needsSave) add(kind); }}` | `!(readOnly) && each BLOCK_KINDS` | `{needsSave}` | `testid={t(ADD_IDS[kind])}` | BlocksEditor · l.832 |
 
-**Fields** (9)
+**Fields** (10)
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
-|  | text | `maxLength={300} readOnly={readOnly}` |  |  | `testid=correos-editor-asunto` | CampaignEditor · l.146 |
-|  | text | `maxLength={300} readOnly={readOnly}` |  |  | `testid=correos-editor-vista-previa` | CampaignEditor · l.159 |
-|  | text | `readOnly={readOnly}` |  | `each blocks && block.kind === 'text'` | `testid=correos-bloque-titulo` | CampaignEditor · l.240 |
-|  | textarea | `readOnly={readOnly}` |  | `each blocks && block.kind === 'text'` | `testid=correos-bloque-texto` | CampaignEditor · l.253 |
-|  | text | `readOnly={readOnly}` |  | `each blocks && block.kind === 'button'` | `testid=correos-bloque-boton-texto` | CampaignEditor · l.278 |
-|  | url | `readOnly={readOnly}` |  | `each blocks && block.kind === 'button'` | `testid=correos-bloque-boton-enlace` | CampaignEditor · l.286 |
-| «Imagen» | file | disabled: `{!canUpload \|\| uploading}` · accepts `image/png,image/jpeg,image/gif,image/webp` |  | `!(readOnly)` · hidden by its class (`sr-only`); another control opens it or it is for screen readers | `testid=correos-bloque-imagen-archivo id=correos-bloque-{index}-archivo` | PictureFields · l.376 |
-|  | text | `readOnly={readOnly}` |  |  | `testid=correos-bloque-imagen-descripcion` | PictureFields · l.412 |
-|  | url | `readOnly={readOnly}` |  |  | `testid=correos-bloque-imagen-enlace` | PictureFields · l.420 |
-
-**Embedded media** (1)
-
-| What | Shown when | Hook | Where |
-|---|---|---|---|
-| img · alt {block.description \|\| 'Imagen del bloque, todavía sin descripción'} · {block.url} | `block.url` |  | PictureFields · l.372 |
+|  | text | `maxLength={300} readOnly={readOnly}` |  |  | `testid=correos-editor-asunto` | CampaignEditor · l.319 |
+|  | text | `maxLength={300} readOnly={readOnly}` |  |  | `testid=correos-editor-vista-previa` | CampaignEditor · l.332 |
+|  | switch | disabled: `{abAddLocked && !abOn}` |  | `!(readOnly)` | `testid=correos-editor-ab-activar` | CampaignEditor · l.364 |
+|  | text | `maxLength={300}` |  | `!(readOnly) && abOn` | `testid=correos-editor-asunto-b` | CampaignEditor · l.386 |
+|  | text | `maxLength={300}` |  | `!(readOnly) && abOn` | `testid=correos-editor-vista-previa-b` | CampaignEditor · l.389 |
+|  | text |  |  | `!(readOnly) && abOn` | `testid=correos-editor-ab-porcentaje` | CampaignEditor · l.410 |
+|  | text |  |  | `!(readOnly) && abOn` | `testid=correos-editor-ab-espera` | CampaignEditor · l.419 |
+|  | text | `readOnly={readOnly}` |  | `each blocks && block.kind === 'text'` | `testid={t('correos-bloque-titulo')}` | BlocksEditor · l.679 |
+|  | text | `readOnly={readOnly}` |  | `each blocks && block.kind === 'button'` | `testid={t('correos-bloque-boton-texto')}` | BlocksEditor · l.763 |
+|  | url | `readOnly={readOnly}` |  | `each blocks && block.kind === 'button'` | `testid={t('correos-bloque-boton-enlace')}` | BlocksEditor · l.771 |
 
 **Forms** (1)
 
 | On submit | Shown when | Where |
 |---|---|---|
-| `{save}` |  | CampaignEditor · l.123 |
+| `{save}` |  | CampaignEditor · l.289 |
 
-**Messages set on the page** (1)
+**Browser confirm()** (1)
 
-| Text | Set by | When | Where |
-|---|---|---|---|
-| «La imagen pesa más de 2 MB. Elige una más liviana.» | `setUrlError` | `file.size > IMAGE_MAX_BYTES` | upload · l.91 |
+| Question | When | Where |
+|---|---|---|
+| «¿Usar el mismo contenido que la versión A? / Se descartan los bloques propios de la versión B. La versión B mantiene su asunto y su línea de vista previa. / Usar el mismo contenido / Mantener el contenido propio» |  | chooseSameBody · l.263 |
 
 **Moves to another page from code** (1)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/admin/correos/campanas/[*]?guardada=1` | `router.replace` | `answer.status === 201 && answer.body && typeof (answer.body as { id?: unknown }).id === 'string'` | save · l.68 |
+| `/admin/correos/campanas/[*]?guardada=1` | `router.replace` | `answer.status === 201 && answer.body && typeof (answer.body as { id?: unknown }).id === 'string'` | save · l.180 |
 
 **Access checks in the code** (1)
 
 | Line of code | Where |
 |---|---|
-| `readOnly = campaign !== null && !campaign.editable` | CampaignEditor · l.37 |
+| `readOnly = campaign !== null && !campaign.editable` | CampaignEditor · l.97 |
 
-**Pieces placed here, with the texts and settings handed to them** (18)
+**Pieces placed here, with the texts and settings handed to them** (40)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `Notice` | tone: neutral · title: Solo lectura. | `readOnly && campaign` | `testid=correos-editor-solo-lectura` | CampaignEditor · l.125 |
-| `ResultNotice` |  | `result` |  | CampaignEditor · l.131 |
-| `Card` |  |  |  | CampaignEditor · l.143 |
-| `CardBody` |  |  |  | CampaignEditor · l.144 |
-| `Field` | label: Asunto · help: Lo que la persona ve primero en su bandeja de entrada. |  |  | CampaignEditor · l.145 |
-| `Field` | label: Línea de vista previa · help: Opcional. El texto corto que algunas bandejas muestran después del asunto. |  |  | CampaignEditor · l.154 |
-| `Notice` | tone: warning · title: El correo no tiene bloques. | `blocks.length === 0` |  | CampaignEditor · l.175 |
-| `Card` |  | `each blocks` | `testid=correos-bloque` | CampaignEditor · l.184 |
-| `CardHeader` |  | `each blocks` |  | CampaignEditor · l.185 |
-| `CardTitle` |  | `each blocks` |  | CampaignEditor · l.186 |
-| `CardBody` |  | `each blocks` |  | CampaignEditor · l.235 |
-| `Notice` | tone: error | `each blocks && err.general` |  | CampaignEditor · l.236 |
-| `Field` | label: Título · help: Opcional. | `each blocks && block.kind === 'text'` |  | CampaignEditor · l.239 |
-| `Field` | label: Texto · help: **así** queda en negrita; [palabras](https://…) es un enlace; una línea que empieza con «- » es una viñeta; una línea en blanco separa párrafos. | `each blocks && block.kind === 'text'` |  | CampaignEditor · l.247 |
-| `Field` | label: Texto del botón | `each blocks && block.kind === 'button'` |  | CampaignEditor · l.277 |
-| `Field` | label: Enlace del botón · help: Empieza con https://, http:// o mailto:. | `each blocks && block.kind === 'button'` |  | CampaignEditor · l.285 |
-| `Field` | label: Descripción de la imagen · help: Obligatoria. La leen los lectores de pantalla y se muestra cuando las imágenes están bloqueadas. |  |  | PictureFields · l.406 |
-| `Field` | label: Enlace de la imagen · help: Opcional. Adónde lleva la imagen al hacer clic. |  |  | PictureFields · l.419 |
+| `Notice` | tone: neutral · title: Solo lectura. | `readOnly && campaign` | `testid=correos-editor-solo-lectura` | CampaignEditor · l.298 |
+| `ResultNotice` |  | `result` |  | CampaignEditor · l.304 |
+| `Card` |  |  |  | CampaignEditor · l.316 |
+| `CardBody` |  |  |  | CampaignEditor · l.317 |
+| `Field` | label: Asunto · help: Lo que la persona ve primero en su bandeja de entrada. |  |  | CampaignEditor · l.318 |
+| `Field` | label: Línea de vista previa · help: Opcional. El texto corto que algunas bandejas muestran después del asunto. |  |  | CampaignEditor · l.327 |
+| `BlocksEditor` | version: A |  |  | CampaignEditor · l.343 |
+| `Card` |  | `!(readOnly)` | `testid=correos-editor-ab` | CampaignEditor · l.362 |
+| `CardBody` |  | `!(readOnly)` |  | CampaignEditor · l.363 |
+| `Notice` | tone: warning | `!(readOnly) && storedOn.current && !abOn` | `testid=correos-editor-ab-aviso-eliminar` | CampaignEditor · l.374 |
+| `Field` | label: Asunto de la versión B · help: Obligatorio con la prueba A/B. Lo que ven primero quienes reciben la versión B. | `!(readOnly) && abOn` |  | CampaignEditor · l.385 |
+| `Field` | label: Línea de vista previa de la versión B · help: Opcional. | `!(readOnly) && abOn` |  | CampaignEditor · l.388 |
+| `Field` | label: Contenido de la versión B | `!(readOnly) && abOn` |  | CampaignEditor · l.391 |
+| `Radio` | label: El mismo contenido que la versión A | `!(readOnly) && abOn` | `testid=correos-editor-ab-mismo` | CampaignEditor · l.392 |
+| `Radio` | label: Contenido propio para la versión B · help: Empieza como una copia de los bloques de la versión A. Los cambios posteriores a la versión A no la cambian. | `!(readOnly) && abOn` | `testid=correos-editor-ab-propio` | CampaignEditor · l.399 |
+| `Field` | label: Porcentaje de personas por versión · help: Número entero entre {AB_SHARE.min} y {AB_SHARE.max}. | `!(readOnly) && abOn` |  | CampaignEditor · l.409 |
+| `Field` | label: Horas de espera antes de decidir · help: Número entero entre {AB_WAIT_HOURS.min} y {AB_WAIT_HOURS.max}. | `!(readOnly) && abOn` |  | CampaignEditor · l.418 |
+| `BlocksEditor` | version: B | `!readOnly && abOn && ownBody` |  | CampaignEditor · l.438 |
+| `LiveEmailPanel` |  |  |  | CampaignEditor · l.463 |
+| `Card` |  |  | `testid=correos-editor-ab-solo-lectura` | AbtestReadOnly · l.480 |
+| `CardHeader` |  |  |  | AbtestReadOnly · l.481 |
+| `CardTitle` |  |  |  | AbtestReadOnly · l.482 |
+| `CardBody` |  |  |  | AbtestReadOnly · l.484 |
+| `BlocksEditor` | version: B | `campaign.blocksB` |  | AbtestReadOnly · l.501 |
+| `Notice` | tone: warning · title: La versión B no tiene bloques. / El correo no tiene bloques. | `blocks.length === 0` |  | BlocksEditor · l.586 |
+| `Card` |  | `each blocks` | `testid={t('correos-bloque')}` | BlocksEditor · l.611 |
+| `CardHeader` |  | `each blocks` |  | BlocksEditor · l.612 |
+| `CardTitle` |  | `each blocks` |  | BlocksEditor · l.613 |
+| `CardBody` |  | `each blocks` |  | BlocksEditor · l.662 |
+| `Notice` | tone: error | `each blocks && otherMessages.length > 0` | `testid={t('correos-bloque-errores')}` | BlocksEditor · l.664 |
+| `Field` | label: Título · help: Opcional. | `each blocks && block.kind === 'text'` |  | BlocksEditor · l.678 |
+| `RichTextEditor` | label: Texto · help: Usa los botones para dar formato: negrita, títulos, tamaño, viñetas, enlaces y colores de la marca. | `each blocks && block.kind === 'text'` |  | BlocksEditor · l.686 |
+| `RichTextEditor` | label: Texto del recuadro · help: El recuadro destaca este texto del resto del correo. | `each blocks && block.kind === 'highlight'` |  | BlocksEditor · l.703 |
+| `PictureFields` | inputId: {isB ? 'correos-b-bloque' : …}-{index}-archivo | `each blocks && block.kind === 'picture'` |  | BlocksEditor · l.719 |
+| `PictureFields` | inputId: {isB ? 'correos-b-cabecera' …}-{index}-archivo | `each blocks && block.kind === 'header-picture'` |  | BlocksEditor · l.740 |
+| `Field` | label: Texto del botón | `each blocks && block.kind === 'button'` |  | BlocksEditor · l.762 |
+| `Field` | label: Enlace del botón · help: Empieza con https://, http:// o mailto:. | `each blocks && block.kind === 'button'` |  | BlocksEditor · l.770 |
+| `ColumnsFields` |  | `each blocks && block.kind === 'columns'` |  | BlocksEditor · l.782 |
+| `SpacerField` |  | `each blocks && block.kind === 'spacer'` |  | BlocksEditor · l.798 |
+| `BackgroundField` |  | `each blocks && takesBackground(block.kind)` |  | BlocksEditor · l.807 |
 
-**Other texts written in the code (safety net: not tied to an element by the script)** (5)
+**Texts kept in lists and helpers in the code (labels, options, status names)** (3)
+
+| Name | Texts | Where |
+|---|---|---|
+| `key` | «blocks / blocksB» | upload · l.232 |
+| `of` | «de la versión B» | BlocksEditor · l.551 |
+| `suffix` | «del bloque {place}{of}» | BlocksEditor · l.594 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (7)
 
 | Text | Where |
 |---|---|
-| «Campaña guardada.» | CampaignEditor · l.45 |
-| «Ya puedes agregar imágenes y ver la vista previa.» | CampaignEditor · l.45 |
-| «Cambios guardados.» | CampaignEditor · l.72 |
-| «No se guardó.» | CampaignEditor · l.79 |
-| «Revisa los campos marcados.» | CampaignEditor · l.79 |
+| «Campaña guardada.» | CampaignEditor · l.123 |
+| «Ya puedes agregar imágenes y ver la vista previa.» | CampaignEditor · l.123 |
+| «No se guardó.» | CampaignEditor · l.157 |
+| «Revisa los campos marcados.» | CampaignEditor · l.168 |
+| «Cambios guardados.» | CampaignEditor · l.185 |
+| «La imagen pesa más de 2 MB. Elige una más liviana.» | CampaignEditor · l.206 |
+| «Envía dos versiones a una parte de las personas y, después de la espera, la que tenga más clics al resto.» | CampaignEditor · l.366 |
 
-**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (8)
 
 | Kind | What | Where |
 |---|---|---|
-| role | `role=group` | CampaignEditor · l.302 |
-| mark | `testid=correos-agregar-imagen-por-que id=correos-agregar-imagen-por-que` | CampaignEditor · l.322 |
-| mark | `testid=correos-bloque-imagen-error id={inputId}-error` | PictureFields · l.401 |
+| mark | `testid=correos-editor-ab-programada id=correos-editor-ab-programada` | CampaignEditor · l.379 |
+| mark | `testid=correos-editor-ab-campos` | CampaignEditor · l.384 |
+| mark | `testid=correos-editor-ab-plan` | CampaignEditor · l.428 |
+| mark | `testid=correos-editor-ab-asunto-b` | AbtestReadOnly · l.487 |
+| mark | `testid={isB ? 'correos-editor-bloques-b' : undefined}` | BlocksEditor · l.581 |
+| role | `role=group` | BlocksEditor · l.823 |
+| mark | `id={headingId}-agregar` | BlocksEditor · l.824 |
+| mark | `testid={t('correos-agregar-imagen-por-que')}` | BlocksEditor · l.851 |
 
-**Values shown from data** (3)
+**Values shown from data** (10)
 
-- `{message}` — CampaignEditor · l.136, when `result && errors.general.length > 0 && each errors.general`
-- `{err.general}` — CampaignEditor · l.236, when `each blocks && err.general`
-- `{errors.url}` — PictureFields · l.401, when `errors.url`
+- `{message}` — CampaignEditor · l.309, when `result && errors.general.length > 0 && each errors.general`
+- `{AB_MESSAGES.removeB}` — CampaignEditor · l.374, when `!(readOnly) && storedOn.current && !abOn`
+- `{AB_MESSAGES.scheduledNoAdd}` — CampaignEditor · l.379, when `!(readOnly) && abAddLocked`
+- `{campaign.subjectB} / —` — AbtestReadOnly · l.487
+- `{campaign.previewLineB} / —` — AbtestReadOnly · l.489
+- `{share} %` — AbtestReadOnly · l.493
+- `{wait}` — AbtestReadOnly · l.495
+- `{abtestPlanSentence(share, wait)}` — AbtestReadOnly · l.497
+- `{message}` — BlocksEditor · l.670, when `each blocks && otherMessages.length > 0 && !(otherMessages.length === 1) && each otherMessages`
+- `{SETTINGS_WORDS.divider}` — BlocksEditor · l.796, when `each blocks && block.kind === 'divider'`
 
-**Other texts on screen** (8)
+**Other texts on screen** (16)
 
-- «Esta campaña está « {stateWord(campaign.state, campaign.…} » y su contenido ya no se puede cambiar.» — CampaignEditor · l.125, when `readOnly && campaign`
-- «Agrega al menos un bloque de texto, imagen o botón.» — CampaignEditor · l.176, when `blocks.length === 0`
-- «Bloque {place} : {kindWord.toLowerCase()}» — CampaignEditor · l.186, when `each blocks`
-- «Agregar un bloque» (aria-label) — CampaignEditor · l.302, when `!(readOnly)`
-- «Guarda la campaña una vez para agregar imágenes.» — CampaignEditor · l.323, when `!(readOnly) && campaign === null`
-- «Guardar no envía nada.» — CampaignEditor · l.335, when `!(readOnly)`
-- «Imagen» (label) — PictureFields · l.367
-- «PNG, JPG, GIF o WEBP, de hasta 2 MB. / Guarda la campaña una vez para poder subir imágenes.» — PictureFields · l.394, when `!(readOnly)`
+- «Esta campaña está « {stateWord(campaign.state, campaign.…} » y su contenido ya no se puede cambiar.» — CampaignEditor · l.298, when `readOnly && campaign`
+- «{abtestPlanSentence(share, wait)} / Escribe el porcentaje y las horas para ver qué pasará.» — CampaignEditor · l.428, when `!(readOnly) && abOn`
+- «Guardar no envía nada.» — CampaignEditor · l.458, when `!(readOnly)`
+- «El correo como lo verán las personas» (aria-label) — CampaignEditor · l.462
+- «Prueba A/B» — AbtestReadOnly · l.482
+- «Asunto de la versión B» — AbtestReadOnly · l.486
+- «Línea de vista previa de la versión B» — AbtestReadOnly · l.488
+- «Contenido de la versión B» — AbtestReadOnly · l.490
+- «Contenido propio para la versión B / El mismo contenido que la versión A» — AbtestReadOnly · l.491
+- «Porcentaje de personas por versión» — AbtestReadOnly · l.492
+- «Horas de espera antes de decidir» — AbtestReadOnly · l.494
+- «Agrega al menos un bloque de texto, imagen o botón.» — BlocksEditor · l.587, when `blocks.length === 0`
+- «Bloque {place} : {kindWord.toLowerCase()}» — BlocksEditor · l.613, when `each blocks`
+- «La imagen ocupa todo el ancho del correo, de borde a borde.» — BlocksEditor · l.739, when `each blocks && block.kind === 'header-picture'`
+- «Agregar bloque {of}» — BlocksEditor · l.824, when `!(readOnly)`
+- «Guarda la campaña una vez para agregar imágenes.» — BlocksEditor · l.852, when `!(readOnly) && !canUpload`
 
 ### components/correos/CampaignFrame.tsx
 
@@ -2272,39 +2555,39 @@ Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]`, `
 
 | Condition | Where |
 |---|---|
-| `!element` | ResultNotice · l.149 |
+| `!element` | ResultNotice · l.163 |
 
 **Pieces placed here, with the texts and settings handed to them** (8)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` | breadcrumbs: Administración / Correos |  |  | CampaignFrame · l.81 |
-| `PageHeader` | eyebrow: Correos · Campaña · title: Campaña sin asunto |  |  | CampaignFrame · l.87 |
-| `Badge` |  | `campaign` | `testid=correos-campana-estado` | CampaignFrame · l.94 |
-| `CorreosNav` | current: campanas |  |  | CampaignFrame · l.101 |
-| `TabLinks` | label: Partes de la campaña | `campaign` |  | CampaignFrame · l.103 |
-| `Notice` | tone: error · title: No se pudo cargar la campaña. | `loadError` |  | CampaignFrame · l.116 |
-| `LoadingBlock` | label: Cargando la campaña | `!(loadError) && !(campaign)` |  | CampaignFrame · l.122 |
-| `Notice` |  |  |  | ResultNotice · l.155 |
+| `AdminShell` | breadcrumbs: Administración / Correos |  |  | CampaignFrame · l.95 |
+| `PageHeader` | eyebrow: Correos · Campaña · title: Campaña sin asunto |  |  | CampaignFrame · l.101 |
+| `Badge` |  | `campaign` | `testid=correos-campana-estado` | CampaignFrame · l.108 |
+| `CorreosNav` | current: campanas |  |  | CampaignFrame · l.115 |
+| `TabLinks` | label: Partes de la campaña | `campaign` |  | CampaignFrame · l.117 |
+| `Notice` | tone: error · title: No se pudo cargar la campaña. | `loadError` |  | CampaignFrame · l.130 |
+| `LoadingBlock` | label: Cargando la campaña | `!(loadError) && !(campaign)` |  | CampaignFrame · l.136 |
+| `Notice` |  |  |  | ResultNotice · l.169 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (4)
 
 | Kind | What | Where |
 |---|---|---|
-| mark | `testid={testId}` | CampaignFrame · l.86 |
-| scroll | `element.scrollIntoView()` | ResultNotice · l.150 |
-| role | `role=status aria-live=polite` | ResultNotice · l.154 |
-| mark | `testid={testId}` | ResultNotice · l.154 |
+| mark | `testid={testId}` | CampaignFrame · l.100 |
+| scroll | `element.scrollIntoView()` | ResultNotice · l.164 |
+| role | `role=status aria-live=polite` | ResultNotice · l.168 |
+| mark | `testid={testId}` | ResultNotice · l.168 |
 
 **Values shown from data** (3)
 
-- `{stateWord(campaign.state, campaign.…}` — CampaignFrame · l.94, when `campaign`
-- `{loadError}` — CampaignFrame · l.116, when `loadError`
-- `{children}` — ResultNotice · l.155
+- `{stateWord(campaign.state, campaign.…}` — CampaignFrame · l.108, when `campaign`
+- `{loadError}` — CampaignFrame · l.130, when `loadError`
+- `{children}` — ResultNotice · l.169
 
 **Other texts on screen** (1)
 
-- «Estado:» — CampaignFrame · l.93, when `campaign`
+- «Estado:» — CampaignFrame · l.107, when `campaign`
 
 ### components/correos/ContactDetails.tsx
 
@@ -2398,13 +2681,14 @@ Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]`, `
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `TabLinks` | label: Secciones de Correos |  |  | CorreosNav · l.22 |
+| `TabLinks` | label: Secciones de Correos |  |  | CorreosNav · l.38 |
 
-**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+**Texts kept in lists and helpers in the code (labels, options, status names)** (2)
 
 | Name | Texts | Where |
 |---|---|---|
-| `ITEMS` | «Campañas», «Contactos», «Listas», «Importar archivo», «Usuarios de la plataforma», «Interesados en pasantías», «Límite diario» | l.10 |
+| `BEFORE_SOURCES` | «Campañas», «Contactos», «Listas», «Importar archivo» | l.20 |
+| `AFTER_SOURCES` | «Límite diario» | l.27 |
 
 ### components/correos/CsvFilePicker.tsx
 
@@ -2490,6 +2774,100 @@ Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/contactos`, `/adm
 
 - «Crea una lista antes de agregar personas.» — ListPicker · l.47, when `lists.length === 0`
 
+### components/correos/LiveEmail.tsx
+
+Used by: `/admin/correos/campanas/[id]`, `/admin/correos/campanas/nueva`
+
+**Titles** (1)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «{LIVE_WORDS.title}» | h2 |  | LiveEmailPanel · l.216 |
+
+**Buttons** (2)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «{LIVE_WORDS.computer} / {LIVE_WORDS.phone}» | `{() => setWidth(key)}` | `each (Object.keys(LIVE_WIDTHS) as LiveWidth[])` |  | `testid=correos-editor-ancho-{key}` | LiveEmailPanel · l.223 |
+| «Versión {name}» | `{() => version.choose(name)}` | `version && each (['A', 'B'] as const)` |  | `testid=correos-editor-ver-{name.toLowerCase()}` | LiveEmailPanel · l.239 |
+
+**Embedded media** (1)
+
+| What | Shown when | Hook | Where |
+|---|---|---|---|
+| iframe · {LIVE_WORDS.frame} | `state.html !== null` | `testid=correos-editor-correo` | LiveEmailPanel · l.281 |
+
+**Pieces placed here, with the texts and settings handed to them** (1)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Notice` | tone: warning | `state.html !== null && state.tooLarge` | `testid=correos-editor-gmail-cortado` | LiveEmailPanel · l.269 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (14)
+
+| Text | Where |
+|---|---|
+| «Escribe un asunto para ver el correo.» | LIVE_WORDS · l.35 |
+| «Preparando el correo…» | LIVE_WORDS · l.36 |
+| «El correo no se puede mostrar todavía:» | LIVE_WORDS · l.37 |
+| «El correo de abajo no tiene tus últimos cambios:» | LIVE_WORDS · l.38 |
+| «No se pudo actualizar el correo; se intentará de nuevo en un momento.» | LIVE_WORDS · l.39 |
+| «Vista del correo» | LIVE_WORDS · l.40 |
+| «Ancho del correo» | LIVE_WORDS · l.41 |
+| «Computador» | LIVE_WORDS · l.42 |
+| «Teléfono» | LIVE_WORDS · l.43 |
+| «Versión que se muestra» | LIVE_WORDS · l.44 |
+| «Asunto:» | LIVE_WORDS · l.45 |
+| «y {n} {n === 1 ? 'cosa más' : 'cos…} por revisar.» | LIVE_WORDS · l.46 |
+| «cosa más» | LIVE_WORDS · l.46 |
+| «cosas más» | LIVE_WORDS · l.46 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (9)
+
+| Kind | What | Where |
+|---|---|---|
+| timer | `setTimeout(…, wait)` | send · l.148 |
+| timer | `setTimeout(…, delayMs)` | useLiveEmail · l.151 |
+| mark | `testid=correos-editor-vista-viva` | LiveEmailPanel · l.215 |
+| role | `role=group` | LiveEmailPanel · l.221 |
+| role | `role=group` | LiveEmailPanel · l.237 |
+| role | `role=status aria-live=polite` | LiveEmailPanel · l.254 |
+| mark | `testid=correos-editor-vista-viva-aviso` | LiveEmailPanel · l.254 |
+| mark | `testid=correos-editor-vista-viva-faltas` | LiveEmailPanel · l.257 |
+| mark | `testid=correos-editor-vista-viva-asunto` | LiveEmailPanel · l.275 |
+
+**Values shown from data** (5)
+
+- `{line}` — LiveEmailPanel · l.255, when `line`
+- `{message}` — LiveEmailPanel · l.259, when `listProblems && each shownProblems`
+- `{LIVE_WORDS.more(moreProblems)}` — LiveEmailPanel · l.263, when `listProblems && moreProblems > 0`
+- `{GMAIL_CLIP_MESSAGES.help}` — LiveEmailPanel · l.269, when `state.html !== null && state.tooLarge`
+- `{LIVE_WORDS.subject}` — LiveEmailPanel · l.276, when `state.html !== null`
+
+**Other texts on screen** (1)
+
+- «{frameWidth} px» — LiveEmailPanel · l.235
+
+### components/correos/PageTickBox.tsx
+
+Used by: `/admin/correos/pasantias`, `/admin/correos/usuarios`
+
+**Fields** (1)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+|  | checkbox | disabled: `{disabled}` |  |  | `testid={testId}` | PageTickBox · l.32 |
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `PAGE_TICK_LABEL` | «Marcar a todas las personas de esta página» | l.10 |
+
+**Values shown from data** (1)
+
+- `{PAGE_TICK_LABEL}` — PageTickBox · l.34, when `!(showLabel)`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
+
 ### components/correos/Pager.tsx
 
 Used by: `/admin/correos/campanas`, `/admin/correos/contactos`, `/admin/correos/pasantias`, `/admin/correos/usuarios`
@@ -2513,90 +2891,164 @@ Used by: `/admin/correos/campanas`, `/admin/correos/contactos`, `/admin/correos/
 - «Paginación» (aria-label) — Pager · l.31
 - «Mostrando 0 de {countOf(0, noun)} / Mostrando {range} de {countOf(total, noun)}» — Pager · l.36
 
-### components/correos/PickPeople.tsx
+### components/correos/PeopleFilters.tsx
 
 Used by: `/admin/correos/pasantias`, `/admin/correos/usuarios`
-
-**Buttons** (2)
-
-| Text | Does | Shown when | Disabled when | Hook | Where |
-|---|---|---|---|---|---|
-| «Agregar más personas» | `{() => setCounts(null)}` | `counts` |  | `testid={testPrefix}-otra-vez` | PickPeople · l.156 |
-| «Agregar a las listas» (submits the form) |  |  |  | `testid={testPrefix}-agregar` | PickPeople · l.280 |
 
 **Fields** (1)
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
-|  | checkbox |  |  | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` | `testid={testPrefix}-elegir` | PickPeople · l.232 |
-
-**Forms** (1)
-
-| On submit | Shown when | Where |
-|---|---|---|
-| `{add}` |  | PickPeople · l.258 |
-
-**Messages set on the page** (2)
-
-| Text | Set by | When | Where |
-|---|---|---|---|
-| «Marca al menos una persona.» | `setError` | `picked.size === 0` | add · l.130 |
-| «Elige al menos una lista.» | `setError` | `listIds.length === 0` | add · l.131 |
+|  | select | disabled: `{disabled}` |  | `each filters` | `testid={testPrefix}-filtro-{filter.key}` | PeopleFilters · l.28 |
 
 **Draws nothing when** (1)
 
 | Condition | Where |
 |---|---|
-| `!isCurrent()` | PickPeople · l.107 |
+| `filters.length === 0` | PeopleFilters · l.23 |
 
-**Pieces placed here, with the texts and settings handed to them** (21)
+**Pieces placed here, with the texts and settings handed to them** (1)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `AddResult` |  | `counts` |  | PickPeople · l.155 |
-| `SearchInput` |  |  | `testid={testPrefix}-buscar` | PickPeople · l.166 |
-| `Notice` | tone: error · title: No se pudo cargar la lista. | `loadError` |  | PickPeople · l.176 |
-| `LoadingBlock` | label: Cargando | `!(loadError) && !result` |  | PickPeople · l.180 |
-| `Pager` |  | `!(loadError) && !(!result) && result.items.length === 0 && (result.page > 1 \|\| result.total > result.pageSize)` | `testid={testPrefix}-paginas` | PickPeople · l.191 |
-| `EmptyState` |  | `!(loadError) && !(!result) && result.items.length === 0 && (!(result.page > 1 \|\| result.total > result.pageSize))` |  | PickPeople · l.201 |
-| `Table` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | PickPeople · l.204 |
-| `Pager` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` | `testid={testPrefix}-paginas` | PickPeople · l.208 |
-| `TableHead` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | PickPeople · l.218 |
-| `TableRow` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | PickPeople · l.219 |
-| `TableHeaderCell` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | PickPeople · l.220 |
-| `TableHeaderCell` |  | `!(loadError) && !(!result) && !(result.items.length === 0) && each columns` |  | PickPeople · l.224 |
-| `TableBody` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | PickPeople · l.228 |
-| `TableRow` |  | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` | `testid={testPrefix}-fila` | PickPeople · l.230 |
-| `TableCell` | label: Elegir | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` |  | PickPeople · l.231 |
-| `TableCell` |  | `!(!result) && !(result.items.length === 0) && each result.items && each columns` |  | PickPeople · l.240 |
-| `Card` |  |  |  | PickPeople · l.256 |
-| `CardBody` |  |  |  | PickPeople · l.257 |
-| `ListPicker` |  |  |  | PickPeople · l.264 |
-| `ReasonFields` |  |  |  | PickPeople · l.265 |
-| `Notice` | tone: error · title: No se agregó a nadie. | `error` | `testid={testPrefix}-error` | PickPeople · l.275 |
+| `Field` |  | `each filters` |  | PeopleFilters · l.27 |
 
-**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
+### components/correos/PickPeople.tsx
+
+Used by: `/admin/correos/pasantias`, `/admin/correos/usuarios`
+
+**Buttons** (7)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Agregar más personas» | `{() => setFinished(null)}` | `finished` |  | `testid={testPrefix}-otra-vez` | PickPeople · l.392 |
+| «Marcar a todas las personas encontradas / Marcar a todas las personas encontradas ({formatCount(found)})» | `{() => collectEveryone()}` |  | `{frozen \|\| collecting \|\| !found}` | `testid={testPrefix}-todos` | PickPeople · l.433 |
+| «Intentar de nuevo» | `{() => collectEveryone(collectFailure)}` | `collectFailure && collectFailure.canRetry` | `{frozen}` | `testid={testPrefix}-todos-reintentar` | PickPeople · l.455 |
+| «Quitar todas las marcas» | `{removeAllTicks}` |  | `{frozen \|\| (picked.size === 0 && !collecting)}` | `testid={testPrefix}-quitar-marcas` | PickPeople · l.601 |
+| «Continuar» | `{goOn}` | `run?.stop` |  | `testid={testPrefix}-continuar` | PickPeople · l.653 |
+| «Dejar hasta aquí» | `{leaveHere}` | `run?.stop` |  | `testid={testPrefix}-dejar` | PickPeople · l.656 |
+| «{addLabel}» (submits the form) |  |  | `{frozen}` | `testid={testPrefix}-agregar` | PickPeople · l.663 |
+
+**Fields** (1)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+|  | checkbox | disabled: `{frozen}` |  | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` | `testid={testPrefix}-elegir` | PickPeople · l.550 |
+
+**Forms** (1)
+
+| On submit | Shown when | Where |
+|---|---|---|
+| `{add}` |  | PickPeople · l.593 |
+
+**Browser confirm()** (1)
+
+| Question | When | Where |
+|---|---|---|
+| «¿Agregar a {formatCount(ids.length)} {peopleWord(ids.length)}? / Vas a agregar {formatCount(ids.length)} {peopleWord(ids.length)} a {formatCount(lists)} {listWord(lists)}. Todavía no existe una pantalla para quitar personas de una lista. ¿Continuar? / Sí, agregar / No, volver» | `ids.length > setup.limits.confirmAbove` | add · l.357 |
+
+**Messages set on the page** (5)
+
+| Text | Set by | When | Where |
+|---|---|---|---|
+| «Algo falló. Inténtalo de nuevo en un momento.» | `setSetupError` | `!(answer.status === 200 && isSetupAnswer(answer.body))` | PickPeople · l.191 |
+| «Marca al menos una persona.» | `setError` | `picked.size === 0` | add · l.333 |
+| «Elige al menos una lista.» | `setError` | `listIds.length === 0` | add · l.334 |
+| «No se pudo preparar el envío por grupos: {setupError} Recarga la página. / La pantalla todavía se está preparando. Inténtalo de nuevo en un momento.» | `setError` | `!setup` | add · l.343 |
+| «Espera a que termine de reunir a las personas, o quita las marcas.» | `setError` | `collecting` | add · l.353 |
+
+**Draws nothing when** (2)
+
+| Condition | Where |
+|---|---|
+| `!current` | PickPeople · l.187 |
+| `!isCurrent()` | PickPeople · l.207 |
+
+**Pieces placed here, with the texts and settings handed to them** (31)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `AddResult` |  | `finished` |  | PickPeople · l.391 |
+| `SearchInput` |  |  | `testid={testPrefix}-buscar` | PickPeople · l.409 |
+| `PeopleFilters` |  | `setup` |  | PickPeople · l.422 |
+| `Notice` | tone: error · title: No se pudieron cargar los filtros. | `setupError` | `testid={testPrefix}-filtros-error` | PickPeople · l.426 |
+| `Notice` | tone: error · title: No se pudo marcar a todas las personas encontradas. | `collectFailure` | `testid={testPrefix}-reuniendo-error` | PickPeople · l.452 |
+| `Notice` | tone: error · title: No se pudo cargar la lista. | `loadError` |  | PickPeople · l.472 |
+| `LoadingBlock` | label: Cargando | `!(loadError) && !result` |  | PickPeople · l.476 |
+| `Pager` |  | `!(loadError) && !(!result) && result.items.length === 0 && (result.page > 1 \|\| result.total > result.pageSize)` | `testid={testPrefix}-paginas` | PickPeople · l.487 |
+| `EmptyState` |  | `!(loadError) && !(!result) && result.items.length === 0 && (!(result.page > 1 \|\| result.total > result.pageSize))` |  | PickPeople · l.497 |
+| `PageTickBox` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` · hidden by its class (`hidden`); another control opens it or it is for screen readers | `testid={testPrefix}-todos-pagina-movil` | PickPeople · l.504 |
+| `Table` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | PickPeople · l.513 |
+| `Pager` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` | `testid={testPrefix}-paginas` | PickPeople · l.517 |
+| `TableHead` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | PickPeople · l.527 |
+| `TableRow` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | PickPeople · l.528 |
+| `TableHeaderCell` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | PickPeople · l.529 |
+| `PageTickBox` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` | `testid={testPrefix}-todos-pagina` | PickPeople · l.532 |
+| `TableHeaderCell` |  | `!(loadError) && !(!result) && !(result.items.length === 0) && each columns` |  | PickPeople · l.542 |
+| `TableBody` |  | `!(loadError) && !(!result) && !(result.items.length === 0)` |  | PickPeople · l.546 |
+| `TableRow` |  | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` | `testid={testPrefix}-fila` | PickPeople · l.548 |
+| `TableCell` | label: Elegir | `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items` |  | PickPeople · l.549 |
+| `TableCell` |  | `!(!result) && !(result.items.length === 0) && each result.items && each columns` |  | PickPeople · l.559 |
+| `Notice` | tone: warning · title: Se detuvo: se procesaron {formatCount(stopped.done)} de {formatCount(stopped.total)} {peopleWord(stopped.total)}. | `stopped` |  | PickPeople · l.578 |
+| `AddResult` |  | `stopped && stopped.totals.asked > 0` |  | PickPeople · l.586 |
+| `Card` |  |  |  | PickPeople · l.591 |
+| `CardBody` |  |  |  | PickPeople · l.592 |
+| `Notice` | tone: warning · title: Son demasiadas personas para una vez. | `overCeiling && ceiling !== null` | `testid={testPrefix}-tope` | PickPeople · l.614 |
+| `ListPicker` |  |  |  | PickPeople · l.620 |
+| `ReasonFields` |  |  |  | PickPeople · l.629 |
+| `Notice` | tone: error · title: No se agregó a nadie. | `error` | `testid={testPrefix}-error` | PickPeople · l.640 |
+| `AddProgress` |  | `run` | `testid={testPrefix}-progreso` | PickPeople · l.644 |
+| `Notice` | tone: warning · title: Se detuvo: se procesaron {formatCount(run.done)} de {formatCount(run.total)} {peopleWord(run.total)}. | `run?.stop` |  | PickPeople · l.647 |
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `addLabel` | «Agregar {formatCount(picked.size)} {peopleWord(picked.size)} a {formatCount(listIds.length)} {listWord(listIds.length)} / Agregar a las listas» | PickPeople · l.400 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (1)
+
+| Text | Where |
+|---|---|
+| «Un grupo de {formatCount(run.stop.size)} {peopleWord(run.stop.size)} no se agregó: {run.stop.message} Si continúas, se vuelve a enviar ese grupo y luego los demás.» | PickPeople · l.650 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (12)
 
 | Kind | What | Where |
 |---|---|---|
-| mark | `testid={testPrefix}-pagina-vacia` | PickPeople · l.186 |
-| mark | `testid={testPrefix}-ocultas` | PickPeople · l.250 |
-| mark | `testid={testPrefix}-elegidas` | PickPeople · l.259 |
+| focus | `ceilingNotice.current.focus()` | add · l.350 |
+| role | `role=status aria-live=polite` | PickPeople · l.448 |
+| mark | `testid={testPrefix}-reuniendo` | PickPeople · l.448 |
+| mark | `testid={testPrefix}-pagina-vacia` | PickPeople · l.482 |
+| mark | `testid={testPrefix}-todos-pagina-movil-caja` | PickPeople · l.503 |
+| mark | `testid={testPrefix}-todos-pagina-caja` | PickPeople · l.531 |
+| mark | `testid={testPrefix}-ocultas` | PickPeople · l.570 |
+| mark | `testid={testPrefix}-hasta-aqui` | PickPeople · l.577 |
+| mark | `testid={testPrefix}-elegidas` | PickPeople · l.596 |
+| mark | `testid={testPrefix}-permiso-para` | PickPeople · l.623 |
+| role | `role=status aria-live=polite` | PickPeople · l.646 |
+| mark | `testid={testPrefix}-detenido` | PickPeople · l.646 |
 
-**Values shown from data** (4)
+**Values shown from data** (5)
 
-- `{loadError}` — PickPeople · l.176, when `loadError`
-- `{column.header}` — PickPeople · l.224, when `!(loadError) && !(!result) && !(result.items.length === 0) && each columns`
-- `{column.cell(row)}` — PickPeople · l.240, when `!(!result) && !(result.items.length === 0) && each result.items && each columns`
-- `{error}` — PickPeople · l.275, when `error`
+- `{setupError}` — PickPeople · l.426, when `setupError`
+- `{loadError}` — PickPeople · l.472, when `loadError`
+- `{column.header}` — PickPeople · l.542, when `!(loadError) && !(!result) && !(result.items.length === 0) && each columns`
+- `{column.cell(row)}` — PickPeople · l.559, when `!(!result) && !(result.items.length === 0) && each result.items && each columns`
+- `{error}` — PickPeople · l.640, when `error`
 
-**Other texts on screen** (5)
+**Other texts on screen** (10)
 
-- «Las personas de esta página no se pueden agregar. Pasa a la página siguiente para ver a las demás. / Las personas de esta página no se pueden agregar, y no hay más páginas. Vuelve a la página anterior.» — PickPeople · l.186, when `!(loadError) && !(!result) && result.items.length === 0 && (result.page > 1 \|\| result.total > result.pageSize)`
-- «Elegir» — PickPeople · l.221, when `!(loadError) && !(!result) && !(result.items.length === 0)`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
-- «Elegir a {rowLabel(row)}» — PickPeople · l.233, when `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
-- «En esta página hay {formatCount(result.hidden)} persona que no se ofrece / personas que no se ofrecen : no tienen un correo válido o están vinculadas a un colegio de prueba.» — PickPeople · l.250, when `result?.hidden`
-- «Todavía no marcaste a nadie. / Marcaste {formatCount(picked.size)} {picked.size === 1 ? 'person…}.» — PickPeople · l.259
+- «Reuniendo a las personas… {formatCount(collected ?? 0)} hasta ahora» — PickPeople · l.448
+- «{collectFailure.message} Las marcas que ya tenías siguen igual.» — PickPeople · l.453, when `collectFailure`
+- «Las personas de esta página no se pueden agregar. Pasa a la página siguiente para ver a las demás. / Las personas de esta página no se pueden agregar, y no hay más páginas. Vuelve a la página anterior.» — PickPeople · l.482, when `!(loadError) && !(!result) && result.items.length === 0 && (result.page > 1 \|\| result.total > result.pageSize)`
+- «Elegir a {rowLabel(row)}» — PickPeople · l.551, when `!(loadError) && !(!result) && !(result.items.length === 0) && each result.items`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
+- «En esta página hay {formatCount(result.hidden)} persona que no se ofrece / personas que no se ofrecen : {hiddenReason}. / .» — PickPeople · l.570, when `result?.hidden`
+- «No se sabe qué pasó con un grupo de {formatCount(stopped.unknown)} {peopleWord(stopped.unknown)}. Las demás no se agregaron. Puedes cambiar las marcas, las listas o el permiso y volver a agregar: quienes ya habían entrado aparecerán como «…» — PickPeople · l.578, when `stopped`
+- «Todavía no marcaste a nadie. / Marcaste {formatCount(picked.size)} {peopleWord(picked.size)}.» — PickPeople · l.596
+- «Marcaste {formatCount(picked.size)} personas y el máximo por vez es {formatCount(ceiling)}. Acota con los filtros o quita marcas.» — PickPeople · l.614, when `overCeiling && ceiling !== null`
+- «Este permiso se registrará para la persona marcada. / Este permiso se registrará para las {formatCount(picked.size)} personas marcadas.» — PickPeople · l.623, when `!reasonPerPerson && picked.size > 0`
+- «No se sabe qué pasó con un grupo de {formatCount(run.stop.size)} {peopleWord(run.stop.size)}. Si continúas, quienes ya habían entrado aparecerán como "ya estaban en la lista". / Un grupo de {formatCount(run.stop.size)} {peopleWord(run.stop…» — PickPeople · l.647, when `run?.stop`
 
 ### components/correos/ReasonFields.tsx
 
@@ -2624,6 +3076,158 @@ Used by: `/admin/correos/contactos`, `/admin/correos/importar`, `/admin/correos/
 |---|---|---|
 | scroll | `element.scrollIntoView()` | focusControl · l.58 |
 
+### components/correos/RichTextEditor.tsx
+
+Used by: `/admin/correos/campanas/[id]`, `/admin/correos/campanas/nueva`
+
+**Buttons** (6)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «{children}» · tooltip «{label}» · aria «{label}» · also `onMouseDown={(event) => event.preventDefault()}` | `{onPress}` |  | `{disabled}` | `testid={testId}` | ToolButton · l.391 |
+| «{RICH_EDITOR_WORDS.linkSet}» | `{setLink}` | `panel === 'link'` |  | `testid={t('correos-texto-enlace-poner')}` | Toolbar · l.650 |
+| «{RICH_EDITOR_WORDS.linkRemove}» | `{removeLink}` | `panel === 'link' && active('link')` |  | `testid={t('correos-texto-enlace-quitar')}` | Toolbar · l.654 |
+| «{RICH_EDITOR_WORDS.cancel}» | `{() => { setPanel(null); setLinkError(null); editor?.commands.focus(); }}` | `panel === 'link'` |  | `testid={t('correos-texto-enlace-cancelar')}` | Toolbar · l.658 |
+| «{entry.label}» · also `onMouseDown={(event) => event.preventDefault()}` | `{() => { run((c) => c.setMark(COLOR_MARK, { key: entry.key })); setPanel(null); }}` | `panel === 'color' && each offered` |  | `testid={t('correos-texto-color-${entry.key}')}` | Toolbar · l.684 |
+| «{RICH_EDITOR_WORDS.noColor}» · also `onMouseDown={(event) => event.preventDefault()}` | `{() => { run((c) => c.unsetMark(COLOR_MARK)); setPanel(null); }}` | `panel === 'color'` |  | `testid={t('correos-texto-color-ninguno')}` | Toolbar · l.700 |
+
+**Fields** (2)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+| «{label} *» | textarea |  |  |  | `testid={testId} id={auto}-campo` | OldTextField · l.207 |
+| «{RICH_EDITOR_WORDS.linkField}» | url | also `onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); setLink(); } …}` |  | `panel === 'link'` | `testid={t('correos-texto-enlace-campo')} id={linkPanelId}-campo` | Toolbar · l.616 |
+
+**Draws nothing when** (3)
+
+| Condition | Where |
+|---|---|
+| `shapeLists(current)` | RichSurface · l.294 |
+| `!editor \|\| editor.isDestroyed \|\| value === lastValue.current` | RichSurface · l.305 |
+| `!editor \|\| editor.isDestroyed` | RichSurface · l.327 |
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `HEADING_SIZE_RESET` | «[&_h2_[data-correos-size]]:!text-[length:inherit] [&_h3_[data-correos-size]]:!text-[length:inherit]» | l.142 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (21)
+
+| Text | Where |
+|---|---|
+| «Formato del texto» | RICH_EDITOR_WORDS · l.27 |
+| «Negrita» | RICH_EDITOR_WORDS · l.28 |
+| «Cursiva» | RICH_EDITOR_WORDS · l.29 |
+| «Título grande» | RICH_EDITOR_WORDS · l.30 |
+| «Título pequeño» | RICH_EDITOR_WORDS · l.31 |
+| «Letra pequeña» | RICH_EDITOR_WORDS · l.32 |
+| «Letra normal» | RICH_EDITOR_WORDS · l.33 |
+| «Letra grande» | RICH_EDITOR_WORDS · l.34 |
+| «Alinear a la izquierda» | RICH_EDITOR_WORDS · l.35 |
+| «Centrar» | RICH_EDITOR_WORDS · l.36 |
+| «Viñetas» | RICH_EDITOR_WORDS · l.37 |
+| «Sin color» | RICH_EDITOR_WORDS · l.40 |
+| «Dirección del enlace» | RICH_EDITOR_WORDS · l.41 |
+| «Empieza con https://, http:// o mailto:.» | RICH_EDITOR_WORDS · l.42 |
+| «Poner enlace» | RICH_EDITOR_WORDS · l.43 |
+| «Quitar enlace» | RICH_EDITOR_WORDS · l.44 |
+| «Cancelar» | RICH_EDITOR_WORDS · l.45 |
+| «Esa dirección no sirve: escribe una dirección completa que empiece con https://, http:// o mailto:.» | RICH_EDITOR_WORDS · l.46 |
+| «Ningún color de la marca se lee sobre este fondo.» | RICH_EDITOR_WORDS · l.47 |
+| «Este texto se escribió antes del editor nuevo y es más largo de lo que el editor nuevo permite, así que lo ves tal como se escribió, con sus símbolos (**negrita**, [texto](dirección), «- » para una viñeta). Puedes guardar el correo así: se enviará igual que antes. Cuando lo acortes y lo guardes, la…» | RICH_EDITOR_WORDS · l.49 |
+| «Lo que pasa del límite:» | RICH_EDITOR_WORDS · l.50 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (20)
+
+| Kind | What | Where |
+|---|---|---|
+| role | `role=note` | OldTextField · l.203 |
+| mark | `testid={testId}-antiguo id={auto}-aviso` | OldTextField · l.203 |
+| listener | `box.addEventListener('keydown')` | RichSurface · l.320 |
+| mark | `id={auto}-label` | RichSurface · l.334 |
+| lookup | `querySelectorAll(button:not([disabled]))` | moveFocus · l.413 |
+| focus | `next.focus()` | moveFocus · l.418 |
+| focus | `editor.chain().focus()` | run · l.432 |
+| focus | `linkInput.current.focus()` | openLink · l.457 |
+| focus | `linkInput.current.focus()` | setLink · l.466 |
+| focus | `editor.chain().focus()` | setLink · l.471 |
+| focus | `editor.chain().focus()` | setLink · l.473 |
+| role | `role=toolbar` | Toolbar · l.487 |
+| mark | `testid={t('correos-texto-enlace-panel')} id={auto}-enlace` | Toolbar · l.612 |
+| focus | `editor?.commands.focus()` | Toolbar · l.633 |
+| mark | `id={linkPanelId}-ayuda` | Toolbar · l.641 |
+| role | `role=alert` | Toolbar · l.645 |
+| mark | `testid={t('correos-texto-enlace-error')} id={linkPanelId}-error` | Toolbar · l.645 |
+| focus | `editor?.commands.focus()` | Toolbar · l.664 |
+| role | `role=group` | Toolbar · l.675 |
+| mark | `testid={t('correos-texto-colores')} id={auto}-color` | Toolbar · l.675 |
+
+**Values shown from data** (8)
+
+- `{RICH_EDITOR_WORDS.oldTooLong} {RICH_EDITOR_WORDS.oldTooLon…} {why}` — OldTextField · l.203
+- `{help}` — OldTextField · l.219, when `help`
+- `{error}` — OldTextField · l.224, when `error`
+- `{help}` — RichSurface · l.347, when `help`
+- `{error}` — RichSurface · l.352, when `error`
+- `{RICH_EDITOR_WORDS.linkHelp}` — Toolbar · l.641, when `panel === 'link'`
+- `{linkError}` — Toolbar · l.645, when `panel === 'link' && linkError`
+- `{RICH_EDITOR_WORDS.noColors}` — Toolbar · l.682, when `panel === 'color' && offered.length === 0`
+
+**Other texts on screen** (11)
+
+- «{label} *» (label) — OldTextField · l.195
+- «N» — Toolbar · l.495
+- «K» — Toolbar · l.500
+- «T1» — Toolbar · l.511
+- «T2» — Toolbar · l.520
+- «A» — Toolbar · l.531
+- «A» — Toolbar · l.542
+- «A» — Toolbar · l.553
+- «Enlace» — Toolbar · l.589
+- «Color» — Toolbar · l.602
+- «{RICH_EDITOR_WORDS.linkField}» (label) — Toolbar · l.613, when `panel === 'link'`
+
+### components/correos/StartingDesignPicker.tsx
+
+Used by: `/admin/correos/campanas/nueva`
+
+**Titles** (1)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «Elige cómo empezar» | h2 |  | StartingDesignPicker · l.40 |
+
+**Other things that react to a click** (1)
+
+| Element | Text | Does | Shown when | Where |
+|---|---|---|---|---|
+| `Card` | «{design.name} {design.description}» | `{() => choose(design)}` | `each designs` | StartingDesignPicker · l.56 |
+
+**Pieces placed here, with the texts and settings handed to them** (2)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Notice` | tone: neutral · title: Los diseños con imágenes no están disponibles ahora. | `options === null` |  | StartingDesignPicker · l.48 |
+| `Card` |  | `each designs` | `testid={DESIGN_TEST_IDS[design.key]}` | StartingDesignPicker · l.56 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (2)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=correos-disenos` | StartingDesignPicker · l.39 |
+| role | `role=list` | StartingDesignPicker · l.53 |
+
+**Values shown from data** (2)
+
+- `{design.name}` — StartingDesignPicker · l.59, when `each designs`
+- `{design.description}` — StartingDesignPicker · l.60, when `each designs`
+
+**Other texts on screen** (2)
+
+- «Cada diseño trae bloques con textos e imágenes de muestra que luego cambias. Nada se guarda hasta que guardes la campaña.» — StartingDesignPicker · l.44
+- «No se pudo leer la dirección del sitio, que las imágenes necesitan.» — StartingDesignPicker · l.49, when `options === null`
+
 ### components/correos/api.ts
 
 Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]`, `/admin/correos/campanas/[id]/informe`, `/admin/correos/campanas/[id]/progreso`, `/admin/correos/campanas/[id]/vista-previa`, `/admin/correos/campanas`, `/admin/correos/campanas/nueva`, `/admin/correos/contactos/[id]`, `/admin/correos/contactos`, `/admin/correos/importar`, `/admin/correos/limite-diario`, `/admin/correos/listas`, `/admin/correos/pasantias`, `/admin/correos/usuarios`
@@ -2632,70 +3236,127 @@ Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]`, `
 
 | Name | Texts | Where |
 |---|---|---|
-| `failureText()` | «Tu sesión terminó. Vuelve a iniciar sesión.», «Solo un administrador puede hacer esto.», «No hay conexión. Revisa tu internet e inténtalo de nuevo.», «Algo falló. Inténtalo de nuevo en un momento.» | failureText · l.27 |
+| `failureText()` | «Tu sesión terminó. Vuelve a iniciar sesión.», «Solo un administrador puede hacer esto.», «No hay conexión. Revisa tu internet e inténtalo de nuevo.», «Algo falló. Inténtalo de nuevo en un momento.» | failureText · l.39 |
 
 **Other texts written in the code (safety net: not tied to an element by the script)** (4)
 
 | Text | Where |
 |---|---|
-| «Tu sesión terminó. Vuelve a iniciar sesión.» | failureText · l.27 |
-| «Solo un administrador puede hacer esto.» | failureText · l.28 |
-| «No hay conexión. Revisa tu internet e inténtalo de nuevo.» | failureText · l.29 |
-| «Algo falló. Inténtalo de nuevo en un momento.» | failureText · l.30 |
+| «Tu sesión terminó. Vuelve a iniciar sesión.» | failureText · l.39 |
+| «Solo un administrador puede hacer esto.» | failureText · l.40 |
+| «No hay conexión. Revisa tu internet e inténtalo de nuevo.» | failureText · l.41 |
+| «Algo falló. Inténtalo de nuevo en un momento.» | failureText · l.42 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
+
+| Kind | What | Where |
+|---|---|---|
+| timer | `setTimeout(…, init.timeoutMs)` | callApi · l.17 |
 
 ### components/correos/campaign-screens.ts
 
 Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]`, `/admin/correos/campanas/[id]/informe`, `/admin/correos/campanas/[id]/progreso`, `/admin/correos/campanas/[id]/vista-previa`, `/admin/correos/campanas`, `/admin/correos/campanas/nueva`, `/admin/correos/limite-diario`
 
-**Texts kept in lists and helpers in the code (labels, options, status names)** (12)
+**Texts kept in lists and helpers in the code (labels, options, status names)** (27)
 
 | Name | Texts | Where |
 |---|---|---|
-| `STATE_WORDS` | «Borrador», «Programada», «Enviándose», «Enviada», «Enviada con errores», «Detenida», «Cancelada» | l.19 |
-| `TAB_LABELS` | «Contenido», «Vista previa», «Listas y envío», «Progreso», «Informe» | l.71 |
-| `TIME_MESSAGES` | «Escribe una fecha y una hora válidas.», «Esa hora no existe en Chile ese día por el cambio de horario. Elige otra hora.», «Elige una fecha y hora que todavía no hayan pasado.» | l.124 |
-| `BLOCK_KIND_WORDS` | «Texto», «Imagen», «Botón» | l.259 |
-| `UNSCHEDULED_NOTICE` | «Se quitó la programación.», «Las listas de esta campaña programada cambiaron, así que ya no saldrá a la hora que tenía y volvió a ser un borrador. Para que se envíe, vuelve a programarla o…» | l.347 |
-| `SKIP_REASON_WORDS` | «Se borraron sus datos», «Su dirección está bloqueada (rebote, spam o a mano)», «Se dio de baja de todos los correos», «Ya no está en ninguna de las listas elegidas», «Las reglas de envío no permiten escribir a esa dirección» | l.422 |
-| `UNKNOWN_EXPLANATION` | «No sabemos si estos correos llegaron: el servicio de correo no confirmó la entrega a tiempo. No se vuelven a enviar.» | l.430 |
-| `LIMIT_INVALID` | «Escribe un número entero entre 1 y 1.000.000.» | l.507 |
-| `stateWord()` | «Cancelada: no había nadie a quien enviar» | stateWord · l.41 |
-| `campaignWhen()` | «Programada para el {formatChileDateTime(campaig…}», «Empezó el {formatChileDateTime(campaig…}», «Terminó el {formatChileDateTime(campaig…}», «Detenida el {formatChileDateTime(campaig…}», «Cancelada el {formatChileDateTime(campaig…}», «Editada el {formatChileDateTime(campaig…}» | campaignWhen · l.191 |
-| `sendBlockedReason()` | «Elige al menos una lista para poder enviar.», «Estamos contando a cuántas personas les llegaría.», «Con las listas elegidas no hay nadie a quien escribir ahora. Elige otra lista.» | sendBlockedReason · l.336 |
-| `peopleSentence()` | «Se enviará a {countPeople(people)}» | peopleSentence · l.354 |
+| `STATE_WORDS` | «Borrador», «Programada», «Enviándose», «Enviada», «Enviada con errores», «Detenida», «Cancelada» | l.21 |
+| `TAB_LABELS` | «Contenido», «Vista previa», «Listas y envío», «Progreso», «Informe» | l.73 |
+| `TIME_MESSAGES` | «Escribe una fecha y una hora válidas.», «Esa hora no existe en Chile ese día por el cambio de horario. Elige otra hora.», «Elige una fecha y hora que todavía no hayan pasado.» | l.126 |
+| `BLOCK_KIND_WORDS` | «Texto», «Imagen», «Botón», «Dos columnas», «Línea divisoria», «Espacio», «Imagen de cabecera», «Recuadro destacado» | l.337 |
+| `VERSION_B_BLOCK_PREFIX` | «Versión B:» | l.368 |
+| `UNSCHEDULED_NOTICE` | «Se quitó la programación.», «Las listas de esta campaña programada cambiaron, así que ya no saldrá a la hora que tenía y volvió a ser un borrador. Para que se envíe, vuelve a programarla o…» | l.481 |
+| `SKIP_REASON_WORDS` | «Se borraron sus datos», «Su dirección está bloqueada (rebote, spam o a mano)», «Se dio de baja de todos los correos», «Ya no está en ninguna de las listas elegidas», «Las reglas de envío no permiten escribir a esa dirección» | l.581 |
+| `UNKNOWN_EXPLANATION` | «No sabemos si estos correos llegaron: el servicio de correo no confirmó la entrega a tiempo. No se vuelven a enviar.» | l.589 |
+| `LIMIT_INVALID` | «Escribe un número entero entre 1 y 1.000.000.» | l.666 |
+| `AB_MESSAGES` | «Escribe el asunto de la versión B: con la prueba A/B activada es obligatorio.», «Escribe un número entero entre {AB_SHARE.min} y {AB_SHARE.max}.», «Escribe un número entero de horas entre {AB_WAIT_HOURS.min} y {AB_WAIT_HOURS.max}.», «Estas listas tienen muy pocas personas para una prueba A/B.», «Esta campaña ya está programada. Para agregar una prueba A/B, cancela primero la programación.», «Al guardar se eliminará la versión B (su asunto y su contenido). Esta acción no se puede deshacer.» | l.678 |
+| `receive` | «recibe / reciben» | abtestGroupsSentence · l.721 |
+| `wait` | «espera / esperan» | abtestGroupsSentence · l.722 |
+| `AB_REPORT_HINT` | «Con tan pocas personas por versión, este resultado es solo una orientación.» | l.738 |
+| `UNKNOWN_PICKER` | «una persona administradora» | l.746 |
+| `stateWord()` | «Cancelada: no había nadie a quien enviar» | stateWord · l.43 |
+| `campaignWhen()` | «Programada para el {formatChileDateTime(campaig…}», «Empezó el {formatChileDateTime(campaig…}», «Terminó el {formatChileDateTime(campaig…}», «Detenida el {formatChileDateTime(campaig…}», «Cancelada el {formatChileDateTime(campaig…}», «Editada el {formatChileDateTime(campaig…}» | campaignWhen · l.193 |
+| `sendBlockedReason()` | «Elige al menos una lista para poder enviar.», «Estamos contando a cuántas personas les llegaría.», «Con las listas elegidas no hay nadie a quien escribir ahora. Elige otra lista.» | sendBlockedReason · l.470 |
+| `peopleSentence()` | «Se enviará a {countPeople(people)}» | peopleSentence · l.488 |
+| `hoursWord()` | «1 hora / {formatWhole(hours)} horas» | hoursWord · l.697 |
+| `abtestPlanSentence()` | «El {share} % recibe la versión A y otro {share} % la versión B. {hoursWord(waitHours)} después del último correo de prueba, la versión con más clics se envía sola al resto.» | abtestPlanSentence · l.702 |
+| `abtestGroupsSentence()` | «Prueba A/B: {countPeople(perVersion)} {receive} la versión A, {countPeople(perVersion)} la versión B y {countPeople(rest)} {wait} la versión ganadora.» | abtestGroupsSentence · l.723 |
+| `abtestSizeHint()` | «Con {countPeople(perVersion)} por versión, el resultado de la prueba será solo una orientación.» | abtestSizeHint · l.734 |
+| `otherVersion()` | «B / A» | otherVersion · l.749 |
+| `winnerSentence()` | «Ganó la versión {winner}, por clics.», «Ganó la versión {winner}: {percent(n[winner].clicked, …} de clics frente a {percent(n[other].clicked, n…}.», «Hubo muy pocos clics para decidir, así que decidieron las aperturas: ganó la versión {winner}.», «Hubo muy pocos clics para decidir (menos de 10 en cada versión), así que decidieron las aperturas: ganó la versión {winner}, con {percent(n[winner].opened, n…} de aperturas frente a {percent(n[other].opened, n[…}.», «Empate: se envió la versión {winner}.», «No hubo datos para comparar: se envió la versión {winner}.», «La versión {winner} fue elegida a mano por {name}, el {formatChileDateTime(abtest.…}.», «Ganó la versión {winner}.» | winnerSentence · l.760 |
+| `noDecisionSentence()` | «Los correos de prueba se están enviando. La versión ganadora se elige después de la espera.», «La prueba terminó y se espera el resultado: la versión ganadora se elige el {formatChileDateTime(abtest.…} (hora de Chile).», «La campaña se detuvo antes de elegir una versión ganadora: no se eligió ninguna.», «La campaña terminó sin elegir una versión ganadora.» | noDecisionSentence · l.781 |
+| `phaseSentence()` | «La prueba se está enviando: el {abtest.share} % recibe la versión A y otro {abtest.share} % la versión B.», «La prueba terminó. Se espera el resultado antes de enviar al resto.», «Decidida: el resto recibe la versión {abtest.winner}.» | phaseSentence · l.793 |
+| `pickRefusalSentence()` | «Esta prueba ya tiene una versión ganadora: la versión {winner}. No se puede elegir otra. / Esta prueba ya tiene una versión ganadora. No se puede elegir otra.», «Esta campaña se detuvo: ya no se elige una versión ganadora.», «La versión ganadora se puede elegir solo cuando la campaña ya empezó a enviarse.», «Esta campaña ya terminó: ya no se elige una versión ganadora.», «Esta campaña no tiene prueba A/B.», «Elige la versión A o la versión B.», «No encontramos esa campaña.» | pickRefusalSentence · l.809 |
 
-**Other texts written in the code (safety net: not tied to an element by the script)** (28)
+**Other texts written in the code (safety net: not tied to an element by the script)** (54)
 
 | Text | Where |
 |---|---|
-| «Cancelada: no había nadie a quien enviar» | stateWord · l.41 |
-| «Estado desconocido» | stateWord · l.42 |
-| «{date.trim()}T{time.trim()}:00{sign}{pad(Math.floor(abs / 60))}:{pad(abs % 60)}» | chileTimeToInstant · l.159 |
-| «Programada para el {formatChileDateTime(campaig…}» | campaignWhen · l.191 |
-| «Empezó el {formatChileDateTime(campaig…}» | campaignWhen · l.193 |
-| «Terminó el {formatChileDateTime(campaig…}» | campaignWhen · l.196 |
-| «Detenida el {formatChileDateTime(campaig…}» | campaignWhen · l.198 |
-| «Cancelada el {formatChileDateTime(campaig…}» | campaignWhen · l.200 |
-| «Editada el {formatChileDateTime(campaig…}» | campaignWhen · l.202 |
-| «Elige al menos una lista para poder enviar.» | sendBlockedReason · l.336 |
-| «Estamos contando a cuántas personas les llegaría.» | sendBlockedReason · l.337 |
-| «Con las listas elegidas no hay nadie a quien escribir ahora. Elige otra lista.» | sendBlockedReason · l.338 |
-| «Las listas de esta campaña programada cambiaron, así que ya no saldrá a la hora que tenía y volvió a ser un borrador. Para que se envíe, vuelve a programarla o envíala ahora.» | UNSCHEDULED_NOTICE · l.349 |
-| «Se enviará a {countPeople(people)}» | peopleSentence · l.354 |
-| «Enviados» | reportRows · l.450 |
-| «Entregados» | reportRows · l.451 |
-| «Aperturas (aproximado)» | reportRows · l.452 |
-| «Aproximado: algunos programas de correo abren o bloquean las imágenes por su cuenta.» | reportRows · l.452 |
-| «Clics» | reportRows · l.453 |
-| «Rebotes» | reportRows · l.454 |
-| «Marcados como spam» | reportRows · l.455 |
-| «Bajas» | reportRows · l.456 |
-| «Omitidos» | reportRows · l.457 |
-| «Resultado desconocido» | reportRows · l.458 |
-| «No enviados (se detuvo el envío)» | reportRows · l.459 |
-| «Fallidos» | reportRows · l.460 |
-| «Esperando» | progressRows · l.478 |
-| «Saliendo ahora» | progressRows · l.479 |
+| «Cancelada: no había nadie a quien enviar» | stateWord · l.43 |
+| «Estado desconocido» | stateWord · l.44 |
+| «{date.trim()}T{time.trim()}:00{sign}{pad(Math.floor(abs / 60))}:{pad(abs % 60)}» | chileTimeToInstant · l.161 |
+| «Programada para el {formatChileDateTime(campaig…}» | campaignWhen · l.193 |
+| «Empezó el {formatChileDateTime(campaig…}» | campaignWhen · l.195 |
+| «Terminó el {formatChileDateTime(campaig…}» | campaignWhen · l.198 |
+| «Detenida el {formatChileDateTime(campaig…}» | campaignWhen · l.200 |
+| «Cancelada el {formatChileDateTime(campaig…}» | campaignWhen · l.202 |
+| «Editada el {formatChileDateTime(campaig…}» | campaignWhen · l.204 |
+| «Elige al menos una lista para poder enviar.» | sendBlockedReason · l.470 |
+| «Estamos contando a cuántas personas les llegaría.» | sendBlockedReason · l.471 |
+| «Con las listas elegidas no hay nadie a quien escribir ahora. Elige otra lista.» | sendBlockedReason · l.472 |
+| «Las listas de esta campaña programada cambiaron, así que ya no saldrá a la hora que tenía y volvió a ser un borrador. Para que se envíe, vuelve a programarla o envíala ahora.» | UNSCHEDULED_NOTICE · l.483 |
+| «Se enviará a {countPeople(people)}» | peopleSentence · l.488 |
+| «Enviados» | reportRows · l.609 |
+| «Entregados» | reportRows · l.610 |
+| «Aperturas (aproximado)» | reportRows · l.611 |
+| «Aproximado: algunos programas de correo abren o bloquean las imágenes por su cuenta.» | reportRows · l.611 |
+| «Clics» | reportRows · l.612 |
+| «Rebotes» | reportRows · l.613 |
+| «Marcados como spam» | reportRows · l.614 |
+| «Bajas» | reportRows · l.615 |
+| «Omitidos» | reportRows · l.616 |
+| «Resultado desconocido» | reportRows · l.617 |
+| «No enviados (se detuvo el envío)» | reportRows · l.618 |
+| «Fallidos» | reportRows · l.619 |
+| «Esperando» | progressRows · l.637 |
+| «Saliendo ahora» | progressRows · l.638 |
+| «El {share} % recibe la versión A y otro {share} % la versión B. {hoursWord(waitHours)} después del último correo de prueba, la versión con más clics se envía sola al resto.» | abtestPlanSentence · l.702 |
+| «Prueba A/B: {countPeople(perVersion)} {receive} la versión A, {countPeople(perVersion)} la versión B y {countPeople(rest)} {wait} la versión ganadora.» | abtestGroupsSentence · l.723 |
+| «Con {countPeople(perVersion)} por versión, el resultado de la prueba será solo una orientación.» | abtestSizeHint · l.734 |
+| «Ganó la versión {winner}, por clics.» | winnerSentence · l.760 |
+| «Ganó la versión {winner}: {percent(n[winner].clicked, …} de clics frente a {percent(n[other].clicked, n…}.» | winnerSentence · l.761 |
+| «Hubo muy pocos clics para decidir, así que decidieron las aperturas: ganó la versión {winner}.» | winnerSentence · l.763 |
+| «Hubo muy pocos clics para decidir (menos de 10 en cada versión), así que decidieron las aperturas: ganó la versión {winner}, con {percent(n[winner].opened, n…} de aperturas frente a {percent(n[other].opened, n[…}.» | winnerSentence · l.764 |
+| «Empate: se envió la versión {winner}.» | winnerSentence · l.766 |
+| «No hubo datos para comparar: se envió la versión {winner}.» | winnerSentence · l.768 |
+| «La versión {winner} fue elegida a mano por {name}, el {formatChileDateTime(abtest.…}.» | winnerSentence · l.771 |
+| «Ganó la versión {winner}.» | winnerSentence · l.774 |
+| «Los correos de prueba se están enviando. La versión ganadora se elige después de la espera.» | noDecisionSentence · l.781 |
+| «La prueba terminó y se espera el resultado: la versión ganadora se elige el {formatChileDateTime(abtest.…} (hora de Chile).» | noDecisionSentence · l.783 |
+| «La campaña se detuvo antes de elegir una versión ganadora: no se eligió ninguna.» | noDecisionSentence · l.785 |
+| «La campaña terminó sin elegir una versión ganadora.» | noDecisionSentence · l.786 |
+| «La prueba se está enviando: el {abtest.share} % recibe la versión A y otro {abtest.share} % la versión B.» | phaseSentence · l.793 |
+| «La prueba terminó. Se espera el resultado antes de enviar al resto.» | phaseSentence · l.795 |
+| «Decidida: el resto recibe la versión {abtest.winner}.» | phaseSentence · l.796 |
+| «Esta prueba ya tiene una versión ganadora: la versión {winner}. No se puede elegir otra.» | pickRefusalSentence · l.810 |
+| «Esta prueba ya tiene una versión ganadora. No se puede elegir otra.» | pickRefusalSentence · l.811 |
+| «Esta campaña se detuvo: ya no se elige una versión ganadora.» | pickRefusalSentence · l.813 |
+| «La versión ganadora se puede elegir solo cuando la campaña ya empezó a enviarse.» | pickRefusalSentence · l.815 |
+| «Esta campaña ya terminó: ya no se elige una versión ganadora.» | pickRefusalSentence · l.817 |
+| «Esta campaña no tiene prueba A/B.» | pickRefusalSentence · l.819 |
+| «Elige la versión A o la versión B.» | pickRefusalSentence · l.821 |
+| «No encontramos esa campaña.» | pickRefusalSentence · l.823 |
+
+### components/correos/rich-convert.ts
+
+Used by: `/admin/correos/campanas/[id]`, `/admin/correos/campanas/nueva`
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `runToDoc()` | «text / text» | runToDoc · l.296 |
 
 ### components/ui/kit/Button.tsx
 
@@ -2743,7 +3404,7 @@ Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]`, `
 
 ### components/ui/kit/ConfirmDialog.tsx
 
-Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]/progreso`, `/admin/correos/contactos/[id]`, `/admin/correos/listas`
+Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]`, `/admin/correos/campanas/[id]/progreso`, `/admin/correos/campanas/nueva`, `/admin/correos/contactos/[id]`, `/admin/correos/listas`, `/admin/correos/pasantias`, `/admin/correos/usuarios`
 
 **Buttons** (2)
 
@@ -2783,7 +3444,7 @@ Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]/pro
 
 ### components/ui/kit/Dialog.tsx
 
-Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]/progreso`, `/admin/correos/contactos/[id]`, `/admin/correos/contactos`, `/admin/correos/listas`
+Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]`, `/admin/correos/campanas/[id]/progreso`, `/admin/correos/campanas/nueva`, `/admin/correos/contactos/[id]`, `/admin/correos/contactos`, `/admin/correos/listas`, `/admin/correos/pasantias`, `/admin/correos/usuarios`
 
 **Pieces placed here, with the texts and settings handed to them** (2)
 
@@ -3002,9 +3663,44 @@ Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]`, `
 |---|---|---|
 | `verdictFromProfile()` | «required / allowed» | verdictFromProfile · l.254 |
 
-### lib/correos-host/page-guard.ts
+### lib/correos-host/brand.ts
+
+Used by: `/admin/correos/campanas/[id]`, `/admin/correos/campanas/nueva`, `/admin/correos/vista-previa`
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `TEST_ACCOUNT_NOT_SENT_TEXT` | «Tu cuenta está vinculada a un colegio de prueba, y a esas cuentas no les enviamos correos reales.» | l.39 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (9)
+
+| Text | Where |
+|---|---|
+| «Fundación Nueva Educación» | generaBrand · l.47 |
+| «Azul» | generaBrand · l.72 |
+| «Azul profundo» | generaBrand · l.73 |
+| «Dorado» | generaBrand · l.74 |
+| «Ocre» | generaBrand · l.75 |
+| «Tinta» | generaBrand · l.76 |
+| «Papel» | generaBrand · l.77 |
+| «Blanco» | generaBrand · l.78 |
+| «Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"» | generaBrand · l.81 |
+
+### lib/correos-host/import-sources.ts
 
 Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]`, `/admin/correos/campanas/[id]/informe`, `/admin/correos/campanas/[id]/progreso`, `/admin/correos/campanas/[id]/vista-previa`, `/admin/correos/campanas`, `/admin/correos/campanas/nueva`, `/admin/correos/contactos/[id]`, `/admin/correos/contactos`, `/admin/correos/importar`, `/admin/correos/limite-diario`, `/admin/correos/listas`, `/admin/correos/pasantias`, `/admin/correos/usuarios`
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (2)
+
+| Text | Where |
+|---|---|
+| «Usuarios de la plataforma» | CORREOS_IMPORT_SOURCES · l.19 |
+| «Interesados en pasantías» | CORREOS_IMPORT_SOURCES · l.20 |
+
+### lib/correos-host/page-guard.ts
+
+Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]`, `/admin/correos/campanas/[id]/informe`, `/admin/correos/campanas/[id]/progreso`, `/admin/correos/campanas/[id]/vista-previa`, `/admin/correos/campanas`, `/admin/correos/campanas/nueva`, `/admin/correos/contactos/[id]`, `/admin/correos/contactos`, `/admin/correos/importar`, `/admin/correos/limite-diario`, `/admin/correos/listas`, `/admin/correos/pasantias`, `/admin/correos/usuarios`, `/admin/correos/vista-previa`
 
 **Moves to another page from code** (3)
 
@@ -3020,6 +3716,92 @@ Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]`, `
 |---|---|
 | `if (!(await isGlobalAdmin(service, viewer.id))) { return { redirect: { destination: '/dashboard', permanent: false } }; }` | correosAdminPage · l.24 |
 
+### lib/correos-host/people.ts
+
+Used by: `/admin/correos/usuarios`
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `PEOPLE` | «Agregar usuarios de la plataforma», «Usuarios de la plataforma», «Agrega a personas del equipo y de los colegios que tienen un rol activo. Se copian su nombre y su correo tal como están hoy.», «Buscar usuarios por correo o nombre», «Solo aparecen usuarios con un rol activo y un correo válido.», «no tienen un correo válido o están vinculadas a un colegio de prueba», «Nombre», «Correo» | l.13 |
+
+### lib/correos-host/staff.ts
+
+Used by: `/admin/correos/usuarios`
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (2)
+
+| Name | Texts | Where |
+|---|---|---|
+| `STAFF_SELECT` | «id, first_name, last_name, name, email, user_roles!user_roles_user_id_fkey!inner(id)» | l.53 |
+| `STAFF_SOURCE` | «No se pudo leer la lista de usuarios. Inténtalo de nuevo en un momento.» | l.216 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (3)
+
+| Text | Where |
+|---|---|
+| «Colegio {id}» | schoolOptions · l.100 |
+| «Colegio» | STAFF_FILTERS · l.112 |
+| «Rol» | STAFF_FILTERS · l.113 |
+
+**Reads and writes the database directly:** `table:profiles` (select), `table:schools` (select)
+
+### lib/correos/address.ts
+
+Used by: `/admin/correos/usuarios`
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `quotedValue()` | «"{value.replace(/[\\"]/g, (ch…}"» | quotedValue · l.121 |
+
+### lib/correos/blocks.ts
+
+Used by: `/admin/correos/campanas/[id]`, `/admin/correos/campanas/nueva`
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (1)
+
+| Text | Where |
+|---|---|
+| «línea divisoria» | BLOCK_KIND_NAMES · l.30 |
+
+### lib/correos/designs.ts
+
+Used by: `/admin/correos/campanas/nueva`
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (2)
+
+| Name | Texts | Where |
+|---|---|---|
+| `blocks` | «Imagen de muestra: formas grises sobre un fondo claro.» | newsletter · l.65 |
+| `STARTING_DESIGNS` | «Boletín», «Una imagen de cabecera, una introducción y tres noticias con imagen, para un resumen de novedades.», «Invitación», «Un evento con la fecha y el lugar en un recuadro destacado, y un botón.», «Comunicado», «Un título y algunos párrafos de texto, sin imágenes, para un aviso o un mensaje formal.», «En blanco», «Un correo vacío para armarlo bloque por bloque.» | l.123 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (19)
+
+| Text | Where |
+|---|---|
+| «Título del boletín» | newsletter · l.70 |
+| «Escribe aquí una introducción breve: qué trae este número y por qué vale la pena leerlo.» | newsletter · l.71 |
+| «Imagen de muestra de la noticia: formas grises.» | newsletter · l.79 |
+| «Título de la noticia» | newsletter · l.80 |
+| «Escribe aquí el texto de tu noticia.» | newsletter · l.80 |
+| «Ver más novedades» | newsletter · l.83 |
+| «Nombre del evento» | invitation · l.92 |
+| «Escribe aquí una invitación breve: de qué se trata, a quién está dirigido y por qué vale la pena asistir.» | invitation · l.93 |
+| «Fecha:» | invitation · l.98 |
+| «día, mes y hora» | invitation · l.98 |
+| «Lugar:» | invitation · l.98 |
+| «dirección del evento» | invitation · l.98 |
+| «Más información» | invitation · l.100 |
+| «Título del comunicado» | announcement · l.109 |
+| «Escribe aquí el mensaje principal en pocas líneas.» | announcement · l.110 |
+| «Agrega en este párrafo los detalles que quien lee necesita conocer: qué cambia, desde cuándo y qué debe hacer.» | announcement · l.111 |
+| «Si hace falta, usa un párrafo más para las preguntas frecuentes o para dónde pedir ayuda.» | announcement · l.112 |
+| «Escribe aquí un saludo de cierre.» | announcement · l.118 |
+| «Nombre y cargo de quien firma» | announcement · l.118 |
+
 ### lib/correos/labels.ts
 
 Used by: `/admin/correos/contactos/[id]`, `/admin/correos/importar`
@@ -3034,6 +3816,27 @@ Used by: `/admin/correos/contactos/[id]`, `/admin/correos/importar`
 | `BLOCK_REASON_LABELS` | «Su correo rebotó de forma permanente», «Marcó un correo nuestro como spam», «Bloqueada a mano», «Los envíos a su dirección fallaron», «Bloqueada», «Se borraron sus datos» | l.24 |
 | `formatFileSize()` | «0 bytes» | formatFileSize · l.68 |
 
+### lib/correos/limits.ts
+
+Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]`, `/admin/correos/campanas/nueva`
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (2)
+
+| Text | Where |
+|---|---|
+| «Gmail mostrará este correo cortado» | GMAIL_CLIP_MESSAGES · l.79 |
+| «Gmail esconde el final de los correos largos detrás de un enlace; acorta el texto o quita algunos bloques.» | GMAIL_CLIP_MESSAGES · l.80 |
+
+### lib/correos/people-screen.ts
+
+Used by: `/admin/correos/usuarios`
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `FROM_RECORD_HELP` | «La fecha y la versión del aviso de privacidad se toman del registro de cada persona. Quien no las tenga registradas no se agrega.» | l.77 |
+
 ### lib/correos/reason.ts
 
 Used by: `/admin/correos/contactos/[id]`, `/admin/correos/contactos`, `/admin/correos/importar`, `/admin/correos/pasantias`, `/admin/correos/usuarios`
@@ -3042,8 +3845,86 @@ Used by: `/admin/correos/contactos/[id]`, `/admin/correos/contactos`, `/admin/co
 
 | Name | Texts | Where |
 |---|---|---|
-| `LEGAL_BASIS_LABELS` | «Dio su consentimiento en un formulario», «Tiene una relación de trabajo con nosotros», «Lo verificamos a mano con la persona» | l.11 |
-| `REASON_MESSAGES` | «Elige de dónde viene el permiso para escribirles. No hay una opción marcada de antemano.», «Ese motivo no corresponde a esta forma de agregar personas.», «Escribe una nota sobre el permiso: cómo y cuándo lo dieron.», «La nota puede tener hasta {MAX_NOTE_LENGTH} caracteres.», «Indica la versión del aviso de privacidad que aceptaron en el formulario.», «La versión del aviso puede tener hasta {MAX_NOTICE_VERSION_LENGTH} caracteres.» | l.29 |
+| `LEGAL_BASIS_LABELS` | «Dio su consentimiento en un formulario», «Tiene una relación de trabajo con nosotros», «Lo verificamos a mano con la persona» | l.13 |
+| `REASON_MESSAGES` | «Elige de dónde viene el permiso para escribirles. No hay una opción marcada de antemano.», «Ese motivo no corresponde a esta forma de agregar personas.», «Escribe una nota sobre el permiso: cómo y cuándo lo dieron.», «La nota puede tener hasta {MAX_NOTE_LENGTH} caracteres.», «Indica la versión del aviso de privacidad que aceptaron en el formulario.», «La versión del aviso puede tener hasta {MAX_NOTICE_VERSION_LENGTH} caracteres.» | l.31 |
+
+### lib/correos/validate.ts
+
+Used by: `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]`, `/admin/correos/campanas/nueva`
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `unknownShape` | «{name} tiene un formato que no se reconoce.» | validateRichBody · l.91 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (11)
+
+| Text | Where |
+|---|---|
+| «{name} tiene más de {formatWhole(MAX_RICH_NODES)} párrafos, títulos o listas.» | validateRichBody · l.96 |
+| «{name} tiene un párrafo, título o punto sin texto reconocible.» | validateRichBody · l.101 |
+| «{name} tiene más de {formatWhole(MAX_RICH_RUNS)} trozos de texto.» | validateRichBody · l.102 |
+| «{name} tiene un salto de línea escrito dentro del texto.» | validateRichBody · l.113 |
+| «{name} tiene un tamaño de letra que no se reconoce.» | validateRichBody · l.120 |
+| «{name} tiene un título con tamaño de letra; los títulos tienen su propio tamaño.» | validateRichBody · l.121 |
+| «{name} tiene un enlace de más de {formatWhole(MAX_RICH_LINK_L…} caracteres.» | validateRichBody · l.128 |
+| «{name} usa un color que no está en la lista de colores de la marca.» | validateRichBody · l.134 |
+| «{name} tiene una lista de más de {formatWhole(MAX_RICH_LIST_I…} puntos.» | validateRichBody · l.152 |
+| «{name} tiene una alineación que no se reconoce.» | validateRichBody · l.159 |
+| «{name} tiene un título de un tamaño que no se reconoce.» | validateRichBody · l.160 |
+
+### lib/email/outbound-policy.ts
+
+Used by: `/admin/correos/usuarios`
+
+**Reads and writes the database directly:** `table:profiles` (select), `table:schools` (select), `table:user_roles` (select)
+
+### lib/legal/privacy-notice.ts
+
+Used by: `/admin/correos/campanas/[id]`, `/admin/correos/campanas/nueva`
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `LEGAL_IDENTITY` | «Fundación Nueva Educación», «Fundación Instituto Relacional», «RUT 65.166.503-5», «Carlos Silva Vildósola 10448», «La Reina, Santiago», «Chile» | l.46 |
+
+### lib/signups.ts
+
+Used by: `/admin/correos/usuarios`
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `ROLE_LABEL_BY_TYPE` | «Admin», «Consultor», «Equipo Directivo», «Líder Generación», «Líder Comunidad», «Community Manager», «Docente», «Supervisor de Red», «Encargado Licitación» | l.313 |
+
+### lib/types/tenant-kind.ts
+
+Used by: `/admin/correos/usuarios`
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `SCHOOL_TENANT_CONTROLS_SELECT` | «id, tenant_kind, internal_zoom_testing_enabled» | l.57 |
+
+### lib/utils/app-url.ts
+
+Used by: `/admin/correos/campanas/[id]`, `/admin/correos/campanas/nueva`
+
+**Messages set on the page** (1)
+
+| Text | Set by | When | Where |
+|---|---|---|---|
+| «No se puede resolver la URL pública de la aplicación en producción. / Configure NEXT_PUBLIC_BASE_URL (o NEXT_PUBLIC_SITE_URL / NEXT_PUBLIC_APP_URL) / con una URL http(s) válida. El encabezado Host no se usa en producción / porque lo controla el cliente.» | `throw (shown by whoever catches it)` | `isProduction()` | getAppBaseUrl · l.97 |
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `protocol` | «http / https» | getAppBaseUrl · l.113 |
 
 ### src/components/TipTapEditor.tsx
 
@@ -3187,24 +4068,25 @@ Used by: `/admin/news`
 | `/api/admin/correos/ajustes` | `pages/api/admin/correos/ajustes.ts` |  | `/admin/correos/limite-diario` | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/routes-access.test.ts`, `pages/admin/correos/limite-diario.tsx`, `tests/e2e/correos-campanas.spec.ts` |
 | `/api/admin/correos/campanas/[id]/cancelar` | `pages/api/admin/correos/campanas/[id]/cancelar.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts` |
 | `/api/admin/correos/campanas/[id]/detener` | `pages/api/admin/correos/campanas/[id]/detener.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx` |
-| `/api/admin/correos/campanas/[id]/enviar` | `pages/api/admin/correos/campanas/[id]/enviar.ts` |  | **no screen** | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/routes-access.test.ts` |
+| `/api/admin/correos/campanas/[id]/enviar` | `pages/api/admin/correos/campanas/[id]/enviar.ts` |  | **no screen** | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/rich-text-routes.test.ts`, `__tests__/correos/routes-access.test.ts` |
 | `/api/admin/correos/campanas/[id]/ganador` | `pages/api/admin/correos/campanas/[id]/ganador.ts` |  | **no screen** | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/routes-access.test.ts` |
 | `/api/admin/correos/campanas/[id]/imagen` | `pages/api/admin/correos/campanas/[id]/imagen.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts` |
-| `/api/admin/correos/campanas/[id]` | `pages/api/admin/correos/campanas/[id]/index.ts` |  | `/admin/correos/campanas/[id]`, `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]/informe`, `/admin/correos/campanas/[id]/progreso`, `/admin/correos/campanas/[id]/vista-previa`, `/admin/correos/campanas/nueva` | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/routes-access.test.ts`, `components/correos/CampaignFrame.tsx` |
+| `/api/admin/correos/campanas/[id]` | `pages/api/admin/correos/campanas/[id]/index.ts` |  | `/admin/correos/campanas/[id]`, `/admin/correos/campanas/[id]/envio`, `/admin/correos/campanas/[id]/informe`, `/admin/correos/campanas/[id]/progreso`, `/admin/correos/campanas/[id]/vista-previa`, `/admin/correos/campanas/nueva` | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens-abtest.test.tsx`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/design-picker-r8.test.tsx` +7 |
 | `/api/admin/correos/campanas/[id]/informe` | `pages/api/admin/correos/campanas/[id]/informe.ts` |  | **no screen** | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/routes-access.test.ts`, `tests/e2e/correos-campanas.spec.ts` |
-| `/api/admin/correos/campanas/[id]/programar` | `pages/api/admin/correos/campanas/[id]/programar.ts` |  | **no screen** | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx` |
-| `/api/admin/correos/campanas/[id]/prueba` | `pages/api/admin/correos/campanas/[id]/prueba.ts` |  | **no screen** | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/routes-access.test.ts` |
-| `/api/admin/correos/campanas/[id]/vista-previa` | `pages/api/admin/correos/campanas/[id]/vista-previa.ts` |  | **no screen** | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/routes-access.test.ts` |
-| `/api/admin/correos/campanas/destinatarios` | `pages/api/admin/correos/campanas/destinatarios.ts` |  | `/admin/correos/campanas/[id]/envio` | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `pages/admin/correos/campanas/[id]/envio.tsx` |
-| `/api/admin/correos/campanas` | `pages/api/admin/correos/campanas/index.ts` |  | `/admin/correos/campanas`, `/admin/correos/campanas/[id]`, `/admin/correos/campanas/nueva` | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/campaign-unsubscribe.test.ts`, `components/correos/CampaignEditor.tsx` +2 |
+| `/api/admin/correos/campanas/[id]/programar` | `pages/api/admin/correos/campanas/[id]/programar.ts` |  | **no screen** | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/rich-text-routes.test.ts` |
+| `/api/admin/correos/campanas/[id]/prueba` | `pages/api/admin/correos/campanas/[id]/prueba.ts` |  | **no screen** | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/rich-text-routes.test.ts`, `__tests__/correos/routes-access.test.ts` |
+| `/api/admin/correos/campanas/[id]/vista-previa` | `pages/api/admin/correos/campanas/[id]/vista-previa.ts` |  | **no screen** | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/rich-text-routes.test.ts`, `__tests__/correos/routes-access.test.ts` +1 |
+| `/api/admin/correos/campanas/destinatarios` | `pages/api/admin/correos/campanas/destinatarios.ts` |  | `/admin/correos/campanas/[id]/envio` | `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens-abtest.test.tsx`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/envio-gmail-r8.test.tsx`, `pages/admin/correos/campanas/[id]/envio.tsx` |
+| `/api/admin/correos/campanas` | `pages/api/admin/correos/campanas/index.ts` |  | `/admin/correos/campanas`, `/admin/correos/campanas/[id]`, `/admin/correos/campanas/nueva` | `__tests__/correos/campaign-routes-abtest.test.ts`, `__tests__/correos/campaign-routes.test.ts`, `__tests__/correos/campaign-screens-abtest.test.tsx`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/campaign-unsubscribe.test.ts` +3 |
+| `/api/admin/correos/campanas/vista-previa-viva` | `pages/api/admin/correos/campanas/vista-previa-viva.ts` |  | `/admin/correos/campanas/[id]`, `/admin/correos/campanas/nueva` | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/vista-previa-viva.test.ts`, `components/correos/LiveEmail.tsx` |
 | `/api/admin/correos/contactos/[id]` | `pages/api/admin/correos/contactos/[id].ts` |  | `/admin/correos/contactos/[id]` | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts`, `pages/admin/correos/contactos/[id].tsx` |
 | `/api/admin/correos/contactos/borrar` | `pages/api/admin/correos/contactos/borrar.ts` |  | `/admin/correos/contactos/[id]` | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts`, `pages/admin/correos/contactos/[id].tsx`, `tests/e2e/correos-listas-contactos.spec.ts` |
 | `/api/admin/correos/contactos` | `pages/api/admin/correos/contactos/index.ts` |  | `/admin/correos/contactos` | `pages/admin/correos/contactos/index.tsx`, `tests/e2e/correos-campanas.spec.ts`, `tests/e2e/correos-listas-contactos.spec.ts` |
 | `/api/admin/correos/importar` | `pages/api/admin/correos/importar.ts` |  | `/admin/correos/importar` | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts`, `pages/admin/correos/importar.tsx`, `tests/e2e/correos-importar.spec.ts` |
 | `/api/admin/correos/listas/[id]` | `pages/api/admin/correos/listas/[id].ts` |  | **no screen** | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts` |
-| `/api/admin/correos/listas` | `pages/api/admin/correos/listas/index.ts` |  | `/admin/correos/campanas/[id]/envio`, `/admin/correos/contactos`, `/admin/correos/importar`, `/admin/correos/listas`, `/admin/correos/pasantias`, `/admin/correos/usuarios` | `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/parked-x.test.tsx`, `components/correos/ListPicker.tsx`, `pages/admin/correos/listas.tsx`, `tests/e2e/correos-campanas.spec.ts` +2 |
-| `/api/admin/correos/pasantias` | `pages/api/admin/correos/pasantias.ts` |  | `/admin/correos/pasantias` | `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts`, `pages/admin/correos/pasantias.tsx`, `tests/e2e/correos-importar.spec.ts` |
-| `/api/admin/correos/usuarios` | `pages/api/admin/correos/usuarios.ts` |  | `/admin/correos/usuarios` | `__tests__/correos/parked-x.test.tsx`, `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts`, `pages/admin/correos/usuarios.tsx`, `tests/e2e/correos-importar.spec.ts` |
+| `/api/admin/correos/listas` | `pages/api/admin/correos/listas/index.ts` |  | `/admin/correos/campanas/[id]/envio`, `/admin/correos/contactos`, `/admin/correos/importar`, `/admin/correos/listas`, `/admin/correos/pasantias`, `/admin/correos/usuarios` | `__tests__/correos/campaign-screens-abtest.test.tsx`, `__tests__/correos/campaign-screens.test.tsx`, `__tests__/correos/envio-gmail-r8.test.tsx`, `__tests__/correos/parked-x.test.tsx`, `__tests__/correos/people-move-r7.test.tsx` +6 |
+| `/api/admin/correos/pasantias` | `pages/api/admin/correos/pasantias.ts` |  | `/admin/correos/pasantias` | `__tests__/correos/picker-r6.test.tsx`, `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts`, `pages/admin/correos/pasantias.tsx`, `tests/e2e/correos-importar.spec.ts` |
+| `/api/admin/correos/usuarios` | `pages/api/admin/correos/usuarios.ts` |  | `/admin/correos/usuarios` | `__tests__/correos/parked-x.test.tsx`, `__tests__/correos/people-move-r7.test.tsx`, `__tests__/correos/picker-r6.test.tsx`, `__tests__/correos/routes-access.test.ts`, `__tests__/correos/routes-people.test.ts` +2 |
 | `/api/admin/correos/vista-previa` | `pages/api/admin/correos/vista-previa.ts` | GET, POST | `/admin/correos/vista-previa` | `__tests__/correos/vista-previa-api.test.ts`, `pages/admin/correos/vista-previa.tsx` |
 | `/api/admin/news` | `pages/api/admin/news.ts` | DELETE, GET, POST, PUT | `/admin/news` | `pages/admin/news.tsx` |
 | `/api/news/[slug]` | `pages/api/news/[slug].ts` | GET | **no screen** |  |

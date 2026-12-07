@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "22738565da1c6b3930966896ab4f7cd7f46de5aa",
-  "date": "2026-12-03T00:47:09-03:00"
+  "commit": "60c05cc12ae8d12b1ed5bbf8183c9b785523ddc4",
+  "date": "2026-12-07T19:07:41-03:00"
  },
  "screens": [
   {
@@ -1839,7 +1839,7 @@
       "group": null,
       "href": "/admin/school-users",
       "gates": "roles: equipo_directivo",
-      "line": 390
+      "line": 398
      }
     ],
     "middleware": {
@@ -1904,7 +1904,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:393",
+     "components/layout/Sidebar.tsx:401",
      "middleware.ts:235"
     ],
     "qaScenarios": {},
@@ -4059,7 +4059,7 @@
       "href": "/admin/tractor-signups",
       "gates": "admin only",
       "groupGates": "admin only",
-      "line": 413
+      "line": 421
      }
     ],
     "middleware": {
@@ -4124,7 +4124,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:415"
+     "components/layout/Sidebar.tsx:423"
     ],
     "qaScenarios": {},
     "tests": {
@@ -5106,7 +5106,7 @@
       "href": "/admin/user-management",
       "gates": "admin only",
       "groupGates": "admin only",
-      "line": 405
+      "line": 413
      }
     ],
     "middleware": {
@@ -5179,7 +5179,7 @@
      }
     ],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:407",
+     "components/layout/Sidebar.tsx:415",
      "components/notifications/ModernNotificationCenter.tsx:316",
      "components/notifications/NotificationDropdown.tsx:145",
      "pages/admin/qa/index.tsx:875",

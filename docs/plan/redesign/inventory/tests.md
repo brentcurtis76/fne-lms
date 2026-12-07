@@ -1,10 +1,10 @@
 # Screens and their tests
 
-Written by `scripts/redesign/inventory.mjs` from commit `22738565d`. For phase 3 (the safety net). A browser test is counted for a screen when the test file names the screen's address; that is weaker than "the test checks the screen". CI runs 36 of 77 browser test files (`scripts/ci/e2e-mandatory.mjs`).
+Written by `scripts/redesign/inventory.mjs` from commit `60c05cc12`. For phase 3 (the safety net). A browser test is counted for a screen when the test file names the screen's address; that is weaker than "the test checks the screen". CI runs 36 of 78 browser test files (`scripts/ci/e2e-mandatory.mjs`).
 
 - 170 screens with an address.
-- 52 are named by a browser test that CI runs.
-- 59 are named only by tests CI skips, or have only unit tests.
+- 53 are named by a browser test that CI runs.
+- 58 are named only by tests CI skips, or have only unit tests.
 - 59 have no test at all.
 
 ## No test at all
@@ -118,10 +118,9 @@ Written by `scripts/redesign/inventory.mjs` from commit `22738565d`. For phase 3
 | 11-gestion | `/contract-print/[id]` | — | 3 |
 | 11-gestion | `/contracts` | `e2e/urgent-anonymous-boundaries.spec.ts`, `e2e/urgent-anonymous-current.spec.ts` | 5 |
 | 14-personas | `/admin/school-users` | — | 1 |
-| 15-comunicacion | `/admin/correos/campanas/[id]/envio` | — | 1 |
-| 15-comunicacion | `/admin/correos/campanas/[id]/informe` | — | 1 |
-| 15-comunicacion | `/admin/correos/campanas/[id]/progreso` | — | 1 |
-| 15-comunicacion | `/admin/correos/campanas/[id]/vista-previa` | — | 1 |
+| 15-comunicacion | `/admin/correos/campanas/[id]/informe` | — | 2 |
+| 15-comunicacion | `/admin/correos/campanas/[id]/progreso` | — | 2 |
+| 15-comunicacion | `/admin/correos/campanas/[id]/vista-previa` | — | 2 |
 | 15-comunicacion | `/admin/news` | `e2e/urgent-anonymous-boundaries.spec.ts`, `e2e/urgent-anonymous-current.spec.ts` | — |
 | 16-notificaciones | `/notificaciones/baja` | `e2e/notification-unsubscribe.spec.ts` | — |
 | 17-horas-gastos | `/expense-reports` | — | 3 |
@@ -166,6 +165,7 @@ Written by `scripts/redesign/inventory.mjs` from commit `22738565d`. For phase 3
 | 14-personas | `/admin/tractor-signups` | `e2e/auth-lifecycle.spec.ts` |
 | 14-personas | `/admin/user-management` | `e2e/auth-lifecycle.spec.ts` |
 | 14-personas | `/profile` | `e2e/look-frame.spec.ts`, `e2e/look-panel.spec.ts`, `e2e/notification-settings.spec.ts` |
+| 15-comunicacion | `/admin/correos/campanas/[id]/envio` | `e2e/correos-campanas.spec.ts` |
 | 15-comunicacion | `/admin/correos/campanas/[id]` | `e2e/correos-campanas.spec.ts` |
 | 15-comunicacion | `/admin/correos/campanas` | `e2e/correos-campanas.spec.ts`, `e2e/correos-listas-contactos.spec.ts` |
 | 15-comunicacion | `/admin/correos/campanas/nueva` | `e2e/correos-campanas.spec.ts` |

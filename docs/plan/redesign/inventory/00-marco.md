@@ -1,7 +1,7 @@
 # Marco (the frame around every screen)
 
 Area `00-marco`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `22738565d` (2026-12-03).
+Read from commit `60c05cc12` (2026-12-07).
 
 The app shell, the menu, the top bar, the bell, the footer and the feedback button. Its pieces are listed here once and not repeated under each screen.
 
@@ -735,16 +735,16 @@ Used by: `(the frame)`
 
 | Name | Texts | Where |
 |---|---|---|
-| `NAVIGATION_ITEMS` | «Mi Panel», «Panel principal», «Mi Perfil», «Información personal», «Mi pasantía», «Tu viaje a Barcelona, enero 2027», «Mi Aprendizaje», «Rutas y cursos asignados», «Mis Cursos», «Cursos en los que estoy inscrito», «Mis Tareas», «Tareas de todas mis comunidades», «Feedback», «Evaluaciones de tareas asignadas», «Mi Trabajo», «Sesiones, reportes y horas», «Mis Sesiones», «Sesiones de consultoría asignadas», «Mis Reportes», «Estadísticas de mis sesiones», «Mis Horas», «Ver mis ganancias y horas», «Revisión de Quizzes», «Calificar preguntas abiertas», «Espacio Colaborativo», «Comunidades de crecimiento», «Vista General», «Resumen del espacio», «Sesiones», «Gestión Comunidades», «Administrar comunidades», «Cursos», «Gestión de cursos», «Constructor de Cursos», «Crear y editar cursos», «Próximos Cursos», «Cursos próximamente disponibles», «Rutas de Aprendizaje», «Gestión de rutas de aprendizaje», «Gestor de Cambio», «Constructor de registros y rúbricas», «Constructor de Registros», «Crear registros y rúbricas», «Contexto Transversal», «Configuración de contexto por escuela», «Preguntas de Contexto», «Gestionar preguntas de contexto transversal», «Resumen Respuestas», «Ver respuestas de todas las escuelas», «Plan de Migración», «Definir generaciones GT/GI por año», «Mis Registros», «Registros que tengo asignados», «Vías de Transformación», «Evaluaciones de transformación escolar», «Mis Evaluaciones», «Ver mis evaluaciones», «Configuración de contexto escolar», «Todas las Evaluaciones», «Ver evaluaciones por escuela», «Comunicación», «Noticias y eventos», «Noticias», «Gestión de noticias y artículos», «Eventos», «Gestión de eventos y línea de tiempo», «Comunidades», «Gestionar miembros de comunidades», «Usuarios del Colegio», «Gestionar usuarios de su colegio», «Personas», «Usuarios, escuelas y redes», «Usuarios», «Administrar usuarios», «Registros», «Registros públicos de acceso», «Pasantías», «Interesados en Pasantías INSPIRA», «Nóminas de pasantes», «Pasantes inscritos por colegio» | l.116 |
+| `NAVIGATION_ITEMS` | «Mi Panel», «Panel principal», «Mi Perfil», «Información personal», «Mi pasantía», «Tu viaje a Barcelona, enero 2027», «Mi Aprendizaje», «Rutas y cursos asignados», «Mis Cursos», «Cursos en los que estoy inscrito», «Mis Tareas», «Tareas de todas mis comunidades», «Feedback», «Evaluaciones de tareas asignadas», «Mi Trabajo», «Sesiones, reportes y horas», «Mis Sesiones», «Sesiones de consultoría asignadas», «Mis Reportes», «Estadísticas de mis sesiones», «Mis Horas», «Ver mis ganancias y horas», «Revisión de Quizzes», «Calificar preguntas abiertas», «Espacio Colaborativo», «Comunidades de crecimiento», «Vista General», «Resumen del espacio», «Sesiones», «Gestión Comunidades», «Administrar comunidades», «Cursos», «Gestión de cursos», «Constructor de Cursos», «Crear y editar cursos», «Próximos Cursos», «Cursos próximamente disponibles», «Rutas de Aprendizaje», «Gestión de rutas de aprendizaje», «Gestor de Cambio», «Constructor de registros y rúbricas», «Constructor de Registros», «Crear registros y rúbricas», «Contexto Transversal», «Configuración de contexto por escuela», «Preguntas de Contexto», «Gestionar preguntas de contexto transversal», «Resumen Respuestas», «Ver respuestas de todas las escuelas», «Plan de Migración», «Definir generaciones GT/GI por año», «Mis Registros», «Registros que tengo asignados», «Vías de Transformación», «Evaluaciones de transformación escolar», «Mis Evaluaciones», «Ver mis evaluaciones», «Configuración de contexto escolar», «Todas las Evaluaciones», «Ver evaluaciones por escuela», «Comunicación», «Noticias y eventos», «Noticias», «Gestión de noticias y artículos», «Eventos», «Gestión de eventos y línea de tiempo», «Correos», «Campañas, listas y contactos de correo», «Comunidades», «Gestionar miembros de comunidades», «Usuarios del Colegio», «Gestionar usuarios de su colegio», «Personas», «Usuarios, escuelas y redes», «Usuarios», «Administrar usuarios», «Registros», «Registros públicos de acceso», «Pasantías», «Interesados en Pasantías INSPIRA» | l.116 |
 
 **Other texts written in the code (safety net: not tied to an element by the script)** (71)
 
 | Text | Where |
 |---|---|
-| «Panel de pasantías» | NAVIGATION_ITEMS · l.438 |
-| «Seguimiento, documentos y cartas de la cohorte» | NAVIGATION_ITEMS · l.441 |
-| «Correos» | NAVIGATION_ITEMS · l.446 |
-| «Campañas, listas y contactos de correo» | NAVIGATION_ITEMS · l.449 |
+| «Nóminas de pasantes» | NAVIGATION_ITEMS · l.438 |
+| «Pasantes inscritos por colegio» | NAVIGATION_ITEMS · l.441 |
+| «Panel de pasantías» | NAVIGATION_ITEMS · l.446 |
+| «Seguimiento, documentos y cartas de la cohorte» | NAVIGATION_ITEMS · l.449 |
 | «Escuelas» | NAVIGATION_ITEMS · l.454 |
 | «Gestión de escuelas y generaciones» | NAVIGATION_ITEMS · l.457 |
 | «Redes de Colegios» | NAVIGATION_ITEMS · l.462 |

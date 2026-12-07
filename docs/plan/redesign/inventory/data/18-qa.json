@@ -4,8 +4,8 @@
  "note": "Gets the new values only, no individual redesign work (PLAN.md, phase 6). Its tours hang on data-tour marks.",
  "routesOnly": false,
  "readFrom": {
-  "commit": "22738565da1c6b3930966896ab4f7cd7f46de5aa",
-  "date": "2026-12-03T00:47:09-03:00"
+  "commit": "60c05cc12ae8d12b1ed5bbf8183c9b785523ddc4",
+  "date": "2026-12-07T19:07:41-03:00"
  },
  "screens": [
   {

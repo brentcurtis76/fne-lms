@@ -32,8 +32,11 @@ import { campaignContent, campaignVersionContent, readVersion, storedBlocks, typ
 import { GENERIC_FAILURE } from './messages';
 import { sendTestEmail, type TestSendResult } from './test-send';
 import { cleanTextBody } from './rich';
-import type { AdminIdentity, Block, Brand, CorreosHost, EmailContent } from './types';
+import type { AdminIdentity, Block, Brand, ColumnSide, CorreosHost, EmailContent } from './types';
 import { validateBlocks, validateContent } from './validate';
+
+/** The refusal when a block of an unknown kind reaches saving (the checks refuse it first; this is the backstop). */
+const UNKNOWN_BLOCK = 'Un bloque no es de ningún tipo que se reconozca.';
 
 export type Failure = { ok: false; status: number; message: string; code?: string };
 const fail = (status: number, message: string, code?: string): Failure => ({ ok: false, status, message, ...(code ? { code } : {}) });
@@ -309,7 +312,10 @@ function parseAbtest(value: Record<string, unknown>, brand: Brand | null): { fie
   if (value.blocksB !== undefined && value.blocksB !== null) {
     const blockErrors = validateBlocks(value.blocksB, brand);
     if (blockErrors.length > 0) errors.push(...blockErrors.map((e) => `${CAMPAIGN_MESSAGES.abtestBlocksBPrefix}${e}`));
-    else blocksB = cleanBlocks(value.blocksB as Block[]);
+    else {
+      blocksB = cleanBlocks(value.blocksB as Block[]);
+      if (!blocksB) errors.push(`${CAMPAIGN_MESSAGES.abtestBlocksBPrefix}${UNKNOWN_BLOCK}`);
+    }
   }
   const share = wholeIn(value.abtestShare, ABTEST_SHARE);
   if (share === null) errors.push(CAMPAIGN_MESSAGES.abtestShareInvalid);
@@ -345,28 +351,68 @@ export function parseCampaignInput(body: unknown, brand: Brand | null): { ok: tr
   const abtest = parseAbtest(value, brand);
   errors.push(...abtest.errors);
 
-  if (errors.length > 0) return { ...fail(422, errors[0]), errors };
+  const blocks = errors.length > 0 ? null : cleanBlocks(value.blocks as Block[]);
+  if (errors.length === 0 && !blocks) errors.push(UNKNOWN_BLOCK);
+  if (errors.length > 0 || !blocks) return { ...fail(422, errors[0]), errors };
   return {
     ok: true,
     input: {
       subject: subject as string,
       previewLine: content.previewLine as string,
-      blocks: cleanBlocks(value.blocks as Block[]),
+      blocks,
       listIds: listIds as string[],
       ...abtest.fields,
     },
   };
 }
 
-/** Only the known fields of each block are stored (nothing else a request carried). */
-function cleanBlocks(blocks: Block[]): Block[] {
-  return blocks.map((block) => {
-    if (block.kind === 'text') return { kind: 'text', ...(typeof block.title === 'string' && block.title.trim() ? { title: block.title } : {}), body: cleanTextBody(block.body) };
-    if (block.kind === 'picture') {
-      return { kind: 'picture', url: block.url.trim(), description: block.description.trim(), ...(block.link && block.link.trim() ? { link: block.link.trim() } : {}) };
+/** A side of a two-column block with exactly its allowed parts and keys (nothing else a request carried). */
+function cleanSide(side: ColumnSide | undefined): ColumnSide {
+  const out: ColumnSide = {};
+  if (!side || typeof side !== 'object') return out;
+  if (side.picture && typeof side.picture === 'object') {
+    const { url, description, link } = side.picture;
+    out.picture = { url: String(url).trim(), description: String(description).trim(), ...(typeof link === 'string' && link.trim() ? { link: link.trim() } : {}) };
+  }
+  if (side.text !== undefined && side.text !== null) out.text = cleanTextBody(side.text);
+  if (side.button && typeof side.button === 'object') out.button = { label: String(side.button.label).trim(), link: String(side.button.link).trim() };
+  return out;
+}
+
+/** The background key of a block that takes one, kept only when it is a key (absent or `null`: the sheet). */
+function cleanBackground(background: unknown): { background?: string } {
+  return typeof background === 'string' ? { background } : {};
+}
+
+/**
+ * Only the known fields of each block are stored (nothing else a request carried). Runs after `validateBlocks`
+ * passed; still, a block of an unknown kind is refused (null), never stored and never turned into another kind.
+ */
+export function cleanBlocks(blocks: Block[]): Block[] | null {
+  const out: Block[] = [];
+  for (const block of Array.isArray(blocks) ? blocks : []) {
+    if (!block || typeof block !== 'object') return null;
+    if (block.kind === 'text') {
+      out.push({ kind: 'text', ...(typeof block.title === 'string' && block.title.trim() ? { title: block.title } : {}), body: cleanTextBody(block.body), ...cleanBackground(block.background) });
+    } else if (block.kind === 'picture') {
+      out.push({ kind: 'picture', url: block.url.trim(), description: block.description.trim(), ...(block.link && block.link.trim() ? { link: block.link.trim() } : {}) });
+    } else if (block.kind === 'button') {
+      out.push({ kind: 'button', label: block.label.trim(), link: block.link.trim(), ...cleanBackground(block.background) });
+    } else if (block.kind === 'columns') {
+      out.push({ kind: 'columns', left: cleanSide(block.left), right: cleanSide(block.right), ...cleanBackground(block.background) });
+    } else if (block.kind === 'divider') {
+      out.push({ kind: 'divider' });
+    } else if (block.kind === 'spacer') {
+      out.push({ kind: 'spacer', height: block.height });
+    } else if (block.kind === 'header-picture') {
+      out.push({ kind: 'header-picture', url: block.url.trim(), description: block.description.trim() });
+    } else if (block.kind === 'highlight') {
+      out.push({ kind: 'highlight', body: cleanTextBody(block.body), ...cleanBackground(block.background) });
+    } else {
+      return null;
     }
-    return { kind: 'button', label: block.label.trim(), link: block.link.trim() };
-  });
+  }
+  return out;
 }
 
 async function listsUsable(db: SupabaseClient, ids: string[]): Promise<true | Failure> {

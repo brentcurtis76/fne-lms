@@ -20,9 +20,26 @@ import * as React from 'react';
 import { Button, Head, Heading, Html, Img, Link, Preview, Section, Text } from '@react-email/components';
 import { render } from '@react-email/render';
 import { parseBody, safeUrl, type Inline } from './markup';
+import { COLUMN_SIDES, MIN_BUTTON_CONTRAST, SPACER_PIXELS } from './blocks';
 import { contrastRatio, isReadable, MIN_CONTRAST, paletteColor, readableOn } from './contrast';
 import { isRichBody, richPieces, textBodyToText } from './rich';
-import type { Block, Brand, EmailContent, ListLinks, RenderedEmail, RichAlign, RichBody, RichInline, RichSize, RichText, TextBody } from './types';
+import type {
+  Block,
+  Brand,
+  ColumnsBlock,
+  ColumnSide,
+  EmailContent,
+  HeaderPictureBlock,
+  ListLinks,
+  RenderedEmail,
+  RichAlign,
+  RichBody,
+  RichInline,
+  RichSize,
+  RichText,
+  SpacerHeight,
+  TextBody,
+} from './types';
 
 export const EMAIL_WIDTH = 600;
 const GUTTER = 24;
@@ -293,51 +310,35 @@ function RichBodyView({ body, brand, font, colors }: { body: RichBody; brand: Br
   );
 }
 
-function TextBlockView({
-  title,
-  body,
-  font,
-  color,
-  headingColor,
-  linkColor,
-  brand,
-}: {
-  title?: string;
-  body: TextBody;
-  font: string;
-  color: string;
-  headingColor: string;
-  linkColor: string;
-  brand: Brand;
-}) {
-  const text = { fontFamily: font, fontSize: '16px', lineHeight: '24px', color };
+/**
+ * A text body with its optional title, in the colours given (the sheet's, or those a block background needs). An
+ * old string body is drawn exactly as before release 8 (pinned byte for byte by old-body-pin.test.ts).
+ */
+function TextContent({ title, body, font, colors, brand }: { title?: string; body: TextBody; font: string; colors: RichColors; brand: Brand }) {
+  const text = { fontFamily: font, fontSize: '16px', lineHeight: '24px', color: colors.text };
+  const heading = title?.trim() ? (
+    <Heading as="h2" style={{ ...text, color: colors.heading, fontSize: '20px', lineHeight: '28px', fontWeight: 700, margin: '0 0 8px 0' }}>
+      {title.trim()}
+    </Heading>
+  ) : null;
   if (typeof body !== 'string') {
     return (
-      <Section style={{ padding: '0 0 8px 0' }} data-block="text">
-        {title?.trim() ? (
-          <Heading as="h2" style={{ ...text, color: headingColor, fontSize: '20px', lineHeight: '28px', fontWeight: 700, margin: '0 0 8px 0' }}>
-            {title.trim()}
-          </Heading>
-        ) : null}
-        {isRichBody(body) ? <RichBodyView body={body} brand={brand} font={font} colors={{ text: color, heading: headingColor, link: linkColor }} /> : null}
-      </Section>
+      <>
+        {heading}
+        {isRichBody(body) ? <RichBodyView body={body} brand={brand} font={font} colors={colors} /> : null}
+      </>
     );
   }
-  // An old symbol-markup body: drawn exactly as before release 8 (pinned byte for byte by old-body-pin.test.ts).
   return (
-    <Section style={{ padding: '0 0 8px 0' }} data-block="text">
-      {title?.trim() ? (
-        <Heading as="h2" style={{ ...text, color: headingColor, fontSize: '20px', lineHeight: '28px', fontWeight: 700, margin: '0 0 8px 0' }}>
-          {title.trim()}
-        </Heading>
-      ) : null}
+    <>
+      {heading}
       {parseBody(body).map((node, index) =>
         node.type === 'paragraph' ? (
           <Text key={index} style={{ ...text, margin: '0 0 16px 0' }}>
             {node.lines.map((line, lineIndex) => (
               <React.Fragment key={lineIndex}>
                 {lineIndex > 0 ? <br /> : null}
-                <InlineParts parts={line} linkColor={linkColor} />
+                <InlineParts parts={line} linkColor={colors.link} />
               </React.Fragment>
             ))}
           </Text>
@@ -345,12 +346,20 @@ function TextBlockView({
           <ul key={index} style={{ ...text, margin: '0 0 16px 0', padding: '0 0 0 24px' }}>
             {node.items.map((item, itemIndex) => (
               <li key={itemIndex} style={{ ...text, margin: '0 0 4px 0' }}>
-                <InlineParts parts={item} linkColor={linkColor} />
+                <InlineParts parts={item} linkColor={colors.link} />
               </li>
             ))}
           </ul>
         )
       )}
+    </>
+  );
+}
+
+function TextBlockView({ title, body, brand }: { title?: string; body: TextBody; brand: Brand }) {
+  return (
+    <Section style={{ padding: '0 0 8px 0' }} data-block="text">
+      <TextContent title={title} body={body} font={brand.fontStack} colors={sheetColors(brand)} brand={brand} />
     </Section>
   );
 }
@@ -374,32 +383,162 @@ function PictureBlockView({ url, description, link }: { url: string; description
   );
 }
 
+/** The colours text starts in on the sheet: the brand's own. */
+function sheetColors(brand: Brand): RichColors {
+  return { text: brand.textColor, heading: brand.headingColor, link: brand.linkColor };
+}
+
+/**
+ * The button itself: a coloured table cell (which Outlook on Windows draws, square) holding React Email's padded
+ * link (the rest of the mail programs). `fill` is the cell's colour, `ink` the label's.
+ */
+function ButtonTable({ label, href, fill, ink, font }: { label: string; href: string; fill: string; ink: string; font: string }) {
+  return (
+    <table role="presentation" border={0} cellPadding={0} cellSpacing={0} style={{ borderCollapse: 'separate' }}>
+      <tbody>
+        <tr>
+          <td align="center" {...cellBackground(fill)} style={{ backgroundColor: fill, borderRadius: '6px' }}>
+            <Button
+              href={href}
+              style={{
+                backgroundColor: fill,
+                color: ink,
+                fontFamily: font,
+                fontSize: '16px',
+                lineHeight: '24px',
+                fontWeight: 700,
+                textDecoration: 'none',
+                borderRadius: '6px',
+                padding: '12px 24px',
+              }}
+            >
+              {label}
+            </Button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  );
+}
+
+/**
+ * A button's colours on a background. On the sheet: the accent with its own text colour. On a palette background:
+ * the accent when it stands out from that background by 3 to 1 or better (WCAG's ratio for shapes); otherwise the
+ * contrasting form, the background's readable text colour as the fill with the background colour as the label
+ * (the same pair as the text there, so it reads at 4.5 to 1 or better).
+ */
+export function buttonColors(brand: Brand, background: string | null | undefined): { fill: string; ink: string } {
+  const accent = { fill: brand.accentColor, ink: brand.onAccentColor };
+  if (background === null || background === undefined) return accent;
+  const there = readableOn(brand, background);
+  if (!there || contrastRatio(brand.accentColor, there.background) >= MIN_BUTTON_CONTRAST) return accent;
+  return isReadable(there.text, there.background) ? { fill: there.text, ink: there.background } : accent;
+}
+
 function ButtonBlockView({ label, link, brand }: { label: string; link: string; brand: Brand }) {
   const href = safeUrl(link, { allowMailto: true });
   if (!href || !label?.trim()) return null;
   return (
     <Section style={{ padding: '0 0 24px 0' }} data-block="button">
-      {/* The coloured cell is what Outlook on Windows draws (square); the padded link inside it is the rest. */}
-      <table role="presentation" border={0} cellPadding={0} cellSpacing={0} style={{ borderCollapse: 'separate' }}>
+      <ButtonTable label={label.trim()} href={href} fill={brand.accentColor} ink={brand.onAccentColor} font={brand.fontStack} />
+    </Section>
+  );
+}
+
+/**
+ * A block's coloured box: a full-width table whose one cell carries the palette colour twice (style and
+ * `bgcolor`), with room inside. `rule` draws a line on the left (the highlighted box).
+ */
+function ColoredBox({ color, rule, padding, children }: { color: string; rule?: string; padding: string; children: React.ReactNode }) {
+  return (
+    <table {...LAYOUT} width="100%" bgcolor={color} style={{ width: '100%', backgroundColor: color }}>
+      <tbody>
+        <tr>
+          <td {...cellBackground(color)} style={{ padding, backgroundColor: color, ...(rule ? { borderLeft: `4px solid ${rule}` } : {}) }}>
+            {children}
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  );
+}
+
+/** Room inside a coloured box: 20 px around, less at the bottom where text brings its own 16 px. */
+const BOX_PADDING = '20px 20px 4px 20px';
+const BOX_SIDE = 20;
+
+/** The colours on a palette background (`null` when the key is not in the palette: the block is not drawn). */
+function backgroundColors(brand: Brand, key: string): (RichColors & { background: string }) | null {
+  const there = readableOn(brand, key);
+  return there ? { background: there.background, text: there.text, heading: there.heading, link: there.link } : null;
+}
+
+function ColoredTextBlockView({ title, body, background, brand }: { title?: string; body: TextBody; background: string; brand: Brand }) {
+  const colors = backgroundColors(brand, background);
+  if (!colors) return null;
+  return (
+    <Section style={{ padding: '0 0 24px 0' }} data-block="text" data-background={background}>
+      <ColoredBox color={colors.background} padding={BOX_PADDING}>
+        <TextContent title={title} body={body} font={brand.fontStack} colors={colors} brand={brand} />
+      </ColoredBox>
+    </Section>
+  );
+}
+
+function ColoredButtonBlockView({ label, link, background, brand }: { label: string; link: string; background: string; brand: Brand }) {
+  const href = safeUrl(link, { allowMailto: true });
+  const colors = backgroundColors(brand, background);
+  if (!href || !label?.trim() || !colors) return null;
+  const { fill, ink } = buttonColors(brand, background);
+  return (
+    <Section style={{ padding: '0 0 24px 0' }} data-block="button" data-background={background}>
+      <ColoredBox color={colors.background} padding="20px">
+        <ButtonTable label={label.trim()} href={href} fill={fill} ink={ink} font={brand.fontStack} />
+      </ColoredBox>
+    </Section>
+  );
+}
+
+/**
+ * The highlighted box's colours when it has no background of its own: the page colour as a tint when everything
+ * that is readable on the sheet stays readable on it (the brand's text, heading and link colours and every palette
+ * colour that reads on the sheet, since colour marks are checked against the sheet); otherwise the sheet itself,
+ * and the box stands out by its rule alone.
+ */
+function highlightTint(brand: Brand): string {
+  const tint = brand.pageBackgroundColor;
+  const sheet = brand.sheetBackgroundColor;
+  const own = [brand.textColor, brand.headingColor, brand.linkColor];
+  const marks = (Array.isArray(brand.palette) ? brand.palette : []).map((entry) => entry.value).filter((value) => isReadable(value, sheet));
+  return [...own, ...marks].every((value) => isReadable(value, tint)) ? tint : sheet;
+}
+
+function HighlightBlockView({ body, background, brand }: { body: TextBody; background?: string | null; brand: Brand }) {
+  const colors = typeof background === 'string' ? backgroundColors(brand, background) : { background: highlightTint(brand), ...sheetColors(brand) };
+  if (!colors) return null;
+  // The rule is the accent; on a background too close to it (an accent-coloured box), the heading colour.
+  const rule = contrastRatio(brand.accentColor, colors.background) >= 1.5 ? brand.accentColor : colors.heading;
+  return (
+    <Section style={{ padding: '0 0 24px 0' }} data-block="highlight" {...(typeof background === 'string' ? { 'data-background': background } : {})}>
+      <ColoredBox color={colors.background} rule={rule} padding={BOX_PADDING}>
+        <TextContent body={body} font={brand.fontStack} colors={colors} brand={brand} />
+      </ColoredBox>
+    </Section>
+  );
+}
+
+function DividerBlockView({ brand }: { brand: Brand }) {
+  return (
+    <Section style={{ padding: '0 0 24px 0' }} data-block="divider">
+      <table {...LAYOUT} width="100%" style={{ width: '100%' }}>
         <tbody>
           <tr>
-            <td align="center" {...cellBackground(brand.accentColor)} style={{ backgroundColor: brand.accentColor, borderRadius: '6px' }}>
-              <Button
-        href={href}
-        style={{
-          backgroundColor: brand.accentColor,
-          color: brand.onAccentColor,
-          fontFamily: brand.fontStack,
-          fontSize: '16px',
-          lineHeight: '24px',
-          fontWeight: 700,
-          textDecoration: 'none',
-          borderRadius: '6px',
-          padding: '12px 24px',
-        }}
-      >
-                {label.trim()}
-              </Button>
+            <td
+              height={1}
+              {...cellBackground(brand.ruleColor)}
+              style={{ height: '1px', lineHeight: '1px', fontSize: '1px', backgroundColor: brand.ruleColor }}
+            >
+              {'\u00a0'}
             </td>
           </tr>
         </tbody>
@@ -408,22 +547,181 @@ function ButtonBlockView({ label, link, brand }: { label: string; link: string; 
   );
 }
 
-function BlockView({ block, brand }: { block: Block; brand: Brand }) {
-  if (block.kind === 'text') {
-    return (
-      <TextBlockView
-        title={block.title}
-        body={block.body}
-        font={brand.fontStack}
-        color={brand.textColor}
-        headingColor={brand.headingColor}
-        linkColor={brand.linkColor}
-        brand={brand}
-      />
+function SpacerBlockView({ height }: { height: SpacerHeight }) {
+  const pixels = SPACER_PIXELS[height];
+  if (!pixels) return null;
+  return (
+    <Section data-block="spacer" data-height={height}>
+      <table {...LAYOUT} width="100%" style={{ width: '100%' }}>
+        <tbody>
+          <tr>
+            <td height={pixels} style={{ height: `${pixels}px`, lineHeight: `${pixels}px`, fontSize: '1px' }}>
+              {'\u00a0'}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </Section>
+  );
+}
+
+/** A picture drawn `width` pixels wide at most, shrinking with its container. */
+function SizedPicture({ url, description, link, width }: { url: string; description: string; link?: string; width: number }) {
+  const src = safeUrl(url);
+  if (!src) return null;
+  const href = link ? safeUrl(link, { allowMailto: true }) : null;
+  const picture = (
+    <Img src={src} alt={description} width={width} style={{ display: 'block', width: '100%', maxWidth: `${width}px`, height: 'auto', border: '0' }} />
+  );
+  // A plain link (React Email's Link would add a colour of its own that is not the brand's).
+  return href ? (
+    <a href={href} target="_blank" style={{ textDecoration: 'none' }}>
+      {picture}
+    </a>
+  ) : (
+    picture
+  );
+}
+
+/** The space between the two columns, split as padding inside each (left side: on its right; right side: on its left). */
+const COLUMN_GAP = 24;
+
+/**
+ * One side of a two-column block: its picture, text and button, in that order, each with 16 px below it (so the
+ * sides keep apart when they stack). An empty side is an empty cell that keeps its width.
+ */
+function ColumnSideView({
+  side,
+  width,
+  colors,
+  backgroundKey,
+  brand,
+}: {
+  side: ColumnSide;
+  width: number;
+  colors: RichColors;
+  backgroundKey: string | null;
+  brand: Brand;
+}) {
+  const parts: React.ReactNode[] = [];
+  if (side?.picture && isPlainObjectValue(side.picture)) {
+    const picture = <SizedPicture url={side.picture.url} description={side.picture.description} link={side.picture.link} width={width} />;
+    parts.push(
+      <div key="picture" data-part="column-picture" style={{ padding: '0 0 16px 0' }}>
+        {picture}
+      </div>
     );
   }
+  if (side?.text !== undefined && side.text !== null) {
+    parts.push(
+      <div key="text" data-part="column-text">
+        <TextContent body={side.text} font={brand.fontStack} colors={colors} brand={brand} />
+      </div>
+    );
+  }
+  if (side?.button && isPlainObjectValue(side.button)) {
+    const href = safeUrl(side.button.link, { allowMailto: true });
+    const label = typeof side.button.label === 'string' ? side.button.label.trim() : '';
+    if (href && label) {
+      const { fill, ink } = buttonColors(brand, backgroundKey);
+      parts.push(
+        <div key="button" data-part="column-button" style={{ padding: '0 0 16px 0' }}>
+          <ButtonTable label={label} href={href} fill={fill} ink={ink} font={brand.fontStack} />
+        </div>
+      );
+    }
+  }
+  return <>{parts}</>;
+}
+
+function isPlainObjectValue(value: unknown): value is Record<string, never> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * Two columns. Mail-safe without a media query or a conditional comment: one row of two table cells, each
+ * `display:inline-block` with a fixed width (half the room) and `max-width:100%`. Outlook on Windows ignores the
+ * display and draws two cells side by side; every other program lays them out as inline boxes, which sit side by
+ * side when the sheet is 600 px wide and wrap (the left side first, then the right) when it is narrower. Pictures
+ * in a side shrink with it.
+ */
+function ColumnsBlockView({ block, brand }: { block: ColumnsBlock; brand: Brand }) {
+  const background = typeof block.background === 'string' ? block.background : null;
+  const there = background === null ? null : backgroundColors(brand, background);
+  if (background !== null && !there) return null;
+  const colors = there ?? sheetColors(brand);
+  const room = there ? CONTENT_WIDTH - BOX_SIDE * 2 : CONTENT_WIDTH;
+  const half = Math.floor(room / 2);
+  const inner = half - COLUMN_GAP / 2;
+  const sides = (
+    <table {...LAYOUT} width="100%" style={{ width: '100%' }}>
+      <tbody>
+        <tr>
+          {COLUMN_SIDES.map(({ side }) => (
+            <td
+              key={side}
+              data-side={side}
+              width={half}
+              valign="top"
+              style={{ display: 'inline-block', width: `${half}px`, maxWidth: '100%', verticalAlign: 'top' }}
+            >
+              <table {...LAYOUT} width="100%" style={{ width: '100%' }}>
+                <tbody>
+                  <tr>
+                    <td style={{ padding: side === 'left' ? `0 ${COLUMN_GAP / 2}px 0 0` : `0 0 0 ${COLUMN_GAP / 2}px` }}>
+                      <ColumnSideView side={block[side] ?? {}} width={inner} colors={colors} backgroundKey={background} brand={brand} />
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </td>
+          ))}
+        </tr>
+      </tbody>
+    </table>
+  );
+  return (
+    <Section style={{ padding: there ? '0 0 24px 0' : '0 0 8px 0' }} data-block="columns" {...(there ? { 'data-background': background } : {})}>
+      {there ? (
+        <ColoredBox color={there.background} padding={BOX_PADDING}>
+          {sides}
+        </ColoredBox>
+      ) : (
+        sides
+      )}
+    </Section>
+  );
+}
+
+/** A picture the full width of the sheet (drawn in its own row of the frame, outside the side margins). */
+function HeaderPictureView({ url, description }: { url: string; description: string }) {
+  const src = safeUrl(url);
+  if (!src) return null;
+  return (
+    <Img
+      src={src}
+      alt={description}
+      width={EMAIL_WIDTH}
+      style={{ display: 'block', width: '100%', maxWidth: `${EMAIL_WIDTH}px`, height: 'auto', border: '0' }}
+    />
+  );
+}
+
+function BlockView({ block, brand }: { block: Block; brand: Brand }) {
+  if (block.kind === 'text') {
+    if (typeof block.background === 'string') return <ColoredTextBlockView title={block.title} body={block.body} background={block.background} brand={brand} />;
+    return <TextBlockView title={block.title} body={block.body} brand={brand} />;
+  }
   if (block.kind === 'picture') return <PictureBlockView url={block.url} description={block.description} link={block.link} />;
-  if (block.kind === 'button') return <ButtonBlockView label={block.label} link={block.link} brand={brand} />;
+  if (block.kind === 'button') {
+    if (typeof block.background === 'string') return <ColoredButtonBlockView label={block.label} link={block.link} background={block.background} brand={brand} />;
+    return <ButtonBlockView label={block.label} link={block.link} brand={brand} />;
+  }
+  if (block.kind === 'columns') return <ColumnsBlockView block={block} brand={brand} />;
+  if (block.kind === 'divider') return <DividerBlockView brand={brand} />;
+  if (block.kind === 'spacer') return <SpacerBlockView height={block.height} />;
+  if (block.kind === 'highlight') return <HighlightBlockView body={block.body} background={block.background} brand={brand} />;
+  // A header picture is drawn by the frame in a row of its own (see `EmailDocument`).
   return null;
 }
 
@@ -433,6 +731,29 @@ function BlockView({ block, brand }: { block: Block; brand: Brand }) {
  */
 function cellBackground(color: string): React.TdHTMLAttributes<HTMLTableCellElement> {
   return { bgcolor: color } as React.TdHTMLAttributes<HTMLTableCellElement>;
+}
+
+/** One row of the sheet: a run of blocks inside the side margins, or one header picture across the sheet. */
+type SheetRow = { header: HeaderPictureBlock; blocks?: undefined } | { header?: undefined; blocks: Block[] };
+
+/** The blocks cut into the sheet's rows: each header picture alone, the blocks between them together. */
+function sheetRows(blocks: Block[]): SheetRow[] {
+  const rows: SheetRow[] = [];
+  let run: Block[] | null = null;
+  for (const block of Array.isArray(blocks) ? blocks : []) {
+    if (block?.kind === 'header-picture') {
+      rows.push({ header: block });
+      run = null;
+    } else {
+      if (!run) {
+        run = [];
+        rows.push({ blocks: run });
+      }
+      run.push(block);
+    }
+  }
+  if (rows.length === 0) rows.push({ blocks: [] });
+  return rows;
 }
 
 /** A table that only lays out (no borders, no spacing), as mail programs expect. */
@@ -486,22 +807,41 @@ export function EmailDocument({ brand, content, links = {} }: { brand: Brand; co
                         />
                       </td>
                     </tr>
-                    <tr>
-                      <td
-                        data-part="blocks"
-                        {...cellBackground(brand.sheetBackgroundColor)}
-                        style={{
-                          padding: `32px ${GUTTER}px 8px ${GUTTER}px`,
-                          backgroundColor: brand.sheetBackgroundColor,
-                          fontFamily: font,
-                          color: brand.textColor,
-                        }}
-                      >
-                        {content.blocks.map((block, index) => (
-                          <BlockView key={index} block={block} brand={brand} />
-                        ))}
-                      </td>
-                    </tr>
+                    {/*
+                      The blocks, in rows of the sheet: a run of blocks inside the side margins, and each header
+                      picture in a row of its own, the full width of the sheet. With no header picture this is the
+                      one row it always was.
+                    */}
+                    {sheetRows(content.blocks).map((row, rowIndex, rows) =>
+                      row.header ? (
+                        <tr key={rowIndex}>
+                          <td
+                            data-part="header-picture"
+                            {...cellBackground(brand.sheetBackgroundColor)}
+                            style={{ padding: '0', backgroundColor: brand.sheetBackgroundColor }}
+                          >
+                            <HeaderPictureView url={row.header.url} description={row.header.description} />
+                          </td>
+                        </tr>
+                      ) : (
+                        <tr key={rowIndex}>
+                          <td
+                            data-part="blocks"
+                            {...cellBackground(brand.sheetBackgroundColor)}
+                            style={{
+                              padding: `${rowIndex === 0 ? 32 : 24}px ${GUTTER}px ${rowIndex === rows.length - 1 ? 8 : 0}px ${GUTTER}px`,
+                              backgroundColor: brand.sheetBackgroundColor,
+                              fontFamily: font,
+                              color: brand.textColor,
+                            }}
+                          >
+                            {row.blocks.map((block, index) => (
+                              <BlockView key={index} block={block} brand={brand} />
+                            ))}
+                          </td>
+                        </tr>
+                      )
+                    )}
                     <tr>
                       <td
                         data-part="footer"
@@ -555,16 +895,38 @@ function blockToText(block: Block): string {
     const body = textBodyToText(block.body);
     return block.title?.trim() ? `${block.title.trim()}\n\n${body}` : body;
   }
-  if (block.kind === 'picture') {
-    if (!safeUrl(block.url)) return '';
-    const href = block.link ? safeUrl(block.link, { allowMailto: true }) : null;
-    return href ? `[${block.description}] ${href}` : `[${block.description}]`;
+  if (block.kind === 'picture') return pictureText(block.url, block.description, block.link);
+  if (block.kind === 'button') return buttonText(block.label, block.link);
+  if (block.kind === 'columns') {
+    // Left side, then right side; each side its picture, text and button, in the order they are drawn.
+    return COLUMN_SIDES.flatMap(({ side }) => sideToText(block[side]))
+      .filter(Boolean)
+      .join('\n\n');
   }
-  if (block.kind === 'button') {
-    const href = safeUrl(block.link, { allowMailto: true });
-    return href && block.label?.trim() ? `${block.label.trim()}: ${href}` : '';
-  }
+  if (block.kind === 'header-picture') return safeUrl(block.url) ? `[${block.description}]` : '';
+  if (block.kind === 'highlight') return textBodyToText(block.body);
+  // A divider and a spacer leave nothing.
   return '';
+}
+
+function pictureText(url: string, description: string, link?: string): string {
+  if (!safeUrl(url)) return '';
+  const href = link ? safeUrl(link, { allowMailto: true }) : null;
+  return href ? `[${description}] ${href}` : `[${description}]`;
+}
+
+function buttonText(label: string, link: string): string {
+  const href = safeUrl(link, { allowMailto: true });
+  return href && label?.trim() ? `${label.trim()}: ${href}` : '';
+}
+
+function sideToText(side: ColumnSide | undefined): string[] {
+  if (!side || typeof side !== 'object') return [];
+  return [
+    side.picture ? pictureText(side.picture.url, side.picture.description, side.picture.link) : '',
+    side.text !== undefined && side.text !== null ? textBodyToText(side.text) : '',
+    side.button ? buttonText(side.button.label, side.button.link) : '',
+  ];
 }
 
 /** The plain-text version: the blocks in order, then the footer and (when given) the list links. */

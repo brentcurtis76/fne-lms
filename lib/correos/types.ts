@@ -150,6 +150,12 @@ export interface RichBody {
 export type TextBody = string | RichBody;
 
 /**
+ * Release 8: a block's background colour. The KEY of one of the brand's palette colours (never a colour value);
+ * `null` or absent means the sheet. Only text, button, two-column and highlighted-box blocks take one.
+ */
+export type BlockBackground = string | null;
+
+/**
  * A text block. `body` is either the kit's small plain-text markup (see `markup.ts`; every email written before
  * release 8) or a rich body (release 8). Never HTML.
  */
@@ -157,6 +163,7 @@ export interface TextBlock {
   kind: 'text';
   title?: string;
   body: TextBody;
+  background?: BlockBackground;
 }
 
 /** A picture block. */
@@ -176,9 +183,86 @@ export interface ButtonBlock {
   label: string;
   /** `https:`, `http:` or `mailto:`. */
   link: string;
+  background?: BlockBackground;
 }
 
-export type Block = TextBlock | PictureBlock | ButtonBlock;
+// ---------------------------------------------------------------------------------------------------------
+// Release 8: the new blocks. Small, flat shapes of plain values, checked key by key by `validate.ts`.
+// ---------------------------------------------------------------------------------------------------------
+
+/** A picture inside one side of a two-column block: the fields of a picture block, without its kind. */
+export interface ColumnPicture {
+  url: string;
+  description: string;
+  link?: string;
+}
+
+/** A button inside one side of a two-column block: the fields of a button block, without its kind. */
+export interface ColumnButton {
+  label: string;
+  link: string;
+}
+
+/**
+ * One side of a two-column block: a fixed stack of at most a picture, a text and a button, drawn in that order,
+ * every part optional. Never a list of blocks, so a column can never hold another column.
+ */
+export interface ColumnSide {
+  picture?: ColumnPicture;
+  text?: TextBody;
+  button?: ColumnButton;
+}
+
+/** Two columns side by side (stacked on a phone, left first). At least one side holds something. */
+export interface ColumnsBlock {
+  kind: 'columns';
+  left: ColumnSide;
+  right: ColumnSide;
+  background?: BlockBackground;
+}
+
+/** A thin line across the sheet, in the brand's rule colour. */
+export interface DividerBlock {
+  kind: 'divider';
+}
+
+/** The three heights of a spacer (the template turns each into pixels). */
+export type SpacerHeight = 'small' | 'medium' | 'large';
+
+/** Empty room between blocks. */
+export interface SpacerBlock {
+  kind: 'spacer';
+  height: SpacerHeight;
+}
+
+/** A picture the full width of the sheet (600 px, no side margin). */
+export interface HeaderPictureBlock {
+  kind: 'header-picture';
+  /** Absolute `https:` or `http:` address. */
+  url: string;
+  /** What the picture shows, for screen readers and when pictures are blocked. */
+  description: string;
+}
+
+/**
+ * A highlighted box: a text that stands out (a tinted background and a rule on the left in the accent colour).
+ * With a `background`, the box takes that palette colour.
+ */
+export interface HighlightBlock {
+  kind: 'highlight';
+  body: TextBody;
+  background?: BlockBackground;
+}
+
+export type Block =
+  | TextBlock
+  | PictureBlock
+  | ButtonBlock
+  | ColumnsBlock
+  | DividerBlock
+  | SpacerBlock
+  | HeaderPictureBlock
+  | HighlightBlock;
 
 /** One email's own content: what changes from email to email inside the brand's template. */
 export interface EmailContent {

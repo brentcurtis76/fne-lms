@@ -9,7 +9,19 @@
  * take it; with no brand (`null`) a colour mark is refused, never let through unchecked. Old string bodies need
  * no brand and stay valid for ever.
  */
-import { isReadablePaletteText, MIN_CONTRAST, paletteColor } from './contrast';
+import {
+  BLOCK_KEYS,
+  BLOCK_KIND_NAMES,
+  BLOCK_KINDS,
+  COLUMN_BUTTON_KEYS,
+  COLUMN_PICTURE_KEYS,
+  COLUMN_SIDE_KEYS,
+  COLUMN_SIDES,
+  isBlockKind,
+  SPACER_HEIGHTS,
+  takesBackground,
+} from './blocks';
+import { isReadable, isReadablePaletteText, MIN_CONTRAST, paletteColor, readableOn } from './contrast';
 import { safeUrl } from './markup';
 import {
   isPlainObject,
@@ -29,15 +41,11 @@ import {
   RICH_TEXT_KEYS,
   RICH_VERSION,
 } from './rich';
-import type { Block, Brand, EmailContent, RichNode } from './types';
+import type { Brand, EmailContent, RichNode, SpacerHeight } from './types';
 
 export const MAX_BLOCKS = 50;
 
-const KIND_NAME: Record<Block['kind'], string> = {
-  text: 'texto',
-  picture: 'imagen',
-  button: 'botón',
-};
+const BLOCK_KIND_NAME = BLOCK_KIND_NAMES;
 
 function filled(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
@@ -168,9 +176,84 @@ export function validateTextBody(body: unknown, brand: Brand | null, options: Ri
   return [`${name} tiene un formato que no se reconoce.`];
 }
 
+/** «texto, imagen, botón, … ni recuadro destacado»: every kind's name, for the kind gate's message. */
+function kindList(): string {
+  const names = BLOCK_KINDS.map((kind) => BLOCK_KIND_NAMES[kind]);
+  return `${names.slice(0, -1).join(', ')} ni ${names[names.length - 1]}`;
+}
+
 /**
- * The blocks' checks. `brand` gives the palette that colour keys of rich bodies are checked against; every
- * server path passes the host's brand. `null` refuses any colour mark (the stricter reading).
+ * The background of a block that takes one: absent or `null` is the sheet; otherwise a key of the brand's
+ * palette (never a colour value) on which the brand has a readable text, heading and link colour.
+ */
+function checkBackground(value: unknown, brand: Brand | null, name: string): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string' || !brand || paletteColor(brand, value) === undefined) {
+    return `${name} tiene un color de fondo que no está en la lista de colores de la marca.`;
+  }
+  const there = readableOn(brand, value);
+  if (!there || there.textKeys.length === 0 || !isReadable(there.text, there.background) || !isReadable(there.heading, there.background) || !isReadable(there.link, there.background)) {
+    return `${name} tiene un color de fondo sobre el que no se lee el texto de la marca.`;
+  }
+  return null;
+}
+
+/** A picture's fields (a picture block, a picture inside a column, a header picture). */
+function checkPicture(picture: Record<string, unknown>, name: string, withLink: boolean): string[] {
+  const errors: string[] = [];
+  if (!safeUrl(picture.url as string)) errors.push(`${name} necesita una dirección de imagen que empiece con https:// o http://.`);
+  if (!filled(picture.description)) errors.push(`${name} necesita una descripción de la imagen.`);
+  if (withLink && picture.link !== undefined && picture.link !== '' && !safeUrl(picture.link as string, { allowMailto: true })) {
+    errors.push(`${name} tiene un enlace que no empieza con https://, http:// o mailto:.`);
+  }
+  return errors;
+}
+
+/** A button's fields (a button block, a button inside a column). */
+function checkButton(button: Record<string, unknown>, name: string): string[] {
+  const errors: string[] = [];
+  if (!filled(button.label)) errors.push(`${name} necesita un texto para el botón.`);
+  if (!safeUrl(button.link as string, { allowMailto: true })) {
+    errors.push(`${name} necesita un enlace que empiece con https://, http:// o mailto:.`);
+  }
+  return errors;
+}
+
+/**
+ * One side of a two-column block: a plain object with at most a picture, a text and a button, each a plain
+ * value of its own shape. Anything else (a list, a block with a `kind`, an unknown key) is refused, so a column
+ * can never hold another column. Returns the messages and whether the side holds anything.
+ */
+function checkSide(side: unknown, brand: Brand | null, backgroundKey: string | null, name: string): { errors: string[]; filled: boolean } {
+  if (!isPlainObject(side) || !onlyKeys(side, COLUMN_SIDE_KEYS)) return { errors: [`${name} tiene un contenido que no se reconoce.`], filled: true };
+  const errors: string[] = [];
+  let any = false;
+  if (side.picture !== undefined) {
+    any = true;
+    if (!isPlainObject(side.picture) || !onlyKeys(side.picture, COLUMN_PICTURE_KEYS)) errors.push(`${name} tiene una imagen que no se reconoce.`);
+    else errors.push(...checkPicture(side.picture, name, true));
+  }
+  if (side.text !== undefined) {
+    any = true;
+    errors.push(...validateTextBody(side.text, brand, { name, backgroundKey }));
+  }
+  if (side.button !== undefined) {
+    any = true;
+    if (!isPlainObject(side.button) || !onlyKeys(side.button, COLUMN_BUTTON_KEYS)) errors.push(`${name} tiene un botón que no se reconoce.`);
+    else errors.push(...checkButton(side.button, name));
+  }
+  return { errors, filled: any };
+}
+
+/**
+ * The blocks' checks. `brand` gives the palette that colour keys of rich bodies and block backgrounds are
+ * checked against; every server path passes the host's brand. `null` refuses any colour mark and any background
+ * (the stricter reading).
+ *
+ * Release 8, part 8c: a branch per kind; every key of every block, side, picture and button is allow-listed (an
+ * unknown key is refused, never ignored); a background is a palette key with readable text on it, and every text
+ * body on it is checked against it (a colour mark below 4.5 to 1 there is refused). A two-column block is one
+ * block for the ceiling of 50.
  */
 export function validateBlocks(blocks: unknown, brand: Brand | null): string[] {
   if (!Array.isArray(blocks)) return ['El correo no tiene bloques.'];
@@ -180,31 +263,45 @@ export function validateBlocks(blocks: unknown, brand: Brand | null): string[] {
 
   blocks.forEach((raw, index) => {
     const place = index + 1;
-    const block = raw as Partial<Block> | null;
-    const kind = block && typeof block === 'object' ? block.kind : undefined;
-    if (kind !== 'text' && kind !== 'picture' && kind !== 'button') {
-      errors.push(`El bloque ${place} no es de texto, imagen ni botón.`);
+    const kind = isPlainObject(raw) ? raw.kind : undefined;
+    if (!isPlainObject(raw) || !isBlockKind(kind)) {
+      errors.push(`El bloque ${place} no es de ${kindList()}.`);
       return;
     }
-    const name = `El bloque ${place} (${KIND_NAME[kind]})`;
-    if (kind === 'text') {
-      const text = block as Partial<Extract<Block, { kind: 'text' }>>;
-      if (text.title !== undefined && typeof text.title !== 'string') errors.push(`${name} tiene un título que no es texto.`);
-      errors.push(...validateTextBody(text.body, brand, { name }));
-    } else if (kind === 'picture') {
-      const picture = block as Partial<Extract<Block, { kind: 'picture' }>>;
-      if (!safeUrl(picture.url)) errors.push(`${name} necesita una dirección de imagen que empiece con https:// o http://.`);
-      if (!filled(picture.description)) errors.push(`${name} necesita una descripción de la imagen.`);
-      if (picture.link !== undefined && picture.link !== '' && !safeUrl(picture.link, { allowMailto: true })) {
-        errors.push(`${name} tiene un enlace que no empieza con https://, http:// o mailto:.`);
-      }
-    } else {
-      const button = block as Partial<Extract<Block, { kind: 'button' }>>;
-      if (!filled(button.label)) errors.push(`${name} necesita un texto para el botón.`);
-      if (!safeUrl(button.link, { allowMailto: true })) {
-        errors.push(`${name} necesita un enlace que empiece con https://, http:// o mailto:.`);
-      }
+    const block = raw;
+    const name = `El bloque ${place} (${BLOCK_KIND_NAME[kind]})`;
+    if (!onlyKeys(block, BLOCK_KEYS[kind])) {
+      errors.push(`${name} tiene un dato que no se reconoce.`);
+      return;
     }
+    let backgroundKey: string | null = null;
+    if (takesBackground(kind)) {
+      const problem = checkBackground(block.background, brand, name);
+      if (problem) {
+        errors.push(problem);
+        return;
+      }
+      backgroundKey = typeof block.background === 'string' ? block.background : null;
+    }
+    if (kind === 'text') {
+      if (block.title !== undefined && typeof block.title !== 'string') errors.push(`${name} tiene un título que no es texto.`);
+      errors.push(...validateTextBody(block.body, brand, { name, backgroundKey }));
+    } else if (kind === 'picture') {
+      errors.push(...checkPicture(block, name, true));
+    } else if (kind === 'button') {
+      errors.push(...checkButton(block, name));
+    } else if (kind === 'columns') {
+      const sides = COLUMN_SIDES.map(({ side, name: sideName }) => checkSide(block[side], brand, backgroundKey, `${name}, ${sideName},`));
+      for (const side of sides) errors.push(...side.errors);
+      if (sides.every((side) => !side.filled)) errors.push(`${name} no tiene nada en ninguno de sus dos lados.`);
+    } else if (kind === 'spacer') {
+      if (!SPACER_HEIGHTS.includes(block.height as SpacerHeight)) errors.push(`${name} tiene una altura que no se reconoce.`);
+    } else if (kind === 'header-picture') {
+      errors.push(...checkPicture(block, name, false));
+    } else if (kind === 'highlight') {
+      errors.push(...validateTextBody(block.body, brand, { name, backgroundKey }));
+    }
+    // A divider has nothing but its kind (checked by its keys above).
   });
   return errors;
 }

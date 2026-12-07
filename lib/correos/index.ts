@@ -20,6 +20,16 @@ export type {
   SingleSendResult,
   TextBlock,
   TextBody,
+  BlockBackground,
+  ColumnsBlock,
+  ColumnSide,
+  ColumnPicture,
+  ColumnButton,
+  DividerBlock,
+  SpacerBlock,
+  SpacerHeight,
+  HeaderPictureBlock,
+  HighlightBlock,
   RichAlign,
   RichBody,
   RichBreak,
@@ -59,7 +69,24 @@ export {
   richToText,
   textBodyToText,
 } from './rich';
-export { renderEmail, renderText, validateBrand, EmailDocument, EMAIL_WIDTH, CONTENT_WIDTH, MIN_PALETTE, MAX_PALETTE } from './template';
+export { renderEmail, renderText, validateBrand, buttonColors, EmailDocument, EMAIL_WIDTH, CONTENT_WIDTH, MIN_PALETTE, MAX_PALETTE } from './template';
+export {
+  BLOCK_KINDS,
+  BLOCK_KIND_NAMES,
+  BLOCK_KEYS,
+  COLUMN_SIDE_KEYS,
+  COLUMN_PICTURE_KEYS,
+  COLUMN_BUTTON_KEYS,
+  COLUMN_SIDES,
+  SPACER_HEIGHTS,
+  SPACER_PIXELS,
+  SPACER_HEIGHT_NAMES,
+  BACKGROUND_KINDS,
+  MIN_BUTTON_CONTRAST,
+  isBlockKind,
+  takesBackground,
+  blockReadableColors,
+} from './blocks';
 export { contrastRatio, relativeLuminance, isReadable, isReadablePaletteText, paletteColor, readableOn, MIN_CONTRAST } from './contrast';
 export type { ReadableColors } from './contrast';
 export { sendTestEmail, TEST_SUBJECT_PREFIX } from './test-send';
@@ -185,6 +212,7 @@ export {
   setDailyLimit,
   testSendCampaign,
   pickWinner,
+  cleanBlocks,
   ABTEST_SHARE,
   ABTEST_WAIT_HOURS,
 } from './campaigns';

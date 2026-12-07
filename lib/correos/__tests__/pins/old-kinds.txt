@@ -1,0 +1,38 @@
+Un título
+
+Hola a todas y todos.
+
+- un punto
+- otro con enlace (https://aurora.example.test/a)
+
+[Una foto inventada]
+
+[Otra foto] https://aurora.example.test/galeria
+
+Título grande
+
+Título chico en arcilla
+
+Texto normal, negrita, cursiva, ambas y verde bosque.
+Segunda línea: chica, normal y grande.
+
+Un párrafo centrado con nuestra página (https://aurora.example.test/noticias), un enlace en arcilla (https://aurora.example.test/arcilla) y la secretaría (secretaria@aurora.example.test).
+
+- Primer punto
+- Segundo punto con enlace (http://aurora.example.test/a)
+- Tercer punto, en dos
+líneas
+
+Escrito a mano: <b>hola</b> <script>alert(1)</script> <img src=x onerror=alert(1)> & "comillas".
+
+Inscribirse: https://aurora.example.test/inscripcion
+
+Cierre
+
+Gracias.
+
+--
+Corporación Educacional Aurora
+Línea de prueba: dirección inventada
+Darse de baja: https://aurora.example.test/baja?t=invented
+Preferencias de correo: https://aurora.example.test/preferencias?t=invented

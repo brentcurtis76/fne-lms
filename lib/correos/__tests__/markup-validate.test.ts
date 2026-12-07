@@ -93,7 +93,8 @@ describe('validateBlocks and validateContent', () => {
       'El bloque 2 (imagen) necesita una descripción de la imagen.',
       'El bloque 3 (botón) necesita un texto para el botón.',
       'El bloque 3 (botón) necesita un enlace que empiece con https://, http:// o mailto:.',
-      'El bloque 4 no es de texto, imagen ni botón.',
+      // Release 8, part 8c: the kind gate names the new kinds too.
+      'El bloque 4 no es de texto, imagen, botón, dos columnas, línea divisoria, espacio, imagen de cabecera ni recuadro destacado.',
     ]);
     expect(validateBlocks([])).toEqual(['El correo necesita al menos un bloque.']);
     expect(validateBlocks('x')).toEqual(['El correo no tiene bloques.']);

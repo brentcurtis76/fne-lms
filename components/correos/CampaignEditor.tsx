@@ -28,6 +28,9 @@ import {
 
 const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
 
+/** Release 8's kinds that the editor of part 8d will make and change; here they are shown by name only. */
+const NEW_KINDS: readonly EditorBlock['kind'][] = ['columns', 'divider', 'spacer', 'header-picture', 'highlight'];
+
 type Result = { tone: 'success' | 'error' | 'warning'; title: string; text?: string; n: number };
 type Version = 'A' | 'B';
 type BlockErrors = Record<number, Partial<Record<FieldName, string>>>;
@@ -563,6 +566,22 @@ function BlocksEditor({
                   onChange={(next) => update(index, next)}
                   onFile={(file) => onFile(index, block, file)}
                 />
+              ) : null}
+              {NEW_KINDS.includes(block.kind) ? (
+                // Release 8: the new kinds are made and changed with the editor of part 8d. Until then they are
+                // shown here by name only and saved exactly as they are.
+                <>
+                  <p className="text-sm text-gray-600" data-testid={t('correos-bloque-sin-editor')}>
+                    Este bloque ({kindWord.toLowerCase()}) todavía no se puede cambiar aquí; se guarda tal como está.
+                  </p>
+                  {Object.entries(err)
+                    .filter(([field]) => field !== 'general')
+                    .map(([field, message]) => (
+                      <Notice key={field} tone="error">
+                        {message}
+                      </Notice>
+                    ))}
+                </>
               ) : null}
               {block.kind === 'button' ? (
                 <>

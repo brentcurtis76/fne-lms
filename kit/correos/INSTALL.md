@@ -519,6 +519,9 @@ on its own: no default text may.** Until they are written, the public form shows
   browser test `tests/correos-e2e/usuarios.spec.ts` imports it.
 - **Mail**: `host.ts` sends through Resend's HTTP API; `outbox.ts` is the test-only outbox (step 6). When the
   outbox is asked for in a production setting, nothing is sent at all.
+- **The brand for the editor pages**: `page-brand.ts` (`pageBrand`, and `siteBaseUrl`, which `host.ts` uses too)
+  gives the editor pages the brand and the site address for their palette. It imports only `brand.ts`; keep it
+  free of anything server-only (mail, database, secrets), because the pages import it.
 - **The public form's limiter**: `origin-limit.ts` (step 6, «Behind a proxy»).
 - **The live email's limiter**: the campaign editor draws the email beside the form through the admin route
   `/api/admin/correos/campanas/vista-previa-viva`, which `admin-route.ts` limits to `LIVE_PREVIEW_LIMIT`, 120

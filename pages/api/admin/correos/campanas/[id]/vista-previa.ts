@@ -21,9 +21,10 @@ import { correosAdminRoute, sendFailure } from '../../../../../../lib/correos-ho
 import { buildCorreosHost } from '../../../../../../lib/correos-host/host';
 
 async function draw(req: NextApiRequest, res: NextApiResponse, content: EmailContent) {
-  const errors = validateContent(content);
+  const host = buildCorreosHost(req, res);
+  const errors = validateContent(content, host.brand);
   if (errors.length > 0) return res.status(422).json({ error: errors[0], errors });
-  const rendered = await campaignPreview(buildCorreosHost(req, res), content);
+  const rendered = await campaignPreview(host, content);
   return res.status(200).json(rendered);
 }
 

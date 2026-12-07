@@ -1,9 +1,35 @@
 /**
  * Checks on an email's content before it is drawn or sent. Each problem is one plain message, in Spanish,
  * naming the block by its place (1 is the first). An empty list means the content is fine.
+ *
+ * Release 8: a text block's body may be a rich body (`types.ts`, `rich.ts`). It is checked value by value
+ * against an allow-list: every object's keys, every node type, every mark, size, alignment and heading level,
+ * every link (`safeUrl`), every colour key (in the brand's palette AND readable on the background the text sits
+ * on), and the ceilings of `rich.ts`. The colour keys need the brand, so `validateContent` and `validateBlocks`
+ * take it; with no brand (`null`) a colour mark is refused, never let through unchecked. Old string bodies need
+ * no brand and stay valid for ever.
  */
+import { isReadablePaletteText, MIN_CONTRAST, paletteColor } from './contrast';
 import { safeUrl } from './markup';
-import type { Block, EmailContent } from './types';
+import {
+  isPlainObject,
+  isRichBody,
+  MAX_RICH_CHARACTERS,
+  MAX_RICH_LINK_LENGTH,
+  MAX_RICH_LIST_ITEMS,
+  MAX_RICH_NODES,
+  MAX_RICH_RUNS,
+  RICH_ALIGNS,
+  RICH_BODY_KEYS,
+  RICH_BREAK_KEYS,
+  RICH_FORMAT,
+  RICH_HEADING_LEVELS,
+  RICH_NODE_KEYS,
+  RICH_SIZES,
+  RICH_TEXT_KEYS,
+  RICH_VERSION,
+} from './rich';
+import type { Block, Brand, EmailContent, RichNode } from './types';
 
 export const MAX_BLOCKS = 50;
 
@@ -17,7 +43,136 @@ function filled(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-export function validateBlocks(blocks: unknown): string[] {
+function formatWhole(n: number): string {
+  return n.toLocaleString('es-CL');
+}
+
+const LINE_BREAK = /[\r\n\u2028\u2029]/;
+
+function onlyKeys(value: Record<string, unknown>, allowed: readonly string[]): boolean {
+  return Object.keys(value).every((key) => allowed.includes(key));
+}
+
+/** Options of `validateRichBody`. */
+export interface RichCheckOptions {
+  /**
+   * The palette key of the background the text sits on, or `null` (the default) for the sheet. Every colour
+   * mark must be readable there (4.5 to 1).
+   */
+  backgroundKey?: string | null;
+  /** How the messages name the place, such as «El bloque 2 (texto)». Default «El texto». */
+  name?: string;
+}
+
+/** The walk's running totals, so the ceilings hold across the whole body. */
+interface Totals {
+  runs: number;
+  characters: number;
+  visible: number;
+}
+
+/**
+ * Plain messages for a rich body that may not be saved, previewed, tested or sent; empty when it is fine. It
+ * stops at the first problem (one message), and never walks further than the ceilings allow. `brand` gives
+ * the palette for colour keys; `null` refuses any colour mark.
+ */
+export function validateRichBody(body: unknown, brand: Brand | null, options: RichCheckOptions = {}): string[] {
+  const name = options.name ?? 'El texto';
+  const backgroundKey = options.backgroundKey ?? null;
+  const unknownShape = [`${name} tiene un formato que no se reconoce.`];
+  if (!isPlainObject(body) || !onlyKeys(body, RICH_BODY_KEYS)) return unknownShape;
+  if (body.format !== RICH_FORMAT || body.version !== RICH_VERSION || !Array.isArray(body.nodes)) return unknownShape;
+  const nodes = body.nodes as unknown[];
+  if (nodes.length === 0) return [`${name} no tiene texto.`];
+  if (nodes.length > MAX_RICH_NODES) return [`${name} tiene más de ${formatWhole(MAX_RICH_NODES)} párrafos, títulos o listas.`];
+
+  const totals: Totals = { runs: 0, characters: 0, visible: 0 };
+
+  function checkInline(content: unknown, inHeading: boolean): string | null {
+    if (!Array.isArray(content)) return `${name} tiene un párrafo, título o punto sin texto reconocible.`;
+    if (totals.runs + content.length > MAX_RICH_RUNS) return `${name} tiene más de ${formatWhole(MAX_RICH_RUNS)} trozos de texto.`;
+    totals.runs += content.length;
+    for (const raw of content) {
+      if (!isPlainObject(raw)) return `${name} tiene algo que no es texto donde va texto.`;
+      if (raw.type === 'break') {
+        if (!onlyKeys(raw, RICH_BREAK_KEYS)) return `${name} tiene un dato de formato que no se reconoce.`;
+        continue;
+      }
+      if (raw.type !== 'text') return `${name} tiene algo que no es texto donde va texto.`;
+      if (!onlyKeys(raw, RICH_TEXT_KEYS)) return `${name} tiene un formato de letra que no se reconoce.`;
+      if (typeof raw.text !== 'string') return `${name} tiene un trozo de texto que no es texto.`;
+      if (LINE_BREAK.test(raw.text)) return `${name} tiene un salto de línea escrito dentro del texto.`;
+      totals.characters += raw.text.length;
+      if (totals.characters > MAX_RICH_CHARACTERS) return `${name} tiene más de ${formatWhole(MAX_RICH_CHARACTERS)} caracteres.`;
+      if (raw.text.trim()) totals.visible += 1;
+      if (raw.bold !== undefined && typeof raw.bold !== 'boolean') return `${name} tiene una negrita que no se reconoce.`;
+      if (raw.italic !== undefined && typeof raw.italic !== 'boolean') return `${name} tiene una cursiva que no se reconoce.`;
+      if (raw.size !== undefined) {
+        if (!RICH_SIZES.includes(raw.size as never)) return `${name} tiene un tamaño de letra que no se reconoce.`;
+        if (inHeading) return `${name} tiene un título con tamaño de letra; los títulos tienen su propio tamaño.`;
+      }
+      if (raw.link !== undefined) {
+        if (typeof raw.link !== 'string' || raw.link.length > MAX_RICH_LINK_LENGTH || !safeUrl(raw.link, { allowMailto: true })) {
+          return `${name} tiene un enlace que no empieza con https://, http:// o mailto:.`;
+        }
+      }
+      if (raw.color !== undefined) {
+        if (typeof raw.color !== 'string' || !brand || paletteColor(brand, raw.color) === undefined) {
+          return `${name} usa un color que no está en la lista de colores de la marca.`;
+        }
+        if (!isReadablePaletteText(brand, raw.color, backgroundKey)) {
+          const label = brand.palette.find((entry) => entry.key === raw.color)?.label ?? raw.color;
+          return `${name} usa el color «${label}», que no se lee sobre su fondo (contraste menor que ${String(MIN_CONTRAST).replace('.', ',')} a 1).`;
+        }
+      }
+    }
+    return null;
+  }
+
+  function checkNode(raw: unknown): string | null {
+    if (!isPlainObject(raw)) return `${name} tiene una parte que no se reconoce.`;
+    const type = raw.type as RichNode['type'];
+    if (type !== 'paragraph' && type !== 'heading' && type !== 'list') return `${name} tiene una parte que no se reconoce.`;
+    if (!onlyKeys(raw, RICH_NODE_KEYS[type])) return `${name} tiene un dato de formato que no se reconoce.`;
+    if (type === 'list') {
+      if (!Array.isArray(raw.items) || raw.items.length === 0) return `${name} tiene una lista sin puntos.`;
+      if (raw.items.length > MAX_RICH_LIST_ITEMS) return `${name} tiene una lista de más de ${formatWhole(MAX_RICH_LIST_ITEMS)} puntos.`;
+      for (const item of raw.items) {
+        const problem = checkInline(item, false);
+        if (problem) return problem;
+      }
+      return null;
+    }
+    if (raw.align !== undefined && !RICH_ALIGNS.includes(raw.align as never)) return `${name} tiene una alineación que no se reconoce.`;
+    if (type === 'heading' && !RICH_HEADING_LEVELS.includes(raw.level as never)) return `${name} tiene un título de un tamaño que no se reconoce.`;
+    return checkInline(raw.content, type === 'heading');
+  }
+
+  for (const node of nodes) {
+    const problem = checkNode(node);
+    if (problem) return [problem];
+  }
+  if (totals.visible === 0) return [`${name} no tiene texto.`];
+  return [];
+}
+
+/**
+ * Plain messages for any text body: an old string must hold some text (as always); a rich body goes through
+ * `validateRichBody`; anything else is refused.
+ */
+export function validateTextBody(body: unknown, brand: Brand | null, options: RichCheckOptions = {}): string[] {
+  const name = options.name ?? 'El texto';
+  if (typeof body === 'string') return filled(body) ? [] : [`${name} no tiene texto.`];
+  if (isRichBody(body)) return validateRichBody(body, brand, options);
+  if (body === undefined || body === null) return [`${name} no tiene texto.`];
+  return [`${name} tiene un formato que no se reconoce.`];
+}
+
+/**
+ * The blocks' checks. `brand` gives the palette that colour keys of rich bodies are checked against; every
+ * server path passes the host's brand. `null` refuses any colour mark (the stricter reading).
+ */
+export function validateBlocks(blocks: unknown, brand: Brand | null): string[] {
   if (!Array.isArray(blocks)) return ['El correo no tiene bloques.'];
   if (blocks.length === 0) return ['El correo necesita al menos un bloque.'];
   const errors: string[] = [];
@@ -35,7 +190,7 @@ export function validateBlocks(blocks: unknown): string[] {
     if (kind === 'text') {
       const text = block as Partial<Extract<Block, { kind: 'text' }>>;
       if (text.title !== undefined && typeof text.title !== 'string') errors.push(`${name} tiene un título que no es texto.`);
-      if (!filled(text.body)) errors.push(`${name} no tiene texto.`);
+      errors.push(...validateTextBody(text.body, brand, { name }));
     } else if (kind === 'picture') {
       const picture = block as Partial<Extract<Block, { kind: 'picture' }>>;
       if (!safeUrl(picture.url)) errors.push(`${name} necesita una dirección de imagen que empiece con https:// o http://.`);
@@ -54,7 +209,11 @@ export function validateBlocks(blocks: unknown): string[] {
   return errors;
 }
 
-export function validateContent(content: unknown): string[] {
+/**
+ * The whole content's checks. `brand` is the host's brand (its palette checks colour keys); every server call
+ * passes it: saving, the preview routes, the test send, starting and scheduling, and the sending engine.
+ */
+export function validateContent(content: unknown, brand: Brand | null): string[] {
   const value = content as Partial<EmailContent> | null;
   if (!value || typeof value !== 'object') return ['No hay correo.'];
   const errors: string[] = [];
@@ -62,5 +221,5 @@ export function validateContent(content: unknown): string[] {
   if (value.previewLine !== undefined && typeof value.previewLine !== 'string') {
     errors.push('La línea de vista previa no es texto.');
   }
-  return errors.concat(validateBlocks(value.blocks));
+  return errors.concat(validateBlocks(value.blocks, brand));
 }

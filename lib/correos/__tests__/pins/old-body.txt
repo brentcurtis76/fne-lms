@@ -1,0 +1,26 @@
+Novedades del mes
+
+Hola a todas y todos.
+Esta es una segunda línea del mismo párrafo.
+
+Lee nuestra página (https://aurora.example.test/noticias?mes=12) o escribe a la secretaría (secretaria@aurora.example.test).
+También https://aurora.example.test/ y un enlace malo [aquí](javascript:alert(1)).
+
+- primer punto
+- segundo punto con enlace (http://aurora.example.test/a)
+- tercero con sangría
+
+Texto escrito <b>hola</b> <script>x</script> & "comillas".
+
+Último párrafo.
+
+Un bloque sin título.
+Con salto de Windows.
+
+Inscribirse: https://aurora.example.test/inscripcion
+
+--
+Corporación Educacional Aurora
+Línea de prueba: dirección inventada
+Darse de baja: https://aurora.example.test/baja?t=invented
+Preferencias de correo: https://aurora.example.test/preferencias?t=invented

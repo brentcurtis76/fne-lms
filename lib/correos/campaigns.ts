@@ -31,7 +31,8 @@ import { isUuid } from './address';
 import { campaignContent, campaignVersionContent, readVersion, storedBlocks, type CampaignVersion } from './campaign-message';
 import { GENERIC_FAILURE } from './messages';
 import { sendTestEmail, type TestSendResult } from './test-send';
-import type { AdminIdentity, Block, CorreosHost, EmailContent } from './types';
+import { cleanTextBody } from './rich';
+import type { AdminIdentity, Block, Brand, CorreosHost, EmailContent } from './types';
 import { validateBlocks, validateContent } from './validate';
 
 export type Failure = { ok: false; status: number; message: string; code?: string };
@@ -284,7 +285,7 @@ function wholeIn(value: unknown, bounds: { min: number; max: number; default: nu
 }
 
 /** The A/B part of a create or save request (release 4): the fields to merge into the input, and the refusals. */
-function parseAbtest(value: Record<string, unknown>): { fields: Partial<CampaignInput>; errors: string[] } {
+function parseAbtest(value: Record<string, unknown>, brand: Brand | null): { fields: Partial<CampaignInput>; errors: string[] } {
   if (value.abtestOn === undefined) return { fields: {}, errors: [] };
   if (typeof value.abtestOn !== 'boolean') return { fields: {}, errors: [CAMPAIGN_MESSAGES.abtestOnInvalid] };
   const off: Partial<CampaignInput> = {
@@ -306,7 +307,7 @@ function parseAbtest(value: Record<string, unknown>): { fields: Partial<Campaign
   if (previewLineB === null || previewLineB.length > MAX_PREVIEW_LINE_LENGTH) errors.push(CAMPAIGN_MESSAGES.abtestPreviewLineBInvalid);
   let blocksB: Block[] | null = null;
   if (value.blocksB !== undefined && value.blocksB !== null) {
-    const blockErrors = validateBlocks(value.blocksB);
+    const blockErrors = validateBlocks(value.blocksB, brand);
     if (blockErrors.length > 0) errors.push(...blockErrors.map((e) => `${CAMPAIGN_MESSAGES.abtestBlocksBPrefix}${e}`));
     else blocksB = cleanBlocks(value.blocksB as Block[]);
   }
@@ -325,12 +326,12 @@ function parseAbtest(value: Record<string, unknown>): { fields: Partial<Campaign
  * The request body of a create or a save: `{ subject, previewLine, blocks, listIds }`. Every field is required
  * (the screen always sends the whole draft); `listIds` may be empty while writing. Plain Spanish refusals.
  */
-export function parseCampaignInput(body: unknown): { ok: true; input: CampaignInput } | (Failure & { errors?: string[] }) {
+export function parseCampaignInput(body: unknown, brand: Brand | null): { ok: true; input: CampaignInput } | (Failure & { errors?: string[] }) {
   const value = (body && typeof body === 'object' && !Array.isArray(body) ? body : {}) as Record<string, unknown>;
   const subject = typeof value.subject === 'string' ? value.subject.trim() : value.subject;
   const previewLine = value.previewLine === undefined || value.previewLine === null ? '' : value.previewLine;
   const content = { subject, previewLine: typeof previewLine === 'string' ? previewLine.trim() : previewLine, blocks: value.blocks };
-  const errors = validateContent(content);
+  const errors = validateContent(content, brand);
   if (typeof subject === 'string' && subject.length > MAX_SUBJECT_LENGTH) errors.push(CAMPAIGN_MESSAGES.subjectTooLong);
   if (typeof content.previewLine === 'string' && content.previewLine.length > MAX_PREVIEW_LINE_LENGTH) errors.push(CAMPAIGN_MESSAGES.previewLineTooLong);
 
@@ -341,7 +342,7 @@ export function parseCampaignInput(body: unknown): { ok: true; input: CampaignIn
   }
   if (!listIds) errors.push(CAMPAIGN_MESSAGES.listsInvalid);
 
-  const abtest = parseAbtest(value);
+  const abtest = parseAbtest(value, brand);
   errors.push(...abtest.errors);
 
   if (errors.length > 0) return { ...fail(422, errors[0]), errors };
@@ -360,7 +361,7 @@ export function parseCampaignInput(body: unknown): { ok: true; input: CampaignIn
 /** Only the known fields of each block are stored (nothing else a request carried). */
 function cleanBlocks(blocks: Block[]): Block[] {
   return blocks.map((block) => {
-    if (block.kind === 'text') return { kind: 'text', ...(typeof block.title === 'string' && block.title.trim() ? { title: block.title } : {}), body: block.body };
+    if (block.kind === 'text') return { kind: 'text', ...(typeof block.title === 'string' && block.title.trim() ? { title: block.title } : {}), body: cleanTextBody(block.body) };
     if (block.kind === 'picture') {
       return { kind: 'picture', url: block.url.trim(), description: block.description.trim(), ...(block.link && block.link.trim() ? { link: block.link.trim() } : {}) };
     }
@@ -463,22 +464,22 @@ export async function audienceCount(db: SupabaseClient, listIds: string[], now: 
   return { ok: true, people: data };
 }
 
-async function storedContentFailure(db: SupabaseClient, id: string): Promise<Failure | null> {
-  const checked = await checkStoredContent(db, id);
+async function storedContentFailure(db: SupabaseClient, id: string, brand: Brand): Promise<Failure | null> {
+  const checked = await checkStoredContent(db, id, brand);
   return checked.ok === false ? checked : null;
 }
 
 /** The stored content can be drawn (as `storedContentFailure`); answers whether the stored A/B test is on. */
-async function checkStoredContent(db: SupabaseClient, id: string): Promise<{ ok: true; abtestOn: boolean } | Failure> {
+async function checkStoredContent(db: SupabaseClient, id: string, brand: Brand): Promise<{ ok: true; abtestOn: boolean } | Failure> {
   const found = await getCampaign(db, id);
   if (found.ok === false) return found;
-  const errors = validateContent({ subject: found.campaign.subject, previewLine: found.campaign.previewLine, blocks: found.campaign.blocks });
+  const errors = validateContent({ subject: found.campaign.subject, previewLine: found.campaign.previewLine, blocks: found.campaign.blocks }, brand);
   if (errors.length > 0) return { ...fail(422, errors[0]), code: 'content_invalid' };
   // Release 4: an A/B campaign starts only if version B can be drawn too.
   if (found.campaign.abtestOn) {
     const b = detailContent(found.campaign, 'B');
     if (!b) return { ...fail(422, CAMPAIGN_MESSAGES.abtestSubjectB), code: 'content_invalid' };
-    const bErrors = validateContent(b);
+    const bErrors = validateContent(b, brand);
     if (bErrors.length > 0) return { ...fail(422, `${CAMPAIGN_MESSAGES.abtestBlocksBPrefix}${bErrors[0]}`), code: 'content_invalid' };
   }
   return { ok: true, abtestOn: found.campaign.abtestOn === true };
@@ -504,12 +505,13 @@ export async function startCampaign(
   db: SupabaseClient,
   id: unknown,
   confirmedLists: unknown,
-  now: Date
+  now: Date,
+  brand: Brand
 ): Promise<{ ok: true; people: number; already: boolean } | Failure> {
   if (!isUuid(id)) return fail(404, CAMPAIGN_MESSAGES.notFound);
   const expected = readConfirmedLists(confirmedLists);
   if (!expected) return fail(400, CAMPAIGN_MESSAGES.listsNotConfirmed, 'lists_not_confirmed');
-  const invalid = await storedContentFailure(db, id);
+  const invalid = await storedContentFailure(db, id, brand);
   if (invalid) return invalid;
   const { data, error } = await db.rpc('email_campaign_start_confirmed', { p_campaign_id: id, p_expected_list_ids: expected, p_now: now.toISOString() });
   if (error || !data) return fail(500, GENERIC_FAILURE);
@@ -541,14 +543,15 @@ export async function scheduleCampaign(
   id: unknown,
   at: unknown,
   confirmedLists: unknown,
-  now: Date
+  now: Date,
+  brand: Brand
 ): Promise<{ ok: true; scheduled_at: string; people: number } | Failure> {
   if (!isUuid(id)) return fail(404, CAMPAIGN_MESSAGES.notFound);
   const expected = readConfirmedLists(confirmedLists);
   if (!expected) return fail(400, CAMPAIGN_MESSAGES.listsNotConfirmed, 'lists_not_confirmed');
   const when = readTime(at);
   if (!when) return fail(422, CAMPAIGN_MESSAGES.timeInvalid, 'time_invalid');
-  const stored = await checkStoredContent(db, id);
+  const stored = await checkStoredContent(db, id, brand);
   if (stored.ok === false) return stored;
   if (stored.abtestOn) {
     const counted = await audienceCount(db, expected, now);

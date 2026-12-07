@@ -16,6 +16,7 @@
  */
 import { getCampaign, parseCampaignInput, saveCampaign } from '../../../../../../lib/correos/campaigns';
 import { correosAdminRoute, sendFailure } from '../../../../../../lib/correos-host/admin-route';
+import { buildCorreosHost } from '../../../../../../lib/correos-host/host';
 
 export default correosAdminRoute('campanas/[id]', {
   async GET(req, res, { db }) {
@@ -25,7 +26,8 @@ export default correosAdminRoute('campanas/[id]', {
   },
 
   async PATCH(req, res, { db }) {
-    const parsed = parseCampaignInput(req.body);
+    // The brand's palette checks the colour keys of rich text (release 8).
+    const parsed = parseCampaignInput(req.body, buildCorreosHost(req, res).brand);
     if (parsed.ok === false) return res.status(parsed.status).json({ error: parsed.message, errors: parsed.errors ?? [parsed.message] });
     const saved = await saveCampaign(db, req.query.id, parsed.input);
     if (saved.ok === false) return sendFailure(res, saved);

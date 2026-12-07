@@ -19,9 +19,10 @@
 import * as React from 'react';
 import { Button, Head, Heading, Html, Img, Link, Preview, Section, Text } from '@react-email/components';
 import { render } from '@react-email/render';
-import { bodyToText, parseBody, safeUrl, type Inline } from './markup';
-import { contrastRatio, isReadable, MIN_CONTRAST, readableOn } from './contrast';
-import type { Block, Brand, EmailContent, ListLinks, RenderedEmail } from './types';
+import { parseBody, safeUrl, type Inline } from './markup';
+import { contrastRatio, isReadable, MIN_CONTRAST, paletteColor, readableOn } from './contrast';
+import { isRichBody, richPieces, textBodyToText } from './rich';
+import type { Block, Brand, EmailContent, ListLinks, RenderedEmail, RichAlign, RichBody, RichInline, RichSize, RichText, TextBody } from './types';
 
 export const EMAIL_WIDTH = 600;
 const GUTTER = 24;
@@ -176,6 +177,122 @@ function InlineParts({ parts, linkColor }: { parts: Inline[]; linkColor: string 
   );
 }
 
+/** Pixel sizes of the rich text's sizes and headings (an email has no `rem`). */
+const RICH_SIZE_PX: Record<RichSize, { fontSize: string; lineHeight: string }> = {
+  small: { fontSize: '14px', lineHeight: '20px' },
+  normal: { fontSize: '16px', lineHeight: '24px' },
+  large: { fontSize: '20px', lineHeight: '28px' },
+};
+const RICH_HEADING_PX: Record<2 | 3, { fontSize: string; lineHeight: string }> = {
+  2: { fontSize: '24px', lineHeight: '32px' },
+  3: { fontSize: '20px', lineHeight: '28px' },
+};
+
+/** The colours rich text starts in where it sits (the sheet today; a coloured block later). */
+export interface RichColors {
+  text: string;
+  heading: string;
+  link: string;
+}
+
+/** One run with its marks. Only `run.text` reaches the output as content, through React's escaping. */
+function RichRunView({ run, brand }: { run: RichText; brand: Brand }) {
+  let out: React.ReactNode = run.text;
+  const color = typeof run.color === 'string' ? paletteColor(brand, run.color) : undefined;
+  const size = run.size && run.size !== 'normal' && RICH_SIZE_PX[run.size] ? RICH_SIZE_PX[run.size] : undefined;
+  if (run.italic === true) out = <em style={{ fontStyle: 'italic' }}>{out}</em>;
+  if (run.bold === true) out = <strong style={{ fontWeight: 700 }}>{out}</strong>;
+  if (color || size) out = <span style={{ ...(color ? { color } : {}), ...(size ?? {}) }}>{out}</span>;
+  return <>{out}</>;
+}
+
+/**
+ * Inline content: runs, line breaks, and links (consecutive runs with the same safe address are one link). A
+ * link is drawn in the link colour; a colour mark on its first run wins. An unsafe address draws its words only.
+ */
+function RichInlineView({ content, brand, linkColor }: { content: RichInline[]; brand: Brand; linkColor: string }) {
+  return (
+    <>
+      {richPieces(content).map((piece, index) => {
+        if (piece.kind === 'break') return <br key={index} />;
+        const runs = piece.runs.map((run, runIndex) => <RichRunView key={runIndex} run={run} brand={brand} />);
+        if (!piece.href) return <React.Fragment key={index}>{runs}</React.Fragment>;
+        const first = piece.runs[0];
+        const color = (typeof first.color === 'string' ? paletteColor(brand, first.color) : undefined) ?? linkColor;
+        return (
+          <a key={index} href={piece.href} target="_blank" style={{ color, textDecoration: 'underline' }}>
+            {runs}
+          </a>
+        );
+      })}
+    </>
+  );
+}
+
+function alignOf(value: unknown): RichAlign {
+  return value === 'center' ? 'center' : 'left';
+}
+
+/** A paragraph's or heading's own `align` attribute (React's types know `align` only on some elements). */
+function alignAttribute(align: RichAlign): React.HTMLAttributes<HTMLElement> {
+  return { align } as React.HTMLAttributes<HTMLElement>;
+}
+
+/**
+ * A rich body drawn as mail-safe HTML: `p`, `h2`/`h3`, `ul`/`li`, `strong`, `em`, `span`, `a`, `br`, each with
+ * inline styles in pixels; alignment as style and `align` attribute. Headings start in the heading colour, links
+ * in the link colour, a colour mark (a palette key) wins. Text is never HTML: React escapes it.
+ */
+function RichBodyView({ body, brand, font, colors }: { body: RichBody; brand: Brand; font: string; colors: RichColors }) {
+  const text = { fontFamily: font, fontSize: '16px', lineHeight: '24px', color: colors.text };
+  const nodes = Array.isArray(body.nodes) ? body.nodes : [];
+  return (
+    <>
+      {nodes.map((node, index) => {
+        if (!node || typeof node !== 'object') return null;
+        if (node.type === 'list') {
+          const items = Array.isArray(node.items) ? node.items : [];
+          return (
+            <ul key={index} style={{ ...text, margin: '0 0 16px 0', padding: '0 0 0 24px' }}>
+              {items.map((item, itemIndex) => (
+                <li key={itemIndex} style={{ ...text, margin: '0 0 4px 0' }}>
+                  <RichInlineView content={item} brand={brand} linkColor={colors.link} />
+                </li>
+              ))}
+            </ul>
+          );
+        }
+        if (node.type !== 'paragraph' && node.type !== 'heading') return null;
+        const align = alignOf(node.align);
+        const content = Array.isArray(node.content) ? node.content : [];
+        const inner = content.length ? (
+          <RichInlineView content={content} brand={brand} linkColor={colors.link} />
+        ) : (
+          ' '
+        );
+        if (node.type === 'heading') {
+          const level = node.level === 3 ? 3 : 2;
+          const Tag = level === 3 ? 'h3' : 'h2';
+          return (
+            <Tag
+              key={index}
+              {...alignAttribute(align)}
+              style={{ ...text, ...RICH_HEADING_PX[level], color: colors.heading, fontWeight: 700, margin: '0 0 8px 0', textAlign: align }}
+            >
+              {inner}
+            </Tag>
+          );
+        }
+        return (
+          <p key={index} {...alignAttribute(align)} style={{ ...text, margin: '0 0 16px 0', textAlign: align }}>
+            {inner}
+          </p>
+        );
+      })}
+    </>
+  );
+}
+
 function TextBlockView({
   title,
   body,
@@ -183,15 +300,30 @@ function TextBlockView({
   color,
   headingColor,
   linkColor,
+  brand,
 }: {
   title?: string;
-  body: string;
+  body: TextBody;
   font: string;
   color: string;
   headingColor: string;
   linkColor: string;
+  brand: Brand;
 }) {
   const text = { fontFamily: font, fontSize: '16px', lineHeight: '24px', color };
+  if (typeof body !== 'string') {
+    return (
+      <Section style={{ padding: '0 0 8px 0' }} data-block="text">
+        {title?.trim() ? (
+          <Heading as="h2" style={{ ...text, color: headingColor, fontSize: '20px', lineHeight: '28px', fontWeight: 700, margin: '0 0 8px 0' }}>
+            {title.trim()}
+          </Heading>
+        ) : null}
+        {isRichBody(body) ? <RichBodyView body={body} brand={brand} font={font} colors={{ text: color, heading: headingColor, link: linkColor }} /> : null}
+      </Section>
+    );
+  }
+  // An old symbol-markup body: drawn exactly as before release 8 (pinned byte for byte by old-body-pin.test.ts).
   return (
     <Section style={{ padding: '0 0 8px 0' }} data-block="text">
       {title?.trim() ? (
@@ -286,6 +418,7 @@ function BlockView({ block, brand }: { block: Block; brand: Brand }) {
         color={brand.textColor}
         headingColor={brand.headingColor}
         linkColor={brand.linkColor}
+        brand={brand}
       />
     );
   }
@@ -419,7 +552,7 @@ export function EmailDocument({ brand, content, links = {} }: { brand: Brand; co
 
 function blockToText(block: Block): string {
   if (block.kind === 'text') {
-    const body = bodyToText(parseBody(block.body));
+    const body = textBodyToText(block.body);
     return block.title?.trim() ? `${block.title.trim()}\n\n${body}` : body;
   }
   if (block.kind === 'picture') {

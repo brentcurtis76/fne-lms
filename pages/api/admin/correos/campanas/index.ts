@@ -13,6 +13,7 @@
 import { readPage } from '../../../../../lib/correos/address';
 import { createCampaign, listCampaigns, parseCampaignInput } from '../../../../../lib/correos/campaigns';
 import { correosAdminRoute, sendFailure } from '../../../../../lib/correos-host/admin-route';
+import { buildCorreosHost } from '../../../../../lib/correos-host/host';
 
 export default correosAdminRoute('campanas', {
   async GET(req, res, { db }) {
@@ -22,7 +23,8 @@ export default correosAdminRoute('campanas', {
   },
 
   async POST(req, res, { db, adminId }) {
-    const parsed = parseCampaignInput(req.body);
+    // The brand's palette checks the colour keys of rich text (release 8).
+    const parsed = parseCampaignInput(req.body, buildCorreosHost(req, res).brand);
     if (parsed.ok === false) return res.status(parsed.status).json({ error: parsed.message, errors: parsed.errors ?? [parsed.message] });
     const created = await createCampaign(db, parsed.input, adminId);
     if (created.ok === false) return sendFailure(res, created);

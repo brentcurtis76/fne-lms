@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import { Button, Card, CardBody, CardHeader, CardTitle, Field, Input, Notice, Radio, Switch, Textarea, useConfirm } from '../ui/kit';
+import { textBodyToText } from '../../lib/correos/rich';
 import { callApi, failureText } from './api';
 import { campaignApi, ResultNotice, type CampaignDetail } from './CampaignFrame';
 import {
@@ -538,10 +539,12 @@ function BlocksEditor({
                     error={err.body}
                     help="**así** queda en negrita; [palabras](https://…) es un enlace; una línea que empieza con «- » es una viñeta; una línea en blanco separa párrafos."
                   >
+                    {/* A rich body (release 8) is shown as its plain text and cannot be changed here: the rich editor
+                        comes with part 8d. Keeping it read-only keeps its formatting intact on save. */}
                     <Textarea
                       rows={6}
-                      value={block.body}
-                      readOnly={readOnly}
+                      value={typeof block.body === 'string' ? block.body : textBodyToText(block.body)}
+                      readOnly={readOnly || typeof block.body !== 'string'}
                       onChange={(event) => update(index, { ...block, body: event.currentTarget.value })}
                       data-testid={t('correos-bloque-texto')}
                     />

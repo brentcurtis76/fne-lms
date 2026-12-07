@@ -83,11 +83,80 @@ export interface Brand {
   language: string;
 }
 
-/** A text block. `body` is the kit's small plain-text markup, never HTML (see `markup.ts`). */
+// ---------------------------------------------------------------------------------------------------------
+// Release 8: rich text. A small tree of plain values, never HTML. Checked value by value against an allow-list
+// (`validateRichBody` in `validate.ts`), drawn by `template.tsx`, kept on save by `cleanRichBody` (`rich.ts`).
+// ---------------------------------------------------------------------------------------------------------
+
+/** Where a paragraph or a heading sits on its line. */
+export type RichAlign = 'left' | 'center';
+
+/** The text sizes an admin may choose (the template turns each into pixels). */
+export type RichSize = 'small' | 'normal' | 'large';
+
+/**
+ * A run of text with its marks. `text` holds no line break (a line break is a `RichBreak`). `color` is the KEY
+ * of one of the brand's palette colours, never a colour value. `link` is an absolute `https:`/`http:` address
+ * with a host, or `mailto:`. `size` is not allowed inside a heading (the heading has its own size).
+ */
+export interface RichText {
+  type: 'text';
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  link?: string;
+  color?: string;
+  size?: RichSize;
+}
+
+/** A hard line break inside a paragraph, a heading or a bullet. */
+export interface RichBreak {
+  type: 'break';
+}
+
+/** Inline content: runs of text and line breaks. */
+export type RichInline = RichText | RichBreak;
+
+export interface RichParagraph {
+  type: 'paragraph';
+  align?: RichAlign;
+  content: RichInline[];
+}
+
+/** A heading in two sizes: 2 is the larger, 3 the smaller (drawn as `h2` and `h3`). */
+export interface RichHeading {
+  type: 'heading';
+  level: 2 | 3;
+  align?: RichAlign;
+  content: RichInline[];
+}
+
+/** A bullet list: each item is inline content (no list inside a list, no paragraph inside an item). */
+export interface RichList {
+  type: 'list';
+  items: RichInline[][];
+}
+
+export type RichNode = RichParagraph | RichHeading | RichList;
+
+/** A text block's rich body. `format` and `version` tell it apart from anything else. */
+export interface RichBody {
+  format: 'rich';
+  version: 1;
+  nodes: RichNode[];
+}
+
+/** A text block's body: the old symbol markup (a string, valid for ever) or a rich body. */
+export type TextBody = string | RichBody;
+
+/**
+ * A text block. `body` is either the kit's small plain-text markup (see `markup.ts`; every email written before
+ * release 8) or a rich body (release 8). Never HTML.
+ */
 export interface TextBlock {
   kind: 'text';
   title?: string;
-  body: string;
+  body: TextBody;
 }
 
 /** A picture block. */

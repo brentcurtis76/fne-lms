@@ -19,6 +19,17 @@ export type {
   SingleMessage,
   SingleSendResult,
   TextBlock,
+  TextBody,
+  RichAlign,
+  RichBody,
+  RichBreak,
+  RichHeading,
+  RichInline,
+  RichList,
+  RichNode,
+  RichParagraph,
+  RichSize,
+  RichText,
   PublicPaths,
   SignupLimits,
   ConfirmationEmailWording,
@@ -28,7 +39,26 @@ export type {
 } from './types';
 export { parseBody, bodyToText, safeUrl } from './markup';
 export type { BodyNode, Inline } from './markup';
-export { validateBlocks, validateContent, MAX_BLOCKS } from './validate';
+export { validateBlocks, validateContent, validateRichBody, validateTextBody, MAX_BLOCKS } from './validate';
+export type { RichCheckOptions } from './validate';
+export {
+  RICH_FORMAT,
+  RICH_VERSION,
+  RICH_SIZES,
+  RICH_ALIGNS,
+  RICH_HEADING_LEVELS,
+  MAX_RICH_NODES,
+  MAX_RICH_RUNS,
+  MAX_RICH_CHARACTERS,
+  MAX_RICH_LIST_ITEMS,
+  MAX_RICH_LINK_LENGTH,
+  isRichBody,
+  cleanRichBody,
+  cleanTextBody,
+  stringToRich,
+  richToText,
+  textBodyToText,
+} from './rich';
 export { renderEmail, renderText, validateBrand, EmailDocument, EMAIL_WIDTH, CONTENT_WIDTH, MIN_PALETTE, MAX_PALETTE } from './template';
 export { contrastRatio, relativeLuminance, isReadable, isReadablePaletteText, paletteColor, readableOn, MIN_CONTRAST } from './contrast';
 export type { ReadableColors } from './contrast';

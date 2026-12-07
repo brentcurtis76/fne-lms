@@ -27,7 +27,7 @@ export async function sendTestEmail(
   const to = typeof identity.email === 'string' ? identity.email.trim() : '';
   if (!to || !identity.adminId) return { status: 'not_sent', reason: 'missing_recipient' };
 
-  const errors = validateContent(content);
+  const errors = validateContent(content, host.brand);
   if (errors.length) return { status: 'invalid', errors };
 
   const rendered = await renderEmail(host.brand, content);

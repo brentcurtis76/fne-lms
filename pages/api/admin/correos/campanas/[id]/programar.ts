@@ -13,11 +13,12 @@
  */
 import { scheduleCampaign } from '../../../../../../lib/correos/campaigns';
 import { correosAdminRoute, sendFailure } from '../../../../../../lib/correos-host/admin-route';
+import { buildCorreosHost } from '../../../../../../lib/correos-host/host';
 
 export default correosAdminRoute('campanas/[id]/programar', {
   async POST(req, res, { db }) {
     const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
-    const result = await scheduleCampaign(db, req.query.id, body.at, body.listIds, new Date());
+    const result = await scheduleCampaign(db, req.query.id, body.at, body.listIds, new Date(), buildCorreosHost(req, res).brand);
     if (result.ok === false) {
       // The screen reads the campaign again on this answer, so it says which refusal it is.
       if (result.code === 'lists_changed') return res.status(409).json({ error: result.message, code: result.code });

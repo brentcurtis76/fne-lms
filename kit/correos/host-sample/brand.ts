@@ -9,7 +9,7 @@
  *     wording file, which are placeholders too.
  *   - `replyTo`: where replies to the newsletter go; the sending address is usually not read.
  */
-import type { Brand } from '../correos';
+import type { Brand, DesignPictures } from '../correos';
 import { BOLETIN_PRIVACY_LEGAL_NAME, BOLETIN_PRIVACY_POSTAL_ADDRESS, BOLETIN_PRIVACY_REPLY_MAILBOX } from './boletin-wording';
 
 /** REPLACE: a logo under `public/` (PNG or JPG: many mail programs do not show SVG). The sample's is a grey box. */
@@ -17,6 +17,12 @@ export const LOGO_PATH = '/correos/logo.png';
 
 /** The picture the preview's sample email shows; it exists under `public/`. */
 export const SAMPLE_PICTURE_PATH = '/correos/sample.png';
+
+/** The placeholder pictures of the starting designs (grey shapes, no words); they exist under `public/`. Keep or replace. */
+export const DESIGN_PICTURE_PATHS = {
+  header: '/correos/disenos/cabecera.png',
+  items: ['/correos/disenos/noticia-1.png', '/correos/disenos/noticia-2.png', '/correos/disenos/noticia-3.png'],
+} as const;
 
 /** «legal name · postal address». */
 export const FOOTER_LEGAL_LINE = `${BOLETIN_PRIVACY_LEGAL_NAME} · ${BOLETIN_PRIVACY_POSTAL_ADDRESS}`;
@@ -78,3 +84,11 @@ export function samplePictureUrl(baseUrl: string): string {
   return absolute(baseUrl, SAMPLE_PICTURE_PATH);
 }
 
+
+/** The starting designs' placeholder pictures as absolute addresses. */
+export function designPictureUrls(baseUrl: string): DesignPictures {
+  return {
+    header: absolute(baseUrl, DESIGN_PICTURE_PATHS.header),
+    items: DESIGN_PICTURE_PATHS.items.map((path) => absolute(baseUrl, path)),
+  };
+}

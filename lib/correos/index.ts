@@ -92,6 +92,9 @@ export type { ReadableColors } from './contrast';
 export { sendTestEmail, TEST_SUBJECT_PREFIX } from './test-send';
 export type { TestSendResult } from './test-send';
 export { sampleContent } from './sample';
+// Release 8: the starting designs of a new email.
+export { STARTING_DESIGNS, STARTING_DESIGN_KEYS, findStartingDesign } from './designs';
+export type { StartingDesign, StartingDesignKey, StartingDesignOptions, DesignPictures } from './designs';
 export { parseContactsCsv, looksLikeBinary, normalizeHeader, MAX_CSV_ROWS, MAX_CSV_BYTES, CSV_REFUSAL_MESSAGES } from './csv';
 export type { CsvContactRow, CsvColumn, CsvParseResult, CsvRefusal } from './csv';
 export { parseReason, LEGAL_BASES, LEGAL_BASIS_LABELS, REASON_MESSAGES } from './reason';

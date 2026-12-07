@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { GetServerSideProps, NextApiRequest } from 'next';
 import { AdminShell } from '../../../../lib/correos-host/shell';
 import { PageHeader } from '../../../../components/ui/kit';
@@ -7,10 +7,18 @@ import { CampaignEditor } from '../../../../components/correos/CampaignEditor';
 import { correosAdminPage } from '../../../../lib/correos-host/page-guard';
 import { buildCampaignHost } from '../../../../lib/correos-host/host';
 import { editorBrand, type EditorBrand } from '../../../../components/correos/editor-brand';
+import { StartingDesignPicker } from '../../../../components/correos/StartingDesignPicker';
+import { designPictureUrls } from '../../../../lib/correos-host/brand';
+import type { StartingDesignOptions } from '../../../../lib/correos/designs';
+import type { EmailContent } from '../../../../lib/correos/types';
 
-/** A new campaign (W1): the editor with nothing saved yet. The first save creates the draft. Admins only. */
+/**
+ * A new campaign (W1): the editor with nothing saved yet. The first save creates the draft. Admins only.
+ * Release 8, part 8e (D1, D4): the admin first chooses a starting design; the editor then opens with its content
+ * («En blanco»: as before). The choice is made once, here; nothing is stored until the first save.
+ */
 
-type Props = { brand: EditorBrand | null };
+type Props = { brand: EditorBrand | null; designs: StartingDesignOptions | null };
 
 // Release 8: the brand's colours reach the editor as plain values (palette and readable pairs), computed here on
 // the server from the host's brand once the page guard let the admin in; nothing of the host goes to the browser.
@@ -19,15 +27,21 @@ export const getServerSideProps: GetServerSideProps<Props> = async (context) => 
   const guarded = await correosAdminPage(context);
   if (!('props' in guarded)) return guarded;
   let brand: EditorBrand | null = null;
+  let designs: StartingDesignOptions | null = null;
   try {
-    brand = editorBrand(buildCampaignHost(context.req as unknown as NextApiRequest).brand);
+    const host = buildCampaignHost(context.req as unknown as NextApiRequest);
+    // Release 8 (8e): the site address and the design pictures' absolute addresses (the brand file names them).
+    designs = { baseUrl: host.baseUrl, pictures: designPictureUrls(host.baseUrl) };
+    brand = editorBrand(host.brand);
   } catch {
     brand = null;
   }
-  return { props: { brand } };
+  return { props: { brand, designs } };
 };
 
-export default function CorreosCampanaNueva({ brand = null }: Partial<Props>) {
+export default function CorreosCampanaNueva({ brand = null, designs = null }: Partial<Props>) {
+  // null until a design is chosen; then the first content of the editor (`content` null: «En blanco»).
+  const [start, setStart] = useState<{ content: EmailContent | null } | null>(null);
   return (
     <AdminShell
       currentPage="admin"
@@ -42,7 +56,11 @@ export default function CorreosCampanaNueva({ brand = null }: Partial<Props>) {
         />
         <CorreosNav current="campanas" />
         <div className="mt-6">
-          <CampaignEditor campaign={null} brand={brand} />
+          {start === null ? (
+            <StartingDesignPicker options={designs} onChoose={(content) => setStart({ content })} />
+          ) : (
+            <CampaignEditor campaign={null} brand={brand} start={start.content} />
+          )}
         </div>
       </div>
     </AdminShell>

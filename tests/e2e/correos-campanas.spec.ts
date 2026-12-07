@@ -236,6 +236,8 @@ test.describe('Correos campaigns — admin', () => {
     const subject = `Campaña inventada ${STAMP}`;
     await page.getByTestId('correos-campanas-nueva').click();
     await expect(page.getByTestId('correos-campana-nueva')).toBeVisible({ timeout: 30_000 });
+    // Release 8 (8e): a new email first asks for a starting design; «En blanco» opens the editor as before.
+    await page.getByTestId('correos-diseno-en-blanco').click();
     await page.getByTestId('correos-editor-asunto').fill(subject);
     await page.getByTestId('correos-editor-vista-previa').fill('Una línea inventada');
     await page.getByTestId('correos-bloque-titulo').fill('Hola');
@@ -408,6 +410,8 @@ test.describe('Correos campaigns — admin', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/admin/correos/campanas/nueva');
     await expect(page.getByTestId('correos-campana-nueva')).toBeVisible({ timeout: 30_000 });
+    // Release 8 (8e): a new email first asks for a starting design; «En blanco» opens the editor as before.
+    await page.getByTestId('correos-diseno-en-blanco').click();
     const blocks = page.getByTestId('correos-bloque');
     const live = page.getByTestId('correos-editor-correo');
 
@@ -532,6 +536,8 @@ test.describe('Correos campaigns — admin', () => {
     const subjectB = `Versión B inventada ${STAMP}`;
     await page.goto('/admin/correos/campanas/nueva');
     await expect(page.getByTestId('correos-campana-nueva')).toBeVisible({ timeout: 30_000 });
+    // Release 8 (8e): a new email first asks for a starting design; «En blanco» opens the editor as before.
+    await page.getByTestId('correos-diseno-en-blanco').click();
     const abSwitch = page.getByRole('switch', { name: /Prueba A\/B/ });
     await expect(abSwitch).not.toBeChecked();
     await expect(page.getByTestId('correos-editor-asunto-b')).toHaveCount(0);

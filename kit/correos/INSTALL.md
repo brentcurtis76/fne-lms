@@ -438,6 +438,11 @@ Every value marked `REPLACE` is a placeholder. The fields of `sampleBrand(baseUr
 `SAMPLE_PICTURE_PATH` is the picture of the preview's sample email (`public/correos/sample.png`); keep it or replace
 it.
 
+`DESIGN_PICTURE_PATHS` names the grey placeholder pictures of the starting designs a new email offers («Boletín»
+uses them): `public/correos/disenos/cabecera.png` (1200 x 400) and `public/correos/disenos/noticia-1.png`,
+`public/correos/disenos/noticia-2.png` and `public/correos/disenos/noticia-3.png` (600 x 400). Keep them or replace them with pictures of the same sizes; `designPictureUrls` turns
+them into absolute addresses for the new-email page.
+
 `TEST_ACCOUNT_NOT_SENT_TEXT` is the sentence the preview page shows (under «No se envió.») when **Enviarme una
 prueba** is held back by your own sending rule: when the host's `sendSingle` in `lib/correos-host/host.ts` answers
 `{ status: 'refused', reason: 'suppressed_qa' }` (for example because the admin's account is a test account your app

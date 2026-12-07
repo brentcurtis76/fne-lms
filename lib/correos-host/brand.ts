@@ -17,7 +17,7 @@
  * module goes out from the newsletter subdomain, where nobody reads replies, so every email the host sends through
  * this brand (the confirmation email and the admin's test send) carries it as Reply-To. It changes no From address.
  */
-import type { Brand } from '../correos';
+import type { Brand, DesignPictures } from '../correos';
 import { BOLETIN_PRIVACY_LEGAL_NAME, BOLETIN_PRIVACY_POSTAL_ADDRESS, BOLETIN_PRIVACY_REPLY_MAILBOX } from './boletin-wording';
 
 /** A logo that exists under `public/`; the host turns it into an absolute address. */
@@ -25,6 +25,12 @@ export const GENERA_LOGO_PATH = '/logos/correos-logo-gold.png';
 
 /** The picture the preview's sample email shows; it exists under `public/`. */
 export const GENERA_SAMPLE_PICTURE_PATH = '/images/collaborative-photo.png';
+
+/** The placeholder pictures of the starting designs (release 8); they exist under `public/`, the same files as the kit's. */
+export const GENERA_DESIGN_PICTURE_PATHS = {
+  header: '/correos/disenos/cabecera.png',
+  items: ['/correos/disenos/noticia-1.png', '/correos/disenos/noticia-2.png', '/correos/disenos/noticia-3.png'],
+} as const;
 
 /** «razón social · dirección postal». */
 export const GENERA_FOOTER_LEGAL_LINE = `${BOLETIN_PRIVACY_LEGAL_NAME} · ${BOLETIN_PRIVACY_POSTAL_ADDRESS}`;
@@ -86,3 +92,14 @@ export function generaSamplePictureUrl(baseUrl: string): string {
 
 /** The same function under the neutral name the preview route imports (release 5: the kit's routes name no brand). */
 export const samplePictureUrl = generaSamplePictureUrl;
+
+/** The starting designs' placeholder pictures as absolute addresses (release 8). */
+export function generaDesignPictureUrls(baseUrl: string): DesignPictures {
+  return {
+    header: absolute(baseUrl, GENERA_DESIGN_PICTURE_PATHS.header),
+    items: GENERA_DESIGN_PICTURE_PATHS.items.map((path) => absolute(baseUrl, path)),
+  };
+}
+
+/** The same function under the neutral name the new-email page imports (the kit's pages name no brand). */
+export const designPictureUrls = generaDesignPictureUrls;

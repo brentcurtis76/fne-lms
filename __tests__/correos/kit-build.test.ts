@@ -132,6 +132,9 @@ describe('a built kit', () => {
     expect(readFileSync(join(target, 'lib/correos-host/host.ts'), 'utf8')).toBe(readFileSync(join(REPO_ROOT, 'kit/correos/host-sample/host.ts'), 'utf8'));
     expect(files).toContain('pages/correos-login.tsx');
     expect(files).toContain('public/correos/logo.png');
+    // Release 8 (8e): the starting designs' placeholder pictures, carried from the sample host's public folder.
+    for (const name of ['cabecera.png', 'noticia-1.png', 'noticia-2.png', 'noticia-3.png']) expect(files).toContain(`public/correos/disenos/${name}`);
+    expect(files).toContain('lib/correos/designs.ts');
   });
 
   it('has the browser tests under tests/correos-e2e, their config and INSTALL.md at the root, and Playwright as a dev package', () => {

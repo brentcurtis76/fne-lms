@@ -27,6 +27,7 @@ import {
 } from './campaign-screens';
 import { BackgroundField, ColumnsFields, PictureFields, SETTINGS_WORDS, SpacerField, withBackground, type UploadTo } from './BlockSettings';
 import type { EditorBrand } from './editor-brand';
+import type { EmailContent } from '../../lib/correos/types';
 import { LiveEmailPanel, useLiveEmail, type LivePayload } from './LiveEmail';
 import { RichTextEditor } from './RichTextEditor';
 
@@ -76,13 +77,32 @@ type BlockErrors = Record<number, Partial<Record<FieldName, string>>>;
  * block menu offers the eight kinds, each with its settings (`BlockSettings`); and the real email, drawn by the
  * server, stands beside the form (below it on a phone) and follows every change (`LiveEmail`), for version A or,
  * with the A/B test on, version B.
+ *
+ * Release 8, part 8e: `start` is the first content of a NEW campaign, from the starting design the admin chose
+ * (`lib/correos/designs.ts`); it is read once, when the editor opens, and only when `campaign` is null. Without it,
+ * or with no block in it («En blanco»), a new campaign opens as before: one empty text block.
  */
-export function CampaignEditor({ campaign, onSaved, brand = null }: { campaign: CampaignDetail | null; onSaved?: () => void; brand?: EditorBrand | null }) {
+export function CampaignEditor({
+  campaign,
+  onSaved,
+  brand = null,
+  start = null,
+}: {
+  campaign: CampaignDetail | null;
+  onSaved?: () => void;
+  brand?: EditorBrand | null;
+  start?: EmailContent | null;
+}) {
   const router = useRouter();
   const readOnly = campaign !== null && !campaign.editable;
-  const [subject, setSubject] = useState(campaign?.subject ?? '');
-  const [previewLine, setPreviewLine] = useState(campaign?.previewLine ?? '');
-  const [blocks, setBlocks] = useState<EditorBlock[]>(() => (campaign ? toEditorBlocks(campaign.blocks, { openText: true }) : [newBlock('text')]));
+  const first = campaign ? null : start;
+  const [subject, setSubject] = useState(campaign?.subject ?? first?.subject ?? '');
+  const [previewLine, setPreviewLine] = useState(campaign?.previewLine ?? first?.previewLine ?? '');
+  const [blocks, setBlocks] = useState<EditorBlock[]>(() => {
+    if (campaign) return toEditorBlocks(campaign.blocks, { openText: true });
+    if (first && first.blocks.length > 0) return toEditorBlocks(first.blocks, { openText: true });
+    return [newBlock('text')];
+  });
   // Release 4: version B.
   const [abOn, setAbOn] = useState(campaign?.abtestOn === true);
   const [subjectB, setSubjectB] = useState(campaign?.subjectB ?? '');

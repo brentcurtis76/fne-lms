@@ -36,6 +36,13 @@ import {
 } from '../correos/people-source';
 import type { PeopleFilterOption } from '../correos/people-wire';
 
+// GENERA records platform users under `profiles` (its own database accepts that name).
+declare module '../correos/contacts' {
+  interface CorreosHostSources {
+    profiles: true;
+  }
+}
+
 export interface StaffCandidate {
   id: string;
   first_name: string | null;

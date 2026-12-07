@@ -3,6 +3,7 @@ import type { GetServerSideProps } from 'next';
 import { AdminShell } from '../../../lib/correos-host/shell';
 import { Button, LoadingBlock, Notice, PageHeader } from '../../../components/ui/kit';
 import { correosAdminPage } from '../../../lib/correos-host/page-guard';
+import { TEST_ACCOUNT_NOT_SENT_TEXT } from '../../../lib/correos-host/brand';
 
 /**
  * Correos, release 1: the sample email in the host's brand, and «Enviarme una prueba».
@@ -49,7 +50,7 @@ function describeSend(httpStatus: number, body: { status?: string; to?: string; 
       return {
         tone: 'warning',
         title: 'No se envió.',
-        text: 'Tu cuenta está vinculada a un colegio de prueba, y a esas cuentas no les enviamos correos reales.',
+        text: TEST_ACCOUNT_NOT_SENT_TEXT,
       };
     }
     if (body.reason === 'missing_recipient') {

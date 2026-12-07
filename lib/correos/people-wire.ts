@@ -11,8 +11,9 @@
  *   any  failure                                -> PeopleErrorAnswer   (status and `code` below)
  *
  * Statuses of a failure, and what the screen does with each. Every failure says whether anything may have been
- * written (`written`, see `PeopleWritten`): `nothing` for every failure raised BEFORE the add was attempted (all of
- * them except `add_failed`), `unknown` for a failure of the add call itself.
+ * written (`written`, see `PeopleWritten`): `nothing` for every failure raised BEFORE the add was attempted and for
+ * the database's refusals known to write nothing (all of them except `add_failed`), `unknown` for any other failure
+ * of the add call itself.
  *   400 `bad_request`  the request is ill-formed (no reason or note, no list, ids missing / not ids / too many,
  *                      an `after` that is not an id, an `after` without `given` or the other way round, a `given`
  *                      that is not a whole number, an unknown `view`). Nothing was read or written.
@@ -27,8 +28,12 @@
  *                      POST: NOTHING of the group was written and nobody of it is "left out"; the same group may
  *                      be sent again. For a collect step: the same step (same `after`) may be asked again.
  *   500 `read_failed`  a read of people or of filter options failed. Nothing was written.
- *   4xx/5xx `add_failed` the add itself failed or its answer could not be read (for example a list archived
- *                      meanwhile, or the database's answer lost on the way); `error` is a plain message. The
+ *   400 `add_refused`  the database refused the whole add with a refusal known to write nothing: a chosen list
+ *                      archived (or gone) meanwhile, or a source name the database does not know. Nothing was
+ *                      written; `error` is the plain message of that refusal. The screen says the group was not
+ *                      added.
+ *   4xx/5xx `add_failed` the add itself failed or its answer could not be read (for example the database's
+ *                      answer lost on the way, or a refusal not known to write nothing); `error` is a plain message. The
  *                      database function writes all of a group or none of it, but the route cannot always know
  *                      which, so `written` is `unknown`: the screen says it does not know what happened to that
  *                      group and counts it neither as added nor as not added.
@@ -40,7 +45,7 @@ import type { AddCounts } from './contacts';
 /** The query key of a collect step's count of ids given so far (see `PeopleCollectAnswer`). */
 export const PEOPLE_GIVEN_PARAM = 'given';
 
-/** The prefix of a filter's query key: filter `colegio` travels as `f.colegio=<value>`. */
+/** The prefix of a filter's query key: a filter with the key `<key>` travels as `f.<key>=<value>`. */
 export const PEOPLE_FILTER_PREFIX = 'f.';
 
 // ---------------------------------------------------------------------------------------------------------
@@ -167,22 +172,31 @@ export interface PeopleGroupAnswer {
 // Failures
 // ---------------------------------------------------------------------------------------------------------
 
-export type PeopleErrorCode = 'bad_request' | 'bad_filter' | 'over_ceiling' | 'check_failed' | 'read_failed' | 'add_failed';
+export type PeopleErrorCode =
+  | 'bad_request'
+  | 'bad_filter'
+  | 'over_ceiling'
+  | 'check_failed'
+  | 'read_failed'
+  | 'add_refused'
+  | 'add_failed';
 
 /**
- * Whether a failure may have written anything. `nothing`: the failure came before the add was attempted, so
- * nothing was written and the same request may be sent again. `unknown`: the add was attempted and its outcome
+ * Whether a failure may have written anything. `nothing`: the failure came before the add was attempted, or the
+ * database refused the whole add with a refusal known to write nothing, so nothing was written and the same
+ * request may be sent again. `unknown`: the add was attempted and its outcome
  * is not known (it may have been written whole).
  */
 export type PeopleWritten = 'nothing' | 'unknown';
 
-/** The `written` of each failure: only a failure of the add call itself leaves the outcome unknown. */
+/** The `written` of each failure: only `add_failed` (the add call failed in a way not known to write nothing) is unknown. */
 export const PEOPLE_WRITTEN: Readonly<Record<PeopleErrorCode, PeopleWritten>> = Object.freeze({
   bad_request: 'nothing',
   bad_filter: 'nothing',
   over_ceiling: 'nothing',
   check_failed: 'nothing',
   read_failed: 'nothing',
+  add_refused: 'nothing',
   add_failed: 'unknown',
 });
 

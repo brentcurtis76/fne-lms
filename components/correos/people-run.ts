@@ -76,8 +76,8 @@ export function addGroup(totals: AddTotals, answer: PeopleGroupAnswer): AddTotal
 
 /**
  * Why a group stopped. `answered`: the route answered with an error that says nothing was written
- * (`written: 'nothing'`: it failed before the add was attempted), so the same group may be sent again and it is
- * counted as not added. `lost`: anything else (no connection, the time ran out, a gateway page instead of the
+ * (`written: 'nothing'`: it failed before the add was attempted, or the database refused it whole), so the same
+ * group may be sent again and it is counted as not added. `lost`: anything else (no connection, the time ran out, a gateway page instead of the
  * route's answer, a failure of the add itself, an error without `written`, a 200 whose numbers do not hold
  * together): what happened to the group is not known, it is counted neither as added nor as not added, and no
  * number is made up for it.

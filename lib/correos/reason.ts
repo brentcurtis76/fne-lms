@@ -4,6 +4,8 @@
  * refused here, before the database is called.
  */
 
+import { trimHidden } from './address';
+
 export const LEGAL_BASES = ['consent_form', 'customer_relationship', 'manual_verified'] as const;
 export type LegalBasis = (typeof LEGAL_BASES)[number];
 
@@ -39,6 +41,11 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+/** The note trimmed as the database trims it, so a note of hidden characters alone counts as empty. */
+function noteText(value: unknown): string {
+  return typeof value === 'string' ? trimHidden(value) : '';
+}
+
 export interface ReasonOptions {
   /** The bases this way of adding people accepts. Default: all three. */
   allowed?: readonly LegalBasis[];
@@ -54,7 +61,7 @@ export function parseReason(body: unknown, options: ReasonOptions = {}): ReasonR
   if (!(LEGAL_BASES as readonly string[]).includes(basis)) return { ok: false, message: REASON_MESSAGES.basis };
   if (!allowed.includes(basis as LegalBasis)) return { ok: false, message: REASON_MESSAGES.basisNotAllowed };
 
-  const note = text(source.basis_note);
+  const note = noteText(source.basis_note);
   if (!note) return { ok: false, message: REASON_MESSAGES.note };
   if (note.length > MAX_NOTE_LENGTH) return { ok: false, message: REASON_MESSAGES.noteTooLong };
 

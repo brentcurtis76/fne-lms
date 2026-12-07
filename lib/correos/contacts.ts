@@ -24,7 +24,8 @@ export function addressFingerprint(address: string): string {
   return createHash('sha256').update(normalizeAddress(address), 'utf8').digest('hex');
 }
 
-export type Failure = { ok: false; status: number; message: string };
+/** `code`: the database's own refusal code, when the database refused with one (only `addContacts` sets it). */
+export type Failure = { ok: false; status: number; message: string; code?: string };
 const fail = (status: number, message: string): Failure => ({ ok: false, status, message });
 
 // ---------------------------------------------------------------------------------------------------------
@@ -151,7 +152,20 @@ export async function updateList(db: SupabaseClient, id: string, input: ListInpu
 // Bringing people in
 // ---------------------------------------------------------------------------------------------------------
 
-export type ContactSource = 'manual' | 'csv_import' | 'profiles' | 'pasantia_leads';
+/**
+ * The host's own contact sources (the names its people sources record people under), one key each. Empty here: a
+ * host file that defines a people source adds its name by declaration merging, next to the source, for example
+ *
+ *     declare module '../correos/contacts' {
+ *       interface CorreosHostSources { host_users: true }
+ *     }
+ *
+ * The database must accept the same names (`public.correos_host_sources()`).
+ */
+export interface CorreosHostSources {}
+
+/** Where a contact came from: the kit's own two ways in, or one of the host's own sources. */
+export type ContactSource = 'manual' | 'csv_import' | Extract<keyof CorreosHostSources, string>;
 
 export interface ContactRowInput {
   email: string;
@@ -219,7 +233,7 @@ export async function addContacts(db: SupabaseClient, args: AddContactsArgs): Pr
   });
   if (error) {
     const code = databaseCode(error);
-    return fail(code ? 400 : 500, databaseErrorMessage(error));
+    return code ? { ...fail(400, databaseErrorMessage(error)), code } : fail(500, databaseErrorMessage(error));
   }
   const raw = (data ?? {}) as Record<string, unknown>;
   const counts = {} as AddCounts;

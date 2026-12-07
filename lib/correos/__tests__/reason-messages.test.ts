@@ -4,7 +4,7 @@
  * own helpers. Invented addresses only.
  */
 import { describe, expect, it } from 'vitest';
-import { LEGAL_BASES, LEGAL_BASIS_LABELS, parseReason } from '../reason';
+import { LEGAL_BASES, LEGAL_BASIS_LABELS, REASON_MESSAGES, parseReason } from '../reason';
 import { containsAny, isValidAddress, readIds, readPage, searchTerm } from '../address';
 import { DATABASE_CODE_MESSAGES, GENERIC_FAILURE, databaseCode, databaseErrorMessage } from '../messages';
 import { addressFingerprint } from '../contacts';
@@ -18,6 +18,16 @@ describe('C1 and I2: the reason has no default', () => {
     expect(parseReason({ basis_note: 'Nota' }).ok).toBe(false);
     expect(parseReason({ legal_basis: 'implied', basis_note: 'Nota' }).ok).toBe(false);
     expect(parseReason({ legal_basis: ['manual_verified'], basis_note: 'Nota' }).ok).toBe(false);
+  });
+
+  it('a note made only of hidden characters is refused as an empty note', () => {
+    const hidden = '\u200b\u00ad\u2060\ufeff\u180e\u0085 \u3000';
+    const refused = parseReason({ legal_basis: 'manual_verified', basis_note: hidden });
+    expect(refused).toEqual({ ok: false, message: REASON_MESSAGES.note });
+    expect(parseReason({ legal_basis: 'manual_verified', basis_note: '\u200bNota\u200b' })).toEqual({
+      ok: true,
+      reason: { legal_basis: 'manual_verified', basis_note: 'Nota', consent_notice_version: null },
+    });
   });
 
   it('a consent form needs its notice version unless every row carries one', () => {

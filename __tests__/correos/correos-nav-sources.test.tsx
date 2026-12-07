@@ -3,7 +3,8 @@
  * Release 5, the kit's package: the tabs between the Correos screens draw the host's import sources
  * (`lib/correos-host/import-sources.ts`) instead of naming GENERA's two by hand. For GENERA nothing changes: the same
  * seven tabs, in the same order, with the same addresses, words and test ids as before. For the kit's sample host
- * (no import sources) the two GENERA-only tabs are gone, so a copied screen links to no page the app does not have.
+ * the pasantías tab is gone, so a copied screen links to no page the app does not have; since release 7 the sample
+ * lists the kit's own screen «add the users of your platform» (`usuarios`), which the kit holds.
  */
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -43,11 +44,11 @@ describe('the Correos tabs and the host import sources', () => {
     expect(html).toMatch(/href="\/admin\/correos\/usuarios"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/admin\/correos\/usuarios"/);
   });
 
-  it("the kit's sample host lists none, so no tab leads to the usuarios or pasantías pages", () => {
-    expect(SAMPLE_SOURCES).toEqual([]);
+  it("the kit's sample host lists only the kit's people screen, so no tab leads to the pasantías page", () => {
+    expect(SAMPLE_SOURCES).toEqual([{ key: 'usuarios', href: '/admin/correos/usuarios', label: 'Usuarios de la aplicación' }]);
     const items = correosNavItems(SAMPLE_SOURCES);
-    expect(items.map((item) => item.key)).toEqual(['campanas', 'contactos', 'listas', 'importar', 'limite']);
-    expect(items.some((item) => /usuarios|pasantias/.test(item.href))).toBe(false);
+    expect(items.map((item) => item.key)).toEqual(['campanas', 'contactos', 'listas', 'importar', 'usuarios', 'limite']);
+    expect(items.some((item) => /pasantias/.test(item.href))).toBe(false);
   });
 
   it('a host source is drawn right after «Importar archivo», before «Límite diario»', () => {

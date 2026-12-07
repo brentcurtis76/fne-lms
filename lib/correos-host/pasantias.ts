@@ -14,6 +14,13 @@ import { cleanCell, containsAny, isValidAddress, trimHidden } from '../correos/a
 import { PAGE_SIZE, type ContactRowInput } from '../correos/contacts';
 import { PEOPLE_DEFAULTS, READ_PAGE, readRowsByIds, type GroupCheck, type PeopleSource } from '../correos/people-source';
 
+// GENERA records the leads who ticked under `pasantia_leads` (its own database accepts that name).
+declare module '../correos/contacts' {
+  interface CorreosHostSources {
+    pasantia_leads: true;
+  }
+}
+
 export interface TickedLead {
   id: string;
   first_name: string | null;

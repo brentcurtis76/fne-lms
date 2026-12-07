@@ -102,14 +102,15 @@ describe('the ceiling counts the people who may be added', () => {
 });
 
 describe('every failure says whether anything may have been written', () => {
-  it('only a failure of the add itself is "unknown"', () => {
-    const codes: PeopleErrorCode[] = ['bad_request', 'bad_filter', 'over_ceiling', 'check_failed', 'read_failed', 'add_failed'];
+  it('only a failure of the add itself not known to write nothing is "unknown"', () => {
+    const codes: PeopleErrorCode[] = ['bad_request', 'bad_filter', 'over_ceiling', 'check_failed', 'read_failed', 'add_refused', 'add_failed'];
     expect(codes.map((code) => [code, PEOPLE_WRITTEN[code]])).toEqual([
       ['bad_request', 'nothing'],
       ['bad_filter', 'nothing'],
       ['over_ceiling', 'nothing'],
       ['check_failed', 'nothing'],
       ['read_failed', 'nothing'],
+      ['add_refused', 'nothing'],
       ['add_failed', 'unknown'],
     ]);
   });

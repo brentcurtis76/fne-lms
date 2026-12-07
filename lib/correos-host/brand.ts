@@ -26,6 +26,9 @@ export const GENERA_SAMPLE_PICTURE_PATH = '/images/collaborative-photo.png';
 /** «razón social · dirección postal». */
 export const GENERA_FOOTER_LEGAL_LINE = `${BOLETIN_PRIVACY_LEGAL_NAME} · ${BOLETIN_PRIVACY_POSTAL_ADDRESS}`;
 
+/** The preview page's answer when the outbound policy holds back the admin's test send (`suppressed_qa`). */
+export const TEST_ACCOUNT_NOT_SENT_TEXT = 'Tu cuenta está vinculada a un colegio de prueba, y a esas cuentas no les enviamos correos reales.';
+
 function absolute(baseUrl: string, path: string): string {
   return `${baseUrl.replace(/\/+$/, '')}${path}`;
 }

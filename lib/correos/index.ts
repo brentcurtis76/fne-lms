@@ -136,6 +136,17 @@ export { STATE_LABELS, JOINED_VIA_LABELS, UNSUBSCRIBED_BY_LABELS, BLOCK_REASON_L
 
 // Release 2: the public side (signup, confirmation, one-click unsubscribe, preferences, who would be mailed).
 export { SIGNUP_LIMITS, confirmationStillValid } from './limits';
+// Release 8: the size of a drawn email (Gmail clips long ones).
+export {
+  GMAIL_CLIP_BYTES,
+  GMAIL_CLIP_MESSAGES,
+  SEND_ALLOWANCE_BYTES,
+  SEND_ALLOWANCE_PER_LINK_BYTES,
+  measureEmailHtml,
+  trackedLinkCount,
+  utf8Bytes,
+} from './limits';
+export type { EmailSize } from './limits';
 export {
   PUBLIC_ANSWERS,
   ONE_CLICK_VALUE,

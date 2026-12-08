@@ -69,7 +69,8 @@ cleanup() {
     left_c="$(docker ps -aq --filter "label=com.supabase.cli.project=$PROJECT_ID" | wc -l)"
     left_v="$(docker volume ls -q | grep -cF -- "$PROJECT_ID" || true)"
     left_n="$(docker network ls --format "{{.Name}}" | grep -cF -- "$PROJECT_ID" || true)"
-    left_p="$(ss -ltn | grep -cE ":($((BASE + 21))|$((BASE + 22))) " || true)"
+    api_p=$((BASE + 21)); db_p=$((BASE + 22))
+    left_p="$(ss -ltn | grep -cE ":($api_p|$db_p) " || true)"
     echo "== Stack $PROJECT_ID disposed: containers $left_c, volumes $left_v, networks $left_n, open ports $left_p"
     if [ "$left_c$left_v$left_n$left_p" != "0000" ]; then
       echo "WARNING: stack $PROJECT_ID was not fully removed" >&2
@@ -125,26 +126,47 @@ CI_ENV=(
   || { echo "Refusing: .env.local appeared during the run." >&2; exit 2; }
 WROTE_ENV=1
 
-# Only the process basics plus CI's keys: nothing from the developer's shell.
-run() {
-  env -i PATH="$PATH" HOME="$HOME" LANG="${LANG:-C.UTF-8}" TMPDIR="${TMPDIR:-/tmp}" \
-    CI=1 E2E_PORT="$APP_PORT" "${CI_ENV[@]}" "$@"
-}
+# Only the process basics plus CI's keys: nothing from the developer's shell. Each program is started with its
+# settings written out on its own env line; keep the nine settings the same on every such line and in CI_ENV above.
 
 echo "== Production build"
-run npm run build >/dev/null
-run node scripts/check-price-leak.mjs
+env -i PATH="$PATH" HOME="$HOME" LANG="${LANG:-C.UTF-8}" TMPDIR="${TMPDIR:-/tmp}" CI=1 E2E_PORT="$APP_PORT" \
+  NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+  SUPABASE_DB_URL="$DB_URL" ZOOM_MODE=mock CRON_SECRET=e2e-synthetic-cron-secret-not-a-real-credential \
+  NEXT_PUBLIC_BASE_URL="http://localhost:$APP_PORT" FEATURE_ZOOM_MEETINGS=true NEXT_PUBLIC_FEATURE_ZOOM_MEETINGS=true \
+  npm run build >/dev/null
+env -i PATH="$PATH" HOME="$HOME" LANG="${LANG:-C.UTF-8}" TMPDIR="${TMPDIR:-/tmp}" CI=1 E2E_PORT="$APP_PORT" \
+  NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+  SUPABASE_DB_URL="$DB_URL" ZOOM_MODE=mock CRON_SECRET=e2e-synthetic-cron-secret-not-a-real-credential \
+  NEXT_PUBLIC_BASE_URL="http://localhost:$APP_PORT" FEATURE_ZOOM_MEETINGS=true NEXT_PUBLIC_FEATURE_ZOOM_MEETINGS=true \
+  node scripts/check-price-leak.mjs
 echo "== Seeding synthetic fixtures"
-run node scripts/ci/seed-e2e.mjs >/dev/null
+env -i PATH="$PATH" HOME="$HOME" LANG="${LANG:-C.UTF-8}" TMPDIR="${TMPDIR:-/tmp}" CI=1 E2E_PORT="$APP_PORT" \
+  NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+  SUPABASE_DB_URL="$DB_URL" ZOOM_MODE=mock CRON_SECRET=e2e-synthetic-cron-secret-not-a-real-credential \
+  NEXT_PUBLIC_BASE_URL="http://localhost:$APP_PORT" FEATURE_ZOOM_MEETINGS=true NEXT_PUBLIC_FEATURE_ZOOM_MEETINGS=true \
+  node scripts/ci/seed-e2e.mjs >/dev/null
 status=0
 if [ "${#SPECS[@]}" -gt 0 ]; then
   # Explicit specs (e.g. the PROC pilot rehearsal): run only those, on this
   # private stack, without retries; E2E_LOCAL_EXPLICIT tells such specs they are on one.
   echo "== Explicit e2e specs: ${SPECS[*]} (port $APP_PORT)"
-  run E2E_LOCAL_EXPLICIT=1 E2E_LOCAL_PROJECT_ID="$PROJECT_ID" npx playwright test "${SPECS[@]}" --project=chromium --retries=0 || status=$?
+  env -i PATH="$PATH" HOME="$HOME" LANG="${LANG:-C.UTF-8}" TMPDIR="${TMPDIR:-/tmp}" CI=1 E2E_PORT="$APP_PORT" \
+    NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+    SUPABASE_DB_URL="$DB_URL" ZOOM_MODE=mock CRON_SECRET=e2e-synthetic-cron-secret-not-a-real-credential \
+    NEXT_PUBLIC_BASE_URL="http://localhost:$APP_PORT" FEATURE_ZOOM_MEETINGS=true NEXT_PUBLIC_FEATURE_ZOOM_MEETINGS=true \
+    E2E_LOCAL_EXPLICIT=1 E2E_LOCAL_PROJECT_ID="$PROJECT_ID" npx playwright test "${SPECS[@]}" --project=chromium --retries=0 || status=$?
   exit "$status"
 fi
 echo "== Mandatory e2e specs (port $APP_PORT)"
-run npx playwright test $(node scripts/ci/e2e-mandatory.mjs --list) --project=chromium || status=$?
-run node scripts/ci/e2e-mandatory.mjs --check test-results/e2e-results.json || status=$?
+env -i PATH="$PATH" HOME="$HOME" LANG="${LANG:-C.UTF-8}" TMPDIR="${TMPDIR:-/tmp}" CI=1 E2E_PORT="$APP_PORT" \
+  NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+  SUPABASE_DB_URL="$DB_URL" ZOOM_MODE=mock CRON_SECRET=e2e-synthetic-cron-secret-not-a-real-credential \
+  NEXT_PUBLIC_BASE_URL="http://localhost:$APP_PORT" FEATURE_ZOOM_MEETINGS=true NEXT_PUBLIC_FEATURE_ZOOM_MEETINGS=true \
+  npx playwright test $(node scripts/ci/e2e-mandatory.mjs --list) --project=chromium || status=$?
+env -i PATH="$PATH" HOME="$HOME" LANG="${LANG:-C.UTF-8}" TMPDIR="${TMPDIR:-/tmp}" CI=1 E2E_PORT="$APP_PORT" \
+  NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+  SUPABASE_DB_URL="$DB_URL" ZOOM_MODE=mock CRON_SECRET=e2e-synthetic-cron-secret-not-a-real-credential \
+  NEXT_PUBLIC_BASE_URL="http://localhost:$APP_PORT" FEATURE_ZOOM_MEETINGS=true NEXT_PUBLIC_FEATURE_ZOOM_MEETINGS=true \
+  node scripts/ci/e2e-mandatory.mjs --check test-results/e2e-results.json || status=$?
 exit "$status"

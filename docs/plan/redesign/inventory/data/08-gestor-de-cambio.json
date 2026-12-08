@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "60c05cc12ae8d12b1ed5bbf8183c9b785523ddc4",
-  "date": "2026-12-07T19:07:41-03:00"
+  "commit": "e3face77ed87d9b6decfc369452c9aaadad6ad54",
+  "date": "2026-12-08T16:29:21-03:00"
  },
  "screens": [
   {
@@ -8200,7 +8200,7 @@
   {
    "file": "pages/directivo/assessments/dashboard.tsx",
    "route": "/directivo/assessments/dashboard",
-   "lines": 814,
+   "lines": 58,
    "marks": {},
    "frame": "MainLayout",
    "server": "none",
@@ -8259,22 +8259,11 @@
       "middleware": "pass"
      }
     },
-    "inPage": [
-     {
-      "line": 149,
-      "text": "router.push → /login  (when !session?.user)"
-     },
-     {
-      "line": 167,
-      "text": "router.push → /  (when !hasPermission)"
-     },
-     {
-      "line": 282,
-      "text": "router.push → /login"
-     }
-    ],
+    "inPage": [],
     "linkedFrom": [
-     "components/layout/Sidebar.tsx:660"
+     "components/layout/Sidebar.tsx:660",
+     "hooks/useDirectivoResults.ts:174",
+     "hooks/useDirectivoResults.ts:178"
     ],
     "qaScenarios": {
      "admin": [
@@ -8288,140 +8277,22 @@
      ],
      "unit": [
       "__tests__/pages/directivo-dashboard-school-choice.test.tsx",
-      "__tests__/pages/directivo-dashboard-unavailable.test.tsx"
+      "__tests__/pages/directivo-dashboard-unavailable.test.tsx",
+      "__tests__/pages/directivo-dashboard.clasico.test.tsx"
      ]
     }
    },
    "rows": [
     {
-     "kind": "list",
-     "line": 115,
-     "text": "AREA_COLORS",
-     "items": [
-      "rgb(var(--color-serie-1, var(--color-blue-500)))",
-      "rgb(var(--color-serie-2, var(--color-legacy-10b981)))",
-      "rgb(var(--color-serie-3, 245 158 11))",
-      "rgb(var(--color-serie-4, var(--color-legacy-8b5cf6)))",
-      "rgb(var(--color-serie-5, var(--color-legacy-ec4899)))",
-      "rgb(var(--color-serie-1, var(--color-legacy-06b6d4)))",
-      "rgb(var(--color-serie-2, var(--color-legacy-f97316)))"
-     ]
-    },
-    {
-     "kind": "nav",
-     "line": 149,
-     "in": "checkAuth",
-     "when": "!session?.user",
-     "text": "/login",
-     "via": "router.push"
-    },
-    {
-     "kind": "toast",
-     "line": 166,
-     "in": "checkAuth",
-     "when": "!hasPermission",
-     "text": "No tienes permiso para acceder a esta página",
-     "variant": "error"
-    },
-    {
-     "kind": "nav",
-     "line": 167,
-     "in": "checkAuth",
-     "when": "!hasPermission",
-     "text": "/",
-     "via": "router.push"
-    },
-    {
-     "kind": "gate",
-     "line": 205,
-     "in": "DirectivoDashboard",
-     "text": "!choosesSchool"
-    },
-    {
-     "kind": "gate",
-     "line": 218,
-     "in": "DirectivoDashboard",
-     "text": "!user"
-    },
-    {
-     "kind": "message",
-     "line": 224,
-     "in": "DirectivoDashboard",
-     "when": "!response.ok",
-     "text": "Error al cargar resultados",
-     "via": "throw (shown by whoever catches it)"
-    },
-    {
-     "kind": "gate",
-     "line": 228,
-     "in": "DirectivoDashboard",
-     "text": "currentSchoolQuery.current !== schoolQuery"
-    },
-    {
-     "kind": "toast",
-     "line": 232,
-     "in": "DirectivoDashboard",
-     "text": "Error al cargar resultados de la escuela",
-     "variant": "error"
-    },
-    {
-     "kind": "gate",
-     "line": 238,
-     "in": "DirectivoDashboard",
-     "text": "!user"
-    },
-    {
-     "kind": "message",
-     "line": 244,
-     "in": "DirectivoDashboard",
-     "when": "!response.ok",
-     "text": "Error al cargar resultados por curso",
-     "via": "throw (shown by whoever catches it)"
-    },
-    {
-     "kind": "gate",
-     "line": 248,
-     "in": "DirectivoDashboard",
-     "text": "currentSchoolQuery.current !== schoolQuery"
-    },
-    {
-     "kind": "toast",
-     "line": 277,
-     "in": "handleRefresh",
-     "text": "Datos actualizados",
-     "variant": "success"
-    },
-    {
-     "kind": "nav",
-     "line": 282,
-     "in": "handleLogout",
-     "text": "/login",
-     "via": "router.push"
-    },
-    {
-     "kind": "nav",
-     "line": 287,
-     "in": "handleSchoolSelect",
-     "text": "/directivo/assessments/dashboard?school_id=[*]",
-     "via": "router.push"
-    },
-    {
-     "kind": "nav",
-     "line": 291,
-     "in": "handleChangeSchool",
-     "text": "/directivo/assessments/dashboard",
-     "via": "router.push"
-    },
-    {
      "kind": "text",
-     "line": 298,
+     "line": 18,
      "in": "DirectivoDashboard",
      "when": "loading || !user",
      "text": "Cargando..."
     },
     {
      "kind": "piece",
-     "line": 306,
+     "line": 26,
      "in": "DirectivoDashboard",
      "when": "choosesSchool && !selectedSchoolId",
      "text": "",
@@ -8429,555 +8300,32 @@
     },
     {
      "kind": "piece",
-     "line": 315,
+     "line": 35,
      "in": "DirectivoDashboard",
      "when": "choosesSchool && !selectedSchoolId",
-     "text": "title: Panel de Resultados · subtitle: Selecciona una escuela",
-     "tag": "ResponsiveFunctionalPageHeader"
-    },
-    {
-     "kind": "heading",
-     "line": 323,
-     "in": "DirectivoDashboard",
-     "when": "choosesSchool && !selectedSchoolId",
-     "text": "Selecciona una Escuela",
-     "level": 2
-    },
-    {
-     "kind": "hook",
-     "line": 324,
-     "in": "DirectivoDashboard",
-     "when": "choosesSchool && !selectedSchoolId",
-     "text": "testid=results-choose-school",
-     "type": "mark",
-     "tag": "p"
-    },
-    {
-     "kind": "text",
-     "line": 325,
-     "in": "DirectivoDashboard",
-     "when": "choosesSchool && !selectedSchoolId",
-     "text": "Elige un colegio para ver sus resultados"
-    },
-    {
-     "kind": "button",
-     "line": 329,
-     "in": "DirectivoDashboard",
-     "when": "choosesSchool && !selectedSchoolId && each schools",
-     "text": "{school.name}",
-     "action": "{() => handleSchoolSelect(school.id)}"
-    },
-    {
-     "kind": "list",
-     "line": 371,
-     "in": "DirectivoDashboard",
-     "text": "pieData",
-     "items": [
-      "Cumplen",
-      "En desarrollo"
-     ]
+     "text": "",
+     "tag": "DirectivoResultsChooserClasico"
     },
     {
      "kind": "piece",
-     "line": 378,
+     "line": 43,
      "in": "DirectivoDashboard",
      "text": "",
      "tag": "MainLayout"
     },
     {
      "kind": "piece",
-     "line": 387,
+     "line": 52,
      "in": "DirectivoDashboard",
-     "text": "title: Panel de Resultados · subtitle: Escuela",
-     "tag": "ResponsiveFunctionalPageHeader"
-    },
-    {
-     "kind": "button",
-     "line": 393,
-     "in": "DirectivoDashboard",
-     "when": "choosesSchool",
-     "text": "Cambiar colegio",
-     "action": "{handleChangeSchool}",
-     "hook": {
-      "testid": "results-change-school"
-     }
-    },
-    {
-     "kind": "text",
-     "line": 408,
-     "in": "DirectivoDashboard",
-     "text": "Año de transformación:"
-    },
-    {
-     "kind": "value",
-     "line": 408,
-     "in": "DirectivoDashboard",
-     "text": "{schoolResults?.transformationYear}"
-    },
-    {
-     "kind": "text",
-     "line": 410,
-     "in": "DirectivoDashboard",
-     "when": "schoolResults?.expectedLevel",
-     "text": "(Nivel esperado: {schoolResults.expectedLevel.label} )"
-    },
-    {
-     "kind": "button",
-     "line": 416,
-     "in": "DirectivoDashboard",
-     "text": "Actualizar",
-     "action": "{handleRefresh}",
-     "disabled": "{refreshing}"
-    },
-    {
-     "kind": "hook",
-     "line": 427,
-     "in": "DirectivoDashboard",
-     "when": "(schoolResults?.unavailableResults ?? 0) > 0",
-     "text": "testid=results-unavailable-note",
-     "type": "mark",
-     "tag": "div"
-    },
-    {
-     "kind": "text",
-     "line": 427,
-     "in": "DirectivoDashboard",
-     "when": "(schoolResults?.unavailableResults ?? 0) > 0",
-     "text": "Un registro completado aún no tiene resultado disponible y no se incluye en los promedios. / {schoolResults!.unavailableR…} registros completados aún no tienen resultado disponible y no se incluyen en los promedios."
-    },
-    {
-     "kind": "heading",
-     "line": 439,
-     "in": "DirectivoDashboard",
-     "when": "!hasResults && (schoolResults?.unavailableResults ?? 0) > 0",
-     "text": "Resultados aún no disponibles",
-     "level": 3,
-     "hook": {
-      "testid": "results-all-unavailable"
-     }
-    },
-    {
-     "kind": "text",
-     "line": 443,
-     "in": "DirectivoDashboard",
-     "when": "!hasResults && (schoolResults?.unavailableResults ?? 0) > 0",
-     "text": "Hay registros completados, pero sus resultados todavía no están disponibles."
-    },
-    {
-     "kind": "heading",
-     "line": 448,
-     "in": "DirectivoDashboard",
-     "when": "!hasResults && !((schoolResults?.unavailableResults ?? 0) > 0)",
-     "text": "No hay registros completados",
-     "level": 3
-    },
-    {
-     "kind": "text",
-     "line": 452,
-     "in": "DirectivoDashboard",
-     "when": "!hasResults && !((schoolResults?.unavailableResults ?? 0) > 0)",
-     "text": "Cuando los docentes completen sus registros, los resultados aparecerán aquí."
-    },
-    {
-     "kind": "button",
-     "line": 462,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults)",
-     "text": "Vista General",
-     "action": "{() => setActiveTab('overview')}"
-    },
-    {
-     "kind": "button",
-     "line": 472,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults)",
-     "text": "Por Curso",
-     "action": "{() => setActiveTab('courses')}"
-    },
-    {
-     "kind": "text",
-     "line": 492,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'overview'",
-     "text": "Promedio General"
-    },
-    {
-     "kind": "value",
-     "line": 495,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'overview'",
-     "text": "{Math.round(overall?.avgScore || 0)} %"
-    },
-    {
-     "kind": "text",
-     "line": 498,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'overview'",
-     "text": "{overall?.levelLabel} / Por Comenzar"
-    },
-    {
-     "kind": "text",
-     "line": 510,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'overview'",
-     "text": "Registros"
-    },
-    {
-     "kind": "value",
-     "line": 513,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'overview'",
-     "text": "{overall?.totalInstances}"
-    },
-    {
-     "kind": "text",
-     "line": 516,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'overview'",
-     "text": "completados"
-    },
-    {
-     "kind": "text",
-     "line": 522,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'overview'",
-     "text": "Áreas"
-    },
-    {
-     "kind": "value",
-     "line": 525,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'overview'",
-     "text": "{Object.keys(areas).length}"
-    },
-    {
-     "kind": "text",
-     "line": 528,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'overview'",
-     "text": "evaluadas"
-    },
-    {
-     "kind": "text",
-     "line": 534,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'overview'",
-     "text": "Cumplen Expectativa"
-    },
-    {
-     "kind": "value",
-     "line": 537,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'overview'",
-     "text": "{coursesMetExpectations} / {scoredCourses.length}"
-    },
-    {
-     "kind": "text",
-     "line": 540,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'overview'",
-     "text": "cursos"
-    },
-    {
-     "kind": "heading",
-     "line": 548,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'overview'",
-     "text": "Promedio por Vía de Transformación",
-     "level": 3
-    },
-    {
-     "kind": "chart",
-     "line": 553,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'overview'",
-     "text": "BarChart",
-     "series": [
-      {
-       "tag": "Bar",
-       "dataKey": "score",
-       "mapped": false,
-       "cells": "one colour per data row"
-      }
-     ]
-    },
-    {
-     "kind": "piece",
-     "line": 554,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'overview'",
-     "text": "strokeDasharray: 3 3",
-     "tag": "CartesianGrid"
-    },
-    {
-     "kind": "heading",
-     "line": 579,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'overview' && radarData.length >= 3",
-     "text": "Perfil de Transformación",
-     "level": 3
-    },
-    {
-     "kind": "chart",
-     "line": 584,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'overview' && radarData.length >= 3",
-     "text": "RadarChart",
-     "series": [
-      {
-       "tag": "Radar",
-       "dataKey": "score",
-       "name": "Promedio",
-       "fill": "rgb(var(--color-blue-600))",
-       "mapped": false
-      }
-     ]
-    },
-    {
-     "kind": "heading",
-     "line": 604,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'overview'",
-     "text": "Detalle por Área",
-     "level": 3
-    },
-    {
-     "kind": "heading",
-     "line": 618,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'overview' && each Object.values(areas)",
-     "text": "{area.label}",
-     "level": 4
-    },
-    {
-     "kind": "text",
-     "line": 619,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'overview' && each Object.values(areas)",
-     "text": "{area.count} eval."
-    },
-    {
-     "kind": "value",
-     "line": 621,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'overview' && each Object.values(areas)",
-     "text": "{Math.round(area.avgScore)} %"
-    },
-    {
-     "kind": "value",
-     "line": 624,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'overview' && each Object.values(areas)",
-     "text": "{levelInfo.label}"
-    },
-    {
-     "kind": "heading",
-     "line": 642,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'courses' && scoredCourses.length > 0",
-     "text": "Cumplimiento de Expectativas",
-     "level": 3
-    },
-    {
-     "kind": "chart",
-     "line": 647,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'courses' && scoredCourses.length > 0",
-     "text": "PieChart",
-     "series": [
-      {
-       "tag": "Pie",
-       "dataKey": "value",
-       "mapped": false,
-       "cells": "one colour per data row"
-      }
-     ]
-    },
-    {
-     "kind": "piece",
-     "line": 648,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'courses' && scoredCourses.length > 0",
-     "text": "cx: 50% · cy: 50%",
-     "tag": "Pie"
-    },
-    {
-     "kind": "heading",
-     "line": 669,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'courses' && scoredCourses.length > 0",
-     "text": "Resumen por Curso",
-     "level": 3
-    },
-    {
-     "kind": "value",
-     "line": 679,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'courses' && scoredCourses.length > 0 && each scoredCourses",
-     "text": "{course.courseName}"
-    },
-    {
-     "kind": "value",
-     "line": 680,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'courses' && scoredCourses.length > 0 && each scoredCourses",
-     "text": "( {course.gradeLevelLabel} )"
-    },
-    {
-     "kind": "text",
-     "line": 683,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'courses' && scoredCourses.length > 0 && each scoredCourses",
-     "text": "Generación Tractor / Generación Innova",
-     "attr": "title"
-    },
-    {
-     "kind": "value",
-     "line": 683,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'courses' && scoredCourses.length > 0 && each scoredCourses",
-     "text": "{course.generationType}"
-    },
-    {
-     "kind": "value",
-     "line": 695,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'courses' && scoredCourses.length > 0 && each scoredCourses",
-     "text": "{Math.round(course.summary.avgScore)} %"
-    },
-    {
-     "kind": "heading",
-     "line": 712,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'courses'",
-     "text": "Detalle por Curso",
-     "level": 3
-    },
-    {
-     "kind": "heading",
-     "line": 727,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'courses' && each courses",
-     "text": "{course.courseName}",
-     "level": 4
-    },
-    {
-     "kind": "text",
-     "line": 730,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'courses' && each courses",
-     "text": "Generación Tractor / Generación Innova",
-     "attr": "title"
-    },
-    {
-     "kind": "value",
-     "line": 730,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'courses' && each courses",
-     "text": "{course.generationType}"
-    },
-    {
-     "kind": "value",
-     "line": 741,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'courses' && each courses",
-     "text": "{course.gradeLevelLabel}"
-    },
-    {
-     "kind": "hook",
-     "line": 744,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'courses' && each courses && isUnavailableOnly(course)",
-     "text": "testid=course-unavailable-{course.courseId}",
-     "type": "mark",
-     "tag": "div"
-    },
-    {
-     "kind": "text",
-     "line": 745,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'courses' && each courses && isUnavailableOnly(course)",
-     "text": "Resultado no disponible"
-    },
-    {
-     "kind": "value",
-     "line": 749,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'courses' && each courses && !(isUnavailableOnly(course))",
-     "text": "{Math.round(course.summary.avgScore)} %"
-    },
-    {
-     "kind": "value",
-     "line": 752,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'courses' && each courses && !(isUnavailableOnly(course))",
-     "text": "{levelInfo.label}"
-    },
-    {
-     "kind": "value",
-     "line": 771,
-     "in": "DirectivoDashboard",
-     "when": "activeTab === 'courses' && each courses && Object.keys(course.byArea).length > 0 && each Object.values(course.byArea)",
-     "text": "{areaResult.label}"
-    },
-    {
-     "kind": "value",
-     "line": 772,
-     "in": "DirectivoDashboard",
-     "when": "activeTab === 'courses' && each courses && Object.keys(course.byArea).length > 0 && each Object.values(course.byArea)",
-     "text": "{Math.round(areaResult.totalScore)} %"
-    },
-    {
-     "kind": "text",
-     "line": 782,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'courses' && each courses && Object.keys(course.byArea).length === 0",
-     "text": "{course.summary.unavailableR…} registro{course.summary.unavailableR…} completado{course.summary.unavailableR…} sin resultado disponible / Sin registros completados"
-    },
-    {
-     "kind": "heading",
-     "line": 796,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'courses' && courses.length === 0",
-     "text": "No hay cursos configurados",
-     "level": 3
-    },
-    {
-     "kind": "text",
-     "line": 800,
-     "in": "DirectivoDashboard",
-     "when": "!(!hasResults) && activeTab === 'courses' && courses.length === 0",
-     "text": "Configure los cursos en el cuestionario transversal para ver resultados por curso."
-    },
-    {
-     "kind": "string",
-     "line": 560,
-     "in": "DirectivoDashboard",
-     "text": "Puntuación ({props.payload.count} registros)"
-    },
-    {
-     "kind": "hook",
-     "line": 1,
-     "text": "?school_id",
-     "type": "address value"
+     "text": "",
+     "tag": "DirectivoResultsClasico"
     }
    ],
-   "db": [
-    {
-     "what": "table:profiles",
-     "ops": [
-      "select"
-     ]
-    },
-    {
-     "what": "table:user_roles",
-     "ops": [
-      "select"
-     ]
-    }
-   ],
+   "db": [],
    "pieces": [
+    "components/directivo-results/DirectivoResultsClasico.tsx",
     "components/layout/FunctionalPageHeader.tsx",
+    "hooks/useDirectivoResults.ts",
     "types/assessment-builder.ts"
    ],
    "api": [
@@ -8988,7 +8336,7 @@
       "GET"
      ],
      "from": [
-      "pages/directivo/assessments/dashboard.tsx:241"
+      "hooks/useDirectivoResults.ts:128"
      ]
     },
     {
@@ -8998,7 +8346,7 @@
       "GET"
      ],
      "from": [
-      "pages/directivo/assessments/dashboard.tsx:221"
+      "hooks/useDirectivoResults.ts:108"
      ]
     },
     {
@@ -9008,7 +8356,7 @@
       "GET"
      ],
      "from": [
-      "pages/directivo/assessments/dashboard.tsx:175"
+      "hooks/useDirectivoResults.ts:62"
      ]
     }
    ]
@@ -9016,7 +8364,7 @@
   {
    "file": "pages/docente/assessments/[instanceId]/index.tsx",
    "route": "/docente/assessments/[instanceId]",
-   "lines": 729,
+   "lines": 60,
    "marks": {},
    "frame": "MainLayout",
    "server": "none",
@@ -9065,24 +8413,7 @@
       "middleware": "pass"
      }
     },
-    "inPage": [
-     {
-      "line": 158,
-      "text": "router.push → /login  (when !session?.user)"
-     },
-     {
-      "line": 411,
-      "text": "router.push → /login"
-     },
-     {
-      "line": 446,
-      "text": "canEdit = assignee?.canEdit && !isCompleted && instance?.status !== 'archived' && !submitting && !leaving && draftState.ready && !draftState.recovery…"
-     },
-     {
-      "line": 524,
-      "text": "Sin autorización para enviar"
-     }
-    ],
+    "inPage": [],
     "linkedFrom": [
      "pages/docente/assessments/index.tsx:386",
      "pages/docente/assessments/index.tsx:393"
@@ -9100,198 +8431,15 @@
       "__tests__/pages/docente/assessment-archived-readonly.test.tsx",
       "__tests__/pages/docente/assessment-completion.test.tsx",
       "__tests__/pages/docente/assessment-form-autosave.test.tsx",
+      "__tests__/pages/docente/assessment-form.clasico.test.tsx",
       "__tests__/pages/docente/assessment-frequency.test.tsx"
      ]
     }
    },
    "rows": [
     {
-     "kind": "list",
-     "line": 31,
-     "text": "INSTANCE_STATUS_LABELS",
-     "items": [
-      "Pendiente",
-      "En progreso",
-      "Completado",
-      "Archivado"
-     ]
-    },
-    {
-     "kind": "list",
-     "line": 38,
-     "text": "SAVE_FAILED_MESSAGE",
-     "items": [
-      "No se pudieron guardar tus respuestas. Revisa tu conexión e intenta nuevamente."
-     ]
-    },
-    {
-     "kind": "list",
-     "line": 39,
-     "text": "LEAVE_WITH_UNSAVED_MESSAGE",
-     "items": [
-      "Tienes respuestas sin guardar en el servidor. Salir puede requerir recuperar el borrador de este navegador. ¿Deseas salir de todos modos?"
-     ]
-    },
-    {
-     "kind": "list",
-     "line": 41,
-     "text": "BACK_SAVE_FAILED_MESSAGE",
-     "items": [
-      "No se pudieron guardar tus respuestas antes de salir. Revisa tu conexión e intenta nuevamente."
-     ]
-    },
-    {
-     "kind": "gate",
-     "line": 93,
-     "in": "AssessmentResponseForm",
-     "text": "!scope || typeof instanceId !== 'string'"
-    },
-    {
-     "kind": "gate",
-     "line": 118,
-     "in": "AssessmentResponseForm",
-     "text": "!draftSession"
-    },
-    {
      "kind": "hook",
-     "line": 126,
-     "in": "AssessmentResponseForm",
-     "text": "window.addEventListener('beforeunload')",
-     "type": "listener"
-    },
-    {
-     "kind": "hook",
-     "line": 127,
-     "in": "AssessmentResponseForm",
-     "text": "window.addEventListener('online')",
-     "type": "listener"
-    },
-    {
-     "kind": "gate",
-     "line": 142,
-     "in": "AssessmentResponseForm",
-     "text": "!events || !draftSession"
-    },
-    {
-     "kind": "confirm",
-     "line": 145,
-     "in": "onRouteChangeStart",
-     "text": "{LEAVE_WITH_UNSAVED_MESSAGE}"
-    },
-    {
-     "kind": "message",
-     "line": 147,
-     "in": "onRouteChangeStart",
-     "text": "Navegación cancelada: hay respuestas sin guardar",
-     "via": "throw (shown by whoever catches it)"
-    },
-    {
-     "kind": "nav",
-     "line": 158,
-     "in": "checkAuth",
-     "when": "!session?.user",
-     "text": "/login",
-     "via": "router.push"
-    },
-    {
-     "kind": "gate",
-     "line": 179,
-     "in": "AssessmentResponseForm",
-     "text": "!user || typeof instanceId !== 'string' || !draftSession"
-    },
-    {
-     "kind": "message",
-     "line": 187,
-     "in": "AssessmentResponseForm",
-     "when": "!response.ok",
-     "text": "Error al cargar el registro",
-     "via": "throw (shown by whoever catches it)"
-    },
-    {
-     "kind": "gate",
-     "line": 191,
-     "in": "AssessmentResponseForm",
-     "text": "sequence !== loadSequence.current"
-    },
-    {
-     "kind": "message",
-     "line": 213,
-     "in": "AssessmentResponseForm",
-     "when": "sequence === loadSequence.current",
-     "text": "No se pudieron recuperar las respuestas guardadas.",
-     "via": "setLoadError"
-    },
-    {
-     "kind": "toast",
-     "line": 331,
-     "in": "handleManualSave",
-     "when": "!(await saveResponses())",
-     "text": "{saveFailureMessage(SAVE_FAILED_MESSAGE)}",
-     "variant": "error"
-    },
-    {
-     "kind": "toast",
-     "line": 339,
-     "in": "handleBack",
-     "when": "draftSession?.state.pendingCount && !(await saveResponses())",
-     "text": "{saveFailureMessage(BACK_SAVE_FAILED_MESSAGE)}",
-     "variant": "error"
-    },
-    {
-     "kind": "nav",
-     "line": 343,
-     "in": "handleBack",
-     "text": "{ASSESSMENTS_LIST_PATH}",
-     "via": "router.push"
-    },
-    {
-     "kind": "toast",
-     "line": 380,
-     "in": "confirmSubmit",
-     "when": "!saved",
-     "text": "Hay respuestas pendientes de guardar. Intenta nuevamente antes de enviar.",
-     "variant": "error"
-    },
-    {
-     "kind": "toast",
-     "line": 391,
-     "in": "confirmSubmit",
-     "when": "!response.ok && data.missingCount",
-     "text": "Faltan {data.missingCount} respuestas por completar",
-     "variant": "error"
-    },
-    {
-     "kind": "message",
-     "line": 393,
-     "in": "confirmSubmit",
-     "when": "!response.ok && !(data.missingCount)",
-     "text": "Error al enviar",
-     "via": "throw (shown by whoever catches it)"
-    },
-    {
-     "kind": "toast",
-     "line": 399,
-     "in": "confirmSubmit",
-     "text": "Registro completado",
-     "variant": "success"
-    },
-    {
-     "kind": "toast",
-     "line": 402,
-     "in": "confirmSubmit",
-     "text": "Error al enviar el registro",
-     "variant": "error"
-    },
-    {
-     "kind": "nav",
-     "line": 411,
-     "in": "handleLogout",
-     "text": "/login",
-     "via": "router.push"
-    },
-    {
-     "kind": "hook",
-     "line": 416,
+     "line": 22,
      "in": "AssessmentResponseForm",
      "when": "loadError",
      "text": "role=alert",
@@ -9300,7 +8448,7 @@
     },
     {
      "kind": "heading",
-     "line": 417,
+     "line": 23,
      "in": "AssessmentResponseForm",
      "when": "loadError",
      "text": "No pudimos cargar el registro",
@@ -9308,21 +8456,21 @@
     },
     {
      "kind": "value",
-     "line": 418,
+     "line": 24,
      "in": "AssessmentResponseForm",
      "when": "loadError",
      "text": "{loadError}"
     },
     {
      "kind": "text",
-     "line": 419,
+     "line": 25,
      "in": "AssessmentResponseForm",
      "when": "loadError",
      "text": "Para proteger tus respuestas, el formulario estará disponible cuando podamos recuperarlas."
     },
     {
      "kind": "button",
-     "line": 420,
+     "line": 26,
      "in": "AssessmentResponseForm",
      "when": "loadError",
      "text": "Reintentar carga",
@@ -9333,490 +8481,29 @@
     },
     {
      "kind": "text",
-     "line": 431,
+     "line": 37,
      "in": "AssessmentResponseForm",
      "when": "loading || !user || loadedScope !== scope || !draftSession",
      "text": "Cargando..."
     },
     {
-     "kind": "access",
-     "line": 446,
-     "in": "AssessmentResponseForm",
-     "text": "canEdit = assignee?.canEdit && !isCompleted && instance?.status !== 'archived' && !submitting && !leaving && draftState.ready && !draftState.recovery…",
-     "via": "declaration"
-    },
-    {
      "kind": "piece",
-     "line": 449,
+     "line": 45,
      "in": "AssessmentResponseForm",
      "text": "",
      "tag": "MainLayout"
     },
     {
      "kind": "piece",
-     "line": 458,
+     "line": 54,
      "in": "AssessmentResponseForm",
-     "text": "title: Registro · subtitle: Registro",
-     "tag": "ResponsiveFunctionalPageHeader"
-    },
-    {
-     "kind": "piece",
-     "line": 463,
-     "in": "AssessmentResponseForm",
-     "text": "sectionId: proceso-de-cambio",
-     "tag": "HelpButton"
-    },
-    {
-     "kind": "button",
-     "line": 469,
-     "in": "AssessmentResponseForm",
-     "text": "Guardando y volviendo... / Volver a registros",
-     "action": "{handleBack}",
-     "disabled": "{leaving}",
-     "hook": {
-      "testid": "assessment-back-button"
-     }
-    },
-    {
-     "kind": "text",
-     "line": 484,
-     "in": "AssessmentResponseForm",
-     "when": "saving",
-     "text": "Guardando..."
-    },
-    {
-     "kind": "button",
-     "line": 488,
-     "in": "AssessmentResponseForm",
-     "when": "!isCompleted && canEdit",
-     "text": "Guardar",
-     "action": "{handleManualSave}",
-     "disabled": "{saving || submitting || leaving || !hasUnsavedChanges}",
-     "hook": {
-      "testid": "assessment-save-button"
-     }
-    },
-    {
-     "kind": "button",
-     "line": 499,
-     "in": "AssessmentResponseForm",
-     "when": "!isCompleted && canSubmit",
-     "text": "Enviando... / Enviar",
-     "action": "{handleSubmit}",
-     "disabled": "{submitting || leaving || !draftState.ready || draftState.recovery.length > 0 ||…}",
-     "hook": {
-      "testid": "assessment-submit-button"
-     }
-    },
-    {
-     "kind": "text",
-     "line": 519,
-     "in": "AssessmentResponseForm",
-     "when": "!isCompleted && !canSubmit",
-     "text": "Solo el docente responsable puede enviar este registro",
-     "attr": "title"
-    },
-    {
-     "kind": "hook",
-     "line": 519,
-     "in": "AssessmentResponseForm",
-     "when": "!isCompleted && !canSubmit",
-     "text": "testid=assessment-submit-unavailable",
-     "type": "mark",
-     "tag": "span",
-     "title": "Solo el docente responsable puede enviar este registro"
-    },
-    {
-     "kind": "text",
-     "line": 524,
-     "in": "AssessmentResponseForm",
-     "when": "!isCompleted && !canSubmit",
-     "text": "Sin autorización para enviar",
-     "access": true
-    },
-    {
-     "kind": "popup",
-     "line": 531,
-     "in": "AssessmentResponseForm",
-     "when": "confirmSubmitOpen",
-     "text": "¿Enviar el registro?",
-     "how": "written in this file",
-     "labelledby": "assessment-submit-confirm-title",
-     "hook": {
-      "testid": "assessment-submit-confirm"
-     }
-    },
-    {
-     "kind": "heading",
-     "line": 539,
-     "in": "AssessmentResponseForm",
-     "when": "confirmSubmitOpen",
-     "text": "¿Enviar el registro?",
-     "level": 2,
-     "hook": {
-      "id": "assessment-submit-confirm-title",
-      "idUsed": true
-     }
-    },
-    {
-     "kind": "text",
-     "line": 543,
-     "in": "AssessmentResponseForm",
-     "when": "confirmSubmitOpen",
-     "text": "Al enviar, el registro queda completado y no podrás modificar tus respuestas. Tus respuestas pendientes se guardarán antes de enviar."
-    },
-    {
-     "kind": "button",
-     "line": 547,
-     "in": "AssessmentResponseForm",
-     "when": "confirmSubmitOpen",
-     "text": "Cancelar",
-     "action": "{() => setConfirmSubmitOpen(false)}",
-     "hook": {
-      "testid": "assessment-submit-cancel"
-     }
-    },
-    {
-     "kind": "button",
-     "line": 555,
-     "in": "AssessmentResponseForm",
-     "when": "confirmSubmitOpen",
-     "text": "Sí, enviar",
-     "action": "{confirmSubmit}",
-     "hook": {
-      "testid": "assessment-submit-confirm-button"
-     }
-    },
-    {
-     "kind": "hook",
-     "line": 569,
-     "in": "AssessmentResponseForm",
-     "text": "testid=assessment-context-summary",
-     "type": "mark",
-     "tag": "dl"
-    },
-    {
-     "kind": "text",
-     "line": 574,
-     "in": "AssessmentResponseForm",
-     "text": "Curso"
-    },
-    {
-     "kind": "hook",
-     "line": 575,
-     "in": "AssessmentResponseForm",
-     "text": "testid=assessment-context-course",
-     "type": "mark",
-     "tag": "dd"
-    },
-    {
-     "kind": "text",
-     "line": 575,
-     "in": "AssessmentResponseForm",
-     "text": "{instance?.courseInfo?.courseName} / Sin curso asignado"
-    },
-    {
-     "kind": "text",
-     "line": 580,
-     "in": "AssessmentResponseForm",
-     "text": "Nivel"
-    },
-    {
-     "kind": "hook",
-     "line": 581,
-     "in": "AssessmentResponseForm",
-     "text": "testid=assessment-context-grade",
-     "type": "mark",
-     "tag": "dd"
-    },
-    {
-     "kind": "text",
-     "line": 581,
-     "in": "AssessmentResponseForm",
-     "text": "{gradeLabel} / Sin nivel"
-    },
-    {
-     "kind": "text",
-     "line": 586,
-     "in": "AssessmentResponseForm",
-     "text": "Año de transformación"
-    },
-    {
-     "kind": "hook",
-     "line": 587,
-     "in": "AssessmentResponseForm",
-     "text": "testid=assessment-context-year",
-     "type": "mark",
-     "tag": "dd"
-    },
-    {
-     "kind": "text",
-     "line": 587,
-     "in": "AssessmentResponseForm",
-     "text": "Año {instance.transformationYear} / Sin año"
-    },
-    {
-     "kind": "text",
-     "line": 592,
-     "in": "AssessmentResponseForm",
-     "text": "Generación"
-    },
-    {
-     "kind": "hook",
-     "line": 593,
-     "in": "AssessmentResponseForm",
-     "text": "testid=assessment-context-generation",
-     "type": "mark",
-     "tag": "dd"
-    },
-    {
-     "kind": "value",
-     "line": 593,
-     "in": "AssessmentResponseForm",
-     "text": "{generationLabel}"
-    },
-    {
-     "kind": "text",
-     "line": 598,
-     "in": "AssessmentResponseForm",
-     "text": "Estado"
-    },
-    {
-     "kind": "hook",
-     "line": 599,
-     "in": "AssessmentResponseForm",
-     "text": "testid=assessment-context-status",
-     "type": "mark",
-     "tag": "dd"
-    },
-    {
-     "kind": "value",
-     "line": 599,
-     "in": "AssessmentResponseForm",
-     "text": "{statusLabel}"
-    },
-    {
-     "kind": "hook",
-     "line": 605,
-     "in": "AssessmentResponseForm",
-     "when": "draftState.recovery.length > 0",
-     "text": "role=alert",
-     "type": "role",
-     "tag": "div"
-    },
-    {
-     "kind": "heading",
-     "line": 606,
-     "in": "AssessmentResponseForm",
-     "when": "draftState.recovery.length > 0",
-     "text": "Encontramos un borrador pendiente en este navegador",
-     "level": 2
-    },
-    {
-     "kind": "text",
-     "line": 607,
-     "in": "AssessmentResponseForm",
-     "when": "draftState.recovery.length > 0",
-     "text": "Puedes recuperarlo para continuar. Sus respuestas reemplazarán las correspondientes del formulario; las demás se conservarán. Si otra persona o pestaña actualizó el registro, revisa antes de recuperar."
-    },
-    {
-     "kind": "button",
-     "line": 609,
-     "in": "AssessmentResponseForm",
-     "when": "draftState.recovery.length > 0 && each draftState.recovery",
-     "text": "Recuperar borrador ( {new Date(draft.savedAt).toLocaleStr…} )",
-     "action": "{() => recoverDraft(draft.key)}",
-     "hook": {
-      "testid": "recover-assessment-draft"
-     }
-    },
-    {
-     "kind": "button",
-     "line": 614,
-     "in": "AssessmentResponseForm",
-     "when": "draftState.recovery.length > 0",
-     "text": "Descartar borradores y usar las respuestas del servidor",
-     "action": "{() => draftSession.discardRecovery()}",
-     "hook": {
-      "testid": "discard-assessment-drafts"
-     }
-    },
-    {
-     "kind": "hook",
-     "line": 620,
-     "in": "AssessmentResponseForm",
-     "when": "!isCompleted && draftState.ready && !draftState.recovery.length",
-     "text": "testid=assessment-save-status",
-     "type": "mark",
-     "tag": "div"
-    },
-    {
-     "kind": "text",
-     "line": 621,
-     "in": "AssessmentResponseForm",
-     "when": "!isCompleted && draftState.ready && !draftState.recovery.length",
-     "text": "Guardando respuestas… / Cambios pendientes de guardar en el servidor. / Respuestas guardadas en el servidor."
-    },
-    {
-     "kind": "text",
-     "line": 623,
-     "in": "AssessmentResponseForm",
-     "when": "!isCompleted && draftState.ready && !draftState.recovery.length && hasUnsavedChanges && !draftState.storageError",
-     "text": "Hay un borrador de tus cambios en este navegador para recuperarlos al volver."
-    },
-    {
-     "kind": "value",
-     "line": 624,
-     "in": "AssessmentResponseForm",
-     "when": "!isCompleted && draftState.ready && !draftState.recovery.length && draftState.saveError",
-     "text": "{draftState.saveError}"
-    },
-    {
-     "kind": "hook",
-     "line": 626,
-     "in": "AssessmentResponseForm",
-     "when": "!isCompleted && draftState.ready && !draftState.recovery.length && draftState.saveError && saveRefusal",
-     "text": "testid=assessment-save-refusal",
-     "type": "mark",
-     "tag": "ul"
-    },
-    {
-     "kind": "value",
-     "line": 627,
-     "in": "AssessmentResponseForm",
-     "when": "!isCompleted && draftState.ready && !draftState.recovery.length && draftState.saveError && saveRefusal && each describeRefusal(saveRefusal)",
-     "text": "{reason}"
-    },
-    {
-     "kind": "text",
-     "line": 630,
-     "in": "AssessmentResponseForm",
-     "when": "!isCompleted && draftState.ready && !draftState.recovery.length && draftState.lastSavedAt",
-     "text": "Último guardado: {new Date(draftState.lastSavedAt).to…}"
-    },
-    {
-     "kind": "hook",
-     "line": 634,
-     "in": "AssessmentResponseForm",
-     "when": "draftState.storageError",
-     "text": "role=alert",
-     "type": "role",
-     "tag": "p"
-    },
-    {
-     "kind": "text",
-     "line": 635,
-     "in": "AssessmentResponseForm",
-     "when": "draftState.storageError",
-     "text": "No pudimos asegurar el respaldo en este navegador. No cierres la página con cambios pendientes; espera la confirmación del guardado en el servidor."
-    },
-    {
-     "kind": "text",
-     "line": 642,
-     "in": "AssessmentResponseForm",
-     "text": "Progreso"
-    },
-    {
-     "kind": "text",
-     "line": 643,
-     "in": "AssessmentResponseForm",
-     "text": "{progress.answered} de {progress.total} indicadores ( {progress.percentage} %)"
-    },
-    {
-     "kind": "hook",
-     "line": 656,
-     "in": "AssessmentResponseForm",
-     "when": "isCompleted",
-     "text": "role=status",
-     "type": "role",
-     "tag": "div"
-    },
-    {
-     "kind": "text",
-     "line": 659,
-     "in": "AssessmentResponseForm",
-     "when": "isCompleted",
-     "text": "Registro completado"
-    },
-    {
-     "kind": "text",
-     "line": 662,
-     "in": "AssessmentResponseForm",
-     "when": "isCompleted",
-     "text": "Los informes individuales y del colegio se generarán una vez que todas las personas responsables hayan completado sus registros y los asesores correspondientes hayan aportado su retroalimentación al proceso."
-    },
-    {
-     "kind": "heading",
-     "line": 676,
-     "in": "AssessmentResponseForm",
-     "when": "objectives.length > 0 && each objectives",
-     "text": "{ENTITY_LABELS.objective} : {objective.name}",
-     "level": 3
-    },
-    {
-     "kind": "value",
-     "line": 682,
-     "in": "AssessmentResponseForm",
-     "when": "objectives.length > 0 && each objectives && objective.description",
-     "text": "{objective.description}"
-    },
-    {
-     "kind": "piece",
-     "line": 688,
-     "in": "AssessmentResponseForm",
-     "when": "objectives.length > 0 && each objectives && each objective.modules",
      "text": "",
-     "tag": "ModuleCard"
-    },
-    {
-     "kind": "text",
-     "line": 699,
-     "in": "AssessmentResponseForm",
-     "when": "objectives.length > 0 && each objectives && objective.modules.length === 0",
-     "text": "Sin {ENTITY_LABELS.modules.toLowerCase()} en este {ENTITY_LABELS.objective.toLowerCase…}"
-    },
-    {
-     "kind": "piece",
-     "line": 711,
-     "in": "AssessmentResponseForm",
-     "when": "!(objectives.length > 0) && each modules",
-     "text": "",
-     "tag": "ModuleCard"
-    },
-    {
-     "kind": "string",
-     "line": 51,
-     "in": "saveRefusalReasons",
-     "text": "El servidor rechazó el guardado."
-    },
-    {
-     "kind": "string",
-     "line": 444,
-     "in": "AssessmentResponseForm",
-     "text": "Sin generación"
-    },
-    {
-     "kind": "string",
-     "line": 445,
-     "in": "AssessmentResponseForm",
-     "text": "Sin estado"
-    },
-    {
-     "kind": "hook",
-     "line": 1,
-     "text": "[instanceId] (part of the address)",
-     "type": "address value"
+     "tag": "AssessmentResponseFormClasico"
     }
    ],
-   "db": [
-    {
-     "what": "table:profiles",
-     "ops": [
-      "select"
-     ]
-    }
-   ],
+   "db": [],
    "pieces": [
+    "components/assessment-form/AssessmentResponseFormClasico.tsx",
     "components/assessment/IndicatorInput.tsx",
     "components/assessment/ModuleCard.tsx",
     "components/assessment/inputs/CoberturaInput.tsx",
@@ -9829,6 +8516,7 @@
     "components/tutorials/HelpDrawer.tsx",
     "components/tutorials/VimeoEmbed.tsx",
     "components/ui/dialog.tsx",
+    "hooks/useAssessmentResponseForm.ts",
     "lib/services/assessment-builder/responseDraft.ts",
     "lib/tutorials/content.ts",
     "types/assessment-builder.ts"
@@ -9841,7 +8529,7 @@
       "GET"
      ],
      "from": [
-      "pages/docente/assessments/[instanceId]/index.tsx:184"
+      "hooks/useAssessmentResponseForm.ts:175"
      ]
     },
     {
@@ -9861,7 +8549,7 @@
       "POST"
      ],
      "from": [
-      "pages/docente/assessments/[instanceId]/index.tsx:383"
+      "hooks/useAssessmentResponseForm.ts:374"
      ]
     }
    ]
@@ -10210,7 +8898,7 @@
     "linkedFrom": [
      "components/layout/Sidebar.tsx:164",
      "components/layout/Sidebar.tsx:319",
-     "pages/docente/assessments/[instanceId]/index.tsx:43",
+     "hooks/useAssessmentResponseForm.ts:28",
      "pages/docente/assessments/[instanceId]/results.tsx:146",
      "pages/docente/assessments/[instanceId]/results.tsx:78"
     ],
@@ -13760,6 +12448,446 @@
   }
  ],
  "pieces": {
+  "components/assessment-form/AssessmentResponseFormClasico.tsx": {
+   "usedBy": [
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 342,
+   "rows": [
+    {
+     "kind": "piece",
+     "line": 71,
+     "in": "AssessmentResponseFormClasico",
+     "text": "title: Registro · subtitle: Registro",
+     "tag": "ResponsiveFunctionalPageHeader"
+    },
+    {
+     "kind": "piece",
+     "line": 76,
+     "in": "AssessmentResponseFormClasico",
+     "text": "sectionId: proceso-de-cambio",
+     "tag": "HelpButton"
+    },
+    {
+     "kind": "button",
+     "line": 82,
+     "in": "AssessmentResponseFormClasico",
+     "text": "Guardando y volviendo... / Volver a registros",
+     "action": "{handleBack}",
+     "disabled": "{leaving}",
+     "hook": {
+      "testid": "assessment-back-button"
+     }
+    },
+    {
+     "kind": "text",
+     "line": 97,
+     "in": "AssessmentResponseFormClasico",
+     "when": "saving",
+     "text": "Guardando..."
+    },
+    {
+     "kind": "button",
+     "line": 101,
+     "in": "AssessmentResponseFormClasico",
+     "when": "showSaveButton",
+     "text": "Guardar",
+     "action": "{handleManualSave}",
+     "disabled": "{saveDisabled}",
+     "hook": {
+      "testid": "assessment-save-button"
+     }
+    },
+    {
+     "kind": "button",
+     "line": 112,
+     "in": "AssessmentResponseFormClasico",
+     "when": "showSubmitButton",
+     "text": "Enviando... / Enviar",
+     "action": "{handleSubmit}",
+     "disabled": "{submitDisabled}",
+     "hook": {
+      "testid": "assessment-submit-button"
+     }
+    },
+    {
+     "kind": "text",
+     "line": 132,
+     "in": "AssessmentResponseFormClasico",
+     "when": "showSubmitUnavailable",
+     "text": "Solo el docente responsable puede enviar este registro",
+     "attr": "title"
+    },
+    {
+     "kind": "hook",
+     "line": 132,
+     "in": "AssessmentResponseFormClasico",
+     "when": "showSubmitUnavailable",
+     "text": "testid=assessment-submit-unavailable",
+     "type": "mark",
+     "tag": "span",
+     "title": "Solo el docente responsable puede enviar este registro"
+    },
+    {
+     "kind": "text",
+     "line": 137,
+     "in": "AssessmentResponseFormClasico",
+     "when": "showSubmitUnavailable",
+     "text": "Sin autorización para enviar",
+     "access": true
+    },
+    {
+     "kind": "popup",
+     "line": 144,
+     "in": "AssessmentResponseFormClasico",
+     "when": "confirmSubmitOpen",
+     "text": "¿Enviar el registro?",
+     "how": "written in this file",
+     "labelledby": "assessment-submit-confirm-title",
+     "hook": {
+      "testid": "assessment-submit-confirm"
+     }
+    },
+    {
+     "kind": "heading",
+     "line": 152,
+     "in": "AssessmentResponseFormClasico",
+     "when": "confirmSubmitOpen",
+     "text": "¿Enviar el registro?",
+     "level": 2,
+     "hook": {
+      "id": "assessment-submit-confirm-title",
+      "idUsed": true
+     }
+    },
+    {
+     "kind": "text",
+     "line": 156,
+     "in": "AssessmentResponseFormClasico",
+     "when": "confirmSubmitOpen",
+     "text": "Al enviar, el registro queda completado y no podrás modificar tus respuestas. Tus respuestas pendientes se guardarán antes de enviar."
+    },
+    {
+     "kind": "button",
+     "line": 160,
+     "in": "AssessmentResponseFormClasico",
+     "when": "confirmSubmitOpen",
+     "text": "Cancelar",
+     "action": "{cancelSubmitConfirm}",
+     "hook": {
+      "testid": "assessment-submit-cancel"
+     }
+    },
+    {
+     "kind": "button",
+     "line": 168,
+     "in": "AssessmentResponseFormClasico",
+     "when": "confirmSubmitOpen",
+     "text": "Sí, enviar",
+     "action": "{confirmSubmit}",
+     "hook": {
+      "testid": "assessment-submit-confirm-button"
+     }
+    },
+    {
+     "kind": "hook",
+     "line": 182,
+     "in": "AssessmentResponseFormClasico",
+     "text": "testid=assessment-context-summary",
+     "type": "mark",
+     "tag": "dl"
+    },
+    {
+     "kind": "text",
+     "line": 187,
+     "in": "AssessmentResponseFormClasico",
+     "text": "Curso"
+    },
+    {
+     "kind": "hook",
+     "line": 188,
+     "in": "AssessmentResponseFormClasico",
+     "text": "testid=assessment-context-course",
+     "type": "mark",
+     "tag": "dd"
+    },
+    {
+     "kind": "text",
+     "line": 188,
+     "in": "AssessmentResponseFormClasico",
+     "text": "{instance?.courseInfo?.courseName} / Sin curso asignado"
+    },
+    {
+     "kind": "text",
+     "line": 193,
+     "in": "AssessmentResponseFormClasico",
+     "text": "Nivel"
+    },
+    {
+     "kind": "hook",
+     "line": 194,
+     "in": "AssessmentResponseFormClasico",
+     "text": "testid=assessment-context-grade",
+     "type": "mark",
+     "tag": "dd"
+    },
+    {
+     "kind": "text",
+     "line": 194,
+     "in": "AssessmentResponseFormClasico",
+     "text": "{gradeLabel} / Sin nivel"
+    },
+    {
+     "kind": "text",
+     "line": 199,
+     "in": "AssessmentResponseFormClasico",
+     "text": "Año de transformación"
+    },
+    {
+     "kind": "hook",
+     "line": 200,
+     "in": "AssessmentResponseFormClasico",
+     "text": "testid=assessment-context-year",
+     "type": "mark",
+     "tag": "dd"
+    },
+    {
+     "kind": "text",
+     "line": 200,
+     "in": "AssessmentResponseFormClasico",
+     "text": "Año {instance.transformationYear} / Sin año"
+    },
+    {
+     "kind": "text",
+     "line": 205,
+     "in": "AssessmentResponseFormClasico",
+     "text": "Generación"
+    },
+    {
+     "kind": "hook",
+     "line": 206,
+     "in": "AssessmentResponseFormClasico",
+     "text": "testid=assessment-context-generation",
+     "type": "mark",
+     "tag": "dd"
+    },
+    {
+     "kind": "value",
+     "line": 206,
+     "in": "AssessmentResponseFormClasico",
+     "text": "{generationLabel}"
+    },
+    {
+     "kind": "text",
+     "line": 211,
+     "in": "AssessmentResponseFormClasico",
+     "text": "Estado"
+    },
+    {
+     "kind": "hook",
+     "line": 212,
+     "in": "AssessmentResponseFormClasico",
+     "text": "testid=assessment-context-status",
+     "type": "mark",
+     "tag": "dd"
+    },
+    {
+     "kind": "value",
+     "line": 212,
+     "in": "AssessmentResponseFormClasico",
+     "text": "{statusLabel}"
+    },
+    {
+     "kind": "hook",
+     "line": 218,
+     "in": "AssessmentResponseFormClasico",
+     "when": "showRecovery",
+     "text": "role=alert",
+     "type": "role",
+     "tag": "div"
+    },
+    {
+     "kind": "heading",
+     "line": 219,
+     "in": "AssessmentResponseFormClasico",
+     "when": "showRecovery",
+     "text": "Encontramos un borrador pendiente en este navegador",
+     "level": 2
+    },
+    {
+     "kind": "text",
+     "line": 220,
+     "in": "AssessmentResponseFormClasico",
+     "when": "showRecovery",
+     "text": "Puedes recuperarlo para continuar. Sus respuestas reemplazarán las correspondientes del formulario; las demás se conservarán. Si otra persona o pestaña actualizó el registro, revisa antes de recuperar."
+    },
+    {
+     "kind": "button",
+     "line": 222,
+     "in": "AssessmentResponseFormClasico",
+     "when": "showRecovery && each draftState.recovery",
+     "text": "Recuperar borrador ( {new Date(draft.savedAt).toLocaleStr…} )",
+     "action": "{() => recoverDraft(draft.key)}",
+     "hook": {
+      "testid": "recover-assessment-draft"
+     }
+    },
+    {
+     "kind": "button",
+     "line": 227,
+     "in": "AssessmentResponseFormClasico",
+     "when": "showRecovery",
+     "text": "Descartar borradores y usar las respuestas del servidor",
+     "action": "{discardRecoveryDrafts}",
+     "hook": {
+      "testid": "discard-assessment-drafts"
+     }
+    },
+    {
+     "kind": "hook",
+     "line": 233,
+     "in": "AssessmentResponseFormClasico",
+     "when": "showSaveStatus",
+     "text": "testid=assessment-save-status",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "text",
+     "line": 234,
+     "in": "AssessmentResponseFormClasico",
+     "when": "showSaveStatus",
+     "text": "Guardando respuestas… / Cambios pendientes de guardar en el servidor. / Respuestas guardadas en el servidor."
+    },
+    {
+     "kind": "text",
+     "line": 236,
+     "in": "AssessmentResponseFormClasico",
+     "when": "showSaveStatus && hasUnsavedChanges && !draftState.storageError",
+     "text": "Hay un borrador de tus cambios en este navegador para recuperarlos al volver."
+    },
+    {
+     "kind": "value",
+     "line": 237,
+     "in": "AssessmentResponseFormClasico",
+     "when": "showSaveStatus && draftState.saveError",
+     "text": "{draftState.saveError}"
+    },
+    {
+     "kind": "hook",
+     "line": 239,
+     "in": "AssessmentResponseFormClasico",
+     "when": "showSaveStatus && draftState.saveError && saveRefusal",
+     "text": "testid=assessment-save-refusal",
+     "type": "mark",
+     "tag": "ul"
+    },
+    {
+     "kind": "value",
+     "line": 240,
+     "in": "AssessmentResponseFormClasico",
+     "when": "showSaveStatus && draftState.saveError && saveRefusal && each describeRefusal(saveRefusal)",
+     "text": "{reason}"
+    },
+    {
+     "kind": "text",
+     "line": 243,
+     "in": "AssessmentResponseFormClasico",
+     "when": "showSaveStatus && draftState.lastSavedAt",
+     "text": "Último guardado: {new Date(draftState.lastSavedAt).to…}"
+    },
+    {
+     "kind": "hook",
+     "line": 247,
+     "in": "AssessmentResponseFormClasico",
+     "when": "draftState.storageError",
+     "text": "role=alert",
+     "type": "role",
+     "tag": "p"
+    },
+    {
+     "kind": "text",
+     "line": 248,
+     "in": "AssessmentResponseFormClasico",
+     "when": "draftState.storageError",
+     "text": "No pudimos asegurar el respaldo en este navegador. No cierres la página con cambios pendientes; espera la confirmación del guardado en el servidor."
+    },
+    {
+     "kind": "text",
+     "line": 255,
+     "in": "AssessmentResponseFormClasico",
+     "text": "Progreso"
+    },
+    {
+     "kind": "text",
+     "line": 256,
+     "in": "AssessmentResponseFormClasico",
+     "text": "{progress.answered} de {progress.total} indicadores ( {progress.percentage} %)"
+    },
+    {
+     "kind": "hook",
+     "line": 269,
+     "in": "AssessmentResponseFormClasico",
+     "when": "isCompleted",
+     "text": "role=status",
+     "type": "role",
+     "tag": "div"
+    },
+    {
+     "kind": "text",
+     "line": 272,
+     "in": "AssessmentResponseFormClasico",
+     "when": "isCompleted",
+     "text": "Registro completado"
+    },
+    {
+     "kind": "text",
+     "line": 275,
+     "in": "AssessmentResponseFormClasico",
+     "when": "isCompleted",
+     "text": "Los informes individuales y del colegio se generarán una vez que todas las personas responsables hayan completado sus registros y los asesores correspondientes hayan aportado su retroalimentación al proceso."
+    },
+    {
+     "kind": "heading",
+     "line": 289,
+     "in": "AssessmentResponseFormClasico",
+     "when": "objectives.length > 0 && each objectives",
+     "text": "{ENTITY_LABELS.objective} : {objective.name}",
+     "level": 3
+    },
+    {
+     "kind": "value",
+     "line": 295,
+     "in": "AssessmentResponseFormClasico",
+     "when": "objectives.length > 0 && each objectives && objective.description",
+     "text": "{objective.description}"
+    },
+    {
+     "kind": "piece",
+     "line": 301,
+     "in": "AssessmentResponseFormClasico",
+     "when": "objectives.length > 0 && each objectives && each objective.modules",
+     "text": "",
+     "tag": "ModuleCard"
+    },
+    {
+     "kind": "text",
+     "line": 312,
+     "in": "AssessmentResponseFormClasico",
+     "when": "objectives.length > 0 && each objectives && objective.modules.length === 0",
+     "text": "Sin {ENTITY_LABELS.modules.toLowerCase()} en este {ENTITY_LABELS.objective.toLowerCase…}"
+    },
+    {
+     "kind": "piece",
+     "line": 324,
+     "in": "AssessmentResponseFormClasico",
+     "when": "!(objectives.length > 0) && each modules",
+     "text": "",
+     "tag": "ModuleCard"
+    }
+   ],
+   "db": []
+  },
   "components/assessment/IndicatorInput.tsx": {
    "usedBy": [
     "/demo/assessments/[templateId]",
@@ -14582,6 +13710,536 @@
       "Atrasado",
       "Crítico"
      ]
+    }
+   ],
+   "db": []
+  },
+  "components/directivo-results/DirectivoResultsClasico.tsx": {
+   "usedBy": [
+    "/directivo/assessments/dashboard"
+   ],
+   "lines": 557,
+   "rows": [
+    {
+     "kind": "list",
+     "line": 42,
+     "text": "AREA_COLORS",
+     "items": [
+      "rgb(var(--color-serie-1, var(--color-blue-500)))",
+      "rgb(var(--color-serie-2, var(--color-legacy-10b981)))",
+      "rgb(var(--color-serie-3, 245 158 11))",
+      "rgb(var(--color-serie-4, var(--color-legacy-8b5cf6)))",
+      "rgb(var(--color-serie-5, var(--color-legacy-ec4899)))",
+      "rgb(var(--color-serie-1, var(--color-legacy-06b6d4)))",
+      "rgb(var(--color-serie-2, var(--color-legacy-f97316)))"
+     ]
+    },
+    {
+     "kind": "piece",
+     "line": 64,
+     "in": "DirectivoResultsChooserClasico",
+     "text": "title: Panel de Resultados · subtitle: Selecciona una escuela",
+     "tag": "ResponsiveFunctionalPageHeader"
+    },
+    {
+     "kind": "heading",
+     "line": 72,
+     "in": "DirectivoResultsChooserClasico",
+     "text": "Selecciona una Escuela",
+     "level": 2
+    },
+    {
+     "kind": "hook",
+     "line": 73,
+     "in": "DirectivoResultsChooserClasico",
+     "text": "testid=results-choose-school",
+     "type": "mark",
+     "tag": "p"
+    },
+    {
+     "kind": "text",
+     "line": 74,
+     "in": "DirectivoResultsChooserClasico",
+     "text": "Elige un colegio para ver sus resultados"
+    },
+    {
+     "kind": "button",
+     "line": 78,
+     "in": "DirectivoResultsChooserClasico",
+     "when": "each schools",
+     "text": "{school.name}",
+     "action": "{() => handleSchoolSelect(school.id)}"
+    },
+    {
+     "kind": "piece",
+     "line": 132,
+     "in": "DirectivoResultsClasico",
+     "text": "title: Panel de Resultados · subtitle: Escuela",
+     "tag": "ResponsiveFunctionalPageHeader"
+    },
+    {
+     "kind": "button",
+     "line": 138,
+     "in": "DirectivoResultsClasico",
+     "when": "showsChangeSchool",
+     "text": "Cambiar colegio",
+     "action": "{handleChangeSchool}",
+     "hook": {
+      "testid": "results-change-school"
+     }
+    },
+    {
+     "kind": "text",
+     "line": 153,
+     "in": "DirectivoResultsClasico",
+     "text": "Año de transformación:"
+    },
+    {
+     "kind": "value",
+     "line": 153,
+     "in": "DirectivoResultsClasico",
+     "text": "{schoolResults?.transformationYear}"
+    },
+    {
+     "kind": "text",
+     "line": 155,
+     "in": "DirectivoResultsClasico",
+     "when": "showsExpectedLevel",
+     "text": "(Nivel esperado: {schoolResults.expectedLevel.label} )"
+    },
+    {
+     "kind": "button",
+     "line": 161,
+     "in": "DirectivoResultsClasico",
+     "text": "Actualizar",
+     "action": "{handleRefresh}",
+     "disabled": "{refreshDisabled}"
+    },
+    {
+     "kind": "hook",
+     "line": 172,
+     "in": "DirectivoResultsClasico",
+     "when": "hasUnavailableResults",
+     "text": "testid=results-unavailable-note",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "text",
+     "line": 172,
+     "in": "DirectivoResultsClasico",
+     "when": "hasUnavailableResults",
+     "text": "Un registro completado aún no tiene resultado disponible y no se incluye en los promedios. / {schoolResults!.unavailableR…} registros completados aún no tienen resultado disponible y no se incluyen en los promedios."
+    },
+    {
+     "kind": "heading",
+     "line": 184,
+     "in": "DirectivoResultsClasico",
+     "when": "!hasResults && hasUnavailableResults",
+     "text": "Resultados aún no disponibles",
+     "level": 3,
+     "hook": {
+      "testid": "results-all-unavailable"
+     }
+    },
+    {
+     "kind": "text",
+     "line": 188,
+     "in": "DirectivoResultsClasico",
+     "when": "!hasResults && hasUnavailableResults",
+     "text": "Hay registros completados, pero sus resultados todavía no están disponibles."
+    },
+    {
+     "kind": "heading",
+     "line": 193,
+     "in": "DirectivoResultsClasico",
+     "when": "!hasResults && !(hasUnavailableResults)",
+     "text": "No hay registros completados",
+     "level": 3
+    },
+    {
+     "kind": "text",
+     "line": 197,
+     "in": "DirectivoResultsClasico",
+     "when": "!hasResults && !(hasUnavailableResults)",
+     "text": "Cuando los docentes completen sus registros, los resultados aparecerán aquí."
+    },
+    {
+     "kind": "button",
+     "line": 207,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults)",
+     "text": "Vista General",
+     "action": "{showOverviewTab}"
+    },
+    {
+     "kind": "button",
+     "line": 217,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults)",
+     "text": "Por Curso",
+     "action": "{showCoursesTab}"
+    },
+    {
+     "kind": "text",
+     "line": 237,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "Promedio General"
+    },
+    {
+     "kind": "value",
+     "line": 240,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "{Math.round(overall?.avgScore || 0)} %"
+    },
+    {
+     "kind": "text",
+     "line": 243,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "{overall?.levelLabel} / Por Comenzar"
+    },
+    {
+     "kind": "text",
+     "line": 255,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "Registros"
+    },
+    {
+     "kind": "value",
+     "line": 258,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "{overall?.totalInstances}"
+    },
+    {
+     "kind": "text",
+     "line": 261,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "completados"
+    },
+    {
+     "kind": "text",
+     "line": 267,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "Áreas"
+    },
+    {
+     "kind": "value",
+     "line": 270,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "{Object.keys(areas).length}"
+    },
+    {
+     "kind": "text",
+     "line": 273,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "evaluadas"
+    },
+    {
+     "kind": "text",
+     "line": 279,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "Cumplen Expectativa"
+    },
+    {
+     "kind": "value",
+     "line": 282,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "{coursesMetExpectations} / {scoredCourses.length}"
+    },
+    {
+     "kind": "text",
+     "line": 285,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "cursos"
+    },
+    {
+     "kind": "heading",
+     "line": 293,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "Promedio por Vía de Transformación",
+     "level": 3
+    },
+    {
+     "kind": "chart",
+     "line": 298,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "BarChart",
+     "series": [
+      {
+       "tag": "Bar",
+       "dataKey": "score",
+       "mapped": false,
+       "cells": "one colour per data row"
+      }
+     ]
+    },
+    {
+     "kind": "piece",
+     "line": 299,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "strokeDasharray: 3 3",
+     "tag": "CartesianGrid"
+    },
+    {
+     "kind": "heading",
+     "line": 324,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsOverview && showsRadar",
+     "text": "Perfil de Transformación",
+     "level": 3
+    },
+    {
+     "kind": "chart",
+     "line": 329,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsOverview && showsRadar",
+     "text": "RadarChart",
+     "series": [
+      {
+       "tag": "Radar",
+       "dataKey": "score",
+       "name": "Promedio",
+       "fill": "rgb(var(--color-blue-600))",
+       "mapped": false
+      }
+     ]
+    },
+    {
+     "kind": "heading",
+     "line": 349,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "Detalle por Área",
+     "level": 3
+    },
+    {
+     "kind": "heading",
+     "line": 363,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsOverview && each Object.values(areas)",
+     "text": "{area.label}",
+     "level": 4
+    },
+    {
+     "kind": "text",
+     "line": 364,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsOverview && each Object.values(areas)",
+     "text": "{area.count} eval."
+    },
+    {
+     "kind": "value",
+     "line": 366,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsOverview && each Object.values(areas)",
+     "text": "{Math.round(area.avgScore)} %"
+    },
+    {
+     "kind": "value",
+     "line": 369,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsOverview && each Object.values(areas)",
+     "text": "{levelInfo.label}"
+    },
+    {
+     "kind": "heading",
+     "line": 387,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsCourses && showsCourseSummary",
+     "text": "Cumplimiento de Expectativas",
+     "level": 3
+    },
+    {
+     "kind": "chart",
+     "line": 392,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsCourses && showsCourseSummary",
+     "text": "PieChart",
+     "series": [
+      {
+       "tag": "Pie",
+       "dataKey": "value",
+       "mapped": false,
+       "cells": "one colour per data row"
+      }
+     ]
+    },
+    {
+     "kind": "piece",
+     "line": 393,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsCourses && showsCourseSummary",
+     "text": "cx: 50% · cy: 50%",
+     "tag": "Pie"
+    },
+    {
+     "kind": "heading",
+     "line": 414,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsCourses && showsCourseSummary",
+     "text": "Resumen por Curso",
+     "level": 3
+    },
+    {
+     "kind": "value",
+     "line": 424,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsCourses && showsCourseSummary && each scoredCourses",
+     "text": "{course.courseName}"
+    },
+    {
+     "kind": "value",
+     "line": 425,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsCourses && showsCourseSummary && each scoredCourses",
+     "text": "( {course.gradeLevelLabel} )"
+    },
+    {
+     "kind": "text",
+     "line": 428,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsCourses && showsCourseSummary && each scoredCourses",
+     "text": "Generación Tractor / Generación Innova",
+     "attr": "title"
+    },
+    {
+     "kind": "value",
+     "line": 428,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsCourses && showsCourseSummary && each scoredCourses",
+     "text": "{course.generationType}"
+    },
+    {
+     "kind": "value",
+     "line": 440,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsCourses && showsCourseSummary && each scoredCourses",
+     "text": "{Math.round(course.summary.avgScore)} %"
+    },
+    {
+     "kind": "heading",
+     "line": 457,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsCourses",
+     "text": "Detalle por Curso",
+     "level": 3
+    },
+    {
+     "kind": "heading",
+     "line": 472,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsCourses && each courses",
+     "text": "{course.courseName}",
+     "level": 4
+    },
+    {
+     "kind": "text",
+     "line": 475,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsCourses && each courses",
+     "text": "Generación Tractor / Generación Innova",
+     "attr": "title"
+    },
+    {
+     "kind": "value",
+     "line": 475,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsCourses && each courses",
+     "text": "{course.generationType}"
+    },
+    {
+     "kind": "value",
+     "line": 486,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsCourses && each courses",
+     "text": "{course.gradeLevelLabel}"
+    },
+    {
+     "kind": "hook",
+     "line": 489,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsCourses && each courses && isUnavailableOnly(course)",
+     "text": "testid=course-unavailable-{course.courseId}",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "text",
+     "line": 490,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsCourses && each courses && isUnavailableOnly(course)",
+     "text": "Resultado no disponible"
+    },
+    {
+     "kind": "value",
+     "line": 494,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsCourses && each courses && !(isUnavailableOnly(course))",
+     "text": "{Math.round(course.summary.avgScore)} %"
+    },
+    {
+     "kind": "value",
+     "line": 497,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsCourses && each courses && !(isUnavailableOnly(course))",
+     "text": "{levelInfo.label}"
+    },
+    {
+     "kind": "value",
+     "line": 516,
+     "in": "DirectivoResultsClasico",
+     "when": "showsCourses && each courses && hasAreaBreakdown(course) && each Object.values(course.byArea)",
+     "text": "{areaResult.label}"
+    },
+    {
+     "kind": "value",
+     "line": 517,
+     "in": "DirectivoResultsClasico",
+     "when": "showsCourses && each courses && hasAreaBreakdown(course) && each Object.values(course.byArea)",
+     "text": "{Math.round(areaResult.totalScore)} %"
+    },
+    {
+     "kind": "text",
+     "line": 527,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsCourses && each courses && hasNoAreaBreakdown(course)",
+     "text": "{course.summary.unavailableR…} registro{course.summary.unavailableR…} completado{course.summary.unavailableR…} sin resultado disponible / Sin registros completados"
+    },
+    {
+     "kind": "heading",
+     "line": 541,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsCourses && showsNoCourses",
+     "text": "No hay cursos configurados",
+     "level": 3
+    },
+    {
+     "kind": "text",
+     "line": 545,
+     "in": "DirectivoResultsClasico",
+     "when": "!(!hasResults) && showsCourses && showsNoCourses",
+     "text": "Configure los cursos en el cuestionario transversal para ver resultados por curso."
+    },
+    {
+     "kind": "string",
+     "line": 305,
+     "in": "DirectivoResultsClasico",
+     "text": "Puntuación ({props.payload.count} registros)"
     }
    ],
    "db": []
@@ -15431,6 +15089,320 @@
     }
    ],
    "db": []
+  },
+  "hooks/useAssessmentResponseForm.ts": {
+   "usedBy": [
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 487,
+   "rows": [
+    {
+     "kind": "list",
+     "line": 16,
+     "text": "INSTANCE_STATUS_LABELS",
+     "items": [
+      "Pendiente",
+      "En progreso",
+      "Completado",
+      "Archivado"
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 23,
+     "text": "SAVE_FAILED_MESSAGE",
+     "items": [
+      "No se pudieron guardar tus respuestas. Revisa tu conexión e intenta nuevamente."
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 24,
+     "text": "LEAVE_WITH_UNSAVED_MESSAGE",
+     "items": [
+      "Tienes respuestas sin guardar en el servidor. Salir puede requerir recuperar el borrador de este navegador. ¿Deseas salir de todos modos?"
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 26,
+     "text": "BACK_SAVE_FAILED_MESSAGE",
+     "items": [
+      "No se pudieron guardar tus respuestas antes de salir. Revisa tu conexión e intenta nuevamente."
+     ]
+    },
+    {
+     "kind": "hook",
+     "line": 117,
+     "in": "useAssessmentResponseForm",
+     "text": "window.addEventListener('beforeunload')",
+     "type": "listener"
+    },
+    {
+     "kind": "hook",
+     "line": 118,
+     "in": "useAssessmentResponseForm",
+     "text": "window.addEventListener('online')",
+     "type": "listener"
+    },
+    {
+     "kind": "confirm",
+     "line": 136,
+     "in": "onRouteChangeStart",
+     "text": "{LEAVE_WITH_UNSAVED_MESSAGE}"
+    },
+    {
+     "kind": "message",
+     "line": 138,
+     "in": "onRouteChangeStart",
+     "text": "Navegación cancelada: hay respuestas sin guardar",
+     "via": "throw (shown by whoever catches it)"
+    },
+    {
+     "kind": "nav",
+     "line": 149,
+     "in": "checkAuth",
+     "when": "!session?.user",
+     "text": "/login",
+     "via": "router.push"
+    },
+    {
+     "kind": "message",
+     "line": 178,
+     "in": "useAssessmentResponseForm",
+     "when": "!response.ok",
+     "text": "Error al cargar el registro",
+     "via": "throw (shown by whoever catches it)"
+    },
+    {
+     "kind": "message",
+     "line": 204,
+     "in": "useAssessmentResponseForm",
+     "when": "sequence === loadSequence.current",
+     "text": "No se pudieron recuperar las respuestas guardadas.",
+     "via": "setLoadError"
+    },
+    {
+     "kind": "toast",
+     "line": 322,
+     "in": "handleManualSave",
+     "when": "!(await saveResponses())",
+     "text": "{saveFailureMessage(SAVE_FAILED_MESSAGE)}",
+     "variant": "error"
+    },
+    {
+     "kind": "toast",
+     "line": 330,
+     "in": "handleBack",
+     "when": "draftSession?.state.pendingCount && !(await saveResponses())",
+     "text": "{saveFailureMessage(BACK_SAVE_FAILED_MESSAGE)}",
+     "variant": "error"
+    },
+    {
+     "kind": "nav",
+     "line": 334,
+     "in": "handleBack",
+     "text": "{ASSESSMENTS_LIST_PATH}",
+     "via": "router.push"
+    },
+    {
+     "kind": "toast",
+     "line": 371,
+     "in": "confirmSubmit",
+     "when": "!saved",
+     "text": "Hay respuestas pendientes de guardar. Intenta nuevamente antes de enviar.",
+     "variant": "error"
+    },
+    {
+     "kind": "toast",
+     "line": 382,
+     "in": "confirmSubmit",
+     "when": "!response.ok && data.missingCount",
+     "text": "Faltan {data.missingCount} respuestas por completar",
+     "variant": "error"
+    },
+    {
+     "kind": "message",
+     "line": 384,
+     "in": "confirmSubmit",
+     "when": "!response.ok && !(data.missingCount)",
+     "text": "Error al enviar",
+     "via": "throw (shown by whoever catches it)"
+    },
+    {
+     "kind": "toast",
+     "line": 390,
+     "in": "confirmSubmit",
+     "text": "Registro completado",
+     "variant": "success"
+    },
+    {
+     "kind": "toast",
+     "line": 393,
+     "in": "confirmSubmit",
+     "text": "Error al enviar el registro",
+     "variant": "error"
+    },
+    {
+     "kind": "nav",
+     "line": 402,
+     "in": "handleLogout",
+     "text": "/login",
+     "via": "router.push"
+    },
+    {
+     "kind": "access",
+     "line": 421,
+     "in": "decide",
+     "text": "canEdit = assignee?.canEdit && !isCompleted && instance?.status !== 'archived' && !submitting && !leaving && draftState.ready && !draftState.recovery…",
+     "via": "declaration"
+    },
+    {
+     "kind": "string",
+     "line": 36,
+     "in": "saveRefusalReasons",
+     "text": "El servidor rechazó el guardado."
+    },
+    {
+     "kind": "string",
+     "line": 419,
+     "in": "useAssessmentResponseForm",
+     "text": "Sin generación"
+    },
+    {
+     "kind": "string",
+     "line": 420,
+     "in": "useAssessmentResponseForm",
+     "text": "Sin estado"
+    },
+    {
+     "kind": "hook",
+     "line": 1,
+     "text": "?instanceId",
+     "type": "address value"
+    }
+   ],
+   "db": [
+    {
+     "what": "table:profiles",
+     "ops": [
+      "select"
+     ]
+    }
+   ]
+  },
+  "hooks/useDirectivoResults.ts": {
+   "usedBy": [
+    "/directivo/assessments/dashboard"
+   ],
+   "lines": 285,
+   "rows": [
+    {
+     "kind": "nav",
+     "line": 36,
+     "in": "checkAuth",
+     "when": "!session?.user",
+     "text": "/login",
+     "via": "router.push"
+    },
+    {
+     "kind": "toast",
+     "line": 53,
+     "in": "checkAuth",
+     "when": "!hasPermission",
+     "text": "No tienes permiso para acceder a esta página",
+     "variant": "error"
+    },
+    {
+     "kind": "nav",
+     "line": 54,
+     "in": "checkAuth",
+     "when": "!hasPermission",
+     "text": "/",
+     "via": "router.push"
+    },
+    {
+     "kind": "message",
+     "line": 111,
+     "in": "useDirectivoResults",
+     "when": "!response.ok",
+     "text": "Error al cargar resultados",
+     "via": "throw (shown by whoever catches it)"
+    },
+    {
+     "kind": "toast",
+     "line": 119,
+     "in": "useDirectivoResults",
+     "text": "Error al cargar resultados de la escuela",
+     "variant": "error"
+    },
+    {
+     "kind": "message",
+     "line": 131,
+     "in": "useDirectivoResults",
+     "when": "!response.ok",
+     "text": "Error al cargar resultados por curso",
+     "via": "throw (shown by whoever catches it)"
+    },
+    {
+     "kind": "toast",
+     "line": 164,
+     "in": "handleRefresh",
+     "text": "Datos actualizados",
+     "variant": "success"
+    },
+    {
+     "kind": "nav",
+     "line": 169,
+     "in": "handleLogout",
+     "text": "/login",
+     "via": "router.push"
+    },
+    {
+     "kind": "nav",
+     "line": 174,
+     "in": "handleSchoolSelect",
+     "text": "/directivo/assessments/dashboard?school_id=[*]",
+     "via": "router.push"
+    },
+    {
+     "kind": "nav",
+     "line": 178,
+     "in": "handleChangeSchool",
+     "text": "/directivo/assessments/dashboard",
+     "via": "router.push"
+    },
+    {
+     "kind": "list",
+     "line": 214,
+     "in": "decide",
+     "text": "pieData",
+     "items": [
+      "Cumplen",
+      "En desarrollo"
+     ]
+    },
+    {
+     "kind": "hook",
+     "line": 1,
+     "text": "?school_id",
+     "type": "address value"
+    }
+   ],
+   "db": [
+    {
+     "what": "table:profiles",
+     "ops": [
+      "select"
+     ]
+    },
+    {
+     "what": "table:user_roles",
+     "ops": [
+      "select"
+     ]
+    }
+   ]
   },
   "lib/constants/transversal-context.ts": {
    "usedBy": [
@@ -16451,7 +16423,8 @@
     "__tests__/api/assessment-builder/dashboard.test.ts",
     "__tests__/api/assessment-builder/results-school-choice.test.ts",
     "__tests__/pages/directivo-dashboard-school-choice.test.tsx",
-    "pages/directivo/assessments/dashboard.tsx"
+    "__tests__/pages/directivo-dashboard.clasico.test.tsx",
+    "hooks/useDirectivoResults.ts"
    ]
   },
   {
@@ -16471,7 +16444,8 @@
     "__tests__/api/assessment-builder/results-school-choice.test.ts",
     "__tests__/api/assessment-builder/school-results-same-summary.test.ts",
     "__tests__/pages/directivo-dashboard-school-choice.test.tsx",
-    "pages/directivo/assessments/dashboard.tsx"
+    "__tests__/pages/directivo-dashboard.clasico.test.tsx",
+    "hooks/useDirectivoResults.ts"
    ]
   },
   {
@@ -16493,8 +16467,9 @@
     "__tests__/api/docente/assessments/get-progress.test.ts",
     "__tests__/api/docente/assessments/instrument-read-access.test.ts",
     "__tests__/pages/docente/assessment-form-autosave.test.tsx",
+    "__tests__/pages/docente/assessment-form.clasico.test.tsx",
     "__tests__/pages/docente/assessment-frequency.test.tsx",
-    "pages/docente/assessments/[instanceId]/index.tsx",
+    "hooks/useAssessmentResponseForm.ts",
     "tests/e2e/assessment-draft.spec.ts",
     "tests/e2e/assessment-frequency-validation.spec.ts"
    ]
@@ -16517,6 +16492,7 @@
     "__tests__/api/docente/assessments/responses.test.ts",
     "__tests__/api/docente/assessments/save-send-read-access.test.ts",
     "__tests__/pages/docente/assessment-form-autosave.test.tsx",
+    "__tests__/pages/docente/assessment-form.clasico.test.tsx",
     "__tests__/pages/docente/assessment-frequency.test.tsx",
     "lib/services/assessment-builder/responseDraft.ts",
     "tests/e2e/assessment-frequency-validation.spec.ts"
@@ -16557,7 +16533,8 @@
     "__tests__/api/docente/assessments/save-send-read-access.test.ts",
     "__tests__/api/docente/assessments/submit.test.ts",
     "__tests__/pages/docente/assessment-form-autosave.test.tsx",
-    "pages/docente/assessments/[instanceId]/index.tsx",
+    "__tests__/pages/docente/assessment-form.clasico.test.tsx",
+    "hooks/useAssessmentResponseForm.ts",
     "tests/e2e/assessment-draft.spec.ts"
    ]
   },
@@ -16814,9 +16791,10 @@
    "referencedIn": [
     "__tests__/api/school/transversal-context-schools.test.ts",
     "__tests__/pages/directivo-dashboard-school-choice.test.tsx",
+    "__tests__/pages/directivo-dashboard.clasico.test.tsx",
     "__tests__/pages/school/migration-plan-denied-state.test.tsx",
     "__tests__/pages/school/transversal-context-assign.test.tsx",
-    "pages/directivo/assessments/dashboard.tsx",
+    "hooks/useDirectivoResults.ts",
     "pages/school/migration-plan/index.tsx",
     "pages/school/transversal-context/index.tsx"
    ]

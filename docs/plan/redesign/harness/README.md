@@ -53,7 +53,7 @@ and take a new snapshot after running the seed again.
 
 | File | What it is |
 |---|---|
-| `stack.sh` | The local copy: `up`, `serve [tests\|pictures]`, `build`, `seed`, `snapshot`, `restore`, `fingerprint`, `run`, `psql`, `status`, `down`. |
+| `stack.sh` | The local copy: `up`, `serve [tests\|pictures]`, `build`, `seed`, `test`, `test-local`, `snapshot`, `restore`, `fingerprint`, `psql`, `status`, `down`. |
 | `seed.mjs`, `seed/*.mjs` | Invented sample content (the seeded local copy holds accounts and almost nothing else). One file per group of areas; fixed ids, fixed dates; safe to run twice. Each file also offers the ids for addresses with a changing part (`params`) and further states worth a picture (`variants`: a contract's detail, a draft, an early step of a licitación). |
 | `walk.mjs` | Takes the pictures. |
 | `compare.mjs` | Compares two runs. |

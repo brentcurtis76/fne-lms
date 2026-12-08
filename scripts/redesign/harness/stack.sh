@@ -9,6 +9,10 @@
 #                        makes the server's clock stand still at the harness's moment, as walk.mjs needs
 #   stack.sh unserve     stop the app
 #   stack.sh build       stop the app, build the checkout as it is now, start the app again
+#   stack.sh seed        add the made-up accounts (scripts/ci/seed-e2e.mjs) with CI's settings
+#   stack.sh test [ARGS] npx playwright test ARGS with CI's settings (what "run npx playwright test ARGS" did)
+#   stack.sh test-local [ARGS]  the same without CI=1, with E2E_LOCAL_EXPLICIT=1 and E2E_LOCAL_PROJECT_ID set to
+#                        this stack (what "run env -u CI E2E_LOCAL_EXPLICIT=1 ... npx playwright test ARGS" did)
 #   stack.sh snapshot N  save the database's contents under the name N
 #   stack.sh restore N [tests|pictures|none]  put the database back to snapshot N and restart the app (none: leave it stopped)
 #   stack.sh fingerprint one checksum per table (to see what a walk changed in the database)
@@ -41,26 +45,9 @@ load() {
   STC="supabase_storage_$PROJECT_ID"
 }
 
-ci_env() {
-  CI_ENV=(
-    "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
-    "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
-    "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
-    "SUPABASE_DB_URL=$DB_URL"
-    "ZOOM_MODE=mock"
-    "CRON_SECRET=e2e-synthetic-cron-secret-not-a-real-credential"
-    "NEXT_PUBLIC_BASE_URL=http://localhost:$APP_PORT"
-    "FEATURE_ZOOM_MEETINGS=true"
-    "NEXT_PUBLIC_FEATURE_ZOOM_MEETINGS=true"
-  )
-}
-
-# The same scrubbed environment e2e-local.sh gives the build, the seed and the specs.
-run() {
-  ci_env
-  env -i PATH="$PATH" HOME="$HOME" LANG="${LANG:-C.UTF-8}" TMPDIR="${TMPDIR:-/tmp}" \
-    CI=1 E2E_PORT="$APP_PORT" "${CI_ENV[@]}" "$@"
-}
+# Every program below that gets CI's settings is started with the same scrubbed environment e2e-local.sh gives the
+# build, the seed and the specs: each program is started with its settings written out on its own env line; keep the
+# nine settings the same on every such line.
 
 record() { # $1 = the stack's settings folder
   local work="$1" status
@@ -88,7 +75,7 @@ need_memory() { # $1 = MB that must be available
 # serve [tests|pictures]: "tests" is the plain server CI runs; "pictures" is the same server with its clock standing
 # still at the harness's moment (server-clock.cjs), which is what walk.mjs needs.
 serve() {
-  local mode="${1:-tests}" extra=()
+  local mode="${1:-tests}"
   load
   if ss -ltn | grep -q ":$APP_PORT "; then
     if [ "$(cat "$STATE/server.mode" 2>/dev/null)" = "$mode" ]; then echo "App already answers on $APP_PORT ($mode)."; return 0; fi
@@ -98,13 +85,24 @@ serve() {
   mkdir -p "$ROOT/.e2e-outbox"
   if [ "$mode" = pictures ]; then
     local now; now="$(cd "$ROOT" && node -e "import('./scripts/redesign/harness/lib.mjs').then((l) => console.log(l.HARNESS_NOW))")"
-    extra=("RD_SERVER_NOW=$now" "NODE_OPTIONS=--require=$ROOT/scripts/redesign/harness/server-clock.cjs")
   fi
   # Started so that nothing of this script's own output is kept open by the server (a pipe after stack.sh would hang).
-  ci_env
-  ( cd "$ROOT" && exec env -i PATH="$PATH" HOME="$HOME" LANG="${LANG:-C.UTF-8}" TMPDIR="${TMPDIR:-/tmp}" \
-      CI=1 E2E_PORT="$APP_PORT" "${CI_ENV[@]}" E2E_MAIL_OUTBOX="$ROOT/.e2e-outbox/outbox.jsonl" "${extra[@]}" \
-      setsid nohup node node_modules/next/dist/bin/next start -p "$APP_PORT" ) > "$STATE/server.log" 2>&1 < /dev/null &
+  if [ "$mode" = pictures ]; then
+    ( cd "$ROOT" && exec env -i PATH="$PATH" HOME="$HOME" LANG="${LANG:-C.UTF-8}" TMPDIR="${TMPDIR:-/tmp}" CI=1 E2E_PORT="$APP_PORT" \
+        NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+        SUPABASE_DB_URL="$DB_URL" ZOOM_MODE=mock CRON_SECRET=e2e-synthetic-cron-secret-not-a-real-credential \
+        NEXT_PUBLIC_BASE_URL="http://localhost:$APP_PORT" FEATURE_ZOOM_MEETINGS=true NEXT_PUBLIC_FEATURE_ZOOM_MEETINGS=true \
+        E2E_MAIL_OUTBOX="$ROOT/.e2e-outbox/outbox.jsonl" \
+        RD_SERVER_NOW="$now" NODE_OPTIONS="--require=$ROOT/scripts/redesign/harness/server-clock.cjs" \
+        setsid nohup node node_modules/next/dist/bin/next start -p "$APP_PORT" ) > "$STATE/server.log" 2>&1 < /dev/null &
+  else
+    ( cd "$ROOT" && exec env -i PATH="$PATH" HOME="$HOME" LANG="${LANG:-C.UTF-8}" TMPDIR="${TMPDIR:-/tmp}" CI=1 E2E_PORT="$APP_PORT" \
+        NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+        SUPABASE_DB_URL="$DB_URL" ZOOM_MODE=mock CRON_SECRET=e2e-synthetic-cron-secret-not-a-real-credential \
+        NEXT_PUBLIC_BASE_URL="http://localhost:$APP_PORT" FEATURE_ZOOM_MEETINGS=true NEXT_PUBLIC_FEATURE_ZOOM_MEETINGS=true \
+        E2E_MAIL_OUTBOX="$ROOT/.e2e-outbox/outbox.jsonl" \
+        setsid nohup node node_modules/next/dist/bin/next start -p "$APP_PORT" ) > "$STATE/server.log" 2>&1 < /dev/null &
+  fi
   echo "$mode" > "$STATE/server.mode"
   for _ in $(seq 1 60); do
     if curl -fsS -o /dev/null "http://localhost:$APP_PORT/login" 2>/dev/null; then echo "App answers on http://localhost:$APP_PORT"; return 0; fi
@@ -148,15 +146,41 @@ case "$cmd" in
   unserve) unserve ;;
   build)
     load; unserve; need_memory 3500
-    ( cd "$ROOT" && run npm run build > "$STATE/build.log" 2>&1 ) || die "the build failed; see $STATE/build.log"
+    ( cd "$ROOT" && env -i PATH="$PATH" HOME="$HOME" LANG="${LANG:-C.UTF-8}" TMPDIR="${TMPDIR:-/tmp}" CI=1 E2E_PORT="$APP_PORT" \
+        NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+        SUPABASE_DB_URL="$DB_URL" ZOOM_MODE=mock CRON_SECRET=e2e-synthetic-cron-secret-not-a-real-credential \
+        NEXT_PUBLIC_BASE_URL="http://localhost:$APP_PORT" FEATURE_ZOOM_MEETINGS=true NEXT_PUBLIC_FEATURE_ZOOM_MEETINGS=true \
+        npm run build > "$STATE/build.log" 2>&1 ) || die "the build failed; see $STATE/build.log"
     ( cd "$ROOT" && git rev-parse HEAD > "$STATE/built-commit"; git status --porcelain | grep -v '^??' > "$STATE/built-dirty" || true )
     echo "Built $(cut -c1-9 "$STATE/built-commit")$([ -s "$STATE/built-dirty" ] && echo ' plus uncommitted changes')."
     serve
     ;;
   seed)
-    load; ( cd "$ROOT" && run node scripts/ci/seed-e2e.mjs >/dev/null ) && echo "Seeded."
+    load
+    ( cd "$ROOT" && env -i PATH="$PATH" HOME="$HOME" LANG="${LANG:-C.UTF-8}" TMPDIR="${TMPDIR:-/tmp}" CI=1 E2E_PORT="$APP_PORT" \
+        NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+        SUPABASE_DB_URL="$DB_URL" ZOOM_MODE=mock CRON_SECRET=e2e-synthetic-cron-secret-not-a-real-credential \
+        NEXT_PUBLIC_BASE_URL="http://localhost:$APP_PORT" FEATURE_ZOOM_MEETINGS=true NEXT_PUBLIC_FEATURE_ZOOM_MEETINGS=true \
+        node scripts/ci/seed-e2e.mjs >/dev/null ) && echo "Seeded."
     ;;
-  run) load; cd "$ROOT"; run "$@" ;;
+  test) # what `run npx playwright test …` did: Playwright with CI's settings, the words after "test" passed on as they are
+    load; cd "$ROOT"
+    env -i PATH="$PATH" HOME="$HOME" LANG="${LANG:-C.UTF-8}" TMPDIR="${TMPDIR:-/tmp}" CI=1 E2E_PORT="$APP_PORT" \
+      NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+      SUPABASE_DB_URL="$DB_URL" ZOOM_MODE=mock CRON_SECRET=e2e-synthetic-cron-secret-not-a-real-credential \
+      NEXT_PUBLIC_BASE_URL="http://localhost:$APP_PORT" FEATURE_ZOOM_MEETINGS=true NEXT_PUBLIC_FEATURE_ZOOM_MEETINGS=true \
+      npx playwright test "$@"
+    ;;
+  test-local) # what `run env -u CI E2E_LOCAL_EXPLICIT=1 E2E_LOCAL_PROJECT_ID=<id> npx playwright test …` did: as test, without CI=1,
+    # telling the specs they are on this private stack (E2E_LOCAL_EXPLICIT, E2E_LOCAL_PROJECT_ID)
+    load; cd "$ROOT"
+    env -i PATH="$PATH" HOME="$HOME" LANG="${LANG:-C.UTF-8}" TMPDIR="${TMPDIR:-/tmp}" E2E_PORT="$APP_PORT" \
+      NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" \
+      SUPABASE_DB_URL="$DB_URL" ZOOM_MODE=mock CRON_SECRET=e2e-synthetic-cron-secret-not-a-real-credential \
+      NEXT_PUBLIC_BASE_URL="http://localhost:$APP_PORT" FEATURE_ZOOM_MEETINGS=true NEXT_PUBLIC_FEATURE_ZOOM_MEETINGS=true \
+      E2E_LOCAL_EXPLICIT=1 E2E_LOCAL_PROJECT_ID="$PROJECT_ID" npx playwright test "$@"
+    ;;
+  run) die "run is gone; use seed, build, test or test-local" ;;
   snapshot)
     name="${1:?a name}"; load
     out="$STATE/snapshots/$name.sql"

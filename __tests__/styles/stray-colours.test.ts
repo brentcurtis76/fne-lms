@@ -424,7 +424,7 @@ const TEXT_PINS: Record<string, TextPin[]> = {
     { lines: ['<Bar dataKey="cancelled" stackId="a" fill="rgb(var(--color-red-500))" name="Canceladas" />'], hex: ['#EF4444'], count: 1 },
     { lines: ['<Bar dataKey="other" stackId="a" fill="rgb(var(--color-gray-400))" name="Otras" />'], hex: ['#9CA3AF'], count: 1 },
   ],
-  'pages/directivo/assessments/dashboard.tsx': [
+  'components/directivo-results/DirectivoResultsClasico.tsx': [
     { lines: ["const PIE_COLORS = ['rgb(var(--color-legacy-10b981))', '#f59e0b'];"], hex: ['#10b981'], count: 1 },
     { lines: ['dataKey="score"', 'stroke="rgb(var(--color-blue-600))"', 'fill="rgb(var(--color-blue-600))"'], hex: ['#2563eb', '#2563eb'], count: 1 },
   ],

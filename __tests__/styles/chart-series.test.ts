@@ -48,7 +48,7 @@ const PINS: Record<string, Pin[]> = {
     { line: '<Bar dataKey="completed" fill="rgb(var(--color-serie-2, var(--color-legacy-10b981)))" name="Completadas" />', count: 1, serie: 2, before: 'rgb(var(--color-legacy-10b981))', hex4b: '#10B981' },
   ],
   // The bar per area (one row per area, seven areas: the list goes round again after five).
-  'pages/directivo/assessments/dashboard.tsx': [
+  'components/directivo-results/DirectivoResultsClasico.tsx': [
     { line: "personalizacion: 'rgb(var(--color-serie-1, var(--color-blue-500)))',", count: 1, serie: 1, before: 'rgb(var(--color-blue-500))', hex4b: '#3b82f6' },
     { line: "aprendizaje: 'rgb(var(--color-serie-2, var(--color-legacy-10b981)))',", count: 1, serie: 2, before: 'rgb(var(--color-legacy-10b981))', hex4b: '#10b981' },
     { line: "evaluacion: 'rgb(var(--color-serie-3, 245 158 11))',", count: 1, serie: 3, before: '#f59e0b' },

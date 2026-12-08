@@ -4,8 +4,8 @@
  "note": "Redesigned separately and live since 12 Nov 2026. Listed so that every file under pages/ has a place.",
  "routesOnly": false,
  "readFrom": {
-  "commit": "60c05cc12ae8d12b1ed5bbf8183c9b785523ddc4",
-  "date": "2026-12-07T19:07:41-03:00"
+  "commit": "e3face77ed87d9b6decfc369452c9aaadad6ad54",
+  "date": "2026-12-08T16:29:21-03:00"
  },
  "screens": [
   {
@@ -62,7 +62,7 @@
     },
     "inPage": [],
     "linkedFrom": [
-     "lib/correos-host/host.ts:344"
+     "lib/correos-host/host.ts:366"
     ],
     "qaScenarios": {},
     "tests": {
@@ -581,7 +581,7 @@
     },
     "inPage": [],
     "linkedFrom": [
-     "lib/correos-host/host.ts:345"
+     "lib/correos-host/host.ts:367"
     ],
     "qaScenarios": {},
     "tests": {
@@ -1052,12 +1052,12 @@
      "components/Footer.tsx:96",
      "components/layout/Header.tsx:62",
      "components/site/SiteLayout.tsx:47",
+     "hooks/useDirectivoResults.ts:54",
      "pages/403.tsx:21",
      "pages/admin/course-builder/new.tsx:49",
      "pages/admin/news.tsx:312",
      "pages/admin/transformation.tsx:60",
      "pages/admin/transformation/assessments.tsx:118",
-     "pages/directivo/assessments/dashboard.tsx:167",
      "pages/login.tsx:371",
      "pages/login.tsx:390",
      "pages/login.tsx:612",

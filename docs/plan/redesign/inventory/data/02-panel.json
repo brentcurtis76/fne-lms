@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "60c05cc12ae8d12b1ed5bbf8183c9b785523ddc4",
-  "date": "2026-12-07T19:07:41-03:00"
+  "commit": "e3face77ed87d9b6decfc369452c9aaadad6ad54",
+  "date": "2026-12-08T16:29:21-03:00"
  },
  "screens": [
   {
@@ -87,7 +87,7 @@
      "hooks/useSessionDetail.ts:101",
      "hooks/useSessionsList.ts:134",
      "lib/auth/forced-password-change.ts:142",
-     "lib/correos-host/page-guard.ts:25",
+     "lib/correos-host/page-guard.ts:45",
      "lib/frontend-auth-utils.ts:155",
      "lib/notificationEvents.ts:831",
      "lib/notificationEvents.ts:848",

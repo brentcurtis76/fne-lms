@@ -1,7 +1,7 @@
 # Sitio público (nuevaeducacion.org pages; not part of the platform redesign)
 
 Area `20-sitio-publico`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `60c05cc12` (2026-12-07).
+Read from commit `e3face77e` (2026-12-08).
 
 Redesigned separately and live since 12 Nov 2026. Listed so that every file under pages/ has a place.
 
@@ -32,7 +32,7 @@ File `pages/boletin/confirmar.tsx` · 110 lines · frame: none · getServerSideP
 - Menu: no entry.
 - Middleware: not covered. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: no.
 - In the page: no access check found by the script.
-- Linked from: `lib/correos-host/host.ts:344`
+- Linked from: `lib/correos-host/host.ts:366`
 - Tests: browser tests that CI runs: `tests/e2e/correos-boletin.spec.ts`; unit tests of the page: `__tests__/correos/boletin-pages.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
@@ -216,7 +216,7 @@ File `pages/boletin/preferencias.tsx` · 204 lines · frame: none · getServerSi
 - Menu: no entry.
 - Middleware: not covered. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: no.
 - In the page: no access check found by the script.
-- Linked from: `lib/correos-host/host.ts:345`
+- Linked from: `lib/correos-host/host.ts:367`
 - Tests: browser tests that CI runs: `tests/e2e/correos-boletin.spec.ts`; unit tests of the page: `__tests__/correos/boletin-pages.test.tsx`, `__tests__/correos/campaign-unsubscribe-page.test.tsx`, `__tests__/correos/campaign-unsubscribe.test.ts`.
 
 | Role | Sees it in the menu | Middleware |
@@ -390,7 +390,7 @@ File `pages/index.tsx` · 511 lines · frame: none
 - Menu: no entry.
 - Middleware: not covered. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: no.
 - In the page: no access check found by the script.
-- Linked from: `components/Footer.tsx:96`, `components/layout/Header.tsx:62`, `components/site/SiteLayout.tsx:47`, `pages/403.tsx:21`, `pages/admin/course-builder/new.tsx:49`, `pages/admin/news.tsx:312`, `pages/admin/transformation.tsx:60`, `pages/admin/transformation/assessments.tsx:118`, `pages/directivo/assessments/dashboard.tsx:167`, `pages/login.tsx:371`, `pages/login.tsx:390`, `pages/login.tsx:612` and 11 more
+- Linked from: `components/Footer.tsx:96`, `components/layout/Header.tsx:62`, `components/site/SiteLayout.tsx:47`, `hooks/useDirectivoResults.ts:54`, `pages/403.tsx:21`, `pages/admin/course-builder/new.tsx:49`, `pages/admin/news.tsx:312`, `pages/admin/transformation.tsx:60`, `pages/admin/transformation/assessments.tsx:118`, `pages/login.tsx:371`, `pages/login.tsx:390`, `pages/login.tsx:612` and 11 more
 - Tests: no browser test that CI runs; unit tests of the page: `__tests__/pages/home-contact-form.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |

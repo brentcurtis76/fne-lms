@@ -1,11 +1,11 @@
 # Screens and their tests
 
-Written by `scripts/redesign/inventory.mjs` from commit `60c05cc12`. For phase 3 (the safety net). A browser test is counted for a screen when the test file names the screen's address; that is weaker than "the test checks the screen". CI runs 36 of 78 browser test files (`scripts/ci/e2e-mandatory.mjs`).
+Written by `scripts/redesign/inventory.mjs` from commit `e3face77e`. For phase 3 (the safety net). A browser test is counted for a screen when the test file names the screen's address; that is weaker than "the test checks the screen". CI runs 37 of 79 browser test files (`scripts/ci/e2e-mandatory.mjs`).
 
 - 170 screens with an address.
-- 53 are named by a browser test that CI runs.
+- 54 are named by a browser test that CI runs.
 - 58 are named only by tests CI skips, or have only unit tests.
-- 59 have no test at all.
+- 58 have no test at all.
 
 ## No test at all
 
@@ -54,7 +54,6 @@ Written by `scripts/redesign/inventory.mjs` from commit `60c05cc12`. For phase 3
 | 13-reportes | `/reporte-horas` | `pages/reporte-horas.tsx` |
 | 14-personas | `/admin/role-management` | `pages/admin/role-management.tsx` |
 | 15-comunicacion | `/admin/correos/contactos/[id]` | `pages/admin/correos/contactos/[id].tsx` |
-| 15-comunicacion | `/admin/correos/vista-previa` | `pages/admin/correos/vista-previa.tsx` |
 | 15-comunicacion | `/admin/events` | `pages/admin/events.tsx` |
 | 17-horas-gastos | `/admin/consultant-earnings` | `pages/admin/consultant-earnings.tsx` |
 | 17-horas-gastos | `/admin/consultant-rates` | `pages/admin/consultant-rates.tsx` |
@@ -99,7 +98,7 @@ Written by `scripts/redesign/inventory.mjs` from commit `60c05cc12`. For phase 3
 | 08-gestor-de-cambio | `/admin/context-questions` | `e2e/context-questions/admin-ui.spec.ts` | — |
 | 08-gestor-de-cambio | `/admin/context-questions/overview` | `e2e/context-questions/admin-ui.spec.ts` | — |
 | 08-gestor-de-cambio | `/demo/assessments/[templateId]/results` | — | 1 |
-| 08-gestor-de-cambio | `/directivo/assessments/dashboard` | `e2e/proc-pilot-journey.spec.ts` | 2 |
+| 08-gestor-de-cambio | `/directivo/assessments/dashboard` | `e2e/proc-pilot-journey.spec.ts` | 3 |
 | 08-gestor-de-cambio | `/docente/assessments/[instanceId]/results` | `e2e/assessment-results.spec.ts`, `e2e/proc-pilot-journey.spec.ts` | — |
 | 08-gestor-de-cambio | `/school/migration-plan` | — | 2 |
 | 08-gestor-de-cambio | `/school/transversal-context/edit` | `e2e/proc-pilot-journey.spec.ts` | 1 |
@@ -168,13 +167,14 @@ Written by `scripts/redesign/inventory.mjs` from commit `60c05cc12`. For phase 3
 | 15-comunicacion | `/admin/correos/campanas/[id]/envio` | `e2e/correos-campanas.spec.ts` |
 | 15-comunicacion | `/admin/correos/campanas/[id]` | `e2e/correos-campanas.spec.ts` |
 | 15-comunicacion | `/admin/correos/campanas` | `e2e/correos-campanas.spec.ts`, `e2e/correos-listas-contactos.spec.ts` |
-| 15-comunicacion | `/admin/correos/campanas/nueva` | `e2e/correos-campanas.spec.ts` |
+| 15-comunicacion | `/admin/correos/campanas/nueva` | `e2e/correos-campanas.spec.ts`, `e2e/correos-editor-en-correo.spec.ts` |
 | 15-comunicacion | `/admin/correos/contactos` | `e2e/correos-importar.spec.ts`, `e2e/correos-listas-contactos.spec.ts` |
 | 15-comunicacion | `/admin/correos/importar` | `e2e/correos-importar.spec.ts` |
 | 15-comunicacion | `/admin/correos/limite-diario` | `e2e/correos-campanas.spec.ts` |
 | 15-comunicacion | `/admin/correos/listas` | `e2e/correos-listas-contactos.spec.ts` |
 | 15-comunicacion | `/admin/correos/pasantias` | `e2e/correos-importar.spec.ts` |
 | 15-comunicacion | `/admin/correos/usuarios` | `e2e/correos-importar.spec.ts` |
+| 15-comunicacion | `/admin/correos/vista-previa` | `e2e/correos-editor-en-correo.spec.ts` |
 | 16-notificaciones | `/configuracion/apariencia` | `e2e/look-frame.spec.ts`, `e2e/look-kit.spec.ts`, `e2e/look-panel.spec.ts`, `e2e/look-sessions.spec.ts`, `e2e/look-switch.spec.ts` |
 | 16-notificaciones | `/configuracion` | `e2e/look-switch.spec.ts`, `e2e/notification-settings.spec.ts` |
 | 16-notificaciones | `/configuracion/notificaciones` | `e2e/look-kit.spec.ts`, `e2e/look-switch.spec.ts`, `e2e/notification-settings.spec.ts` |

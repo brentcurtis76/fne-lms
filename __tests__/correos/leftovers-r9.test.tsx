@@ -14,6 +14,7 @@ vi.mock('next/router', () => ({ useRouter: () => router }));
 import { CampaignEditor } from '../../components/correos/CampaignEditor';
 import type { CampaignDetail } from '../../components/correos/CampaignFrame';
 import { editorBrand } from '../../components/correos/editor-brand';
+import { LIVE_PREVIEW_URL, LIVE_SUBJECT_STAND_IN, LIVE_WORDS, type LivePayload } from '../../components/correos/LiveEmail';
 import { RICH_EDITOR_WORDS, RichToolbar } from '../../components/correos/RichTextEditor';
 import { generaBrand } from '../../lib/correos-host/brand';
 import type { EmailContent, RichBody, RichInline, RichNode } from '../../lib/correos/types';
@@ -173,5 +174,45 @@ describe('L3: the centre button reads as "centre" and its tooltip names no block
     expect(centre).toHaveAttribute('title', 'Centrar el texto');
     expect(centre).toHaveAccessibleName('Centrar en el correo');
     expect(centre.querySelector('svg')).not.toBeNull();
+  });
+});
+
+describe('L4: a chosen design shows at once, the missing subject said quietly; the focus goes to the subject', () => {
+  const drawn = (call: Call) =>
+    call.url === LIVE_PREVIEW_URL ? { status: 200, body: { subject: (call.body as LivePayload).subject, html: '<p>diseño</p>', text: '', bytes: 100, tooLarge: false } } : { status: 404, body: {} };
+
+  it('with no subject the real email is drawn (the request carries the stand-in subject) and the missing subject is said beside it', async () => {
+    const calls = quietFetch(drawn);
+    const start: EmailContent = { subject: '', previewLine: '', blocks: [{ kind: 'text', body: rich(p(text('Diseño inventado'))) }] };
+    render(<CampaignEditor campaign={null} brand={EDITOR_BRAND} start={start} focusFirst />);
+    await waitFor(() => expect(screen.getByTestId('correos-editor-correo')).toHaveAttribute('srcdoc', '<p>diseño</p>'), { timeout: 3000 });
+    const sent = calls.filter((call) => call.url === LIVE_PREVIEW_URL);
+    expect((sent[0].body as LivePayload).subject).toBe(LIVE_SUBJECT_STAND_IN);
+    expect(screen.getByTestId('correos-editor-vista-viva-sin-asunto')).toHaveTextContent(LIVE_WORDS.noSubject);
+    expect(screen.getByTestId('correos-editor-vista-viva-asunto')).toHaveTextContent(`${LIVE_WORDS.subject} ${LIVE_WORDS.subjectNotYet}`);
+    expect(screen.getByTestId('correos-editor-vista-viva-asunto')).not.toHaveTextContent(LIVE_SUBJECT_STAND_IN);
+    // The subject typed: the request carries it, the quiet line goes.
+    fireEvent.change(screen.getByTestId('correos-editor-asunto'), { target: { value: 'Asunto inventado' } });
+    await waitFor(() => expect(screen.getByTestId('correos-editor-vista-viva-asunto')).toHaveTextContent('Asunto inventado'), { timeout: 3000 });
+    expect(screen.queryByTestId('correos-editor-vista-viva-sin-asunto')).toBeNull();
+  });
+
+  it('saving without a subject still goes to the server as typed (empty), never with the stand-in', async () => {
+    const calls = quietFetch((call) =>
+      call.url === '/api/admin/correos/campanas' ? { status: 422, body: { error: 'El correo necesita un asunto.', errors: ['El correo necesita un asunto.'] } } : drawn(call)
+    );
+    render(<CampaignEditor campaign={null} brand={EDITOR_BRAND} start={{ subject: '', previewLine: '', blocks: [{ kind: 'text', body: rich(p(text('Hola'))) }] }} />);
+    fireEvent.click(screen.getByTestId('correos-editor-guardar'));
+    await screen.findByText('No se guardó.');
+    expect((calls.find((call) => call.url === '/api/admin/correos/campanas')!.body as { subject: string }).subject).toBe('');
+  });
+
+  it('`focusFirst`: the subject has the keyboard focus when the editor opens; without it the focus is not moved', () => {
+    quietFetch();
+    const { unmount } = render(<CampaignEditor campaign={null} brand={EDITOR_BRAND} start={null} focusFirst />);
+    expect(screen.getByTestId('correos-editor-asunto')).toHaveFocus();
+    unmount();
+    render(<CampaignEditor campaign={campaignOf()} brand={EDITOR_BRAND} />);
+    expect(screen.getByTestId('correos-editor-asunto')).not.toHaveFocus();
   });
 });

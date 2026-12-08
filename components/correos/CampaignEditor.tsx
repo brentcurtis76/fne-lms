@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import { Button, Card, CardBody, CardHeader, CardTitle, Field, Input, Notice, Radio, Switch, useConfirm } from '../ui/kit';
 import { BLOCK_KINDS, BLOCK_KIND_NAMES, takesBackground } from '../../lib/correos/blocks';
@@ -89,23 +89,36 @@ type BlockErrors = Record<number, Partial<Record<FieldName, string>>>;
  * (`EmailPicture`), which reads and writes the same blocks as the form; a switch shows instead the real email of
  * release 8 («Correo real»). A block selected in the picture marks its card in the form (the side panel with its
  * settings). Below `xl`, on a read-only campaign, or without the brand's look, the right side is release 8's.
+ *
+ * Release 9, part 9c (L4): `focusFirst` (the new-email page passes it once a starting design is chosen) moves the
+ * keyboard focus to the subject, the form's first field, when the editor opens.
  */
 export function CampaignEditor({
   campaign,
   onSaved,
   brand = null,
   start = null,
+  focusFirst = false,
 }: {
   campaign: CampaignDetail | null;
   onSaved?: () => void;
   brand?: EditorBrand | null;
   start?: EmailContent | null;
+  focusFirst?: boolean;
 }) {
   const router = useRouter();
   const readOnly = campaign !== null && !campaign.editable;
   const first = campaign ? null : start;
   const [subject, setSubject] = useState(campaign?.subject ?? first?.subject ?? '');
   const [previewLine, setPreviewLine] = useState(campaign?.previewLine ?? first?.previewLine ?? '');
+  const subjectField = useRef<HTMLInputElement>(null);
+  // Once, when the editor opens after a starting design was chosen (the picker that had the focus is gone).
+  const focusOnOpen = useRef(focusFirst && !readOnly);
+  useEffect(() => {
+    if (!focusOnOpen.current) return;
+    focusOnOpen.current = false;
+    subjectField.current?.focus();
+  }, []);
   const [blocks, setBlocks] = useState<EditorBlock[]>(() => {
     if (campaign) return toEditorBlocks(campaign.blocks, { openText: true });
     if (first && first.blocks.length > 0) return toEditorBlocks(first.blocks, { openText: true });
@@ -347,6 +360,7 @@ export function CampaignEditor({
           <CardBody className="flex flex-col gap-4">
             <Field label="Asunto" required error={errors.subject} help="Lo que la persona ve primero en su bandeja de entrada.">
               <Input
+                ref={subjectField}
                 value={subject}
                 maxLength={300}
                 readOnly={readOnly}

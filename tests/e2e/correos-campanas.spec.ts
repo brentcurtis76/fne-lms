@@ -426,7 +426,7 @@ test.describe('Correos campaigns — admin', () => {
     const live = page.getByTestId('correos-editor-correo');
 
     // Before a subject, the right side says so quietly.
-    await expect(page.getByTestId('correos-editor-vista-viva-aviso')).toContainText('Escribe un asunto para ver el correo');
+    await expect(page.getByTestId('correos-editor-vista-viva-aviso')).toContainText('Falta el asunto: escríbelo para poder guardar el correo');
     await page.getByTestId('correos-editor-asunto').fill(subject);
 
     // The text block: a large heading, then words with a bold word and a link, all with the toolbar.

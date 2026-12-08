@@ -546,12 +546,13 @@ describe('E2 to E7: the live email', () => {
     fakeFetch((url, _init, call) => {
       if (url !== LIVE_PREVIEW_URL) return undefined;
       const subject = (call.body as LivePayload).subject;
-      if (!subject) return { status: 422, body: { error: 'El correo necesita un asunto.', errors: ['El correo necesita un asunto.', 'El bloque 2 (botón) necesita un texto para el botón.', 'tres', 'cuatro', 'cinco'] } };
+      // Release 9 (L4): an empty subject is sent as a stand-in, so a refused content is marked by its subject here.
+      if (subject === 'refusado') return { status: 422, body: { error: 'El correo necesita un asunto.', errors: ['El correo necesita un asunto.', 'El bloque 2 (botón) necesita un texto para el botón.', 'tres', 'cuatro', 'cinco'] } };
       return drawn(subject);
     });
     const { rerender } = render(<LiveHarness payload={PAYLOAD('primero')} />);
     await waitFor(() => expect(frame()).toHaveAttribute('srcdoc', '<p>correo primero</p>'));
-    rerender(<LiveHarness payload={PAYLOAD('')} />);
+    rerender(<LiveHarness payload={PAYLOAD('refusado')} />);
     await waitFor(() => expect(screen.getByTestId('correos-editor-vista-viva-faltas')).toBeInTheDocument());
     expect(frame()).toHaveAttribute('srcdoc', '<p>correo primero</p>');
     const faults = screen.getByTestId('correos-editor-vista-viva-faltas');
@@ -590,9 +591,9 @@ describe('E2 to E7: the live email', () => {
   it('before the first email: a quiet line, never an error page', async () => {
     fakeFetch((url) => (url === LIVE_PREVIEW_URL ? { status: 422, body: { error: 'El correo necesita un asunto.', errors: ['El correo necesita un asunto.'] } } : undefined));
     render(<LiveHarness payload={PAYLOAD('')} />);
-    expect(screen.getByTestId('correos-editor-vista-viva-aviso')).toHaveTextContent('Escribe un asunto para ver el correo.');
+    expect(screen.getByTestId('correos-editor-vista-viva-aviso')).toHaveTextContent('Falta el asunto: escríbelo para poder guardar el correo.');
     await new Promise((resolve) => setTimeout(resolve, 80));
-    expect(screen.getByTestId('correos-editor-vista-viva-aviso')).toHaveTextContent('Escribe un asunto para ver el correo.');
+    expect(screen.getByTestId('correos-editor-vista-viva-aviso')).toHaveTextContent('Falta el asunto: escríbelo para poder guardar el correo.');
     expect(frame()).toBeNull();
   });
 

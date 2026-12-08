@@ -501,7 +501,7 @@ describe('I5, I11, I10: the switch, the narrow screen and version B', () => {
     expect(screen.getByTestId('correos-editor-en-correo')).toBeInTheDocument();
     expect(screen.queryByTestId('correos-editor-vista-viva')).toBeNull();
     // What is missing is said above the picture.
-    expect(screen.getByTestId('correos-editor-vista-viva-aviso')).toHaveTextContent('Escribe un asunto para ver el correo');
+    expect(screen.getByTestId('correos-editor-vista-viva-aviso')).toHaveTextContent('Falta el asunto: escríbelo para poder guardar el correo');
     fireEvent.change(screen.getByTestId('correos-editor-asunto'), { target: { value: 'Asunto inventado' } });
     await waitFor(() => expect(screen.getByTestId('correos-editor-gmail-cortado')).toBeInTheDocument(), { timeout: 3000 });
     expect(screen.getByTestId('correos-editor-en-correo')).toBeInTheDocument();

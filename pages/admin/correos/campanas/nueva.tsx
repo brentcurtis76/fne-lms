@@ -60,7 +60,7 @@ export default function CorreosCampanaNueva({ brand = null, designs = null }: Pa
           {start === null ? (
             <StartingDesignPicker options={designs} onChoose={(content) => setStart({ content })} />
           ) : (
-            <CampaignEditor campaign={null} brand={brand} start={start.content} />
+            <CampaignEditor campaign={null} brand={brand} start={start.content} focusFirst />
           )}
         </div>
       </div>

@@ -14,6 +14,10 @@
  *   - `tooLarge`: «Gmail mostrará este correo cortado» with one sentence of help (E7); below the limit nothing.
  *   - A switch shows the email at computer width (600) and phone width (375) (E4); a narrower column shows the
  *     600 px email scaled down to fit, so nothing overflows sideways (E1).
+ *   - Release 9, part 9c (L4): the email is drawn before a subject is typed. With no subject the request carries a
+ *     stand-in subject (`LIVE_SUBJECT_STAND_IN`), for this preview only (the subject is drawn nowhere but in the
+ *     page's title); the missing subject is said quietly above the email. Saving, a test and a send without a
+ *     subject are refused by their own routes exactly as before.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { GMAIL_CLIP_MESSAGES } from '../../lib/correos/limits';
@@ -32,7 +36,9 @@ export const LIVE_MAX_MESSAGES = 3;
 
 export const LIVE_WORDS = Object.freeze({
   title: 'El correo',
-  noSubject: 'Escribe un asunto para ver el correo.',
+  noSubject: 'Falta el asunto: escríbelo para poder guardar el correo.',
+  /** Beside «Asunto:» over an email drawn before a subject was typed. */
+  subjectNotYet: 'todavía sin asunto',
   drawing: 'Preparando el correo…',
   cannotDraw: 'El correo no se puede mostrar todavía:',
   stale: 'El correo de abajo no tiene tus últimos cambios:',
@@ -66,6 +72,9 @@ export interface LiveState {
   retrying: boolean;
 }
 
+/** The subject the live request carries while the admin has typed none (the preview only; never saved or sent). */
+export const LIVE_SUBJECT_STAND_IN = 'Sin asunto';
+
 const EMPTY: LiveState = { html: null, subject: '', tooLarge: false, problems: [], retrying: false };
 
 function messagesOf(body: unknown): string[] {
@@ -83,7 +92,8 @@ export function useLiveEmail(payload: LivePayload | null, options: { delayMs?: n
   const delayMs = options.delayMs ?? LIVE_DELAY_MS;
   const retryMs = options.retryMs ?? LIVE_RETRY_MS;
   const [state, setState] = useState<LiveState>(EMPTY);
-  const key = payload ? JSON.stringify(payload) : null;
+  const standIn = payload !== null && !payload.subject.trim();
+  const key = payload ? JSON.stringify(standIn ? { ...payload, subject: LIVE_SUBJECT_STAND_IN } : payload) : null;
   // The revision of the content: every change of `key` starts a new one and ends the previous one. Everything of a
   // revision (its wait, its request, its retry) checks that it is still the current one before it does anything.
   const revision = useRef(0);
@@ -134,7 +144,9 @@ export function useLiveEmail(payload: LivePayload | null, options: { delayMs?: n
       if (controller === request) controller = null;
       if (status === 200 && body && typeof body === 'object' && typeof (body as { html?: unknown }).html === 'string') {
         const answer = body as { html: string; subject?: unknown; tooLarge?: unknown };
-        setState({ html: answer.html, subject: typeof answer.subject === 'string' ? answer.subject : '', tooLarge: answer.tooLarge === true, problems: [], retrying: false });
+        // An email drawn with the stand-in subject shows no subject: the admin has not typed one.
+        const drawnSubject = standIn || typeof answer.subject !== 'string' ? '' : answer.subject;
+        setState({ html: answer.html, subject: drawnSubject, tooLarge: answer.tooLarge === true, problems: [], retrying: false });
         return;
       }
       if (status === 422 || status === 401 || status === 403 || status === 413) {
@@ -155,7 +167,7 @@ export function useLiveEmail(payload: LivePayload | null, options: { delayMs?: n
       if (timer) clearTimeout(timer);
       controller?.abort();
     };
-  }, [key, delayMs, retryMs]);
+  }, [key, standIn, delayMs, retryMs]);
 
   return state;
 }
@@ -220,8 +232,7 @@ export function LiveNotices({ state, subject }: { state: LiveState; subject: str
 
   let line: React.ReactNode = null;
   if (state.html === null) {
-    if (!subject.trim()) line = LIVE_WORDS.noSubject;
-    else if (state.problems.length > 0) line = LIVE_WORDS.cannotDraw;
+    if (state.problems.length > 0) line = LIVE_WORDS.cannotDraw;
     else if (state.retrying) line = LIVE_WORDS.retrying;
     else line = LIVE_WORDS.drawing;
   } else if (state.problems.length > 0) {
@@ -229,11 +240,14 @@ export function LiveNotices({ state, subject }: { state: LiveState; subject: str
   } else if (state.retrying) {
     line = LIVE_WORDS.retrying;
   }
-  const listProblems = state.problems.length > 0 && !(state.html === null && !subject.trim());
+  // Release 9 (L4): the email is drawn without a subject; that it is missing is said quietly, beside the rest.
+  const noSubject = !subject.trim();
+  const listProblems = state.problems.length > 0;
 
   return (
     <>
       <div role="status" aria-live="polite" className="min-w-0 text-sm text-gray-700" data-testid="correos-editor-vista-viva-aviso">
+        {noSubject ? <p data-testid="correos-editor-vista-viva-sin-asunto">{LIVE_WORDS.noSubject}</p> : null}
         {line ? <p>{line}</p> : null}
         {listProblems ? (
           <ul className="mt-1 list-disc pl-5" data-testid="correos-editor-vista-viva-faltas">
@@ -290,7 +304,7 @@ export function LiveEmailPanel({ state, subject, version }: LiveEmailPanelProps)
 
       {state.html !== null ? (
         <p className="min-w-0 break-words text-sm text-gray-700" data-testid="correos-editor-vista-viva-asunto">
-          <span className="font-semibold">{LIVE_WORDS.subject}</span> {state.subject}
+          <span className="font-semibold">{LIVE_WORDS.subject}</span> {state.subject || <span className="text-gray-600">{LIVE_WORDS.subjectNotYet}</span>}
         </p>
       ) : null}
       <div ref={box} className="w-full min-w-0 overflow-hidden" style={state.html !== null ? { height: `${Math.ceil(FRAME_HEIGHT * scale)}px` } : undefined}>

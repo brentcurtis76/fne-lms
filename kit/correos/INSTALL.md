@@ -32,6 +32,10 @@ Correos is an email newsletter and campaign tool for a Next.js app. It adds:
   `email_list_members`, `email_campaigns`, `email_campaign_sends`, `email_suppression`, `email_settings` and the
   webhook ledger, their functions, row-security policies, a storage bucket `email-campaign-images` for campaign
   pictures, and two starting lists, «Boletín general» (public) and «Directivos»;
+- in the campaign editor, at computer width the right side shows the email itself, and the admin types inside it
+  (the switch «Editar en el correo» / «Correo real» shows instead the real email as the server draws it); blocks are
+  put in a new order by dragging their handle, with the mouse or the keyboard, in the form or in the email. At
+  narrow widths composing stays in the form, with the real email below it;
 - its own **unit tests** (`lib/correos/__tests__/` and the sample host's `lib/correos-host/__tests__/`, vitest),
   **database tests** (`kit/correos/supabase/tests/`, pgTAP) and **browser tests** (`tests/correos-e2e/`,
   Playwright).
@@ -110,12 +114,19 @@ At the time of writing these are: `@radix-ui/react-dialog`, `@react-email/compon
 `fromBuffer`; do not upgrade to 17 or later), `formidable` (version 2), `lucide-react`, `next`, `react`,
 `react-dom`, `svix`; the campaign editor's `@tiptap/core`, `@tiptap/extension-link`, `@tiptap/extension-text-align`,
 `@tiptap/react` and `@tiptap/starter-kit` (TipTap version 2, all five at the one version the manifest names; do not
-mix in TipTap 3); and for development `@playwright/test`, `@types/formidable`, `@types/node`, `@types/react`,
-`autoprefixer`, `postcss`, `tailwindcss`, `typescript`, `vitest`. If your app already uses another version of
-`next`, `react` or Tailwind, keep yours only if it is the same major version.
+mix in TipTap 3), and its drag packages `@dnd-kit/core`, `@dnd-kit/modifiers`, `@dnd-kit/sortable` and
+`@dnd-kit/utilities` (dragging blocks into a new order, at the versions the manifest names); and for development
+`@playwright/test`, `@types/formidable`, `@types/node`, `@types/react`, `autoprefixer`, `postcss`, `tailwindcss`,
+`typescript`, `vitest`. If your app already uses another version of `next`, `react` or Tailwind, keep yours only if
+it is the same major version.
 
-**Check:** `npm ls @supabase/auth-helpers-nextjs file-type formidable svix @playwright/test` shows each once, with
-no `missing` and no `invalid`.
+The editor also needs `@tiptap/pm`, TipTap's own required companion, which the kit does not import itself and so is
+not in the manifest: npm installs it together with `@tiptap/core`. If an install or a build reports `@tiptap/pm`
+missing, install it at the version the manifest names for `@tiptap/core` (2.27.2 at the time of writing):
+`npm install @tiptap/pm@2.27.2`.
+
+**Check:** `npm ls @supabase/auth-helpers-nextjs file-type formidable svix @playwright/test @tiptap/pm @dnd-kit/sortable`
+shows each once, with no `missing` and no `invalid`.
 
 ### 2.4 TypeScript settings (the build fails without them)
 

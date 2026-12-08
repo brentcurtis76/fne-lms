@@ -92,6 +92,10 @@ describe('a built kit', () => {
     for (const file of ['lib/correos/engine.ts', 'lib/correos/__tests__/engine.test.ts', 'components/correos/CorreosNav.tsx', 'components/ui/kit/index.ts']) {
       expect(files).toContain(file);
     }
+    // Release 9: the editable picture (9a), dragging blocks (9b), and 9c's unit tests of the drawing.
+    for (const file of ['components/correos/EmailPicture.tsx', 'components/correos/BlockDrag.tsx', 'lib/correos/__tests__/leftovers-r9.test.ts', 'lib/correos/__tests__/draw-unchecked.ts']) {
+      expect(files).toContain(file);
+    }
     expect(files.filter((file) => file.startsWith('kit/correos/supabase/migrations/')).length).toBeGreaterThanOrEqual(13);
     expect(files).toContain('kit/correos/supabase/README.md');
     expect(files).toContain('kit/correos/tailwind/correos-preset.js');
@@ -234,6 +238,23 @@ describe('a built kit', () => {
     const install = readFileSync(join(target, 'INSTALL.md'), 'utf8');
     const step = install.slice(install.indexOf('### 2.3'), install.indexOf('### 2.4'));
     for (const name of editor) expect(step, name).toContain(`\`${name}\``);
+  });
+
+  it("names the drag packages (release 9, K2) with GENERA's range and the installed version, and INSTALL.md names them and @tiptap/pm", () => {
+    const declared = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'));
+    const all = { ...declared.devDependencies, ...declared.dependencies };
+    const drag = ['@dnd-kit/core', '@dnd-kit/modifiers', '@dnd-kit/sortable', '@dnd-kit/utilities'];
+    for (const name of drag) {
+      expect(manifest.dependencies[name]?.range, name).toBe(all[name]);
+      expect(manifest.dependencies[name]?.installed, name).toMatch(/^\d+\.\d+\.\d+/);
+      expect(manifest.devDependencies[name], name).toBeUndefined();
+    }
+    expect(Object.keys(manifest.dependencies).filter((name) => name.startsWith('@dnd-kit/'))).toEqual(drag);
+    const install = readFileSync(join(target, 'INSTALL.md'), 'utf8');
+    const step = install.slice(install.indexOf('### 2.3'), install.indexOf('### 2.4'));
+    for (const name of [...drag, '@tiptap/pm']) expect(step, name).toContain(`\`${name}\``);
+    // TipTap's own companion is installed with @tiptap/core; the step says what to do when npm reports it missing.
+    expect(step).toMatch(/npm install @tiptap\/pm@\d+\.\d+\.\d+/);
   });
 
   it("holds none of GENERA's colours (hex or as Tailwind's three numbers) and none of its logo or picture files (release 8, K4)", () => {

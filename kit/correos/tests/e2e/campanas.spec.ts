@@ -563,6 +563,47 @@ test.describe('Correos campaigns — admin', () => {
     expect(campaign.state).toBe('draft');
     expect(messagesTo(person, STAMP)).toHaveLength(0);
   });
+
+  /**
+   * Release 9: the two new ways of composing, as a stranger checks them after installing the kit. A word typed inside
+   * the email on the right reaches the form at once; a block moved by its handle with the keyboard (Space, ArrowDown,
+   * Space) takes its new place in the form and in the email. Nothing is saved.
+   */
+  test('release 9: a word typed inside the email reaches the form; a block moved by its handle with the keyboard', async ({ page }) => {
+    const formKinds = () => page.getByTestId('correos-bloque').evaluateAll((cards) => cards.map((card) => card.getAttribute('data-kind')));
+    const frame = page.frameLocator('[data-testid="correos-editor-en-correo-marco"]');
+    const pictureKinds = () => frame.getByTestId('correos-editor-en-correo-bloque').evaluateAll((blocks) => blocks.map((block) => block.getAttribute('data-kind')));
+
+    await page.setViewportSize({ width: 1280, height: 1600 });
+    await page.goto('/admin/correos/campanas/nueva');
+    await expect(page.getByTestId('correos-campana-nueva')).toBeVisible({ timeout: 30_000 });
+    // «Invitación»: a text, a highlighted box and a button.
+    await page.getByTestId('correos-diseno-invitacion').click();
+    await page.getByTestId('correos-editor-asunto').fill(`Editor del kit ${STAMP}`);
+    await expect(page.getByTestId('correos-editor-en-correo')).toBeVisible({ timeout: 30_000 });
+    await expect.poll(formKinds).toEqual(['text', 'highlight', 'button']);
+
+    // Typing inside the email.
+    const pictureText = frame.getByTestId('correos-editor-en-correo-texto').first();
+    await pictureText.click();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.type(' Palabra inventada');
+    await expect(page.getByTestId('correos-bloque').first().getByTestId('correos-bloque-texto')).toContainText('Palabra inventada');
+
+    // Moving the first block one place down with the keyboard, by its handle in the form.
+    const handle = page.getByTestId('correos-bloque-arrastrar').first();
+    await handle.focus();
+    await page.keyboard.press('Space');
+    await expect(handle).toHaveAttribute('aria-pressed', 'true');
+    // The drag measures the blocks first and the sorting animates: a moment before and after the arrow.
+    await page.waitForTimeout(300);
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(300);
+    await page.keyboard.press('Space');
+    await expect.poll(formKinds).toEqual(['highlight', 'text', 'button']);
+    await expect.poll(pictureKinds).toEqual(['highlight', 'text', 'button']);
+    await expect(page.getByTestId('correos-bloque').nth(1).getByTestId('correos-bloque-texto')).toContainText('Palabra inventada');
+  });
 });
 
 test.describe('Correos campaigns — signed in, not an admin', () => {

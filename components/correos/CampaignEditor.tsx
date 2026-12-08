@@ -192,15 +192,32 @@ export function CampaignEditor({
   // Release 9, fix 3: whether the editor is still on the page, and the timers of its waits (cleared when it leaves).
   const alive = useRef(true);
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  // Release 9, fix 4: the requests still running (the save and every upload), cancelled when the editor leaves, so
+  // that nothing of it (a request, or the save request's own abort timer) outlives it.
+  const running = useRef(new Set<AbortController>());
   useEffect(() => {
     alive.current = true;
     const own = timers.current;
+    const requests = running.current;
     return () => {
       alive.current = false;
       own.forEach((timer) => clearTimeout(timer));
       own.clear();
+      requests.forEach((request) => request.abort());
+      requests.clear();
     };
   }, []);
+  /** A controller for one request, cancelled if the editor leaves first; `done` when the request has ended. */
+  const startRequest = () => {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    if (controller) running.current.add(controller);
+    return {
+      controller,
+      done: () => {
+        if (controller) running.current.delete(controller);
+      },
+    };
+  };
   /** Runs `then` after `ms`, unless the editor has left the page by then. */
   const after = (ms: number, then: () => void) => {
     const timer = setTimeout(() => {
@@ -280,9 +297,13 @@ export function CampaignEditor({
     // Release 9, fix 3: the wait has a deadline (the request itself is cancelled a moment later, so a late answer
     // changes nothing). When it passes the editor unlocks with the draft as it is and says what is not known.
     const timeoutMs = SAVE_DEADLINE_MS + ABORT_AFTER_MS;
+    // Release 9, fix 4: cancelled (with its own abort timer) if the editor leaves before the request has ended.
+    const tracked = startRequest();
+    const signal = tracked.controller?.signal;
     const request = campaign
-      ? callApi(campaignApi(campaign.id), { method: 'PATCH', body, timeoutMs })
-      : callApi<{ id: string }>('/api/admin/correos/campanas', { method: 'POST', body, timeoutMs });
+      ? callApi(campaignApi(campaign.id), { method: 'PATCH', body, timeoutMs, signal })
+      : callApi<{ id: string }>('/api/admin/correos/campanas', { method: 'POST', body, timeoutMs, signal });
+    void request.then(tracked.done);
     const answer = await waitAtMost(request, SAVE_DEADLINE_MS);
     // Left the page meanwhile: nothing more to do here (also no move to the saved campaign's page).
     if (!alive.current) return;
@@ -367,7 +388,9 @@ export function CampaignEditor({
     uploads.current.get(place)?.controller?.abort();
     lastToken.current += 1;
     const token = lastToken.current;
-    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    // Release 9, fix 4: cancelled too if the editor leaves before the request has ended.
+    const tracked = startRequest();
+    const { controller } = tracked;
     uploads.current.set(place, { token, controller });
     showUploads();
     const form = new FormData();
@@ -384,6 +407,8 @@ export function CampaignEditor({
         return { status: response.status, answerBody: parsed };
       } catch {
         return { status: 0, answerBody: null as unknown };
+      } finally {
+        tracked.done();
       }
     })();
     const ended = await waitAtMost(sending, UPLOAD_DEADLINE_MS);

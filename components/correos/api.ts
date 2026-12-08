@@ -8,13 +8,24 @@ export interface ApiAnswer<T = any> {
 /**
  * `timeoutMs`: give up waiting after that long; the answer is then `{ status: 0 }`, like a lost connection (the
  * request may still have been done by the server). Without it the call waits as long as the browser does.
+ *
+ * `signal` (release 9, fix 4): the caller's own way to cancel the request; cancelling it also ends the `timeoutMs`
+ * timer at once. The answer is then `{ status: 0 }` too.
  */
 export async function callApi<T = any>(
   url: string,
-  init: { method?: string; body?: unknown; timeoutMs?: number } = {}
+  init: { method?: string; body?: unknown; timeoutMs?: number; signal?: AbortSignal } = {}
 ): Promise<ApiAnswer<T>> {
-  const controller = init.timeoutMs && typeof AbortController === 'function' ? new AbortController() : null;
-  const timer = controller ? setTimeout(() => controller.abort(), init.timeoutMs) : null;
+  const { signal } = init;
+  const controller = (init.timeoutMs || signal) && typeof AbortController === 'function' ? new AbortController() : null;
+  let timer = controller && init.timeoutMs ? setTimeout(() => controller.abort(), init.timeoutMs) : null;
+  const cancel = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    controller?.abort();
+  };
+  if (signal?.aborted) cancel();
+  else signal?.addEventListener('abort', cancel);
   try {
     const response = await fetch(url, {
       method: init.method ?? 'GET',
@@ -29,6 +40,7 @@ export async function callApi<T = any>(
     return { status: 0, body: null };
   } finally {
     if (timer) clearTimeout(timer);
+    signal?.removeEventListener('abort', cancel);
   }
 }
 

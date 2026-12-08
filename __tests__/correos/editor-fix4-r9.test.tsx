@@ -389,3 +389,63 @@ describe('1 (release 9, fix 4): each upload belongs to one place and only the ne
     expect((await savedBlocks(sent))[0]).toMatchObject({ kind: 'picture', url: PIC_A });
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------
+
+describe('2 (release 9, fix 4): leaving the page ends what is under way', () => {
+  /** Lets the text editors' own clean-up (a moment after they leave) run; any timer still there is someone else's. */
+  const timersLeft = async () => {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    return vi.getTimerCount();
+  };
+
+  it('uploads still running are cancelled when the editor leaves, and their late answers change nothing', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const errors = vi.spyOn(console, 'error');
+    const sent = heldRequests();
+    const view = render(<CampaignEditor campaign={campaignOf()} brand={EDITOR_BRAND} />);
+    await choose(PICTURE);
+    await choose(COLUMN);
+    expect(uploadsOf(sent)).toHaveLength(2);
+    view.unmount();
+    expect(uploadsOf(sent).map((entry) => entry.signal?.aborted)).toEqual([true, true]);
+    expect(await timersLeft()).toBe(0);
+    uploadsOf(sent)[0].answer(201, { url: PIC_A });
+    uploadsOf(sent)[1].answer(500, { error: 'Falla inventada de la subida.' });
+    await settle();
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it('a save still running is cancelled when the editor leaves, and its own abort timer is gone with it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const errors = vi.spyOn(console, 'error');
+    const sent = heldRequests();
+    const view = render(<CampaignEditor campaign={campaignOf()} brand={EDITOR_BRAND} />);
+    fireEvent.click(saveButton());
+    await settle();
+    expect(savesOf(sent)).toHaveLength(1);
+    view.unmount();
+    expect(savesOf(sent)[0].signal?.aborted).toBe(true);
+    // Neither the editor's 30-second wait nor the request's own 31-second abort timer is left.
+    expect(await timersLeft()).toBe(0);
+    savesOf(sent)[0].answer(200, { ok: true });
+    await settle();
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  it('a save that ends normally leaves nothing to cancel: its signal is untouched and no timer is left', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const sent = heldRequests();
+    const view = render(<CampaignEditor campaign={campaignOf()} brand={EDITOR_BRAND} />);
+    fireEvent.click(saveButton());
+    await settle();
+    savesOf(sent)[0].answer(200, { ok: true });
+    await settle();
+    expect(screen.getByTestId('correos-editor-resultado')).toHaveTextContent('Cambios guardados.');
+    view.unmount();
+    expect(savesOf(sent)[0].signal?.aborted).toBe(false);
+    expect(await timersLeft()).toBe(0);
+  });
+});

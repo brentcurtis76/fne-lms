@@ -472,7 +472,7 @@ describe('I4, I12: selecting a block, by click and by keyboard; Escape and a cli
     fireEvent.click(blocks[0]);
     const surface = pictureTexts()[0];
     act(() => editorOf(surface).commands.focus());
-    fireEvent.keyDown(surface, { key: 'Escape' });
+    fireEvent.keyDown(surface, { key: 'Escape', keyCode: 27 });
     expect(blocks[0]).toHaveAttribute('data-selected', 'false');
     expect(frameDoc().activeElement).toBe(blocks[0]);
     // A click outside the picture (but in the selected card) keeps it; anywhere else clears it.

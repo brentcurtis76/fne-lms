@@ -165,11 +165,12 @@ function PictureFrame({ title, children, doc, onDocument }: { title: string; chi
     onDocumentRef.current(inner);
   };
 
-  // Ready when it loads; and at once where it already is (a test's document, a frame loaded before React looked).
+  // Ready when it loads; and at once where it already is (a frame read before React looked).
+  const takeRef = useRef(take);
+  takeRef.current = take;
   useEffect(() => {
     const inner = frame.current?.contentDocument;
-    if (inner && inner.readyState === 'complete' && inner.getElementById('correos-en-correo-raiz')) take();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (inner && inner.readyState === 'complete' && inner.getElementById('correos-en-correo-raiz')) takeRef.current();
   }, []);
 
   // The frame is as tall as its content.
@@ -265,8 +266,10 @@ export function EmailPicture({ look, brand, blocks, setBlocks, selectedKey, onSe
 
   // React's events come up through the frame (it is drawn from here), so these see the picture's keys and presses.
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (event.key !== 'Escape') return;
     const target = event.target as HTMLElement;
+    // The toolbar's own Escape closes its link field. (The editor marks every Escape as handled: it is not asked.)
+    if (typeof target.closest !== 'function' || target.closest('[data-picture-toolbar]')) return;
     const wrapper = typeof target.closest === 'function' ? target.closest<HTMLElement>(`[data-testid="${BLOCK_TEST_ID}"]`) : null;
     if (!wrapper && selectedRef.current === null) return;
     event.preventDefault();

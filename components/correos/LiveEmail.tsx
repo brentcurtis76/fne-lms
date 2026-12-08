@@ -303,6 +303,9 @@ export function LiveEmailPanel({ state, subject, version }: LiveEmailPanelProps)
             data-width={frameWidth}
             className="border border-gray-200 bg-white"
             style={{
+              // Release 9: the border goes outside the width, so the email is drawn exactly 600 (or 375) px wide, as a
+              // mail program draws it; the page's border-box rule made it 2 px narrower and stacked two columns.
+              boxSizing: 'content-box',
               width: `${frameWidth}px`,
               height: `${FRAME_HEIGHT}px`,
               transform: scale < 1 ? `scale(${scale})` : undefined,

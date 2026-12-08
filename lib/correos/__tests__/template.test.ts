@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { renderEmail, validateBrand } from '../template';
 import type { Brand, EmailContent } from '../types';
 import { AURORA, BOREAL, SAMPLE } from './fixtures';
+import { drawUnchecked } from './draw-unchecked';
 
 function leakValues(brand: Brand): string[] {
   return [
@@ -151,7 +152,9 @@ describe('L3: three kinds of block, any number and order, nothing executable', (
         { kind: 'button', label: 'Botón', link: 'javascript:alert(8)' },
       ],
     };
-    const { html } = await renderEmail(AURORA, hostile);
+    // Release 9 (L7): renderEmail refuses it by itself; the drawing below it stays harmless all the same.
+    await expect(renderEmail(AURORA, hostile)).rejects.toThrow(/^Contenido no válido: /);
+    const { html } = await drawUnchecked(AURORA, hostile);
     expect(html).not.toMatch(/<script\b/i);
     expect(html).not.toMatch(HANDLER_ATTRIBUTE);
     expect(html).not.toMatch(/(href|src)\s*=\s*"\s*(javascript|data|vbscript):/i);

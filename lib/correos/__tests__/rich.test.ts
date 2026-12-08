@@ -24,6 +24,7 @@ import { validateBlocks, validateContent, validateRichBody, validateTextBody } f
 import { AURORA } from './fixtures';
 import { OLD_BODY_CONTENT } from './pins/old-body-content';
 import { RICH_ALL, RICH_ALL_TEXT, RICH_CONTENT } from './rich-fixtures';
+import { drawUnchecked } from './draw-unchecked';
 
 const rich = (nodes: unknown[]): RichBody => ({ format: 'rich', version: 1, nodes }) as RichBody;
 const para = (content: unknown[], extra: Record<string, unknown> = {}) => ({ type: 'paragraph', content, ...extra });
@@ -159,8 +160,10 @@ describe('validation: hostile bodies are refused, and harmless if drawn anyway',
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatch(/^El bloque 1 \(texto\) /);
     expect(errors[0]).toContain(fragment);
+    // Release 9 (L7): the drawing function refuses it by itself.
+    await expect(renderEmail(AURORA, email(body))).rejects.toThrow(/^Contenido no válido: El bloque 1 \(texto\) /);
     // Drawn without the check (as if a path forgot it): nothing hostile reaches the HTML or the text.
-    const { html, text } = await renderEmail(AURORA, email(body));
+    const { html, text } = await drawUnchecked(AURORA, email(body));
     expectHarmless(html);
     expect(text).not.toMatch(/javascript:|data:text/i);
   });

@@ -14,6 +14,7 @@ import type { Block, Brand, EmailContent } from '../types';
 import { MAX_BLOCKS, validateBlocks, validateContent } from '../validate';
 import { ALL_KINDS, BLOCKS_CONTENT, FULL_LEFT, FULL_RIGHT, MINIMAL_KINDS, RICH_SHORT, richWithColor } from './blocks-fixtures';
 import { AURORA, BOREAL } from './fixtures';
+import { drawUnchecked } from './draw-unchecked';
 
 const LINKS = { unsubscribeUrl: 'https://aurora.example.test/baja?t=1', preferencesUrl: 'https://aurora.example.test/preferencias?t=1' };
 
@@ -311,14 +312,13 @@ describe('drawing the new blocks in HTML', () => {
   });
 
   it('draws nothing of a block whose addresses are unsafe (even if it skipped the checks)', async () => {
-    const { html, text } = await renderEmail(
-      AURORA,
-      content([
-        { kind: 'header-picture', url: 'javascript:alert(1)', description: 'x' },
-        { kind: 'columns', left: { picture: { url: 'data:image/png;base64,AA', description: 'y' }, button: { label: 'Ir', link: 'javascript:alert(2)' } }, right: { text: 'Hola.' } },
-      ]),
-      LINKS
-    );
+    const unsafe = content([
+      { kind: 'header-picture', url: 'javascript:alert(1)', description: 'x' },
+      { kind: 'columns', left: { picture: { url: 'data:image/png;base64,AA', description: 'y' }, button: { label: 'Ir', link: 'javascript:alert(2)' } }, right: { text: 'Hola.' } },
+    ]);
+    // Release 9 (L7): renderEmail refuses it by itself; the drawing below it stays harmless all the same.
+    await expect(renderEmail(AURORA, unsafe, LINKS)).rejects.toThrow(/^Contenido no válido: /);
+    const { html, text } = await drawUnchecked(AURORA, unsafe, LINKS);
     expect(html).not.toMatch(/javascript:|data:image/);
     expect(text).not.toMatch(/javascript:|data:image|\[x\]|\[y\]/);
   });

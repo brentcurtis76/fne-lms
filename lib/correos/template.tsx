@@ -23,6 +23,7 @@ import { parseBody, safeUrl, type Inline } from './markup';
 import { COLUMN_SIDES, MIN_BUTTON_CONTRAST, SPACER_PIXELS } from './blocks';
 import { contrastRatio, isReadable, MIN_CONTRAST, paletteColor, readableOn, dividerColor } from './contrast';
 import { isRichBody, richPieces, textBodyToText } from './rich';
+import { validateContent } from './validate';
 import type {
   Block,
   Brand,
@@ -1042,6 +1043,10 @@ export function renderText(brand: Brand, content: EmailContent, links: ListLinks
 export async function renderEmail(brand: Brand, content: EmailContent, links: ListLinks = {}): Promise<RenderedEmail> {
   const brandErrors = validateBrand(brand);
   if (brandErrors.length) throw new Error(`Marca no válida: ${brandErrors.join(' ')}`);
+  // Release 9, part 9c (L7): the content too is checked here against the allow-list, whoever calls (the callers
+  // keep their own checks, which say what is wrong beside each field); nothing outside it is ever drawn.
+  const contentErrors = validateContent(content, brand);
+  if (contentErrors.length) throw new Error(`Contenido no válido: ${contentErrors.join(' ')}`);
   const html = await render(<EmailDocument brand={brand} content={content} links={links} />);
   return { subject: content.subject, html, text: renderText(brand, content, links) };
 }

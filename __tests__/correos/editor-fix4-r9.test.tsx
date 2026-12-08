@@ -7,6 +7,8 @@
  *    that place may write its answer: each field is busy for its own upload only; a replacement wins over the upload
  *    it replaced; removing the picture or its block drops a late answer; a moved block still receives its picture;
  *    the count that holds «Guardar» always reaches zero; an upload cannot start while a save is on its way.
+ * 2. Leaving the page cancels the save and every upload still running, with the save request's own abort timer.
+ * 3. A text change and a refused colour in one transaction: the colour is stripped and the text change still goes out.
  */
 import React from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -21,14 +23,15 @@ import type { CampaignDetail } from '../../components/correos/CampaignFrame';
 import { LOCK_WORDS } from '../../components/correos/editing-lock';
 import { editorBrand } from '../../components/correos/editor-brand';
 import { LIVE_PREVIEW_URL } from '../../components/correos/LiveEmail';
+import { RichTextEditor } from '../../components/correos/RichTextEditor';
 import { generaBrand } from '../../lib/correos-host/brand';
-import type { Block, RichBody, RichInline, RichNode } from '../../lib/correos/types';
+import type { Block, RichBody, RichInline, RichNode, TextBody } from '../../lib/correos/types';
 
 const EDITOR_BRAND = editorBrand(generaBrand('https://example.test'));
 
 const rich = (...nodes: RichNode[]): RichBody => ({ format: 'rich', version: 1, nodes });
 const p = (...content: RichInline[]): RichNode => ({ type: 'paragraph', content });
-const text = (value: string): RichInline => ({ type: 'text', text: value }) as RichInline;
+const text = (value: string, marks: Record<string, unknown> = {}): RichInline => ({ type: 'text', text: value, ...marks }) as RichInline;
 
 // ProseMirror asks the layout for rectangles that jsdom does not draw.
 beforeAll(() => {
@@ -447,5 +450,35 @@ describe('2 (release 9, fix 4): leaving the page ends what is under way', () => 
     view.unmount();
     expect(savesOf(sent)[0].signal?.aborted).toBe(false);
     expect(await timersLeft()).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------
+
+describe('3 (release 9, fix 4): a text change and a refused colour in one transaction', () => {
+  it.each([
+    ['white (refused on a white block): the colour is stripped and the new text still goes out, once', 'blanco', rich(p(text('Hola mundo!')))],
+    ['blue (allowed; the control that the colour does reach the editor)', 'azul', rich(p(text('Hola mundo'), text('!', { color: 'azul' })))],
+  ])('a letter typed with a colour in one step, %s', (_name, colour, expected) => {
+    const changes: TextBody[] = [];
+    render(
+      <RichTextEditor
+        value={rich(p(text('Hola mundo')))}
+        onChange={(body) => changes.push(body)}
+        brand={EDITOR_BRAND}
+        background="blanco"
+        label="Texto"
+        testId="correos-bloque-texto"
+      />
+    );
+    const surface = screen.getByTestId('correos-bloque-texto');
+    const editor = (surface as unknown as { editor?: { commands: { setTextSelection: (at: number) => boolean; insertContent: (content: unknown) => boolean } } }).editor;
+    if (!editor) throw new Error('not a rich text editor');
+    act(() => {
+      editor.commands.setTextSelection(11);
+      editor.commands.insertContent({ type: 'text', text: '!', marks: [{ type: 'paletteColor', attrs: { key: colour } }] });
+    });
+    expect(surface.querySelector('[data-correos-color]') === null).toBe(colour === 'blanco');
+    expect(changes).toEqual([expected]);
   });
 });

@@ -33,7 +33,7 @@ import { LIVE_WORDS, LiveEmailPanel, LiveNotices, useLiveEmail, VersionChooser, 
 import { EmailPicture, PICTURE_WORDS, useWideScreen } from './EmailPicture';
 import { RichTextEditor } from './RichTextEditor';
 import { BlockSortList, DRAG_WORDS, DragHandle, SortableBlock, type BlockDragParts } from './BlockDrag';
-import { EditingLock } from './editing-lock';
+import { ABORT_AFTER_MS, EditingLock, LOCK_WORDS, OPEN_DEADLINE_MS, pageLoad, SAVE_DEADLINE_MS } from './editing-lock';
 
 const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
 
@@ -55,6 +55,9 @@ const ADD_IDS: Record<EditorBlock['kind'], string> = {
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 type Result = { tone: 'success' | 'error' | 'warning'; title: string; text?: string; n: number };
+
+/** What `waitAtMost` gives when its time ran out first. */
+const LATE: unique symbol = Symbol('tiempo agotado');
 type Version = 'A' | 'B';
 type BlockErrors = Record<number, Partial<Record<FieldName, string>>>;
 
@@ -145,6 +148,37 @@ export function CampaignEditor({
     campaign && router?.query?.guardada === '1' ? { tone: 'success', title: 'Campaña guardada.', text: 'Ya puedes agregar imágenes y ver la vista previa.', n: 0 } : null
   );
   const counter = useRef(1);
+  // Release 9, fix 3: whether the editor is still on the page, and the timers of its waits (cleared when it leaves).
+  const alive = useRef(true);
+  const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    alive.current = true;
+    const own = timers.current;
+    return () => {
+      alive.current = false;
+      own.forEach((timer) => clearTimeout(timer));
+      own.clear();
+    };
+  }, []);
+  /** Runs `then` after `ms`, unless the editor has left the page by then. */
+  const after = (ms: number, then: () => void) => {
+    const timer = setTimeout(() => {
+      timers.current.delete(timer);
+      if (alive.current) then();
+    }, ms);
+    timers.current.add(timer);
+    return timer;
+  };
+  /** What `promise` gives, or `LATE` once `ms` have passed first (`promise` must not reject). */
+  const waitAtMost = <T,>(promise: Promise<T>, ms: number) =>
+    new Promise<T | typeof LATE>((resolve) => {
+      const timer = after(ms, () => resolve(LATE));
+      void promise.then((value) => {
+        clearTimeout(timer);
+        timers.current.delete(timer);
+        resolve(value);
+      });
+    });
   const { confirm, confirmDialog } = useConfirm('correos-editor-confirmar');
   const show = (next: Omit<Result, 'n'>) => {
     counter.current += 1;
@@ -197,17 +231,27 @@ export function CampaignEditor({
     setSaving(true);
     const sentOn = abOn;
     const body = { subject, previewLine, blocks: toStoredBlocks(blocks), listIds: campaign?.target_list_ids ?? [], ...abtestFields() };
-    const answer = campaign
-      ? await callApi(campaignApi(campaign.id), { method: 'PATCH', body })
-      : await callApi<{ id: string }>('/api/admin/correos/campanas', { method: 'POST', body });
-    if (answer.status === 201 && answer.body && typeof (answer.body as { id?: unknown }).id === 'string') {
-      // Still locked while the saved campaign's page opens; unlocked only if that move does not happen.
-      Promise.resolve(router.replace(`/admin/correos/campanas/${(answer.body as { id: string }).id}?guardada=1`)).then(
-        (went) => {
-          if (went === false) setSaving(false);
-        },
-        () => setSaving(false)
+    // Release 9, fix 3: the wait has a deadline (the request itself is cancelled a moment later, so a late answer
+    // changes nothing). When it passes the editor unlocks with the draft as it is and says what is not known.
+    const timeoutMs = SAVE_DEADLINE_MS + ABORT_AFTER_MS;
+    const request = campaign
+      ? callApi(campaignApi(campaign.id), { method: 'PATCH', body, timeoutMs })
+      : callApi<{ id: string }>('/api/admin/correos/campanas', { method: 'POST', body, timeoutMs });
+    const answer = await waitAtMost(request, SAVE_DEADLINE_MS);
+    // Left the page meanwhile: nothing more to do here (also no move to the saved campaign's page).
+    if (!alive.current) return;
+    if (answer === LATE) {
+      setSaving(false);
+      // A first save may have created the campaign: saving again without looking could make a second draft.
+      show(
+        campaign
+          ? { tone: 'warning', title: LOCK_WORDS.laterLateTitle, text: LOCK_WORDS.laterLate }
+          : { tone: 'warning', title: LOCK_WORDS.firstLateTitle, text: LOCK_WORDS.firstLate }
       );
+      return;
+    }
+    if (answer.status === 201 && answer.body && typeof (answer.body as { id?: unknown }).id === 'string') {
+      openSaved(`/admin/correos/campanas/${(answer.body as { id: string }).id}?guardada=1`);
       return;
     }
     setSaving(false);
@@ -225,6 +269,30 @@ export function CampaignEditor({
     }
     show({ tone: 'error', title: 'No se guardó.', text: failureText(answer) });
     if (answer.status === 409) onSaved?.();
+  };
+
+  /**
+   * Release 9, fix 3: after a first save, the saved campaign's page takes over. Until it has, the form stays locked,
+   * and it is never unlocked again: the campaign exists, and «Guardar» on this new-email form would create a second
+   * one. If the move is refused or cancelled, the admin is told the campaign is saved and that its page is opening;
+   * if the editor is still here when `OPEN_DEADLINE_MS` has passed (the move never settled, or was refused), that
+   * page is loaded whole. When the editor leaves the page (the move worked, or the admin went elsewhere) the timer
+   * is cleared and nothing more happens.
+   */
+  const openSaved = (address: string) => {
+    const opening = () => show({ tone: 'success', title: LOCK_WORDS.openingTitle, text: LOCK_WORDS.opening });
+    after(OPEN_DEADLINE_MS, () => {
+      opening();
+      pageLoad.to(address);
+    });
+    new Promise<unknown>((resolve) => resolve(router.replace(address))).then(
+      (went) => {
+        if (went === false && alive.current) opening();
+      },
+      () => {
+        if (alive.current) opening();
+      }
+    );
   };
 
   /**

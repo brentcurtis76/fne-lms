@@ -257,6 +257,16 @@ describe('a built kit', () => {
     expect(step).toMatch(/npm install @tiptap\/pm@\d+\.\d+\.\d+/);
   });
 
+  it('says that the TipTap ranges allow later 2.x versions, and that a header picture is moved from the form (release 9, fix 3)', () => {
+    const install = readFileSync(join(target, 'INSTALL.md'), 'utf8').replace(/\s+/g, ' ');
+    const step = install.slice(install.indexOf('### 2.3'), install.indexOf('### 2.4'));
+    expect(step).toContain('caret ranges');
+    expect(step).toContain('which allow any later 2.x version');
+    expect(step).toContain('not a promise');
+    expect(step).not.toContain('newest TipTap 2.27.x');
+    expect(install).toContain('A header picture has no handle inside the email: it is moved from the form');
+  });
+
   it("holds none of GENERA's colours (hex or as Tailwind's three numbers) and none of its logo or picture files (release 8, K4)", () => {
     const brandSource = readFileSync(join(REPO_ROOT, 'lib/correos-host/brand.ts'), 'utf8');
     // GENERA's brand colours, less the two the kit's sample shares by nature: white and Tailwind's grey-500.

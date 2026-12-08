@@ -40,7 +40,8 @@ Correos is an email newsletter and campaign tool for a Next.js app. It adds:
   is chosen. With the keyboard, a block moves like this: Tab to its handle (named «Arrastrar el bloque 2 de 3: …»),
   Space or Enter to pick it up, the up and down arrows to move it, Space or Enter to drop it there, Escape to put it
   back where it was. Inside the email a block is selected by clicking it, or with Tab to it and Enter; Escape leaves
-  it; the selected block (or the one under the mouse) shows its handle at its left edge;
+  it; the selected block (or the one under the mouse) shows its handle at its left edge. A header picture has no
+  handle inside the email: it is moved from the form, with its handle there;
 - its own **unit tests** (`lib/correos/__tests__/` and the sample host's `lib/correos-host/__tests__/`, vitest),
   **database tests** (`kit/correos/supabase/tests/`, pgTAP) and **browser tests** (`tests/correos-e2e/`,
   Playwright).
@@ -126,10 +127,11 @@ mix in TipTap 3), and its drag packages `@dnd-kit/core`, `@dnd-kit/modifiers`, `
 it is the same major version.
 
 The editor also needs `@tiptap/pm`, TipTap's own required companion, which the kit does not import itself and so is
-not in the manifest: npm installs it together with `@tiptap/core`, at the newest TipTap 2.27.x, which may be later
-than the version the manifest names (2.27.3 where the manifest names 2.27.2, at the time of writing). The extensions
-that `@tiptap/starter-kit` and `@tiptap/react` bring along themselves come at that later 2.27.x too. This is expected
-and works: the versions are not all one. Only if an install or a build reports `@tiptap/pm` missing, install it at
+not in the manifest: npm installs it together with `@tiptap/core`. The TipTap packages are asked for with caret
+ranges (such as `^2.27.2`), which allow any later 2.x version, so npm may install `@tiptap/pm`, and the extensions that
+`@tiptap/starter-kit` and `@tiptap/react` bring along themselves, at a later 2.x than the version the manifest names;
+the versions named here and in the manifest are the ones seen when the kit was checked (`@tiptap/pm` 2.27.3 where the
+manifest names 2.27.2), not a promise. This is expected and works: the versions are not all one. Only if an install or a build reports `@tiptap/pm` missing, install it at
 the version the manifest names for `@tiptap/core` (2.27.2 at the time of writing): `npm install @tiptap/pm@2.27.2`.
 
 **Check:** `npm ls @supabase/auth-helpers-nextjs file-type formidable svix @playwright/test @tiptap/pm @dnd-kit/sortable`

@@ -45,6 +45,20 @@ export function isReadable(text: string, background: string): boolean {
   return !Number.isNaN(ratio) && ratio >= MIN_CONTRAST;
 }
 
+/** The smallest contrast ratio of a line that must be seen (WCAG 2 for graphical objects): the divider block's. */
+export const MIN_RULE_CONTRAST = 3;
+
+/**
+ * Release 9, part 9c (L6): the colour of the divider block's line on the sheet, always one of the brand's own
+ * colours: the rule colour when it stands out on the sheet at 3 to 1 or better, else the brand's quieter text
+ * colour, else its text colour (which `validateBrand` holds at 4.5 to 1 on the sheet). The brand contract does
+ * not change, so every brand keeps working; the footer's border keeps the rule colour.
+ */
+export function dividerColor(brand: Pick<Brand, 'ruleColor' | 'mutedTextColor' | 'textColor' | 'sheetBackgroundColor'>): string {
+  const stands = (color: string) => contrastRatio(color, brand.sheetBackgroundColor) >= MIN_RULE_CONTRAST;
+  return [brand.ruleColor, brand.mutedTextColor].find(stands) ?? brand.textColor;
+}
+
 /** The value of a palette colour by its key, or undefined. */
 export function paletteColor(brand: Brand, key: string): string | undefined {
   return Array.isArray(brand.palette) ? brand.palette.find((entry) => entry?.key === key)?.value : undefined;

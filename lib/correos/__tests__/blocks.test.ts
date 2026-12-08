@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { cleanBlocks, parseCampaignInput } from '../campaigns';
 import { BACKGROUND_KINDS, BLOCK_KINDS, BLOCK_KIND_NAMES, SPACER_HEIGHTS, SPACER_PIXELS, blockReadableColors } from '../blocks';
-import { contrastRatio, isReadable, paletteColor, readableOn } from '../contrast';
+import { contrastRatio, dividerColor, isReadable, MIN_RULE_CONTRAST, paletteColor, readableOn } from '../contrast';
 import { buttonColors, renderEmail, renderText } from '../template';
 import type { Block, Brand, EmailContent } from '../types';
 import { MAX_BLOCKS, validateBlocks, validateContent } from '../validate';
@@ -234,9 +234,15 @@ describe('drawing the new blocks in HTML', () => {
     expect(html).toContain('Solo a la derecha.');
   });
 
-  it('draws a divider in the rule colour, and spacers at 16, 32 and 64 px', async () => {
+  // Release 9, part 9c (L6): the line stands out at 3 to 1 on the sheet; AURORA's pale rule colour does not, so
+  // the divider takes its quieter text colour (the footer's border keeps the rule colour).
+  it('draws a divider in a brand colour that stands out on the sheet, and spacers at 16, 32 and 64 px', async () => {
     const { html } = await renderEmail(AURORA, content([{ kind: 'divider' }, ...SPACER_HEIGHTS.map((height) => ({ kind: 'spacer', height }))]), LINKS);
-    expect(html).toMatch(new RegExp(`<td height="1" bgcolor="${AURORA.ruleColor}" style="height:1px;line-height:1px;font-size:1px;background-color:${AURORA.ruleColor}">`));
+    const line = dividerColor(AURORA);
+    expect(line).toBe(AURORA.mutedTextColor);
+    expect(contrastRatio(line, AURORA.sheetBackgroundColor)).toBeGreaterThanOrEqual(MIN_RULE_CONTRAST);
+    expect(html).toMatch(new RegExp(`<td height="1" bgcolor="${line}" style="height:1px;line-height:1px;font-size:1px;background-color:${line}">`));
+    expect(html).toContain(`border-top:1px solid ${AURORA.ruleColor}`);
     for (const px of [16, 32, 64]) expect(html).toContain(`<td height="${px}" style="height:${px}px;line-height:${px}px;font-size:1px">`);
   });
 
@@ -434,6 +440,8 @@ describe('a second brand draws the same blocks in its own colours', () => {
         BOREAL.textColor,
         BOREAL.headingColor,
         BOREAL.linkColor,
+        // Release 9 (L6): the divider's line takes the quieter text colour when the rule colour is too pale.
+        BOREAL.mutedTextColor,
         BOREAL.pageBackgroundColor,
         BOREAL.sheetBackgroundColor,
         BOREAL.ruleColor,

@@ -21,7 +21,7 @@ import { Button, Head, Heading, Html, Img, Link, Preview, Section, Text } from '
 import { render } from '@react-email/render';
 import { parseBody, safeUrl, type Inline } from './markup';
 import { COLUMN_SIDES, MIN_BUTTON_CONTRAST, SPACER_PIXELS } from './blocks';
-import { contrastRatio, isReadable, MIN_CONTRAST, paletteColor, readableOn } from './contrast';
+import { contrastRatio, isReadable, MIN_CONTRAST, paletteColor, readableOn, dividerColor } from './contrast';
 import { isRichBody, richPieces, textBodyToText } from './rich';
 import type {
   Block,
@@ -567,7 +567,9 @@ function HighlightBlockView({ body, background, brand, slot }: { body: TextBody;
   );
 }
 
+/** Release 9, part 9c (L6): the divider's line stands out at 3 to 1 on the sheet (`dividerColor`). */
 function DividerBlockView({ brand }: { brand: Brand }) {
+  const line = dividerColor(brand);
   return (
     <Section style={{ padding: '0 0 24px 0' }} data-block="divider">
       <table {...LAYOUT} width="100%" style={{ width: '100%' }}>
@@ -575,8 +577,8 @@ function DividerBlockView({ brand }: { brand: Brand }) {
           <tr>
             <td
               height={1}
-              {...cellBackground(brand.ruleColor)}
-              style={{ height: '1px', lineHeight: '1px', fontSize: '1px', backgroundColor: brand.ruleColor }}
+              {...cellBackground(line)}
+              style={{ height: '1px', lineHeight: '1px', fontSize: '1px', backgroundColor: line }}
             >
               {'\u00a0'}
             </td>

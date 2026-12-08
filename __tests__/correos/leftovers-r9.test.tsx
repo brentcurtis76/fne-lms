@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /**
- * Release 9, part 9c: the leftovers of release 8 in the editor (scenarios L1, L3, L4). Every route is a fake
+ * Release 9, part 9c: the leftovers of release 8 in the editor (scenarios L1, L3, L4), and the divider's line of
+ * GENERA's brand and the kit's sample brand (L6). Every route is a fake
  * `fetch`; invented data only.
  */
 import React from 'react';
@@ -17,6 +18,8 @@ import { editorBrand } from '../../components/correos/editor-brand';
 import { LIVE_PREVIEW_URL, LIVE_SUBJECT_STAND_IN, LIVE_WORDS, type LivePayload } from '../../components/correos/LiveEmail';
 import { RICH_EDITOR_WORDS, RichToolbar } from '../../components/correos/RichTextEditor';
 import { generaBrand } from '../../lib/correos-host/brand';
+import { sampleBrand } from '../../kit/correos/host-sample/brand';
+import { contrastRatio, dividerColor, MIN_RULE_CONTRAST } from '../../lib/correos/contrast';
 import type { EmailContent, RichBody, RichInline, RichNode } from '../../lib/correos/types';
 
 const ID = '99999999-9999-4999-8999-999999999999';
@@ -214,5 +217,18 @@ describe('L4: a chosen design shows at once, the missing subject said quietly; t
     unmount();
     render(<CampaignEditor campaign={campaignOf()} brand={EDITOR_BRAND} />);
     expect(screen.getByTestId('correos-editor-asunto')).not.toHaveFocus();
+  });
+});
+
+describe('L6: the divider’s line of GENERA’s brand and of the kit’s sample brand', () => {
+  it('stands out at 3 to 1 or better on the sheet, in one of the brand’s own colours; the brand files are unchanged', () => {
+    for (const brand of [BRAND, sampleBrand('https://example.test')]) {
+      const line = dividerColor(brand);
+      expect(contrastRatio(line, brand.sheetBackgroundColor)).toBeGreaterThanOrEqual(MIN_RULE_CONTRAST);
+      expect([brand.ruleColor, brand.mutedTextColor, brand.textColor]).toContain(line);
+      // Still seen when a mail program darkens the sheet.
+      expect(contrastRatio(line, '#121212')).toBeGreaterThanOrEqual(MIN_RULE_CONTRAST);
+    }
+    expect(BRAND.ruleColor).toBe('#e8e5e2');
   });
 });

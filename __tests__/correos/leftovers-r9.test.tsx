@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+/**
+ * Release 9, part 9c: the leftovers of release 8 in the editor (scenarios L1, L3, L4). Every route is a fake
+ * `fetch`; invented data only.
+ */
+import React from 'react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import '@testing-library/jest-dom';
+
+const router = { push: vi.fn(), replace: vi.fn(), query: {} as Record<string, string>, asPath: '/' };
+vi.mock('next/router', () => ({ useRouter: () => router }));
+
+import { CampaignEditor } from '../../components/correos/CampaignEditor';
+import type { CampaignDetail } from '../../components/correos/CampaignFrame';
+import { editorBrand } from '../../components/correos/editor-brand';
+import { generaBrand } from '../../lib/correos-host/brand';
+import type { EmailContent, RichBody, RichInline, RichNode } from '../../lib/correos/types';
+
+const ID = '99999999-9999-4999-8999-999999999999';
+const BRAND = generaBrand('https://example.test');
+const EDITOR_BRAND = editorBrand(BRAND);
+
+const rich = (...nodes: RichNode[]): RichBody => ({ format: 'rich', version: 1, nodes });
+const p = (...content: RichInline[]): RichNode => ({ type: 'paragraph', content });
+const text = (value: string): RichInline => ({ type: 'text', text: value }) as RichInline;
+
+// ProseMirror asks the layout for rectangles that jsdom does not draw.
+beforeAll(() => {
+  const rect = { x: 0, y: 0, top: 0, left: 0, bottom: 0, right: 0, width: 0, height: 0, toJSON: () => ({}) };
+  const list = Object.assign([rect], { item: () => rect });
+  Range.prototype.getBoundingClientRect = () => rect as DOMRect;
+  Range.prototype.getClientRects = () => list as unknown as DOMRectList;
+  if (!document.elementFromPoint) document.elementFromPoint = () => null;
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function campaignOf(overrides: Partial<CampaignDetail> = {}): CampaignDetail {
+  return {
+    id: ID,
+    subject: 'Asunto inventado',
+    previewLine: '',
+    blocks: [{ kind: 'text', body: rich(p(text('Hola'))) }],
+    target_list_ids: [],
+    state: 'draft',
+    editable: true,
+    scheduled_at: null,
+    send_started_at: null,
+    completed_at: null,
+    stopped_at: null,
+    cancelled_at: null,
+    cancel_reason: null,
+    created_at: '2026-12-08T12:00:00Z',
+    updated_at: '2026-12-08T12:00:00Z',
+    ...overrides,
+  };
+}
+
+type Call = { url: string; body: unknown };
+function quietFetch(answer: (call: Call) => { status: number; body: unknown } = () => ({ status: 404, body: {} })) {
+  const calls: Call[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const call = { url: String(url), body: typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body };
+      calls.push(call);
+      const { status, body } = answer(call);
+      return new Response(JSON.stringify(body), { status });
+    })
+  );
+  return calls;
+}
+
+const NEEDS_SAVE = 'Guarda la campaña una vez para agregar imágenes.';
+
+describe('L1: a picture in a side of a two-column block before the first save (way b)', () => {
+  it('before the first save a side’s «Imagen» box is off with the add-picture buttons’ reason; text and button stay on', () => {
+    quietFetch();
+    render(<CampaignEditor campaign={null} brand={EDITOR_BRAND} />);
+    fireEvent.click(screen.getByTestId('correos-agregar-columnas'));
+    for (const side of ['izquierda', 'derecha']) {
+      const box = screen.getByTestId(`correos-columna-${side}-con-imagen`);
+      expect(box).toBeDisabled();
+      expect(box).not.toBeChecked();
+      expect(box).toHaveAccessibleDescription(NEEDS_SAVE);
+      expect(screen.getByTestId(`correos-columna-${side}-imagen-por-que`)).toHaveTextContent(NEEDS_SAVE);
+      expect(screen.getByTestId(`correos-columna-${side}-con-texto`)).toBeEnabled();
+      expect(screen.getByTestId(`correos-columna-${side}-con-boton`)).toBeEnabled();
+      fireEvent.click(box);
+      expect(box).not.toBeChecked();
+      expect(screen.queryByTestId(`correos-columna-${side}-imagen-archivo`)).toBeNull();
+    }
+    // The same reason as the add-picture buttons.
+    expect(screen.getByTestId('correos-agregar-imagen')).toHaveAccessibleDescription(NEEDS_SAVE);
+  });
+
+  it('a saved campaign: the box is on, with no reason beside it', () => {
+    quietFetch();
+    render(<CampaignEditor campaign={campaignOf()} brand={EDITOR_BRAND} />);
+    fireEvent.click(screen.getByTestId('correos-agregar-columnas'));
+    const box = screen.getByTestId('correos-columna-izquierda-con-imagen');
+    expect(box).toBeEnabled();
+    expect(screen.queryByTestId('correos-columna-izquierda-imagen-por-que')).toBeNull();
+    fireEvent.click(box);
+    expect(box).toBeChecked();
+    expect(screen.getByTestId('correos-columna-izquierda-imagen-archivo')).toBeEnabled();
+  });
+
+  it('a starting design’s column picture stays before the first save and can be taken off (not put back until saved)', () => {
+    quietFetch();
+    const start: EmailContent = {
+      subject: '',
+      previewLine: '',
+      blocks: [{ kind: 'columns', left: { picture: { url: 'https://example.test/muestra.png', description: 'Muestra' } }, right: { text: rich(p(text('Noticia'))) } }],
+    };
+    render(<CampaignEditor campaign={null} brand={EDITOR_BRAND} start={start} />);
+    const left = screen.getByTestId('correos-columna-izquierda');
+    const box = within(left).getByTestId('correos-columna-izquierda-con-imagen');
+    expect(box).toBeChecked();
+    expect(box).toBeEnabled();
+    expect(within(left).getByTestId('correos-columna-izquierda-imagen-descripcion')).toHaveValue('Muestra');
+    fireEvent.click(box);
+    expect(box).not.toBeChecked();
+    expect(box).toBeDisabled();
+    expect(box).toHaveAccessibleDescription(NEEDS_SAVE);
+  });
+
+  it('«Guardar» of a new email with a design picture that lost its description names the field', async () => {
+    const calls = quietFetch((call) =>
+      call.url === '/api/admin/correos/campanas'
+        ? { status: 422, body: { error: 'El bloque 1: columna izquierda necesita una descripción de la imagen.', errors: ['El bloque 1: columna izquierda necesita una descripción de la imagen.'] } }
+        : { status: 404, body: {} }
+    );
+    const start: EmailContent = {
+      subject: 'Asunto inventado',
+      previewLine: '',
+      blocks: [{ kind: 'columns', left: { picture: { url: 'https://example.test/muestra.png', description: 'Muestra' } }, right: { text: rich(p(text('Noticia'))) } }],
+    };
+    render(<CampaignEditor campaign={null} brand={EDITOR_BRAND} start={start} />);
+    fireEvent.change(screen.getByTestId('correos-columna-izquierda-imagen-descripcion'), { target: { value: '' } });
+    fireEvent.click(screen.getByTestId('correos-editor-guardar'));
+    await screen.findByText('No se guardó.');
+    const sent = calls.find((call) => call.url === '/api/admin/correos/campanas')!.body as { blocks: unknown[] };
+    expect(sent.blocks[0]).toMatchObject({ kind: 'columns', left: { picture: { url: 'https://example.test/muestra.png', description: '' } } });
+    await waitFor(() => expect(screen.getAllByText(/necesita una descripción de la imagen/).length).toBeGreaterThan(0));
+  });
+});

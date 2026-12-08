@@ -29,6 +29,8 @@ export const SETTINGS_WORDS = Object.freeze({
   text: 'Texto',
   button: 'Botón',
   uploadHint: 'Guarda la campaña una vez para poder subir imágenes.',
+  /** The reason beside a side's «Imagen» box before the first save: the add-picture buttons' own words. */
+  pictureNeedsSave: 'Guarda la campaña una vez para agregar imágenes.',
   uploadKinds: 'PNG, JPG, GIF o WEBP, de hasta 2 MB.',
 });
 
@@ -323,6 +325,11 @@ export function ColumnsFields({
         const label = capital(name);
         const of = ` del ${name}${nameSuffix}`;
         const busyKey = `${block.key}:${side}`;
+        // Release 9, part 9c (L1, way b): before the campaign's first save a side cannot be given a picture, since
+        // the picture could not be uploaded and the email could not be saved with it; the same reason as the
+        // add-picture buttons is said beside the box. A picture the side already holds (a starting design's) stays.
+        const pictureLocked = !canUpload && value.picture === undefined;
+        const whyId = `${t(base)}-${block.key}-imagen-por-que`;
         const set = <K extends keyof ColumnSide>(part: K, on: boolean, start: () => NonNullable<ColumnSide[K]>) =>
           changeSide(side, (current) => {
             const copy: ColumnSide = { ...current };
@@ -339,7 +346,12 @@ export function ColumnsFields({
                   label={SETTINGS_WORDS.picture}
                   aria-label={`${SETTINGS_WORDS.picture}${of}`}
                   checked={value.picture !== undefined}
-                  onChange={(event) => set('picture', event.currentTarget.checked, (): ColumnPicture => ({ url: '', description: '' }))}
+                  disabled={pictureLocked}
+                  aria-describedby={pictureLocked ? whyId : undefined}
+                  onChange={(event) => {
+                    if (pictureLocked) return;
+                    set('picture', event.currentTarget.checked, (): ColumnPicture => ({ url: '', description: '' }));
+                  }}
                   data-testid={t(`${base}-con-imagen`)}
                 />
                 <Checkbox
@@ -356,6 +368,11 @@ export function ColumnsFields({
                   onChange={(event) => set('button', event.currentTarget.checked, (): ColumnButton => ({ label: '', link: '' }))}
                   data-testid={t(`${base}-con-boton`)}
                 />
+                {pictureLocked ? (
+                  <span id={whyId} className="w-full text-sm text-gray-600" data-testid={t(`${base}-imagen-por-que`)}>
+                    {SETTINGS_WORDS.pictureNeedsSave}
+                  </span>
+                ) : null}
               </div>
             )}
             {!sideHasSomething(value) ? <p className="text-sm text-gray-600">{SETTINGS_WORDS.sideEmpty}</p> : null}

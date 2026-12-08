@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "60c05cc12ae8d12b1ed5bbf8183c9b785523ddc4",
-  "date": "2026-12-07T19:07:41-03:00"
+  "commit": "e3face77ed87d9b6decfc369452c9aaadad6ad54",
+  "date": "2026-12-08T16:29:21-03:00"
  },
  "screens": [
   {
@@ -579,7 +579,11 @@
      "components/site/SiteLayout.tsx:134",
      "components/site/SiteLayout.tsx:187",
      "contexts/AuthContext.tsx:241",
+     "hooks/useAssessmentResponseForm.ts:149",
+     "hooks/useAssessmentResponseForm.ts:402",
      "hooks/useAuthEnhanced.ts:408",
+     "hooks/useDirectivoResults.ts:169",
+     "hooks/useDirectivoResults.ts:36",
      "hooks/usePanel.ts:204",
      "hooks/usePanel.ts:374",
      "hooks/usePanel.ts:385",
@@ -595,7 +599,7 @@
      "hooks/useSessionsList.ts:139",
      "hooks/useSessionsList.ts:198",
      "lib/auth/forced-password-change.ts:109",
-     "lib/correos-host/page-guard.ts:17",
+     "lib/correos-host/page-guard.ts:37",
      "lib/frontend-auth-utils.ts:100",
      "lib/frontend-auth-utils.ts:401",
      "lib/frontend-auth-utils.ts:405",
@@ -771,10 +775,6 @@
      "pages/detailed-reports.tsx:148",
      "pages/detailed-reports.tsx:200",
      "pages/detailed-reports.tsx:262",
-     "pages/directivo/assessments/dashboard.tsx:149",
-     "pages/directivo/assessments/dashboard.tsx:282",
-     "pages/docente/assessments/[instanceId]/index.tsx:158",
-     "pages/docente/assessments/[instanceId]/index.tsx:411",
      "pages/docente/assessments/[instanceId]/results.tsx:37",
      "pages/docente/assessments/[instanceId]/results.tsx:92",
      "pages/docente/assessments/index.tsx:143",

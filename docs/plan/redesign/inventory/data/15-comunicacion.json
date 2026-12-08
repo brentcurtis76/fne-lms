@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "60c05cc12ae8d12b1ed5bbf8183c9b785523ddc4",
-  "date": "2026-12-07T19:07:41-03:00"
+  "commit": "e3face77ed87d9b6decfc369452c9aaadad6ad54",
+  "date": "2026-12-08T16:29:21-03:00"
  },
  "screens": [
   {
@@ -615,7 +615,7 @@
   {
    "file": "pages/admin/correos/campanas/[id]/index.tsx",
    "route": "/admin/correos/campanas/[id]",
-   "lines": 40,
+   "lines": 43,
    "marks": {},
    "frame": "none",
    "server": "getServerSideProps",
@@ -666,7 +666,7 @@
     },
     "inPage": [],
     "linkedFrom": [
-     "components/correos/CampaignEditor.tsx:180",
+     "components/correos/CampaignEditor.tsx:345",
      "components/correos/campaign-screens.ts:57",
      "components/correos/campaign-screens.ts:82"
     ],
@@ -685,14 +685,14 @@
    "rows": [
     {
      "kind": "piece",
-     "line": 35,
+     "line": 38,
      "in": "CorreosCampanaContenido",
      "text": "current: contenido · title: Contenido de la campaña",
      "tag": "CampaignFrame"
     },
     {
      "kind": "piece",
-     "line": 36,
+     "line": 39,
      "in": "CorreosCampanaContenido",
      "text": "",
      "tag": "CampaignEditor"
@@ -706,14 +706,18 @@
    ],
    "db": [],
    "pieces": [
+    "components/correos/BlockDrag.tsx",
     "components/correos/BlockSettings.tsx",
     "components/correos/CampaignEditor.tsx",
     "components/correos/CampaignFrame.tsx",
     "components/correos/CorreosNav.tsx",
+    "components/correos/EmailPicture.tsx",
     "components/correos/LiveEmail.tsx",
     "components/correos/RichTextEditor.tsx",
+    "components/correos/TestAddress.tsx",
     "components/correos/api.ts",
     "components/correos/campaign-screens.ts",
+    "components/correos/editing-lock.ts",
     "components/correos/rich-convert.ts",
     "components/ui/kit/Button.tsx",
     "components/ui/kit/Card.tsx",
@@ -731,6 +735,7 @@
     "lib/correos-host/page-guard.ts",
     "lib/correos/blocks.ts",
     "lib/correos/limits.ts",
+    "lib/correos/template.tsx",
     "lib/correos/validate.ts",
     "lib/legal/privacy-notice.ts",
     "lib/utils/app-url.ts",
@@ -745,7 +750,7 @@
       "POST"
      ],
      "from": [
-      "components/correos/CampaignEditor.tsx:177"
+      "components/correos/CampaignEditor.tsx:329"
      ]
     },
     {
@@ -761,7 +766,7 @@
      "route": "/api/admin/correos/campanas/vista-previa-viva",
      "methods": [],
      "from": [
-      "components/correos/LiveEmail.tsx:23"
+      "components/correos/LiveEmail.tsx:27"
      ]
     }
    ]
@@ -1814,7 +1819,7 @@
   {
    "file": "pages/admin/correos/campanas/[id]/vista-previa.tsx",
    "route": "/admin/correos/campanas/[id]/vista-previa",
-   "lines": 185,
+   "lines": 201,
    "marks": {},
    "frame": "none",
    "server": "getServerSideProps",
@@ -1878,32 +1883,22 @@
    "rows": [
     {
      "kind": "list",
-     "line": 21,
+     "line": 36,
      "text": "WIDTHS",
      "items": [
-      "Escritorio",
+      "Computador",
       "Teléfono"
      ]
     },
     {
      "kind": "gate",
-     "line": 46,
+     "line": 60,
      "in": "Preview",
      "text": "!alive"
     },
     {
-     "kind": "list",
-     "line": 66,
-     "in": "sendTest",
-     "when": "answer.status === 200 && answer.body?.status === 'sent'",
-     "text": "where",
-     "items": [
-      "solo a tu dirección{answer.body.to ? `, ${answe…}"
-     ]
-    },
-    {
      "kind": "text",
-     "line": 87,
+     "line": 95,
      "in": "Preview",
      "when": "abOn",
      "text": "Versión que se muestra y se prueba",
@@ -1911,7 +1906,7 @@
     },
     {
      "kind": "hook",
-     "line": 87,
+     "line": 95,
      "in": "Preview",
      "when": "abOn",
      "text": "role=group",
@@ -1921,7 +1916,7 @@
     },
     {
      "kind": "hook",
-     "line": 87,
+     "line": 95,
      "in": "Preview",
      "when": "abOn",
      "text": "testid=correos-campana-version",
@@ -1930,7 +1925,7 @@
     },
     {
      "kind": "button",
-     "line": 89,
+     "line": 97,
      "in": "Preview",
      "when": "abOn && each (['A', 'B'] as Version[])",
      "text": "Versión {key}",
@@ -1942,53 +1937,57 @@
     },
     {
      "kind": "text",
-     "line": 104,
+     "line": 112,
      "in": "Preview",
      "when": "abOn",
      "text": "La vista previa y la prueba son de la versión {version} ."
     },
     {
-     "kind": "button",
-     "line": 109,
+     "kind": "form",
+     "line": 115,
      "in": "Preview",
-     "text": "Enviarme una prueba de la versión {version} / Enviarme una prueba",
-     "action": "{sendTest}",
+     "text": "{(event) => { event.preventDefault(); void sendTest(); }}",
+     "aria": "Enviar una prueba"
+    },
+    {
+     "kind": "piece",
+     "line": 124,
+     "in": "Preview",
+     "text": "note: No cuenta para el límite diario ni cambia la campaña.",
+     "tag": "TestAddressField",
+     "hook": {
+      "id": "correos-campana-prueba-destino"
+     }
+    },
+    {
+     "kind": "button",
+     "line": 132,
+     "in": "Preview",
+     "text": "Enviar una prueba de la versión {version} / Enviar prueba",
+     "submit": true,
      "disabled": "{!preview}",
      "hook": {
       "testid": "correos-campana-prueba"
      }
     },
     {
-     "kind": "text",
-     "line": 114,
-     "in": "Preview",
-     "text": "La prueba llega solo a tu propia dirección, con «[PRUEBA]» en el asunto. No cuenta para el límite diario ni cambia la campaña."
-    },
-    {
      "kind": "piece",
-     "line": 118,
+     "line": 137,
      "in": "Preview",
      "when": "outcome",
      "text": "",
-     "tag": "ResultNotice"
-    },
-    {
-     "kind": "value",
-     "line": 118,
-     "in": "Preview",
-     "when": "outcome",
-     "text": "{outcome.text}"
+     "tag": "TestResult"
     },
     {
      "kind": "text",
-     "line": 123,
+     "line": 139,
      "in": "Preview",
      "text": "Ancho de la vista previa",
      "attr": "aria-label"
     },
     {
      "kind": "hook",
-     "line": 123,
+     "line": 139,
      "in": "Preview",
      "text": "role=group",
      "type": "role",
@@ -1997,7 +1996,7 @@
     },
     {
      "kind": "button",
-     "line": 125,
+     "line": 141,
      "in": "Preview",
      "when": "each (Object.keys(WIDTHS) as WidthKey[])",
      "text": "{WIDTHS[key].label}",
@@ -2008,20 +2007,20 @@
     },
     {
      "kind": "text",
-     "line": 136,
+     "line": 152,
      "in": "Preview",
      "text": "{frameWidth} px"
     },
     {
      "kind": "text",
-     "line": 141,
+     "line": 157,
      "in": "Preview",
      "when": "preview",
      "text": "Asunto:"
     },
     {
      "kind": "hook",
-     "line": 141,
+     "line": 157,
      "in": "Preview",
      "when": "preview",
      "text": "testid=correos-campana-preview-asunto",
@@ -2030,14 +2029,14 @@
     },
     {
      "kind": "value",
-     "line": 141,
+     "line": 157,
      "in": "Preview",
      "when": "preview",
      "text": "{preview.subject}"
     },
     {
      "kind": "piece",
-     "line": 147,
+     "line": 163,
      "in": "Preview",
      "when": "loadError",
      "text": "tone: error · title: No se pudo mostrar el correo.",
@@ -2045,21 +2044,21 @@
     },
     {
      "kind": "text",
-     "line": 148,
+     "line": 164,
      "in": "Preview",
      "when": "loadError",
      "text": "Vuelve a cargar la página en un momento."
     },
     {
      "kind": "value",
-     "line": 151,
+     "line": 167,
      "in": "Preview",
      "when": "loadError && loadError.length > 1 && each loadError",
      "text": "{message}"
     },
     {
      "kind": "media",
-     "line": 159,
+     "line": 175,
      "in": "Preview",
      "when": "!(loadError) && preview",
      "text": "iframe · {`Vista previa del correo «${preview.subject}»`}",
@@ -2070,7 +2069,7 @@
     },
     {
      "kind": "piece",
-     "line": 168,
+     "line": 184,
      "in": "Preview",
      "when": "!(loadError) && !(preview)",
      "text": "label: Dibujando la vista previa",
@@ -2078,46 +2077,10 @@
     },
     {
      "kind": "piece",
-     "line": 180,
+     "line": 196,
      "in": "CorreosCampanaVistaPrevia",
      "text": "current: vista-previa · title: Vista previa de la campaña",
      "tag": "CampaignFrame"
-    },
-    {
-     "kind": "string",
-     "line": 69,
-     "in": "Preview",
-     "text": "Prueba de la versión {sent} enviada."
-    },
-    {
-     "kind": "string",
-     "line": 69,
-     "in": "Preview",
-     "text": "Prueba enviada."
-    },
-    {
-     "kind": "string",
-     "line": 70,
-     "in": "Preview",
-     "text": "Enviamos la versión {sent} {where}. Revisa tu bandeja de entrada."
-    },
-    {
-     "kind": "string",
-     "line": 70,
-     "in": "Preview",
-     "text": "La enviamos {where}. Revisa tu bandeja de entrada."
-    },
-    {
-     "kind": "string",
-     "line": 76,
-     "in": "Preview",
-     "text": "No se envió la prueba de la versión {sent}."
-    },
-    {
-     "kind": "string",
-     "line": 76,
-     "in": "Preview",
-     "text": "No se envió la prueba."
     },
     {
      "kind": "hook",
@@ -2130,6 +2093,7 @@
    "pieces": [
     "components/correos/CampaignFrame.tsx",
     "components/correos/CorreosNav.tsx",
+    "components/correos/TestAddress.tsx",
     "components/correos/api.ts",
     "components/correos/campaign-screens.ts",
     "components/ui/kit/Button.tsx",
@@ -2652,7 +2616,8 @@
     "qaScenarios": {},
     "tests": {
      "e2eCi": [
-      "tests/e2e/correos-campanas.spec.ts"
+      "tests/e2e/correos-campanas.spec.ts",
+      "tests/e2e/correos-editor-en-correo.spec.ts"
      ],
      "e2e": [],
      "unit": [
@@ -2709,15 +2674,19 @@
    ],
    "db": [],
    "pieces": [
+    "components/correos/BlockDrag.tsx",
     "components/correos/BlockSettings.tsx",
     "components/correos/CampaignEditor.tsx",
     "components/correos/CampaignFrame.tsx",
     "components/correos/CorreosNav.tsx",
+    "components/correos/EmailPicture.tsx",
     "components/correos/LiveEmail.tsx",
     "components/correos/RichTextEditor.tsx",
     "components/correos/StartingDesignPicker.tsx",
+    "components/correos/TestAddress.tsx",
     "components/correos/api.ts",
     "components/correos/campaign-screens.ts",
+    "components/correos/editing-lock.ts",
     "components/correos/rich-convert.ts",
     "components/ui/kit/Button.tsx",
     "components/ui/kit/Card.tsx",
@@ -2735,6 +2704,7 @@
     "lib/correos/blocks.ts",
     "lib/correos/designs.ts",
     "lib/correos/limits.ts",
+    "lib/correos/template.tsx",
     "lib/correos/validate.ts",
     "lib/legal/privacy-notice.ts",
     "lib/utils/app-url.ts",
@@ -2749,7 +2719,7 @@
       "POST"
      ],
      "from": [
-      "components/correos/CampaignEditor.tsx:177"
+      "components/correos/CampaignEditor.tsx:329"
      ]
     },
     {
@@ -2765,7 +2735,7 @@
      "route": "/api/admin/correos/campanas/vista-previa-viva",
      "methods": [],
      "from": [
-      "components/correos/LiveEmail.tsx:23"
+      "components/correos/LiveEmail.tsx:27"
      ]
     }
    ]
@@ -5129,7 +5099,7 @@
   {
    "file": "pages/admin/correos/vista-previa.tsx",
    "route": "/admin/correos/vista-previa",
-   "lines": 177,
+   "lines": 176,
    "marks": {},
    "frame": "none",
    "server": "getServerSideProps",
@@ -5182,31 +5152,35 @@
     "linkedFrom": [],
     "qaScenarios": {},
     "tests": {
-     "e2eCi": [],
+     "e2eCi": [
+      "tests/e2e/correos-editor-en-correo.spec.ts"
+     ],
      "e2e": [],
-     "unit": []
+     "unit": [
+      "__tests__/correos/campaign-screens.test.tsx"
+     ]
     }
    },
    "rows": [
     {
      "kind": "list",
-     "line": 21,
+     "line": 37,
      "text": "WIDTHS",
      "items": [
-      "Escritorio",
+      "Computador",
       "Teléfono"
      ]
     },
     {
      "kind": "piece",
-     "line": 110,
+     "line": 96,
      "in": "CorreosVistaPrevia",
      "text": "pageTitle: Vista previa de correos · breadcrumbs: Administración / Correos / Vista previa",
      "tag": "AdminShell"
     },
     {
      "kind": "hook",
-     "line": 115,
+     "line": 101,
      "in": "CorreosVistaPrevia",
      "text": "testid=correos-vista-previa",
      "type": "mark",
@@ -5214,49 +5188,56 @@
     },
     {
      "kind": "piece",
-     "line": 116,
+     "line": 102,
      "in": "CorreosVistaPrevia",
-     "text": "eyebrow: Correos · title: Vista previa del correo · description: Así se ve un correo de ejemplo con la marca de la Fundación. Puedes enviarte una prueba a tu propia dirección.",
+     "text": "eyebrow: Correos · title: Vista previa del correo · description: Así se ve un correo de ejemplo con la marca de la Fundación. Puedes enviar una prueba a una dirección.",
      "tag": "PageHeader"
     },
     {
-     "kind": "button",
-     "line": 121,
+     "kind": "form",
+     "line": 108,
      "in": "CorreosVistaPrevia",
-     "text": "Enviarme una prueba",
-     "action": "{sendTest}",
+     "text": "{(event) => { event.preventDefault(); void sendTest(); }}",
+     "aria": "Enviar una prueba"
+    },
+    {
+     "kind": "piece",
+     "line": 117,
+     "in": "CorreosVistaPrevia",
+     "text": "",
+     "tag": "TestAddressField",
+     "hook": {
+      "id": "correos-prueba-destino"
+     }
+    },
+    {
+     "kind": "button",
+     "line": 124,
+     "in": "CorreosVistaPrevia",
+     "text": "Enviar prueba",
+     "submit": true,
      "hook": {
       "testid": "correos-enviar-prueba"
      }
     },
     {
      "kind": "piece",
-     "line": 128,
+     "line": 130,
      "in": "CorreosVistaPrevia",
      "when": "outcome",
      "text": "",
-     "tag": "Notice",
-     "hook": {
-      "testid": "correos-resultado"
-     }
-    },
-    {
-     "kind": "value",
-     "line": 128,
-     "in": "CorreosVistaPrevia",
-     "when": "outcome",
-     "text": "{outcome.text}"
+     "tag": "TestResult"
     },
     {
      "kind": "text",
-     "line": 133,
+     "line": 132,
      "in": "CorreosVistaPrevia",
      "text": "Ancho de la vista previa",
      "attr": "aria-label"
     },
     {
      "kind": "hook",
-     "line": 133,
+     "line": 132,
      "in": "CorreosVistaPrevia",
      "text": "role=group",
      "type": "role",
@@ -5265,7 +5246,7 @@
     },
     {
      "kind": "button",
-     "line": 135,
+     "line": 134,
      "in": "CorreosVistaPrevia",
      "when": "each (Object.keys(WIDTHS) as WidthKey[])",
      "text": "{WIDTHS[key].label}",
@@ -5276,20 +5257,20 @@
     },
     {
      "kind": "text",
-     "line": 146,
+     "line": 145,
      "in": "CorreosVistaPrevia",
      "text": "{frameWidth} px"
     },
     {
      "kind": "text",
-     "line": 151,
+     "line": 150,
      "in": "CorreosVistaPrevia",
      "when": "preview",
      "text": "Asunto:"
     },
     {
      "kind": "piece",
-     "line": 157,
+     "line": 156,
      "in": "CorreosVistaPrevia",
      "when": "loadError",
      "text": "tone: error · title: No se pudo mostrar el correo.",
@@ -5297,14 +5278,14 @@
     },
     {
      "kind": "text",
-     "line": 158,
+     "line": 157,
      "in": "CorreosVistaPrevia",
      "when": "loadError",
      "text": "Vuelve a cargar la página en un momento."
     },
     {
      "kind": "media",
-     "line": 161,
+     "line": 160,
      "in": "CorreosVistaPrevia",
      "when": "!(loadError) && preview",
      "text": "iframe · Correo de ejemplo",
@@ -5315,69 +5296,17 @@
     },
     {
      "kind": "piece",
-     "line": 170,
+     "line": 169,
      "in": "CorreosVistaPrevia",
      "when": "!(loadError) && !(preview)",
      "text": "label: Cargando el correo de ejemplo",
      "tag": "LoadingBlock"
-    },
-    {
-     "kind": "string",
-     "line": 39,
-     "in": "describeSend",
-     "text": "Prueba enviada."
-    },
-    {
-     "kind": "string",
-     "line": 39,
-     "in": "describeSend",
-     "text": "La enviamos a tu dirección{body.to ? `, ${body.to}` : …}. Revisa tu bandeja de entrada."
-    },
-    {
-     "kind": "string",
-     "line": 44,
-     "in": "describeSend",
-     "text": "No se envió."
-    },
-    {
-     "kind": "string",
-     "line": 45,
-     "in": "describeSend",
-     "text": "El servicio de correo no está configurado en este entorno, así que no salió ningún mensaje."
-    },
-    {
-     "kind": "string",
-     "line": 57,
-     "in": "describeSend",
-     "text": "Tu cuenta no tiene una dirección de correo registrada."
-    },
-    {
-     "kind": "string",
-     "line": 62,
-     "in": "describeSend",
-     "text": "El servicio de correo no aceptó el mensaje o no pudimos comprobar tu cuenta. Inténtalo de nuevo más tarde."
-    },
-    {
-     "kind": "string",
-     "line": 65,
-     "in": "describeSend",
-     "text": "Tu sesión terminó. Vuelve a iniciar sesión."
-    },
-    {
-     "kind": "string",
-     "line": 66,
-     "in": "describeSend",
-     "text": "Solo un administrador puede enviar la prueba."
-    },
-    {
-     "kind": "string",
-     "line": 67,
-     "in": "describeSend",
-     "text": "Algo falló al enviar la prueba. Inténtalo de nuevo más tarde."
     }
    ],
    "db": [],
    "pieces": [
+    "components/correos/TestAddress.tsx",
+    "components/correos/api.ts",
     "components/ui/kit/Button.tsx",
     "components/ui/kit/Field.tsx",
     "components/ui/kit/Loading.tsx",
@@ -5396,7 +5325,7 @@
      "route": "/api/admin/correos/vista-previa",
      "methods": [],
      "from": [
-      "pages/admin/correos/vista-previa.tsx:19"
+      "pages/admin/correos/vista-previa.tsx:35"
      ]
     }
    ]
@@ -6912,16 +6841,118 @@
    ],
    "db": []
   },
+  "components/correos/BlockDrag.tsx": {
+   "usedBy": [
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/nueva"
+   ],
+   "lines": 297,
+   "rows": [
+    {
+     "kind": "hook",
+     "line": 120,
+     "in": "run",
+     "when": "!(handle.isConnected)",
+     "text": "querySelector([data-drag-handle=\"{key}\"])",
+     "type": "lookup"
+    },
+    {
+     "kind": "gesture",
+     "line": 187,
+     "in": "BlockSortList",
+     "text": "onDragStart={start} · onDragEnd={end}",
+     "tag": "DndContext"
+    },
+    {
+     "kind": "value",
+     "line": 196,
+     "in": "BlockSortList",
+     "text": "{children}"
+    },
+    {
+     "kind": "value",
+     "line": 234,
+     "in": "SortableBlock",
+     "text": "{children(drag)}"
+    },
+    {
+     "kind": "button",
+     "line": 281,
+     "in": "DragHandle",
+     "text": "[icon GripIcon]",
+     "aria": "{label}",
+     "title": "{label}",
+     "hook": {
+      "testid": "{testId}"
+     }
+    },
+    {
+     "kind": "string",
+     "line": 42,
+     "in": "DRAG_WORDS",
+     "text": "Arrastrar el bloque {place} de {count}: {kind.toLowerCase()}{of}"
+    },
+    {
+     "kind": "string",
+     "line": 45,
+     "in": "DRAG_WORDS",
+     "text": "Para mover este bloque, pulsa Espacio o Intro. Después usa las flechas arriba y abajo para cambiarlo de lugar."
+    },
+    {
+     "kind": "string",
+     "line": 46,
+     "in": "DRAG_WORDS",
+     "text": "Pulsa Espacio o Intro para dejarlo ahí, o Escape para dejarlo donde estaba."
+    },
+    {
+     "kind": "string",
+     "line": 47,
+     "in": "DRAG_WORDS",
+     "text": "Bloque {kind} tomado. Posición {place} de {count}."
+    },
+    {
+     "kind": "string",
+     "line": 48,
+     "in": "DRAG_WORDS",
+     "text": "Bloque {kind} movido a la posición {place} de {count}."
+    },
+    {
+     "kind": "string",
+     "line": 49,
+     "in": "DRAG_WORDS",
+     "text": "Bloque {kind} fuera de la lista. Si lo sueltas aquí, vuelve a su lugar."
+    },
+    {
+     "kind": "string",
+     "line": 50,
+     "in": "DRAG_WORDS",
+     "text": "Bloque {kind} soltado en la posición {place} de {count}."
+    },
+    {
+     "kind": "string",
+     "line": 51,
+     "in": "DRAG_WORDS",
+     "text": "Bloque {kind} soltado fuera de la lista. Volvió a la posición {place} de {count}."
+    },
+    {
+     "kind": "string",
+     "line": 52,
+     "in": "DRAG_WORDS",
+     "text": "Movimiento cancelado. El bloque volvió a la posición {place} de {count}."
+    }
+   ],
+   "db": []
+  },
   "components/correos/BlockSettings.tsx": {
    "usedBy": [
     "/admin/correos/campanas/[id]",
     "/admin/correos/campanas/nueva"
    ],
-   "lines": 437,
+   "lines": 484,
    "rows": [
     {
      "kind": "hook",
-     "line": 103,
+     "line": 105,
      "in": "BackgroundField",
      "when": "readOnly || !brand",
      "text": "testid={t('correos-bloque-fondo-actual')}",
@@ -6930,14 +6961,14 @@
     },
     {
      "kind": "value",
-     "line": 103,
+     "line": 105,
      "in": "BackgroundField",
      "when": "readOnly || !brand",
      "text": "{SETTINGS_WORDS.background} : {SETTINGS_WORDS.noBackground.toLower…} / {chosen?.label} / {current}"
     },
     {
      "kind": "hook",
-     "line": 111,
+     "line": 113,
      "in": "BackgroundField",
      "text": "role=group",
      "type": "role",
@@ -6946,13 +6977,13 @@
     },
     {
      "kind": "value",
-     "line": 112,
+     "line": 114,
      "in": "BackgroundField",
      "text": "{SETTINGS_WORDS.background}"
     },
     {
      "kind": "button",
-     "line": 116,
+     "line": 118,
      "in": "BackgroundField",
      "text": "{SETTINGS_WORDS.noBackground}",
      "action": "{() => onChoose(null)}",
@@ -6962,7 +6993,7 @@
     },
     {
      "kind": "button",
-     "line": 121,
+     "line": 123,
      "in": "BackgroundField",
      "when": "each offered",
      "text": "{entry.label}",
@@ -6973,13 +7004,13 @@
     },
     {
      "kind": "value",
-     "line": 134,
+     "line": 136,
      "in": "BackgroundField",
      "text": "{SETTINGS_WORDS.backgroundHelp}"
     },
     {
      "kind": "hook",
-     "line": 137,
+     "line": 139,
      "in": "BackgroundField",
      "when": "notice",
      "text": "role=status",
@@ -6988,7 +7019,7 @@
     },
     {
      "kind": "hook",
-     "line": 137,
+     "line": 139,
      "in": "BackgroundField",
      "when": "notice",
      "text": "testid={t('correos-bloque-color-quitado')}",
@@ -6997,21 +7028,21 @@
     },
     {
      "kind": "value",
-     "line": 137,
+     "line": 139,
      "in": "BackgroundField",
      "when": "notice",
      "text": "{notice}"
     },
     {
      "kind": "piece",
-     "line": 151,
+     "line": 153,
      "in": "SpacerField",
      "text": "label: Altura del espacio",
      "tag": "Field"
     },
     {
      "kind": "piece",
-     "line": 153,
+     "line": 155,
      "in": "SpacerField",
      "when": "each SPACER_HEIGHTS",
      "text": "label: {capital(SPACER_HEIGHT_NAMES…} ({SPACER_PIXELS[height]} px)",
@@ -7022,21 +7053,21 @@
     },
     {
      "kind": "label",
-     "line": 215,
+     "line": 217,
      "in": "PictureFields",
      "text": "Imagen",
      "for": "{inputId}"
     },
     {
      "kind": "media",
-     "line": 220,
+     "line": 222,
      "in": "PictureFields",
      "when": "value.url",
      "text": "img · alt {value.description || 'Imagen del bloque, todavía sin descripción'} · {value.url}"
     },
     {
      "kind": "field",
-     "line": 224,
+     "line": 226,
      "in": "PictureFields",
      "when": "!(readOnly)",
      "screen": "sr-only",
@@ -7051,7 +7082,7 @@
     },
     {
      "kind": "button",
-     "line": 239,
+     "line": 241,
      "in": "PictureFields",
      "when": "!(readOnly)",
      "text": "Cambiar imagen / Subir imagen",
@@ -7061,14 +7092,14 @@
     },
     {
      "kind": "value",
-     "line": 249,
+     "line": 251,
      "in": "PictureFields",
      "when": "!(readOnly)",
      "text": "{SETTINGS_WORDS.uploadKinds} / {SETTINGS_WORDS.uploadHint}"
     },
     {
      "kind": "hook",
-     "line": 254,
+     "line": 256,
      "in": "PictureFields",
      "when": "errors.url",
      "text": "testid={ids.error} id={inputId}-error",
@@ -7077,21 +7108,21 @@
     },
     {
      "kind": "value",
-     "line": 254,
+     "line": 256,
      "in": "PictureFields",
      "when": "errors.url",
      "text": "{errors.url}"
     },
     {
      "kind": "piece",
-     "line": 259,
+     "line": 261,
      "in": "PictureFields",
      "text": "label: Descripción de la imagen · help: Obligatoria. La leen los lectores de pantalla y se muestra cuando las imágenes están bloqueadas.",
      "tag": "Field"
     },
     {
      "kind": "field",
-     "line": 265,
+     "line": 267,
      "in": "PictureFields",
      "text": "",
      "type": "text",
@@ -7103,7 +7134,7 @@
     },
     {
      "kind": "piece",
-     "line": 268,
+     "line": 270,
      "in": "PictureFields",
      "when": "withLink",
      "text": "label: Enlace de la imagen · help: Opcional. Adónde lleva la imagen al hacer clic.",
@@ -7111,7 +7142,7 @@
     },
     {
      "kind": "field",
-     "line": 269,
+     "line": 271,
      "in": "PictureFields",
      "when": "withLink",
      "text": "",
@@ -7124,7 +7155,7 @@
     },
     {
      "kind": "list",
-     "line": 324,
+     "line": 349,
      "in": "ColumnsFields",
      "when": "each COLUMN_SIDES",
      "text": "of",
@@ -7134,7 +7165,7 @@
     },
     {
      "kind": "hook",
-     "line": 334,
+     "line": 364,
      "in": "ColumnsFields",
      "when": "each COLUMN_SIDES",
      "text": "testid={t(base)}",
@@ -7143,14 +7174,14 @@
     },
     {
      "kind": "label",
-     "line": 335,
+     "line": 365,
      "in": "ColumnsFields",
      "when": "each COLUMN_SIDES",
      "text": "{label}"
     },
     {
      "kind": "hook",
-     "line": 337,
+     "line": 367,
      "in": "ColumnsFields",
      "when": "each COLUMN_SIDES && !(readOnly)",
      "text": "role=group",
@@ -7160,20 +7191,28 @@
     },
     {
      "kind": "field",
-     "line": 338,
+     "line": 368,
      "in": "ColumnsFields",
      "when": "each COLUMN_SIDES && !(readOnly)",
      "text": "{`${SETTINGS_WORDS.picture}${of}`}",
      "type": "checkbox",
      "aria": "{`${SETTINGS_WORDS.picture}${of}`}",
-     "action": "{(event) => set('picture', event.currentTarget.checked, (): ColumnPicture => ({ …}",
+     "disabled": "{pictureLocked}",
+     "action": "{(event) => { if (pictureLocked) return; const on = event.currentTarget.checked;…}",
      "hook": {
       "testid": "{t(`${base}-con-imagen`)}"
      }
     },
     {
+     "kind": "gate",
+     "line": 375,
+     "in": "ColumnsFields",
+     "when": "each COLUMN_SIDES && !(readOnly)",
+     "text": "pictureLocked"
+    },
+    {
      "kind": "field",
-     "line": 345,
+     "line": 386,
      "in": "ColumnsFields",
      "when": "each COLUMN_SIDES && !(readOnly)",
      "text": "{`${SETTINGS_WORDS.text}${of}`}",
@@ -7186,7 +7225,7 @@
     },
     {
      "kind": "field",
-     "line": 352,
+     "line": 393,
      "in": "ColumnsFields",
      "when": "each COLUMN_SIDES && !(readOnly)",
      "text": "{`${SETTINGS_WORDS.button}${of}`}",
@@ -7198,15 +7237,31 @@
      }
     },
     {
+     "kind": "hook",
+     "line": 401,
+     "in": "ColumnsFields",
+     "when": "each COLUMN_SIDES && !(readOnly) && pictureLocked",
+     "text": "testid={t(`${base}-imagen-por-que`)} id={t(base)}-{block.key}-imagen-por-que",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
      "kind": "value",
-     "line": 361,
+     "line": 401,
+     "in": "ColumnsFields",
+     "when": "each COLUMN_SIDES && !(readOnly) && pictureLocked",
+     "text": "{SETTINGS_WORDS.pictureNeedsSave}"
+    },
+    {
+     "kind": "value",
+     "line": 407,
      "in": "ColumnsFields",
      "when": "each COLUMN_SIDES && !sideHasSomething(value)",
      "text": "{SETTINGS_WORDS.sideEmpty}"
     },
     {
      "kind": "piece",
-     "line": 390,
+     "line": 437,
      "in": "ColumnsFields",
      "when": "each COLUMN_SIDES && value.text !== undefined",
      "text": "label: Texto del {name}",
@@ -7214,7 +7269,7 @@
     },
     {
      "kind": "piece",
-     "line": 404,
+     "line": 451,
      "in": "ColumnsFields",
      "when": "each COLUMN_SIDES && value.button",
      "text": "label: Texto del botón",
@@ -7222,7 +7277,7 @@
     },
     {
      "kind": "field",
-     "line": 405,
+     "line": 452,
      "in": "ColumnsFields",
      "when": "each COLUMN_SIDES && value.button",
      "text": "{`Texto del botón${of}`}",
@@ -7236,7 +7291,7 @@
     },
     {
      "kind": "piece",
-     "line": 416,
+     "line": 463,
      "in": "ColumnsFields",
      "when": "each COLUMN_SIDES && value.button",
      "text": "label: Enlace del botón · help: Empieza con https://, http:// o mailto:.",
@@ -7244,7 +7299,7 @@
     },
     {
      "kind": "field",
-     "line": 417,
+     "line": 464,
      "in": "ColumnsFields",
      "when": "each COLUMN_SIDES && value.button",
      "text": "{`Enlace del botón${of}`}",
@@ -7309,6 +7364,12 @@
      "line": 31,
      "in": "SETTINGS_WORDS",
      "text": "Guarda la campaña una vez para poder subir imágenes."
+    },
+    {
+     "kind": "string",
+     "line": 33,
+     "in": "SETTINGS_WORDS",
+     "text": "Guarda la campaña una vez para agregar imágenes."
     }
    ],
    "db": []
@@ -7318,26 +7379,45 @@
     "/admin/correos/campanas/[id]",
     "/admin/correos/campanas/nueva"
    ],
-   "lines": 860,
+   "lines": 1332,
    "rows": [
     {
      "kind": "access",
-     "line": 97,
+     "line": 135,
      "in": "CampaignEditor",
      "text": "readOnly = campaign !== null && !campaign.editable",
      "via": "declaration"
     },
     {
+     "kind": "gate",
+     "line": 143,
+     "in": "CampaignEditor",
+     "text": "!focusOnOpen.current"
+    },
+    {
+     "kind": "hook",
+     "line": 145,
+     "in": "CampaignEditor",
+     "text": "subjectField.current.focus()",
+     "type": "focus"
+    },
+    {
+     "kind": "hook",
+     "line": 237,
+     "in": "after",
+     "text": "setTimeout(…, ms)",
+     "type": "timer"
+    },
+    {
      "kind": "nav",
-     "line": 180,
-     "in": "save",
-     "when": "answer.status === 201 && answer.body && typeof (answer.body as { id?: unknown }).id === 'string'",
-     "text": "/admin/correos/campanas/[*]?guardada=1",
+     "line": 423,
+     "in": "openSaved",
+     "text": "{address}",
      "via": "router.replace"
     },
     {
      "kind": "list",
-     "line": 232,
+     "line": 509,
      "in": "upload",
      "text": "key",
      "items": [
@@ -7346,13 +7426,45 @@
     },
     {
      "kind": "confirm",
-     "line": 263,
+     "line": 543,
      "in": "chooseSameBody",
      "text": "¿Usar el mismo contenido que la versión A? / Se descartan los bloques propios de la versión B. La versión B mantiene su asunto y su línea de vista previa. / Usar el mismo contenido / Mantener el contenido propio"
     },
     {
+     "kind": "list",
+     "line": 578,
+     "in": "CampaignEditor",
+     "text": "pictureVersion",
+     "items": [
+      "B / A"
+     ]
+    },
+    {
+     "kind": "hook",
+     "line": 588,
+     "in": "selectBlock",
+     "when": "!(typeof document === 'undefined')",
+     "text": "querySelector([data-block-key=\"{key}\"])",
+     "type": "lookup"
+    },
+    {
+     "kind": "hook",
+     "line": 589,
+     "in": "selectBlock",
+     "when": "card && typeof card.scrollIntoView === 'function'",
+     "text": "card.scrollIntoView()",
+     "type": "scroll"
+    },
+    {
+     "kind": "piece",
+     "line": 594,
+     "in": "CampaignEditor",
+     "text": "",
+     "tag": "EditingLock.Provider"
+    },
+    {
      "kind": "form",
-     "line": 289,
+     "line": 595,
      "in": "CampaignEditor",
      "text": "{save}",
      "hook": {
@@ -7361,8 +7473,16 @@
      "aria": "Contenido de la campaña"
     },
     {
+     "kind": "hook",
+     "line": 604,
+     "in": "CampaignEditor",
+     "text": "testid=correos-editor-campos",
+     "type": "mark",
+     "tag": "fieldset"
+    },
+    {
      "kind": "piece",
-     "line": 298,
+     "line": 606,
      "in": "CampaignEditor",
      "when": "readOnly && campaign",
      "text": "tone: neutral · title: Solo lectura.",
@@ -7373,14 +7493,37 @@
     },
     {
      "kind": "text",
-     "line": 298,
+     "line": 607,
      "in": "CampaignEditor",
      "when": "readOnly && campaign",
-     "text": "Esta campaña está « {stateWord(campaign.state, campaign.…} » y su contenido ya no se puede cambiar."
+     "text": "Esta campaña está «"
+    },
+    {
+     "kind": "text",
+     "line": 607,
+     "in": "CampaignEditor",
+     "when": "readOnly && campaign",
+     "text": "» y su contenido ya no se puede cambiar."
+    },
+    {
+     "kind": "hook",
+     "line": 609,
+     "in": "CampaignEditor",
+     "when": "readOnly && campaign && STARTED.includes(campaign.state)",
+     "text": "testid=correos-editor-ya-sale",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
+     "kind": "text",
+     "line": 609,
+     "in": "CampaignEditor",
+     "when": "readOnly && campaign && STARTED.includes(campaign.state)",
+     "text": "Ya empezó a enviarse, así que desde aquí no se envía ninguna prueba."
     },
     {
      "kind": "piece",
-     "line": 304,
+     "line": 615,
      "in": "CampaignEditor",
      "when": "result",
      "text": "",
@@ -7388,35 +7531,35 @@
     },
     {
      "kind": "value",
-     "line": 309,
+     "line": 620,
      "in": "CampaignEditor",
      "when": "result && errors.general.length > 0 && each errors.general",
      "text": "{message}"
     },
     {
      "kind": "piece",
-     "line": 316,
+     "line": 627,
      "in": "CampaignEditor",
      "text": "",
      "tag": "Card"
     },
     {
      "kind": "piece",
-     "line": 317,
+     "line": 628,
      "in": "CampaignEditor",
      "text": "",
      "tag": "CardBody"
     },
     {
      "kind": "piece",
-     "line": 318,
+     "line": 629,
      "in": "CampaignEditor",
      "text": "label: Asunto · help: Lo que la persona ve primero en su bandeja de entrada.",
      "tag": "Field"
     },
     {
      "kind": "field",
-     "line": 319,
+     "line": 630,
      "in": "CampaignEditor",
      "text": "",
      "type": "text",
@@ -7428,14 +7571,14 @@
     },
     {
      "kind": "piece",
-     "line": 327,
+     "line": 639,
      "in": "CampaignEditor",
      "text": "label: Línea de vista previa · help: Opcional. El texto corto que algunas bandejas muestran después del asunto.",
      "tag": "Field"
     },
     {
      "kind": "field",
-     "line": 332,
+     "line": 644,
      "in": "CampaignEditor",
      "text": "",
      "type": "text",
@@ -7447,14 +7590,14 @@
     },
     {
      "kind": "piece",
-     "line": 343,
+     "line": 655,
      "in": "CampaignEditor",
      "text": "version: A",
      "tag": "BlocksEditor"
     },
     {
      "kind": "piece",
-     "line": 362,
+     "line": 676,
      "in": "CampaignEditor",
      "when": "!(readOnly)",
      "text": "",
@@ -7465,7 +7608,7 @@
     },
     {
      "kind": "piece",
-     "line": 363,
+     "line": 677,
      "in": "CampaignEditor",
      "when": "!(readOnly)",
      "text": "",
@@ -7473,7 +7616,7 @@
     },
     {
      "kind": "field",
-     "line": 364,
+     "line": 678,
      "in": "CampaignEditor",
      "when": "!(readOnly)",
      "text": "",
@@ -7486,7 +7629,7 @@
     },
     {
      "kind": "piece",
-     "line": 374,
+     "line": 688,
      "in": "CampaignEditor",
      "when": "!(readOnly) && storedOn.current && !abOn",
      "text": "tone: warning",
@@ -7497,14 +7640,14 @@
     },
     {
      "kind": "value",
-     "line": 374,
+     "line": 688,
      "in": "CampaignEditor",
      "when": "!(readOnly) && storedOn.current && !abOn",
      "text": "{AB_MESSAGES.removeB}"
     },
     {
      "kind": "hook",
-     "line": 379,
+     "line": 693,
      "in": "CampaignEditor",
      "when": "!(readOnly) && abAddLocked",
      "text": "testid=correos-editor-ab-programada id=correos-editor-ab-programada",
@@ -7513,14 +7656,14 @@
     },
     {
      "kind": "value",
-     "line": 379,
+     "line": 693,
      "in": "CampaignEditor",
      "when": "!(readOnly) && abAddLocked",
      "text": "{AB_MESSAGES.scheduledNoAdd}"
     },
     {
      "kind": "hook",
-     "line": 384,
+     "line": 698,
      "in": "CampaignEditor",
      "when": "!(readOnly) && abOn",
      "text": "testid=correos-editor-ab-campos",
@@ -7529,7 +7672,7 @@
     },
     {
      "kind": "piece",
-     "line": 385,
+     "line": 699,
      "in": "CampaignEditor",
      "when": "!(readOnly) && abOn",
      "text": "label: Asunto de la versión B · help: Obligatorio con la prueba A/B. Lo que ven primero quienes reciben la versión B.",
@@ -7537,7 +7680,7 @@
     },
     {
      "kind": "field",
-     "line": 386,
+     "line": 700,
      "in": "CampaignEditor",
      "when": "!(readOnly) && abOn",
      "text": "",
@@ -7550,7 +7693,7 @@
     },
     {
      "kind": "piece",
-     "line": 388,
+     "line": 702,
      "in": "CampaignEditor",
      "when": "!(readOnly) && abOn",
      "text": "label: Línea de vista previa de la versión B · help: Opcional.",
@@ -7558,7 +7701,7 @@
     },
     {
      "kind": "field",
-     "line": 389,
+     "line": 703,
      "in": "CampaignEditor",
      "when": "!(readOnly) && abOn",
      "text": "",
@@ -7571,7 +7714,7 @@
     },
     {
      "kind": "piece",
-     "line": 391,
+     "line": 705,
      "in": "CampaignEditor",
      "when": "!(readOnly) && abOn",
      "text": "label: Contenido de la versión B",
@@ -7579,7 +7722,7 @@
     },
     {
      "kind": "piece",
-     "line": 392,
+     "line": 706,
      "in": "CampaignEditor",
      "when": "!(readOnly) && abOn",
      "text": "label: El mismo contenido que la versión A",
@@ -7590,7 +7733,7 @@
     },
     {
      "kind": "piece",
-     "line": 399,
+     "line": 713,
      "in": "CampaignEditor",
      "when": "!(readOnly) && abOn",
      "text": "label: Contenido propio para la versión B · help: Empieza como una copia de los bloques de la versión A. Los cambios posteriores a la versión A no la cambian.",
@@ -7601,7 +7744,7 @@
     },
     {
      "kind": "piece",
-     "line": 409,
+     "line": 723,
      "in": "CampaignEditor",
      "when": "!(readOnly) && abOn",
      "text": "label: Porcentaje de personas por versión · help: Número entero entre {AB_SHARE.min} y {AB_SHARE.max}.",
@@ -7609,7 +7752,7 @@
     },
     {
      "kind": "field",
-     "line": 410,
+     "line": 724,
      "in": "CampaignEditor",
      "when": "!(readOnly) && abOn",
      "text": "",
@@ -7621,7 +7764,7 @@
     },
     {
      "kind": "piece",
-     "line": 418,
+     "line": 732,
      "in": "CampaignEditor",
      "when": "!(readOnly) && abOn",
      "text": "label: Horas de espera antes de decidir · help: Número entero entre {AB_WAIT_HOURS.min} y {AB_WAIT_HOURS.max}.",
@@ -7629,7 +7772,7 @@
     },
     {
      "kind": "field",
-     "line": 419,
+     "line": 733,
      "in": "CampaignEditor",
      "when": "!(readOnly) && abOn",
      "text": "",
@@ -7641,7 +7784,7 @@
     },
     {
      "kind": "hook",
-     "line": 428,
+     "line": 742,
      "in": "CampaignEditor",
      "when": "!(readOnly) && abOn",
      "text": "testid=correos-editor-ab-plan",
@@ -7650,14 +7793,14 @@
     },
     {
      "kind": "text",
-     "line": 428,
+     "line": 742,
      "in": "CampaignEditor",
      "when": "!(readOnly) && abOn",
      "text": "{abtestPlanSentence(share, wait)} / Escribe el porcentaje y las horas para ver qué pasará."
     },
     {
      "kind": "piece",
-     "line": 438,
+     "line": 752,
      "in": "CampaignEditor",
      "when": "!readOnly && abOn && ownBody",
      "text": "version: B",
@@ -7665,39 +7808,204 @@
     },
     {
      "kind": "button",
-     "line": 455,
+     "line": 771,
      "in": "CampaignEditor",
      "when": "!(readOnly)",
      "text": "Guardar cambios / Guardar campaña",
      "submit": true,
+     "disabled": "{uploadsPending > 0}",
      "hook": {
       "testid": "correos-editor-guardar"
      }
     },
     {
      "kind": "text",
-     "line": 458,
+     "line": 781,
      "in": "CampaignEditor",
      "when": "!(readOnly)",
      "text": "Guardar no envía nada."
     },
     {
+     "kind": "hook",
+     "line": 783,
+     "in": "CampaignEditor",
+     "when": "!(readOnly) && uploadsPending > 0",
+     "text": "testid=correos-editor-guardar-por-que id=correos-editor-guardar-por-que",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
+     "kind": "value",
+     "line": 783,
+     "in": "CampaignEditor",
+     "when": "!(readOnly) && uploadsPending > 0",
+     "text": "{LOCK_WORDS.uploadPending}"
+    },
+    {
+     "kind": "hook",
+     "line": 790,
+     "in": "CampaignEditor",
+     "when": "!(readOnly) && campaign === null",
+     "text": "testid=correos-editor-prueba-despues",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
      "kind": "text",
-     "line": 462,
+     "line": 791,
+     "in": "CampaignEditor",
+     "when": "!(readOnly) && campaign === null",
+     "text": "La prueba se puede enviar cuando la campaña esté guardada."
+    },
+    {
+     "kind": "hook",
+     "line": 798,
+     "in": "CampaignEditor",
+     "when": "testOffered",
+     "text": "testid=correos-editor-prueba",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "piece",
+     "line": 799,
+     "in": "CampaignEditor",
+     "when": "testOffered",
+     "text": "",
+     "tag": "TestAddressField",
+     "hook": {
+      "id": "correos-editor-prueba-destino"
+     }
+    },
+    {
+     "kind": "button",
+     "line": 806,
+     "in": "CampaignEditor",
+     "when": "testOffered",
+     "text": "Guardar y enviar prueba",
+     "action": "{() => void saveAndTest()}",
+     "disabled": "{uploadsPending > 0}",
+     "hook": {
+      "testid": "correos-editor-guardar-prueba"
+     }
+    },
+    {
+     "kind": "hook",
+     "line": 820,
+     "in": "CampaignEditor",
+     "when": "testOffered && campaign?.state === 'scheduled' && campaign.scheduled_at",
+     "text": "testid=correos-editor-prueba-programada",
+     "type": "mark",
+     "tag": "p"
+    },
+    {
+     "kind": "text",
+     "line": 820,
+     "in": "CampaignEditor",
+     "when": "testOffered && campaign?.state === 'scheduled' && campaign.scheduled_at",
+     "text": "Esta campaña está programada para el {formatChileDateTime(campaign.schedu…} (hora de Chile). Guardar cambia lo que saldrá a esa hora; la programación se mantiene."
+    },
+    {
+     "kind": "piece",
+     "line": 825,
+     "in": "CampaignEditor",
+     "when": "testOffered && testOutcome",
+     "text": "",
+     "tag": "TestResult"
+    },
+    {
+     "kind": "text",
+     "line": 829,
      "in": "CampaignEditor",
      "text": "El correo como lo verán las personas",
      "attr": "aria-label"
     },
     {
-     "kind": "piece",
-     "line": 463,
+     "kind": "hook",
+     "line": 831,
      "in": "CampaignEditor",
+     "when": "pictureOffered",
+     "text": "role=group",
+     "type": "role",
+     "tag": "div",
+     "aria": "{PICTURE_WORDS.modes}"
+    },
+    {
+     "kind": "hook",
+     "line": 831,
+     "in": "CampaignEditor",
+     "when": "pictureOffered",
+     "text": "testid=correos-editor-modo",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "button",
+     "line": 833,
+     "in": "CampaignEditor",
+     "when": "pictureOffered && each (['editar', 'real'] as const)",
+     "text": "{PICTURE_WORDS.edit} / {PICTURE_WORDS.real}",
+     "action": "{() => { setRightSide(mode); setSelected(null); }}",
+     "hook": {
+      "testid": "correos-editor-modo-{mode}"
+     }
+    },
+    {
+     "kind": "hook",
+     "line": 850,
+     "in": "CampaignEditor",
+     "when": "showPicture && look && brand",
+     "text": "testid=correos-editor-en-correo-panel",
+     "type": "mark",
+     "tag": "section"
+    },
+    {
+     "kind": "heading",
+     "line": 851,
+     "in": "CampaignEditor",
+     "when": "showPicture && look && brand",
+     "text": "{LIVE_WORDS.title}",
+     "level": 2,
+     "hook": {
+      "id": "correos-editor-en-correo-titulo",
+      "idUsed": true
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 854,
+     "in": "CampaignEditor",
+     "when": "showPicture && look && brand && abOn",
+     "text": "",
+     "tag": "VersionChooser"
+    },
+    {
+     "kind": "piece",
+     "line": 856,
+     "in": "CampaignEditor",
+     "when": "showPicture && look && brand",
+     "text": "",
+     "tag": "LiveNotices"
+    },
+    {
+     "kind": "piece",
+     "line": 857,
+     "in": "CampaignEditor",
+     "when": "showPicture && look && brand",
+     "text": "",
+     "tag": "EmailPicture"
+    },
+    {
+     "kind": "piece",
+     "line": 870,
+     "in": "CampaignEditor",
+     "when": "!(showPicture && look && brand)",
      "text": "",
      "tag": "LiveEmailPanel"
     },
     {
      "kind": "piece",
-     "line": 480,
+     "line": 889,
      "in": "AbtestReadOnly",
      "text": "",
      "tag": "Card",
@@ -7707,40 +8015,40 @@
     },
     {
      "kind": "piece",
-     "line": 481,
+     "line": 890,
      "in": "AbtestReadOnly",
      "text": "",
      "tag": "CardHeader"
     },
     {
      "kind": "piece",
-     "line": 482,
+     "line": 891,
      "in": "AbtestReadOnly",
      "text": "",
      "tag": "CardTitle"
     },
     {
      "kind": "text",
-     "line": 482,
+     "line": 891,
      "in": "AbtestReadOnly",
      "text": "Prueba A/B"
     },
     {
      "kind": "piece",
-     "line": 484,
+     "line": 893,
      "in": "AbtestReadOnly",
      "text": "",
      "tag": "CardBody"
     },
     {
      "kind": "text",
-     "line": 486,
+     "line": 895,
      "in": "AbtestReadOnly",
      "text": "Asunto de la versión B"
     },
     {
      "kind": "hook",
-     "line": 487,
+     "line": 896,
      "in": "AbtestReadOnly",
      "text": "testid=correos-editor-ab-asunto-b",
      "type": "mark",
@@ -7748,67 +8056,67 @@
     },
     {
      "kind": "value",
-     "line": 487,
+     "line": 896,
      "in": "AbtestReadOnly",
      "text": "{campaign.subjectB} / —"
     },
     {
      "kind": "text",
-     "line": 488,
+     "line": 897,
      "in": "AbtestReadOnly",
      "text": "Línea de vista previa de la versión B"
     },
     {
      "kind": "value",
-     "line": 489,
+     "line": 898,
      "in": "AbtestReadOnly",
      "text": "{campaign.previewLineB} / —"
     },
     {
      "kind": "text",
-     "line": 490,
+     "line": 899,
      "in": "AbtestReadOnly",
      "text": "Contenido de la versión B"
     },
     {
      "kind": "text",
-     "line": 491,
+     "line": 900,
      "in": "AbtestReadOnly",
      "text": "Contenido propio para la versión B / El mismo contenido que la versión A"
     },
     {
      "kind": "text",
-     "line": 492,
+     "line": 901,
      "in": "AbtestReadOnly",
      "text": "Porcentaje de personas por versión"
     },
     {
      "kind": "value",
-     "line": 493,
+     "line": 902,
      "in": "AbtestReadOnly",
      "text": "{share} %"
     },
     {
      "kind": "text",
-     "line": 494,
+     "line": 903,
      "in": "AbtestReadOnly",
      "text": "Horas de espera antes de decidir"
     },
     {
      "kind": "value",
-     "line": 495,
+     "line": 904,
      "in": "AbtestReadOnly",
      "text": "{wait}"
     },
     {
      "kind": "value",
-     "line": 497,
+     "line": 906,
      "in": "AbtestReadOnly",
      "text": "{abtestPlanSentence(share, wait)}"
     },
     {
      "kind": "piece",
-     "line": 501,
+     "line": 910,
      "in": "AbtestReadOnly",
      "when": "campaign.blocksB",
      "text": "version: B",
@@ -7816,7 +8124,7 @@
     },
     {
      "kind": "list",
-     "line": 551,
+     "line": 968,
      "in": "BlocksEditor",
      "text": "of",
      "items": [
@@ -7824,38 +8132,8 @@
      ]
     },
     {
-     "kind": "hook",
-     "line": 581,
-     "in": "BlocksEditor",
-     "text": "testid={isB ? 'correos-editor-bloques-b' : undefined}",
-     "type": "mark",
-     "tag": "section"
-    },
-    {
-     "kind": "heading",
-     "line": 582,
-     "in": "BlocksEditor",
-     "text": "Bloques de la versión B / Bloques del correo",
-     "level": 2
-    },
-    {
-     "kind": "piece",
-     "line": 586,
-     "in": "BlocksEditor",
-     "when": "blocks.length === 0",
-     "text": "tone: warning · title: La versión B no tiene bloques. / El correo no tiene bloques.",
-     "tag": "Notice"
-    },
-    {
-     "kind": "text",
-     "line": 587,
-     "in": "BlocksEditor",
-     "when": "blocks.length === 0",
-     "text": "Agrega al menos un bloque de texto, imagen o botón."
-    },
-    {
      "kind": "list",
-     "line": 594,
+     "line": 1001,
      "in": "BlocksEditor",
      "when": "each blocks",
      "text": "suffix",
@@ -7865,9 +8143,8 @@
     },
     {
      "kind": "piece",
-     "line": 611,
-     "in": "BlocksEditor",
-     "when": "each blocks",
+     "line": 1019,
+     "in": "card",
      "text": "",
      "tag": "Card",
      "hook": {
@@ -7876,32 +8153,53 @@
     },
     {
      "kind": "piece",
-     "line": 612,
-     "in": "BlocksEditor",
-     "when": "each blocks",
+     "line": 1026,
+     "in": "card",
      "text": "",
      "tag": "CardHeader"
     },
     {
      "kind": "piece",
-     "line": 613,
-     "in": "BlocksEditor",
-     "when": "each blocks",
+     "line": 1029,
+     "in": "card",
+     "when": "drag",
+     "text": "",
+     "tag": "DragHandle"
+    },
+    {
+     "kind": "piece",
+     "line": 1037,
+     "in": "card",
      "text": "",
      "tag": "CardTitle"
     },
     {
      "kind": "text",
-     "line": 613,
-     "in": "BlocksEditor",
-     "when": "each blocks",
-     "text": "Bloque {place} : {kindWord.toLowerCase()}"
+     "line": 1038,
+     "in": "card",
+     "text": "Bloque"
+    },
+    {
+     "kind": "hook",
+     "line": 1043,
+     "in": "card",
+     "when": "isSelected",
+     "text": "testid={t('correos-bloque-seleccionado')}",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
+     "kind": "value",
+     "line": 1043,
+     "in": "card",
+     "when": "isSelected",
+     "text": "{PICTURE_WORDS.selectedCard}"
     },
     {
      "kind": "button",
-     "line": 618,
-     "in": "BlocksEditor",
-     "when": "each blocks && !(readOnly)",
+     "line": 1054,
+     "in": "card",
+     "when": "!(readOnly)",
      "text": "Subir",
      "action": "{() => { clearErrors(); setBlocks((current) => moveBlock(current, index, -1)); }}",
      "disabled": "{index === 0}",
@@ -7912,9 +8210,9 @@
     },
     {
      "kind": "button",
-     "line": 632,
-     "in": "BlocksEditor",
-     "when": "each blocks && !(readOnly)",
+     "line": 1068,
+     "in": "card",
+     "when": "!(readOnly)",
      "text": "Bajar",
      "action": "{() => { clearErrors(); setBlocks((current) => moveBlock(current, index, 1)); }}",
      "disabled": "{index === blocks.length - 1}",
@@ -7925,11 +8223,11 @@
     },
     {
      "kind": "button",
-     "line": 646,
-     "in": "BlocksEditor",
-     "when": "each blocks && !(readOnly)",
+     "line": 1082,
+     "in": "card",
+     "when": "!(readOnly)",
      "text": "Quitar",
-     "action": "{() => { clearErrors(); setBlocks((current) => removeBlock(current, index)); }}",
+     "action": "{() => { clearErrors(); // Release 9, fix 4: a removed block's uploads end with …}",
      "aria": "{`Quitar el bloque ${place}${of}`}",
      "hook": {
       "testid": "{t('correos-bloque-quitar')}"
@@ -7937,17 +8235,16 @@
     },
     {
      "kind": "piece",
-     "line": 662,
-     "in": "BlocksEditor",
-     "when": "each blocks",
+     "line": 1100,
+     "in": "card",
      "text": "",
      "tag": "CardBody"
     },
     {
      "kind": "piece",
-     "line": 664,
-     "in": "BlocksEditor",
-     "when": "each blocks && otherMessages.length > 0",
+     "line": 1102,
+     "in": "card",
+     "when": "otherMessages.length > 0",
      "text": "tone: error",
      "tag": "Notice",
      "hook": {
@@ -7956,24 +8253,24 @@
     },
     {
      "kind": "value",
-     "line": 670,
-     "in": "BlocksEditor",
-     "when": "each blocks && otherMessages.length > 0 && !(otherMessages.length === 1) && each otherMessages",
+     "line": 1108,
+     "in": "card",
+     "when": "otherMessages.length > 0 && !(otherMessages.length === 1) && each otherMessages",
      "text": "{message}"
     },
     {
      "kind": "piece",
-     "line": 678,
-     "in": "BlocksEditor",
-     "when": "each blocks && block.kind === 'text'",
+     "line": 1116,
+     "in": "card",
+     "when": "block.kind === 'text'",
      "text": "label: Título · help: Opcional.",
      "tag": "Field"
     },
     {
      "kind": "field",
-     "line": 679,
-     "in": "BlocksEditor",
-     "when": "each blocks && block.kind === 'text'",
+     "line": 1117,
+     "in": "card",
+     "when": "block.kind === 'text'",
      "text": "",
      "type": "text",
      "limits": "readOnly={readOnly}",
@@ -7984,56 +8281,56 @@
     },
     {
      "kind": "piece",
-     "line": 686,
-     "in": "BlocksEditor",
-     "when": "each blocks && block.kind === 'text'",
+     "line": 1124,
+     "in": "card",
+     "when": "block.kind === 'text'",
      "text": "label: Texto · help: Usa los botones para dar formato: negrita, títulos, tamaño, viñetas, enlaces y colores de la marca.",
      "tag": "RichTextEditor"
     },
     {
      "kind": "piece",
-     "line": 703,
-     "in": "BlocksEditor",
-     "when": "each blocks && block.kind === 'highlight'",
+     "line": 1141,
+     "in": "card",
+     "when": "block.kind === 'highlight'",
      "text": "label: Texto del recuadro · help: El recuadro destaca este texto del resto del correo.",
      "tag": "RichTextEditor"
     },
     {
      "kind": "piece",
-     "line": 719,
-     "in": "BlocksEditor",
-     "when": "each blocks && block.kind === 'picture'",
+     "line": 1157,
+     "in": "card",
+     "when": "block.kind === 'picture'",
      "text": "inputId: {isB ? 'correos-b-bloque' : …}-{index}-archivo",
      "tag": "PictureFields"
     },
     {
      "kind": "text",
-     "line": 739,
-     "in": "BlocksEditor",
-     "when": "each blocks && block.kind === 'header-picture'",
+     "line": 1177,
+     "in": "card",
+     "when": "block.kind === 'header-picture'",
      "text": "La imagen ocupa todo el ancho del correo, de borde a borde."
     },
     {
      "kind": "piece",
-     "line": 740,
-     "in": "BlocksEditor",
-     "when": "each blocks && block.kind === 'header-picture'",
+     "line": 1178,
+     "in": "card",
+     "when": "block.kind === 'header-picture'",
      "text": "inputId: {isB ? 'correos-b-cabecera' …}-{index}-archivo",
      "tag": "PictureFields"
     },
     {
      "kind": "piece",
-     "line": 762,
-     "in": "BlocksEditor",
-     "when": "each blocks && block.kind === 'button'",
+     "line": 1200,
+     "in": "card",
+     "when": "block.kind === 'button'",
      "text": "label: Texto del botón",
      "tag": "Field"
     },
     {
      "kind": "field",
-     "line": 763,
-     "in": "BlocksEditor",
-     "when": "each blocks && block.kind === 'button'",
+     "line": 1201,
+     "in": "card",
+     "when": "block.kind === 'button'",
      "text": "",
      "type": "text",
      "limits": "readOnly={readOnly}",
@@ -8044,17 +8341,17 @@
     },
     {
      "kind": "piece",
-     "line": 770,
-     "in": "BlocksEditor",
-     "when": "each blocks && block.kind === 'button'",
+     "line": 1208,
+     "in": "card",
+     "when": "block.kind === 'button'",
      "text": "label: Enlace del botón · help: Empieza con https://, http:// o mailto:.",
      "tag": "Field"
     },
     {
      "kind": "field",
-     "line": 771,
-     "in": "BlocksEditor",
-     "when": "each blocks && block.kind === 'button'",
+     "line": 1209,
+     "in": "card",
+     "when": "block.kind === 'button'",
      "text": "",
      "type": "url",
      "limits": "readOnly={readOnly}",
@@ -8065,38 +8362,105 @@
     },
     {
      "kind": "piece",
-     "line": 782,
-     "in": "BlocksEditor",
-     "when": "each blocks && block.kind === 'columns'",
+     "line": 1220,
+     "in": "card",
+     "when": "block.kind === 'columns'",
      "text": "",
      "tag": "ColumnsFields"
     },
     {
      "kind": "value",
-     "line": 796,
-     "in": "BlocksEditor",
-     "when": "each blocks && block.kind === 'divider'",
+     "line": 1235,
+     "in": "card",
+     "when": "block.kind === 'divider'",
      "text": "{SETTINGS_WORDS.divider}"
     },
     {
      "kind": "piece",
-     "line": 798,
-     "in": "BlocksEditor",
-     "when": "each blocks && block.kind === 'spacer'",
+     "line": 1237,
+     "in": "card",
+     "when": "block.kind === 'spacer'",
      "text": "",
      "tag": "SpacerField"
     },
     {
      "kind": "piece",
-     "line": 807,
-     "in": "BlocksEditor",
-     "when": "each blocks && takesBackground(block.kind)",
+     "line": 1246,
+     "in": "card",
+     "when": "takesBackground(block.kind)",
      "text": "",
      "tag": "BackgroundField"
     },
     {
+     "kind": "value",
+     "line": 1260,
+     "in": "BlocksEditor",
+     "when": "each blocks && readOnly",
+     "text": "{card(null)}"
+    },
+    {
+     "kind": "piece",
+     "line": 1262,
+     "in": "BlocksEditor",
+     "when": "each blocks && !(readOnly)",
+     "text": "",
+     "tag": "SortableBlock"
+    },
+    {
+     "kind": "value",
+     "line": 1262,
+     "in": "BlocksEditor",
+     "when": "each blocks && !(readOnly)",
+     "text": "{card}"
+    },
+    {
      "kind": "hook",
-     "line": 823,
+     "line": 1269,
+     "in": "BlocksEditor",
+     "text": "testid={isB ? 'correos-editor-bloques-b' : undefined}",
+     "type": "mark",
+     "tag": "section"
+    },
+    {
+     "kind": "heading",
+     "line": 1270,
+     "in": "BlocksEditor",
+     "text": "Bloques de la versión B / Bloques del correo",
+     "level": 2
+    },
+    {
+     "kind": "piece",
+     "line": 1274,
+     "in": "BlocksEditor",
+     "when": "blocks.length === 0",
+     "text": "tone: warning · title: La versión B no tiene bloques. / El correo no tiene bloques.",
+     "tag": "Notice"
+    },
+    {
+     "kind": "text",
+     "line": 1275,
+     "in": "BlocksEditor",
+     "when": "blocks.length === 0",
+     "text": "Agrega al menos un bloque de texto, imagen o botón."
+    },
+    {
+     "kind": "piece",
+     "line": 1279,
+     "in": "BlocksEditor",
+     "when": "!(readOnly)",
+     "text": "place: list",
+     "tag": "BlockSortList"
+    },
+    {
+     "kind": "value",
+     "line": 1279,
+     "in": "BlocksEditor",
+     "when": "!(readOnly)",
+     "text": "{cards}"
+    },
+    {
+     "kind": "hook",
+     "line": 1295,
      "in": "BlocksEditor",
      "when": "!(readOnly)",
      "text": "role=group",
@@ -8105,7 +8469,7 @@
     },
     {
      "kind": "hook",
-     "line": 824,
+     "line": 1296,
      "in": "BlocksEditor",
      "when": "!(readOnly)",
      "text": "id={headingId}-agregar",
@@ -8114,14 +8478,14 @@
     },
     {
      "kind": "text",
-     "line": 824,
+     "line": 1296,
      "in": "BlocksEditor",
      "when": "!(readOnly)",
      "text": "Agregar bloque {of}"
     },
     {
      "kind": "button",
-     "line": 832,
+     "line": 1304,
      "in": "BlocksEditor",
      "when": "!(readOnly) && each BLOCK_KINDS",
      "text": "{capital(name)}",
@@ -8134,7 +8498,7 @@
     },
     {
      "kind": "hook",
-     "line": 851,
+     "line": 1323,
      "in": "BlocksEditor",
      "when": "!(readOnly) && !canUpload",
      "text": "testid={t('correos-agregar-imagen-por-que')}",
@@ -8143,50 +8507,50 @@
     },
     {
      "kind": "text",
-     "line": 852,
+     "line": 1324,
      "in": "BlocksEditor",
      "when": "!(readOnly) && !canUpload",
      "text": "Guarda la campaña una vez para agregar imágenes."
     },
     {
      "kind": "string",
-     "line": 123,
+     "line": 203,
      "in": "CampaignEditor",
      "text": "Campaña guardada."
     },
     {
      "kind": "string",
-     "line": 123,
+     "line": 203,
      "in": "CampaignEditor",
      "text": "Ya puedes agregar imágenes y ver la vista previa."
     },
     {
      "kind": "string",
-     "line": 157,
+     "line": 300,
      "in": "CampaignEditor",
      "text": "No se guardó."
     },
     {
      "kind": "string",
-     "line": 168,
+     "line": 311,
      "in": "CampaignEditor",
      "text": "Revisa los campos marcados."
     },
     {
      "kind": "string",
-     "line": 185,
+     "line": 352,
      "in": "CampaignEditor",
      "text": "Cambios guardados."
     },
     {
      "kind": "string",
-     "line": 206,
+     "line": 452,
      "in": "CampaignEditor",
      "text": "La imagen pesa más de 2 MB. Elige una más liviana."
     },
     {
      "kind": "string",
-     "line": 366,
+     "line": 680,
      "in": "CampaignEditor",
      "text": "Envía dos versiones a una parte de las personas y, después de la espera, la que tenga más clics al resto."
     }
@@ -8915,6 +9279,312 @@
    ],
    "db": []
   },
+  "components/correos/EmailPicture.tsx": {
+   "usedBy": [
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/nueva"
+   ],
+   "lines": 620,
+   "rows": [
+    {
+     "kind": "list",
+     "line": 71,
+     "text": "WIDE_QUERY",
+     "items": [
+      "(min-width: 1280px)"
+     ]
+    },
+    {
+     "kind": "hook",
+     "line": 82,
+     "in": "useWideScreen",
+     "when": "typeof query.addEventListener === 'function'",
+     "text": "query.addEventListener('change')",
+     "type": "listener"
+    },
+    {
+     "kind": "list",
+     "line": 151,
+     "text": "PICTURE_MAX_HEIGHT",
+     "items": [
+      "max(24rem, calc(100vh - 14rem))"
+     ]
+    },
+    {
+     "kind": "hook",
+     "line": 167,
+     "in": "take",
+     "text": "getElementById('correos-en-correo-raiz')",
+     "type": "lookup"
+    },
+    {
+     "kind": "hook",
+     "line": 184,
+     "in": "PictureFrame",
+     "text": "getElementById('correos-en-correo-raiz')",
+     "type": "lookup"
+    },
+    {
+     "kind": "media",
+     "line": 201,
+     "in": "PictureFrame",
+     "text": "iframe · {title}",
+     "hook": {
+      "testid": "correos-editor-en-correo-marco"
+     },
+     "title": "{title}"
+    },
+    {
+     "kind": "hook",
+     "line": 270,
+     "in": "EmailPicture",
+     "text": "document.addEventListener('mousedown')",
+     "type": "listener"
+    },
+    {
+     "kind": "hook",
+     "line": 293,
+     "in": "onKeyDown",
+     "when": "wrapper && wrapper !== target",
+     "text": "wrapper.focus()",
+     "type": "focus"
+    },
+    {
+     "kind": "hook",
+     "line": 324,
+     "in": "EmailPicture",
+     "text": "testid=correos-editor-en-correo",
+     "type": "mark",
+     "tag": "div",
+     "also": "onKeyDown={onKeyDown} · onMouseDown={onMouseDown}"
+    },
+    {
+     "kind": "value",
+     "line": 325,
+     "in": "EmailPicture",
+     "text": "{PICTURE_WORDS.help}"
+    },
+    {
+     "kind": "hook",
+     "line": 330,
+     "in": "EmailPicture",
+     "text": "testid=correos-editor-en-correo-caja",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "value",
+     "line": 334,
+     "in": "EmailPicture",
+     "text": "{PICTURE_RULES}"
+    },
+    {
+     "kind": "piece",
+     "line": 335,
+     "in": "EmailPicture",
+     "text": "place: picture",
+     "tag": "BlockSortList"
+    },
+    {
+     "kind": "hook",
+     "line": 349,
+     "in": "EmailPicture",
+     "text": "role=region",
+     "type": "role",
+     "tag": "div",
+     "aria": "{PICTURE_WORDS.picture}"
+    },
+    {
+     "kind": "hook",
+     "line": 349,
+     "in": "EmailPicture",
+     "text": "testid=correos-editor-en-correo-hoja",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "piece",
+     "line": 368,
+     "in": "EmailPicture",
+     "text": "",
+     "tag": "LogoImage"
+    },
+    {
+     "kind": "value",
+     "line": 372,
+     "in": "EmailPicture",
+     "when": "each rows && row.header",
+     "text": "{block(row.header as EditorBlock, tr…}"
+    },
+    {
+     "kind": "value",
+     "line": 376,
+     "in": "EmailPicture",
+     "when": "each rows && !(row.header)",
+     "text": "{row.blocks.map((item) => block(item…}"
+    },
+    {
+     "kind": "hook",
+     "line": 390,
+     "in": "EmailPicture",
+     "text": "testid=correos-editor-en-correo-pie",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "value",
+     "line": 392,
+     "in": "EmailPicture",
+     "when": "each drawBrand.footerLines",
+     "text": "{line}"
+    },
+    {
+     "kind": "value",
+     "line": 398,
+     "in": "EmailPicture",
+     "text": "{words.unsubscribe}"
+    },
+    {
+     "kind": "value",
+     "line": 400,
+     "in": "EmailPicture",
+     "text": "{words.preferences}"
+    },
+    {
+     "kind": "piece",
+     "line": 427,
+     "in": "SharedToolbar",
+     "text": "",
+     "tag": "RichToolbar"
+    },
+    {
+     "kind": "clickable",
+     "line": 492,
+     "in": "PictureBlock",
+     "text": "{kindWord} : {PICTURE_WORDS.notDrawn}",
+     "tag": "div",
+     "action": "{() => onSelect(block.key)}",
+     "hook": {
+      "testid": "correos-editor-en-correo-bloque"
+     },
+     "aria": "{`${PICTURE_WORDS.block(index + 1, count, kindWord)}${selected ? PICTURE_WORDS.s…}",
+     "also": "onKeyDown={(event) => { if (event.target !== event.currentTarget || (event.key !== 'Enter'…}"
+    },
+    {
+     "kind": "gate",
+     "line": 506,
+     "in": "PictureBlock",
+     "text": "event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')"
+    },
+    {
+     "kind": "piece",
+     "line": 513,
+     "in": "PictureBlock",
+     "when": "header",
+     "text": "",
+     "tag": "HeaderPictureView"
+    },
+    {
+     "kind": "piece",
+     "line": 515,
+     "in": "PictureBlock",
+     "when": "!(header)",
+     "text": "",
+     "tag": "BlockView"
+    },
+    {
+     "kind": "hook",
+     "line": 519,
+     "in": "PictureBlock",
+     "when": "!(drawn)",
+     "text": "testid=correos-editor-en-correo-vacio",
+     "type": "mark",
+     "tag": "p"
+    },
+    {
+     "kind": "value",
+     "line": 519,
+     "in": "PictureBlock",
+     "when": "!(drawn)",
+     "text": "{kindWord} : {PICTURE_WORDS.notDrawn}"
+    },
+    {
+     "kind": "piece",
+     "line": 528,
+     "in": "PictureBlock",
+     "when": "!(header)",
+     "text": "",
+     "tag": "DragHandle"
+    },
+    {
+     "kind": "string",
+     "line": 56,
+     "in": "PICTURE_WORDS",
+     "text": "Qué se muestra"
+    },
+    {
+     "kind": "string",
+     "line": 57,
+     "in": "PICTURE_WORDS",
+     "text": "Editar en el correo"
+    },
+    {
+     "kind": "string",
+     "line": 58,
+     "in": "PICTURE_WORDS",
+     "text": "Correo real"
+    },
+    {
+     "kind": "string",
+     "line": 59,
+     "in": "PICTURE_WORDS",
+     "text": "El correo, para escribir en él"
+    },
+    {
+     "kind": "string",
+     "line": 60,
+     "in": "PICTURE_WORDS",
+     "text": "Haz clic en un texto para escribir en él. Haz clic en un bloque para verlo marcado en el formulario, con sus ajustes."
+    },
+    {
+     "kind": "string",
+     "line": 61,
+     "in": "PICTURE_WORDS",
+     "text": "Bloque {place} de {count}: {kind.toLowerCase()}"
+    },
+    {
+     "kind": "string",
+     "line": 63,
+     "in": "PICTURE_WORDS",
+     "text": "Seleccionado en el correo"
+    },
+    {
+     "kind": "string",
+     "line": 66,
+     "in": "PICTURE_WORDS",
+     "text": "Texto del {block.toLowerCase()}"
+    },
+    {
+     "kind": "string",
+     "line": 66,
+     "in": "PICTURE_WORDS",
+     "text": "Texto del lado {place === 'left' ? 'izquier…} del {block.toLowerCase()}"
+    },
+    {
+     "kind": "string",
+     "line": 67,
+     "in": "PICTURE_WORDS",
+     "text": "Todavía no se ve en el correo: completa sus ajustes en el formulario."
+    },
+    {
+     "kind": "string",
+     "line": 143,
+     "in": "FRAME_DOCUMENT",
+     "text": "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\">"
+    }
+   ],
+   "db": []
+  },
   "components/correos/ListPicker.tsx": {
    "usedBy": [
     "/admin/correos/campanas/[id]/envio",
@@ -9004,25 +9674,133 @@
     "/admin/correos/campanas/[id]",
     "/admin/correos/campanas/nueva"
    ],
-   "lines": 300,
+   "lines": 334,
    "rows": [
     {
+     "kind": "list",
+     "line": 76,
+     "text": "LIVE_SUBJECT_STAND_IN",
+     "items": [
+      "Sin asunto"
+     ]
+    },
+    {
      "kind": "hook",
-     "line": 148,
+     "line": 160,
      "in": "send",
      "text": "setTimeout(…, wait)",
      "type": "timer"
     },
     {
      "kind": "hook",
-     "line": 151,
+     "line": 163,
      "in": "useLiveEmail",
      "text": "setTimeout(…, delayMs)",
      "type": "timer"
     },
     {
      "kind": "hook",
-     "line": 215,
+     "line": 208,
+     "in": "VersionChooser",
+     "text": "role=group",
+     "type": "role",
+     "tag": "div",
+     "aria": "{LIVE_WORDS.version}"
+    },
+    {
+     "kind": "button",
+     "line": 210,
+     "in": "VersionChooser",
+     "when": "each (['A', 'B'] as const)",
+     "text": "Versión {name}",
+     "action": "{() => version.choose(name)}",
+     "hook": {
+      "testid": "correos-editor-ver-{name.toLowerCase()}"
+     }
+    },
+    {
+     "kind": "hook",
+     "line": 249,
+     "in": "LiveNotices",
+     "text": "role=status aria-live=polite",
+     "type": "role",
+     "tag": "div"
+    },
+    {
+     "kind": "hook",
+     "line": 249,
+     "in": "LiveNotices",
+     "text": "testid=correos-editor-vista-viva-aviso",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "hook",
+     "line": 250,
+     "in": "LiveNotices",
+     "when": "noSubject",
+     "text": "testid=correos-editor-vista-viva-sin-asunto",
+     "type": "mark",
+     "tag": "p"
+    },
+    {
+     "kind": "value",
+     "line": 250,
+     "in": "LiveNotices",
+     "when": "noSubject",
+     "text": "{LIVE_WORDS.noSubject}"
+    },
+    {
+     "kind": "value",
+     "line": 251,
+     "in": "LiveNotices",
+     "when": "line",
+     "text": "{line}"
+    },
+    {
+     "kind": "hook",
+     "line": 253,
+     "in": "LiveNotices",
+     "when": "listProblems",
+     "text": "testid=correos-editor-vista-viva-faltas",
+     "type": "mark",
+     "tag": "ul"
+    },
+    {
+     "kind": "value",
+     "line": 255,
+     "in": "LiveNotices",
+     "when": "listProblems && each shownProblems",
+     "text": "{message}"
+    },
+    {
+     "kind": "value",
+     "line": 259,
+     "in": "LiveNotices",
+     "when": "listProblems && moreProblems > 0",
+     "text": "{LIVE_WORDS.more(moreProblems)}"
+    },
+    {
+     "kind": "piece",
+     "line": 265,
+     "in": "LiveNotices",
+     "when": "state.html !== null && state.tooLarge",
+     "text": "tone: warning",
+     "tag": "Notice",
+     "hook": {
+      "testid": "correos-editor-gmail-cortado"
+     }
+    },
+    {
+     "kind": "value",
+     "line": 265,
+     "in": "LiveNotices",
+     "when": "state.html !== null && state.tooLarge",
+     "text": "{GMAIL_CLIP_MESSAGES.help}"
+    },
+    {
+     "kind": "hook",
+     "line": 279,
      "in": "LiveEmailPanel",
      "text": "testid=correos-editor-vista-viva",
      "type": "mark",
@@ -9030,7 +9808,7 @@
     },
     {
      "kind": "heading",
-     "line": 216,
+     "line": 280,
      "in": "LiveEmailPanel",
      "text": "{LIVE_WORDS.title}",
      "level": 2,
@@ -9041,7 +9819,7 @@
     },
     {
      "kind": "hook",
-     "line": 221,
+     "line": 285,
      "in": "LiveEmailPanel",
      "text": "role=group",
      "type": "role",
@@ -9050,7 +9828,7 @@
     },
     {
      "kind": "button",
-     "line": 223,
+     "line": 287,
      "in": "LiveEmailPanel",
      "when": "each (Object.keys(LIVE_WIDTHS) as LiveWidth[])",
      "text": "{LIVE_WORDS.computer} / {LIVE_WORDS.phone}",
@@ -9061,98 +9839,13 @@
     },
     {
      "kind": "text",
-     "line": 235,
+     "line": 299,
      "in": "LiveEmailPanel",
      "text": "{frameWidth} px"
     },
     {
      "kind": "hook",
-     "line": 237,
-     "in": "LiveEmailPanel",
-     "when": "version",
-     "text": "role=group",
-     "type": "role",
-     "tag": "div",
-     "aria": "{LIVE_WORDS.version}"
-    },
-    {
-     "kind": "button",
-     "line": 239,
-     "in": "LiveEmailPanel",
-     "when": "version && each (['A', 'B'] as const)",
-     "text": "Versión {name}",
-     "action": "{() => version.choose(name)}",
-     "hook": {
-      "testid": "correos-editor-ver-{name.toLowerCase()}"
-     }
-    },
-    {
-     "kind": "hook",
-     "line": 254,
-     "in": "LiveEmailPanel",
-     "text": "role=status aria-live=polite",
-     "type": "role",
-     "tag": "div"
-    },
-    {
-     "kind": "hook",
-     "line": 254,
-     "in": "LiveEmailPanel",
-     "text": "testid=correos-editor-vista-viva-aviso",
-     "type": "mark",
-     "tag": "div"
-    },
-    {
-     "kind": "value",
-     "line": 255,
-     "in": "LiveEmailPanel",
-     "when": "line",
-     "text": "{line}"
-    },
-    {
-     "kind": "hook",
-     "line": 257,
-     "in": "LiveEmailPanel",
-     "when": "listProblems",
-     "text": "testid=correos-editor-vista-viva-faltas",
-     "type": "mark",
-     "tag": "ul"
-    },
-    {
-     "kind": "value",
-     "line": 259,
-     "in": "LiveEmailPanel",
-     "when": "listProblems && each shownProblems",
-     "text": "{message}"
-    },
-    {
-     "kind": "value",
-     "line": 263,
-     "in": "LiveEmailPanel",
-     "when": "listProblems && moreProblems > 0",
-     "text": "{LIVE_WORDS.more(moreProblems)}"
-    },
-    {
-     "kind": "piece",
-     "line": 269,
-     "in": "LiveEmailPanel",
-     "when": "state.html !== null && state.tooLarge",
-     "text": "tone: warning",
-     "tag": "Notice",
-     "hook": {
-      "testid": "correos-editor-gmail-cortado"
-     }
-    },
-    {
-     "kind": "value",
-     "line": 269,
-     "in": "LiveEmailPanel",
-     "when": "state.html !== null && state.tooLarge",
-     "text": "{GMAIL_CLIP_MESSAGES.help}"
-    },
-    {
-     "kind": "hook",
-     "line": 275,
+     "line": 306,
      "in": "LiveEmailPanel",
      "when": "state.html !== null",
      "text": "testid=correos-editor-vista-viva-asunto",
@@ -9161,14 +9854,21 @@
     },
     {
      "kind": "value",
-     "line": 276,
+     "line": 307,
      "in": "LiveEmailPanel",
      "when": "state.html !== null",
      "text": "{LIVE_WORDS.subject}"
     },
     {
+     "kind": "value",
+     "line": 307,
+     "in": "LiveEmailPanel",
+     "when": "state.html !== null && !(state.subject)",
+     "text": "{LIVE_WORDS.subjectNotYet}"
+    },
+    {
      "kind": "media",
-     "line": 281,
+     "line": 312,
      "in": "LiveEmailPanel",
      "when": "state.html !== null",
      "text": "iframe · {LIVE_WORDS.frame}",
@@ -9179,85 +9879,91 @@
     },
     {
      "kind": "string",
-     "line": 35,
-     "in": "LIVE_WORDS",
-     "text": "Escribe un asunto para ver el correo."
-    },
-    {
-     "kind": "string",
-     "line": 36,
-     "in": "LIVE_WORDS",
-     "text": "Preparando el correo…"
-    },
-    {
-     "kind": "string",
-     "line": 37,
-     "in": "LIVE_WORDS",
-     "text": "El correo no se puede mostrar todavía:"
-    },
-    {
-     "kind": "string",
-     "line": 38,
-     "in": "LIVE_WORDS",
-     "text": "El correo de abajo no tiene tus últimos cambios:"
-    },
-    {
-     "kind": "string",
      "line": 39,
      "in": "LIVE_WORDS",
-     "text": "No se pudo actualizar el correo; se intentará de nuevo en un momento."
-    },
-    {
-     "kind": "string",
-     "line": 40,
-     "in": "LIVE_WORDS",
-     "text": "Vista del correo"
+     "text": "Falta el asunto: escríbelo para poder guardar el correo."
     },
     {
      "kind": "string",
      "line": 41,
      "in": "LIVE_WORDS",
-     "text": "Ancho del correo"
+     "text": "todavía sin asunto"
     },
     {
      "kind": "string",
      "line": 42,
      "in": "LIVE_WORDS",
-     "text": "Computador"
+     "text": "Preparando el correo…"
     },
     {
      "kind": "string",
      "line": 43,
      "in": "LIVE_WORDS",
-     "text": "Teléfono"
+     "text": "El correo no se puede mostrar todavía:"
     },
     {
      "kind": "string",
      "line": 44,
      "in": "LIVE_WORDS",
-     "text": "Versión que se muestra"
+     "text": "El correo de abajo no tiene tus últimos cambios:"
     },
     {
      "kind": "string",
      "line": 45,
      "in": "LIVE_WORDS",
-     "text": "Asunto:"
+     "text": "No se pudo actualizar el correo; se intentará de nuevo en un momento."
     },
     {
      "kind": "string",
      "line": 46,
+     "in": "LIVE_WORDS",
+     "text": "Vista del correo"
+    },
+    {
+     "kind": "string",
+     "line": 47,
+     "in": "LIVE_WORDS",
+     "text": "Ancho del correo"
+    },
+    {
+     "kind": "string",
+     "line": 48,
+     "in": "LIVE_WORDS",
+     "text": "Computador"
+    },
+    {
+     "kind": "string",
+     "line": 49,
+     "in": "LIVE_WORDS",
+     "text": "Teléfono"
+    },
+    {
+     "kind": "string",
+     "line": 50,
+     "in": "LIVE_WORDS",
+     "text": "Versión que se muestra"
+    },
+    {
+     "kind": "string",
+     "line": 51,
+     "in": "LIVE_WORDS",
+     "text": "Asunto:"
+    },
+    {
+     "kind": "string",
+     "line": 52,
      "in": "LIVE_WORDS",
      "text": "y {n} {n === 1 ? 'cosa más' : 'cos…} por revisar."
     },
     {
      "kind": "string",
-     "line": 46,
+     "line": 52,
      "in": "LIVE_WORDS",
      "text": "cosa más"
     },
     {
      "kind": "string",
-     "line": 46,
+     "line": 52,
      "in": "LIVE_WORDS",
      "text": "cosas más"
     }
@@ -10158,11 +10864,11 @@
     "/admin/correos/campanas/[id]",
     "/admin/correos/campanas/nueva"
    ],
-   "lines": 718,
+   "lines": 833,
    "rows": [
     {
      "kind": "list",
-     "line": 142,
+     "line": 147,
      "text": "HEADING_SIZE_RESET",
      "items": [
       "[&_h2_[data-correos-size]]:!text-[length:inherit] [&_h3_[data-correos-size]]:!text-[length:inherit]"
@@ -10170,14 +10876,14 @@
     },
     {
      "kind": "label",
-     "line": 195,
+     "line": 200,
      "in": "OldTextField",
      "text": "{label} *",
      "for": "{fieldId}"
     },
     {
      "kind": "hook",
-     "line": 203,
+     "line": 208,
      "in": "OldTextField",
      "text": "role=note",
      "type": "role",
@@ -10185,7 +10891,7 @@
     },
     {
      "kind": "hook",
-     "line": 203,
+     "line": 208,
      "in": "OldTextField",
      "text": "testid={testId}-antiguo id={auto}-aviso",
      "type": "mark",
@@ -10193,13 +10899,13 @@
     },
     {
      "kind": "value",
-     "line": 203,
+     "line": 208,
      "in": "OldTextField",
      "text": "{RICH_EDITOR_WORDS.oldTooLong} {RICH_EDITOR_WORDS.oldTooLon…} {why}"
     },
     {
      "kind": "field",
-     "line": 207,
+     "line": 212,
      "in": "OldTextField",
      "text": "{label} *",
      "type": "textarea",
@@ -10212,46 +10918,28 @@
     },
     {
      "kind": "value",
-     "line": 219,
+     "line": 224,
      "in": "OldTextField",
      "when": "help",
      "text": "{help}"
     },
     {
      "kind": "value",
-     "line": 224,
+     "line": 229,
      "in": "OldTextField",
      "when": "error",
      "text": "{error}"
     },
     {
-     "kind": "gate",
-     "line": 294,
-     "in": "RichSurface",
-     "text": "shapeLists(current)"
-    },
-    {
-     "kind": "gate",
-     "line": 305,
-     "in": "RichSurface",
-     "text": "!editor || editor.isDestroyed || value === lastValue.current"
-    },
-    {
      "kind": "hook",
-     "line": 320,
-     "in": "RichSurface",
-     "text": "box.addEventListener('keydown')",
+     "line": 404,
+     "in": "useTabLeavesList",
+     "text": "element.addEventListener('keydown')",
      "type": "listener"
     },
     {
-     "kind": "gate",
-     "line": 327,
-     "in": "RichSurface",
-     "text": "!editor || editor.isDestroyed"
-    },
-    {
      "kind": "hook",
-     "line": 334,
+     "line": 438,
      "in": "RichSurface",
      "text": "id={auto}-label",
      "type": "mark",
@@ -10259,27 +10947,27 @@
     },
     {
      "kind": "value",
-     "line": 347,
+     "line": 451,
      "in": "RichSurface",
      "when": "help",
      "text": "{help}"
     },
     {
      "kind": "value",
-     "line": 352,
+     "line": 456,
      "in": "RichSurface",
      "when": "error",
      "text": "{error}"
     },
     {
      "kind": "button",
-     "line": 391,
+     "line": 498,
      "in": "ToolButton",
      "text": "{children}",
      "action": "{onPress}",
      "disabled": "{disabled}",
      "aria": "{label}",
-     "title": "{label}",
+     "title": "{tip ?? label}",
      "hook": {
       "testid": "{testId}"
      },
@@ -10287,35 +10975,35 @@
     },
     {
      "kind": "hook",
-     "line": 413,
+     "line": 520,
      "in": "moveFocus",
      "text": "querySelectorAll(button:not([disabled]))",
      "type": "lookup"
     },
     {
      "kind": "hook",
-     "line": 418,
+     "line": 525,
      "in": "moveFocus",
      "text": "next.focus()",
      "type": "focus"
     },
     {
      "kind": "hook",
-     "line": 432,
+     "line": 545,
      "in": "run",
      "text": "editor.chain().focus()",
      "type": "focus"
     },
     {
      "kind": "hook",
-     "line": 457,
+     "line": 570,
      "in": "openLink",
      "text": "linkInput.current.focus()",
      "type": "focus"
     },
     {
      "kind": "hook",
-     "line": 466,
+     "line": 579,
      "in": "setLink",
      "when": "!href || href.length > MAX_RICH_LINK_LENGTH",
      "text": "linkInput.current.focus()",
@@ -10323,7 +11011,7 @@
     },
     {
      "kind": "hook",
-     "line": 471,
+     "line": 584,
      "in": "setLink",
      "when": "editor.state.selection.empty && !editor.isActive('link')",
      "text": "editor.chain().focus()",
@@ -10331,7 +11019,7 @@
     },
     {
      "kind": "hook",
-     "line": 473,
+     "line": 586,
      "in": "setLink",
      "when": "!(editor.state.selection.empty && !editor.isActive('link'))",
      "text": "editor.chain().focus()",
@@ -10339,8 +11027,8 @@
     },
     {
      "kind": "hook",
-     "line": 487,
-     "in": "Toolbar",
+     "line": 600,
+     "in": "RichToolbar",
      "text": "role=toolbar",
      "type": "role",
      "tag": "div",
@@ -10349,80 +11037,94 @@
     },
     {
      "kind": "text",
-     "line": 495,
-     "in": "Toolbar",
+     "line": 608,
+     "in": "RichToolbar",
      "text": "N"
     },
     {
      "kind": "text",
-     "line": 500,
-     "in": "Toolbar",
+     "line": 613,
+     "in": "RichToolbar",
      "text": "K"
     },
     {
      "kind": "text",
-     "line": 511,
-     "in": "Toolbar",
+     "line": 624,
+     "in": "RichToolbar",
      "text": "T1"
     },
     {
      "kind": "text",
-     "line": 520,
-     "in": "Toolbar",
+     "line": 633,
+     "in": "RichToolbar",
      "text": "T2"
     },
     {
      "kind": "text",
-     "line": 531,
-     "in": "Toolbar",
+     "line": 644,
+     "in": "RichToolbar",
      "text": "A"
     },
     {
      "kind": "text",
-     "line": 542,
-     "in": "Toolbar",
+     "line": 655,
+     "in": "RichToolbar",
      "text": "A"
     },
     {
      "kind": "text",
-     "line": 553,
-     "in": "Toolbar",
+     "line": 666,
+     "in": "RichToolbar",
      "text": "A"
     },
     {
+     "kind": "piece",
+     "line": 678,
+     "in": "RichToolbar",
+     "text": "aria-hidden: true",
+     "tag": "AlignLeft"
+    },
+    {
+     "kind": "piece",
+     "line": 688,
+     "in": "RichToolbar",
+     "text": "aria-hidden: true",
+     "tag": "AlignCenter"
+    },
+    {
      "kind": "text",
-     "line": 589,
-     "in": "Toolbar",
+     "line": 704,
+     "in": "RichToolbar",
      "text": "Enlace"
     },
     {
      "kind": "text",
-     "line": 602,
-     "in": "Toolbar",
+     "line": 717,
+     "in": "RichToolbar",
      "text": "Color"
     },
     {
      "kind": "hook",
-     "line": 612,
-     "in": "Toolbar",
-     "when": "panel === 'link'",
+     "line": 727,
+     "in": "RichToolbar",
+     "when": "panel === 'link' && !off",
      "text": "testid={t('correos-texto-enlace-panel')} id={auto}-enlace",
      "type": "mark",
      "tag": "div"
     },
     {
      "kind": "label",
-     "line": 613,
-     "in": "Toolbar",
-     "when": "panel === 'link'",
+     "line": 728,
+     "in": "RichToolbar",
+     "when": "panel === 'link' && !off",
      "text": "{RICH_EDITOR_WORDS.linkField}",
      "for": "{`${linkPanelId}-campo`}"
     },
     {
      "kind": "field",
-     "line": 616,
-     "in": "Toolbar",
-     "when": "panel === 'link'",
+     "line": 731,
+     "in": "RichToolbar",
+     "when": "panel === 'link' && !off",
      "text": "{RICH_EDITOR_WORDS.linkField}",
      "type": "url",
      "action": "{(event) => { setAddress(event.currentTarget.value); setLinkError(null); }}",
@@ -10434,58 +11136,58 @@
     },
     {
      "kind": "hook",
-     "line": 633,
-     "in": "Toolbar",
-     "when": "panel === 'link' && !(event.key === 'Enter') && event.key === 'Escape'",
+     "line": 748,
+     "in": "RichToolbar",
+     "when": "panel === 'link' && !off && !(event.key === 'Enter') && event.key === 'Escape'",
      "text": "editor?.commands.focus()",
      "type": "focus"
     },
     {
      "kind": "hook",
-     "line": 641,
-     "in": "Toolbar",
-     "when": "panel === 'link'",
+     "line": 756,
+     "in": "RichToolbar",
+     "when": "panel === 'link' && !off",
      "text": "id={linkPanelId}-ayuda",
      "type": "mark",
      "tag": "span"
     },
     {
      "kind": "value",
-     "line": 641,
-     "in": "Toolbar",
-     "when": "panel === 'link'",
+     "line": 756,
+     "in": "RichToolbar",
+     "when": "panel === 'link' && !off",
      "text": "{RICH_EDITOR_WORDS.linkHelp}"
     },
     {
      "kind": "hook",
-     "line": 645,
-     "in": "Toolbar",
-     "when": "panel === 'link' && linkError",
+     "line": 760,
+     "in": "RichToolbar",
+     "when": "panel === 'link' && !off && linkError",
      "text": "role=alert",
      "type": "role",
      "tag": "span"
     },
     {
      "kind": "hook",
-     "line": 645,
-     "in": "Toolbar",
-     "when": "panel === 'link' && linkError",
+     "line": 760,
+     "in": "RichToolbar",
+     "when": "panel === 'link' && !off && linkError",
      "text": "testid={t('correos-texto-enlace-error')} id={linkPanelId}-error",
      "type": "mark",
      "tag": "span"
     },
     {
      "kind": "value",
-     "line": 645,
-     "in": "Toolbar",
-     "when": "panel === 'link' && linkError",
+     "line": 760,
+     "in": "RichToolbar",
+     "when": "panel === 'link' && !off && linkError",
      "text": "{linkError}"
     },
     {
      "kind": "button",
-     "line": 650,
-     "in": "Toolbar",
-     "when": "panel === 'link'",
+     "line": 765,
+     "in": "RichToolbar",
+     "when": "panel === 'link' && !off",
      "text": "{RICH_EDITOR_WORDS.linkSet}",
      "action": "{setLink}",
      "hook": {
@@ -10494,9 +11196,9 @@
     },
     {
      "kind": "button",
-     "line": 654,
-     "in": "Toolbar",
-     "when": "panel === 'link' && active('link')",
+     "line": 769,
+     "in": "RichToolbar",
+     "when": "panel === 'link' && !off && active('link')",
      "text": "{RICH_EDITOR_WORDS.linkRemove}",
      "action": "{removeLink}",
      "hook": {
@@ -10505,9 +11207,9 @@
     },
     {
      "kind": "button",
-     "line": 658,
-     "in": "Toolbar",
-     "when": "panel === 'link'",
+     "line": 773,
+     "in": "RichToolbar",
+     "when": "panel === 'link' && !off",
      "text": "{RICH_EDITOR_WORDS.cancel}",
      "action": "{() => { setPanel(null); setLinkError(null); editor?.commands.focus(); }}",
      "hook": {
@@ -10516,17 +11218,17 @@
     },
     {
      "kind": "hook",
-     "line": 664,
-     "in": "Toolbar",
-     "when": "panel === 'link'",
+     "line": 779,
+     "in": "RichToolbar",
+     "when": "panel === 'link' && !off",
      "text": "editor?.commands.focus()",
      "type": "focus"
     },
     {
      "kind": "hook",
-     "line": 675,
-     "in": "Toolbar",
-     "when": "panel === 'color'",
+     "line": 790,
+     "in": "RichToolbar",
+     "when": "panel === 'color' && !off",
      "text": "role=group",
      "type": "role",
      "tag": "div",
@@ -10534,25 +11236,25 @@
     },
     {
      "kind": "hook",
-     "line": 675,
-     "in": "Toolbar",
-     "when": "panel === 'color'",
+     "line": 790,
+     "in": "RichToolbar",
+     "when": "panel === 'color' && !off",
      "text": "testid={t('correos-texto-colores')} id={auto}-color",
      "type": "mark",
      "tag": "div"
     },
     {
      "kind": "value",
-     "line": 682,
-     "in": "Toolbar",
-     "when": "panel === 'color' && offered.length === 0",
+     "line": 797,
+     "in": "RichToolbar",
+     "when": "panel === 'color' && !off && offered.length === 0",
      "text": "{RICH_EDITOR_WORDS.noColors}"
     },
     {
      "kind": "button",
-     "line": 684,
-     "in": "Toolbar",
-     "when": "panel === 'color' && each offered",
+     "line": 799,
+     "in": "RichToolbar",
+     "when": "panel === 'color' && !off && each offered",
      "text": "{entry.label}",
      "action": "{() => { run((c) => c.setMark(COLOR_MARK, { key: entry.key })); setPanel(null); }}",
      "hook": {
@@ -10562,9 +11264,9 @@
     },
     {
      "kind": "button",
-     "line": 700,
-     "in": "Toolbar",
-     "when": "panel === 'color'",
+     "line": 815,
+     "in": "RichToolbar",
+     "when": "panel === 'color' && !off",
      "text": "{RICH_EDITOR_WORDS.noColor}",
      "action": "{() => { run((c) => c.unsetMark(COLOR_MARK)); setPanel(null); }}",
      "hook": {
@@ -10574,127 +11276,139 @@
     },
     {
      "kind": "string",
-     "line": 27,
+     "line": 29,
      "in": "RICH_EDITOR_WORDS",
      "text": "Formato del texto"
     },
     {
      "kind": "string",
-     "line": 28,
+     "line": 30,
      "in": "RICH_EDITOR_WORDS",
      "text": "Negrita"
     },
     {
      "kind": "string",
-     "line": 29,
+     "line": 31,
      "in": "RICH_EDITOR_WORDS",
      "text": "Cursiva"
     },
     {
      "kind": "string",
-     "line": 30,
+     "line": 32,
      "in": "RICH_EDITOR_WORDS",
      "text": "Título grande"
     },
     {
      "kind": "string",
-     "line": 31,
+     "line": 33,
      "in": "RICH_EDITOR_WORDS",
      "text": "Título pequeño"
     },
     {
      "kind": "string",
-     "line": 32,
+     "line": 34,
      "in": "RICH_EDITOR_WORDS",
      "text": "Letra pequeña"
     },
     {
      "kind": "string",
-     "line": 33,
+     "line": 35,
      "in": "RICH_EDITOR_WORDS",
      "text": "Letra normal"
     },
     {
      "kind": "string",
-     "line": 34,
+     "line": 36,
      "in": "RICH_EDITOR_WORDS",
      "text": "Letra grande"
     },
     {
      "kind": "string",
-     "line": 35,
+     "line": 37,
      "in": "RICH_EDITOR_WORDS",
      "text": "Alinear a la izquierda"
     },
     {
      "kind": "string",
-     "line": 36,
+     "line": 38,
      "in": "RICH_EDITOR_WORDS",
      "text": "Centrar"
     },
     {
      "kind": "string",
-     "line": 37,
-     "in": "RICH_EDITOR_WORDS",
-     "text": "Viñetas"
-    },
-    {
-     "kind": "string",
      "line": 40,
      "in": "RICH_EDITOR_WORDS",
-     "text": "Sin color"
+     "text": "Alinear el texto a la izquierda"
     },
     {
      "kind": "string",
      "line": 41,
      "in": "RICH_EDITOR_WORDS",
-     "text": "Dirección del enlace"
+     "text": "Centrar el texto"
     },
     {
      "kind": "string",
      "line": 42,
      "in": "RICH_EDITOR_WORDS",
-     "text": "Empieza con https://, http:// o mailto:."
-    },
-    {
-     "kind": "string",
-     "line": 43,
-     "in": "RICH_EDITOR_WORDS",
-     "text": "Poner enlace"
-    },
-    {
-     "kind": "string",
-     "line": 44,
-     "in": "RICH_EDITOR_WORDS",
-     "text": "Quitar enlace"
+     "text": "Viñetas"
     },
     {
      "kind": "string",
      "line": 45,
      "in": "RICH_EDITOR_WORDS",
-     "text": "Cancelar"
+     "text": "Sin color"
     },
     {
      "kind": "string",
      "line": 46,
      "in": "RICH_EDITOR_WORDS",
-     "text": "Esa dirección no sirve: escribe una dirección completa que empiece con https://, http:// o mailto:."
+     "text": "Dirección del enlace"
     },
     {
      "kind": "string",
      "line": 47,
      "in": "RICH_EDITOR_WORDS",
-     "text": "Ningún color de la marca se lee sobre este fondo."
+     "text": "Empieza con https://, http:// o mailto:."
+    },
+    {
+     "kind": "string",
+     "line": 48,
+     "in": "RICH_EDITOR_WORDS",
+     "text": "Poner enlace"
     },
     {
      "kind": "string",
      "line": 49,
      "in": "RICH_EDITOR_WORDS",
-     "text": "Este texto se escribió antes del editor nuevo y es más largo de lo que el editor nuevo permite, así que lo ves tal como se escribió, con sus símbolos (**negrita**, [texto](dirección), «- » para una viñeta). Puedes guardar el correo así: se enviará igual que antes. Cuando lo acortes y lo guardes, la…"
+     "text": "Quitar enlace"
     },
     {
      "kind": "string",
      "line": 50,
+     "in": "RICH_EDITOR_WORDS",
+     "text": "Cancelar"
+    },
+    {
+     "kind": "string",
+     "line": 51,
+     "in": "RICH_EDITOR_WORDS",
+     "text": "Esa dirección no sirve: escribe una dirección completa que empiece con https://, http:// o mailto:."
+    },
+    {
+     "kind": "string",
+     "line": 52,
+     "in": "RICH_EDITOR_WORDS",
+     "text": "Ningún color de la marca se lee sobre este fondo."
+    },
+    {
+     "kind": "string",
+     "line": 54,
+     "in": "RICH_EDITOR_WORDS",
+     "text": "Este texto se escribió antes del editor nuevo y es más largo de lo que el editor nuevo permite, así que lo ves tal como se escribió, con sus símbolos (**negrita**, [texto](dirección), «- » para una viñeta). Puedes guardar el correo así: se enviará igual que antes. Cuando lo acortes y lo guardes, la…"
+    },
+    {
+     "kind": "string",
+     "line": 55,
      "in": "RICH_EDITOR_WORDS",
      "text": "Lo que pasa del límite:"
     }
@@ -10795,6 +11509,194 @@
    ],
    "db": []
   },
+  "components/correos/TestAddress.tsx": {
+   "usedBy": [
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/[id]/vista-previa",
+    "/admin/correos/campanas/nueva",
+    "/admin/correos/vista-previa"
+   ],
+   "lines": 314,
+   "rows": [
+    {
+     "kind": "list",
+     "line": 28,
+     "text": "TEST_ADDRESS_WORDS",
+     "items": [
+      "Enviar la prueba a",
+      "Una prueba es un solo mensaje, a esta única dirección, con «[PRUEBA]» en el asunto.",
+      "Prueba enviada.",
+      "No se envió la prueba.",
+      "Escribe la dirección a la que quieres enviar la prueba.",
+      "Escribe una sola dirección de correo válida, sin nombre ni otras direcciones.",
+      "Esa dirección está dada de baja o bloqueada en Correos: no se le envían correos, tampoco pruebas.",
+      "En esta instalación la prueba solo puede ir a tu propia dirección. Escribe tu dirección o déjala como estaba.",
+      "El envío de correos no está configurado en este ambiente.",
+      "No se pudo enviar la prueba. Inténtalo de nuevo en un momento.",
+      "Tu cuenta no tiene una dirección de correo registrada.",
+      "El correo tiene algo que no es válido. Revísalo y vuelve a intentarlo.",
+      "Tu sesión terminó. Vuelve a iniciar sesión.",
+      "Solo un administrador puede enviar la prueba.",
+      "No hay conexión. Revisa tu internet e inténtalo de nuevo.",
+      "Los cambios se guardaron."
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 53,
+     "in": "waitSentence",
+     "text": "words",
+     "items": [
+      "un minuto / unos {minutes} minutos"
+     ]
+    },
+    {
+     "kind": "hook",
+     "line": 67,
+     "in": "readRemembered",
+     "text": "localStorage: {rememberedKey(adminId)}",
+     "type": "storage"
+    },
+    {
+     "kind": "list",
+     "line": 160,
+     "in": "describeTestAnswer",
+     "when": "answer.status === 200 && body.status === 'sent'",
+     "text": "where",
+     "items": [
+      "a {to}"
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 161,
+     "in": "describeTestAnswer",
+     "when": "answer.status === 200 && body.status === 'sent'",
+     "text": "text",
+     "items": [
+      "Enviamos la versión {version}{where}. Revisa esa bandeja de entrada. / La enviamos{where}. Revisa esa bandeja de entrada."
+     ]
+    },
+    {
+     "kind": "hook",
+     "line": 265,
+     "in": "TestAddressField",
+     "text": "testid={testId}-bloque",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "label",
+     "line": 266,
+     "in": "TestAddressField",
+     "text": "{TEST_ADDRESS_WORDS.label}",
+     "for": "{id}"
+    },
+    {
+     "kind": "field",
+     "line": 270,
+     "in": "TestAddressField",
+     "text": "{TEST_ADDRESS_WORDS.label}",
+     "type": "email",
+     "placeholder": "{TEST_ADDRESS_WORDS.placeholder}",
+     "disabled": "{disabled}",
+     "action": "{(event) => onChange(event.currentTarget.value)}",
+     "hook": {
+      "testid": "{testId}"
+     },
+     "also": "onKeyDown={(event) => { if (event.key !== 'Enter') return; // Never the surrounding form's…}"
+    },
+    {
+     "kind": "gate",
+     "line": 282,
+     "in": "TestAddressField",
+     "text": "event.key !== 'Enter'"
+    },
+    {
+     "kind": "value",
+     "line": 290,
+     "in": "TestAddressField",
+     "when": "children",
+     "text": "{children}"
+    },
+    {
+     "kind": "hook",
+     "line": 292,
+     "in": "TestAddressField",
+     "text": "testid={testId}-ayuda id={id}-ayuda",
+     "type": "mark",
+     "tag": "p"
+    },
+    {
+     "kind": "value",
+     "line": 292,
+     "in": "TestAddressField",
+     "text": "{TEST_ADDRESS_WORDS.help} {note}"
+    },
+    {
+     "kind": "piece",
+     "line": 303,
+     "in": "TestResult",
+     "text": "",
+     "tag": "Notice",
+     "hook": {
+      "testid": "{testId}"
+     }
+    },
+    {
+     "kind": "value",
+     "line": 303,
+     "in": "TestResult",
+     "text": "{outcome.text}"
+    },
+    {
+     "kind": "string",
+     "line": 54,
+     "in": "waitSentence",
+     "text": "Ya enviaste 20 pruebas en la última hora. Podrás enviar otra en {words}."
+    },
+    {
+     "kind": "string",
+     "line": 129,
+     "in": "sentTitle",
+     "text": "Prueba de la versión {version} enviada."
+    },
+    {
+     "kind": "string",
+     "line": 133,
+     "in": "notSentTitle",
+     "text": "No se envió la prueba de la versión {version}."
+    },
+    {
+     "kind": "list",
+     "line": 54,
+     "in": "waitSentence",
+     "text": "waitSentence()",
+     "items": [
+      "Ya enviaste 20 pruebas en la última hora. Podrás enviar otra en {words}."
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 129,
+     "in": "sentTitle",
+     "text": "sentTitle()",
+     "items": [
+      "Prueba de la versión {version} enviada."
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 133,
+     "in": "notSentTitle",
+     "text": "notSentTitle()",
+     "items": [
+      "No se envió la prueba de la versión {version}."
+     ]
+    }
+   ],
+   "db": []
+  },
   "components/correos/api.ts": {
    "usedBy": [
     "/admin/correos/campanas/[id]/envio",
@@ -10810,45 +11712,54 @@
     "/admin/correos/limite-diario",
     "/admin/correos/listas",
     "/admin/correos/pasantias",
-    "/admin/correos/usuarios"
+    "/admin/correos/usuarios",
+    "/admin/correos/vista-previa"
    ],
-   "lines": 44,
+   "lines": 56,
    "rows": [
     {
      "kind": "hook",
-     "line": 17,
+     "line": 21,
      "in": "callApi",
-     "when": "controller",
+     "when": "controller && init.timeoutMs",
      "text": "setTimeout(…, init.timeoutMs)",
      "type": "timer"
     },
     {
+     "kind": "hook",
+     "line": 28,
+     "in": "callApi",
+     "when": "!(signal?.aborted)",
+     "text": "signal.addEventListener('abort')",
+     "type": "listener"
+    },
+    {
      "kind": "string",
-     "line": 39,
+     "line": 51,
      "in": "failureText",
      "text": "Tu sesión terminó. Vuelve a iniciar sesión."
     },
     {
      "kind": "string",
-     "line": 40,
+     "line": 52,
      "in": "failureText",
      "text": "Solo un administrador puede hacer esto."
     },
     {
      "kind": "string",
-     "line": 41,
+     "line": 53,
      "in": "failureText",
      "text": "No hay conexión. Revisa tu internet e inténtalo de nuevo."
     },
     {
      "kind": "string",
-     "line": 42,
+     "line": 54,
      "in": "failureText",
      "text": "Algo falló. Inténtalo de nuevo en un momento."
     },
     {
      "kind": "list",
-     "line": 39,
+     "line": 51,
      "in": "failureText",
      "text": "failureText()",
      "items": [
@@ -10872,7 +11783,7 @@
     "/admin/correos/campanas/nueva",
     "/admin/correos/limite-diario"
    ],
-   "lines": 835,
+   "lines": 866,
    "rows": [
     {
      "kind": "list",
@@ -10912,7 +11823,7 @@
     },
     {
      "kind": "list",
-     "line": 337,
+     "line": 368,
      "text": "BLOCK_KIND_WORDS",
      "items": [
       "Texto",
@@ -10927,7 +11838,7 @@
     },
     {
      "kind": "list",
-     "line": 368,
+     "line": 399,
      "text": "VERSION_B_BLOCK_PREFIX",
      "items": [
       "Versión B:"
@@ -10935,7 +11846,7 @@
     },
     {
      "kind": "list",
-     "line": 481,
+     "line": 512,
      "text": "UNSCHEDULED_NOTICE",
      "items": [
       "Se quitó la programación.",
@@ -10944,7 +11855,7 @@
     },
     {
      "kind": "list",
-     "line": 581,
+     "line": 612,
      "text": "SKIP_REASON_WORDS",
      "items": [
       "Se borraron sus datos",
@@ -10956,7 +11867,7 @@
     },
     {
      "kind": "list",
-     "line": 589,
+     "line": 620,
      "text": "UNKNOWN_EXPLANATION",
      "items": [
       "No sabemos si estos correos llegaron: el servicio de correo no confirmó la entrega a tiempo. No se vuelven a enviar."
@@ -10964,7 +11875,7 @@
     },
     {
      "kind": "list",
-     "line": 666,
+     "line": 697,
      "text": "LIMIT_INVALID",
      "items": [
       "Escribe un número entero entre 1 y 1.000.000."
@@ -10972,7 +11883,7 @@
     },
     {
      "kind": "list",
-     "line": 678,
+     "line": 709,
      "text": "AB_MESSAGES",
      "items": [
       "Escribe el asunto de la versión B: con la prueba A/B activada es obligatorio.",
@@ -10985,7 +11896,7 @@
     },
     {
      "kind": "list",
-     "line": 721,
+     "line": 752,
      "in": "abtestGroupsSentence",
      "text": "receive",
      "items": [
@@ -10994,7 +11905,7 @@
     },
     {
      "kind": "list",
-     "line": 722,
+     "line": 753,
      "in": "abtestGroupsSentence",
      "text": "wait",
      "items": [
@@ -11003,7 +11914,7 @@
     },
     {
      "kind": "list",
-     "line": 738,
+     "line": 769,
      "text": "AB_REPORT_HINT",
      "items": [
       "Con tan pocas personas por versión, este resultado es solo una orientación."
@@ -11011,7 +11922,7 @@
     },
     {
      "kind": "list",
-     "line": 746,
+     "line": 777,
      "text": "UNKNOWN_PICKER",
      "items": [
       "una persona administradora"
@@ -11073,271 +11984,271 @@
     },
     {
      "kind": "string",
-     "line": 470,
+     "line": 501,
      "in": "sendBlockedReason",
      "text": "Elige al menos una lista para poder enviar."
     },
     {
      "kind": "string",
-     "line": 471,
+     "line": 502,
      "in": "sendBlockedReason",
      "text": "Estamos contando a cuántas personas les llegaría."
     },
     {
      "kind": "string",
-     "line": 472,
+     "line": 503,
      "in": "sendBlockedReason",
      "text": "Con las listas elegidas no hay nadie a quien escribir ahora. Elige otra lista."
     },
     {
      "kind": "string",
-     "line": 483,
+     "line": 514,
      "in": "UNSCHEDULED_NOTICE",
      "text": "Las listas de esta campaña programada cambiaron, así que ya no saldrá a la hora que tenía y volvió a ser un borrador. Para que se envíe, vuelve a programarla o envíala ahora."
     },
     {
      "kind": "string",
-     "line": 488,
+     "line": 519,
      "in": "peopleSentence",
      "text": "Se enviará a {countPeople(people)}"
     },
     {
      "kind": "string",
-     "line": 609,
+     "line": 640,
      "in": "reportRows",
      "text": "Enviados"
     },
     {
      "kind": "string",
-     "line": 610,
+     "line": 641,
      "in": "reportRows",
      "text": "Entregados"
     },
     {
      "kind": "string",
-     "line": 611,
+     "line": 642,
      "in": "reportRows",
      "text": "Aperturas (aproximado)"
     },
     {
      "kind": "string",
-     "line": 611,
+     "line": 642,
      "in": "reportRows",
      "text": "Aproximado: algunos programas de correo abren o bloquean las imágenes por su cuenta."
     },
     {
      "kind": "string",
-     "line": 612,
+     "line": 643,
      "in": "reportRows",
      "text": "Clics"
     },
     {
      "kind": "string",
-     "line": 613,
+     "line": 644,
      "in": "reportRows",
      "text": "Rebotes"
     },
     {
      "kind": "string",
-     "line": 614,
+     "line": 645,
      "in": "reportRows",
      "text": "Marcados como spam"
     },
     {
      "kind": "string",
-     "line": 615,
+     "line": 646,
      "in": "reportRows",
      "text": "Bajas"
     },
     {
      "kind": "string",
-     "line": 616,
+     "line": 647,
      "in": "reportRows",
      "text": "Omitidos"
     },
     {
      "kind": "string",
-     "line": 617,
+     "line": 648,
      "in": "reportRows",
      "text": "Resultado desconocido"
     },
     {
      "kind": "string",
-     "line": 618,
+     "line": 649,
      "in": "reportRows",
      "text": "No enviados (se detuvo el envío)"
     },
     {
      "kind": "string",
-     "line": 619,
+     "line": 650,
      "in": "reportRows",
      "text": "Fallidos"
     },
     {
      "kind": "string",
-     "line": 637,
+     "line": 668,
      "in": "progressRows",
      "text": "Esperando"
     },
     {
      "kind": "string",
-     "line": 638,
+     "line": 669,
      "in": "progressRows",
      "text": "Saliendo ahora"
     },
     {
      "kind": "string",
-     "line": 702,
+     "line": 733,
      "in": "abtestPlanSentence",
      "text": "El {share} % recibe la versión A y otro {share} % la versión B. {hoursWord(waitHours)} después del último correo de prueba, la versión con más clics se envía sola al resto."
     },
     {
      "kind": "string",
-     "line": 723,
+     "line": 754,
      "in": "abtestGroupsSentence",
      "text": "Prueba A/B: {countPeople(perVersion)} {receive} la versión A, {countPeople(perVersion)} la versión B y {countPeople(rest)} {wait} la versión ganadora."
     },
     {
      "kind": "string",
-     "line": 734,
+     "line": 765,
      "in": "abtestSizeHint",
      "text": "Con {countPeople(perVersion)} por versión, el resultado de la prueba será solo una orientación."
     },
     {
      "kind": "string",
-     "line": 760,
+     "line": 791,
      "in": "winnerSentence",
      "text": "Ganó la versión {winner}, por clics."
     },
     {
      "kind": "string",
-     "line": 761,
+     "line": 792,
      "in": "winnerSentence",
      "text": "Ganó la versión {winner}: {percent(n[winner].clicked, …} de clics frente a {percent(n[other].clicked, n…}."
     },
     {
      "kind": "string",
-     "line": 763,
+     "line": 794,
      "in": "winnerSentence",
      "text": "Hubo muy pocos clics para decidir, así que decidieron las aperturas: ganó la versión {winner}."
     },
     {
      "kind": "string",
-     "line": 764,
+     "line": 795,
      "in": "winnerSentence",
      "text": "Hubo muy pocos clics para decidir (menos de 10 en cada versión), así que decidieron las aperturas: ganó la versión {winner}, con {percent(n[winner].opened, n…} de aperturas frente a {percent(n[other].opened, n[…}."
     },
     {
      "kind": "string",
-     "line": 766,
+     "line": 797,
      "in": "winnerSentence",
      "text": "Empate: se envió la versión {winner}."
     },
     {
      "kind": "string",
-     "line": 768,
+     "line": 799,
      "in": "winnerSentence",
      "text": "No hubo datos para comparar: se envió la versión {winner}."
     },
     {
      "kind": "string",
-     "line": 771,
+     "line": 802,
      "in": "winnerSentence",
      "text": "La versión {winner} fue elegida a mano por {name}, el {formatChileDateTime(abtest.…}."
     },
     {
      "kind": "string",
-     "line": 774,
+     "line": 805,
      "in": "winnerSentence",
      "text": "Ganó la versión {winner}."
     },
     {
      "kind": "string",
-     "line": 781,
+     "line": 812,
      "in": "noDecisionSentence",
      "text": "Los correos de prueba se están enviando. La versión ganadora se elige después de la espera."
     },
     {
      "kind": "string",
-     "line": 783,
+     "line": 814,
      "in": "noDecisionSentence",
      "text": "La prueba terminó y se espera el resultado: la versión ganadora se elige el {formatChileDateTime(abtest.…} (hora de Chile)."
     },
     {
      "kind": "string",
-     "line": 785,
+     "line": 816,
      "in": "noDecisionSentence",
      "text": "La campaña se detuvo antes de elegir una versión ganadora: no se eligió ninguna."
     },
     {
      "kind": "string",
-     "line": 786,
+     "line": 817,
      "in": "noDecisionSentence",
      "text": "La campaña terminó sin elegir una versión ganadora."
     },
     {
      "kind": "string",
-     "line": 793,
+     "line": 824,
      "in": "phaseSentence",
      "text": "La prueba se está enviando: el {abtest.share} % recibe la versión A y otro {abtest.share} % la versión B."
     },
     {
      "kind": "string",
-     "line": 795,
+     "line": 826,
      "in": "phaseSentence",
      "text": "La prueba terminó. Se espera el resultado antes de enviar al resto."
     },
     {
      "kind": "string",
-     "line": 796,
+     "line": 827,
      "in": "phaseSentence",
      "text": "Decidida: el resto recibe la versión {abtest.winner}."
     },
     {
      "kind": "string",
-     "line": 810,
+     "line": 841,
      "in": "pickRefusalSentence",
      "text": "Esta prueba ya tiene una versión ganadora: la versión {winner}. No se puede elegir otra."
     },
     {
      "kind": "string",
-     "line": 811,
+     "line": 842,
      "in": "pickRefusalSentence",
      "text": "Esta prueba ya tiene una versión ganadora. No se puede elegir otra."
     },
     {
      "kind": "string",
-     "line": 813,
+     "line": 844,
      "in": "pickRefusalSentence",
      "text": "Esta campaña se detuvo: ya no se elige una versión ganadora."
     },
     {
      "kind": "string",
-     "line": 815,
+     "line": 846,
      "in": "pickRefusalSentence",
      "text": "La versión ganadora se puede elegir solo cuando la campaña ya empezó a enviarse."
     },
     {
      "kind": "string",
-     "line": 817,
+     "line": 848,
      "in": "pickRefusalSentence",
      "text": "Esta campaña ya terminó: ya no se elige una versión ganadora."
     },
     {
      "kind": "string",
-     "line": 819,
+     "line": 850,
      "in": "pickRefusalSentence",
      "text": "Esta campaña no tiene prueba A/B."
     },
     {
      "kind": "string",
-     "line": 821,
+     "line": 852,
      "in": "pickRefusalSentence",
      "text": "Elige la versión A o la versión B."
     },
     {
      "kind": "string",
-     "line": 823,
+     "line": 854,
      "in": "pickRefusalSentence",
      "text": "No encontramos esa campaña."
     },
@@ -11366,7 +12277,7 @@
     },
     {
      "kind": "list",
-     "line": 470,
+     "line": 501,
      "in": "sendBlockedReason",
      "text": "sendBlockedReason()",
      "items": [
@@ -11377,7 +12288,7 @@
     },
     {
      "kind": "list",
-     "line": 488,
+     "line": 519,
      "in": "peopleSentence",
      "text": "peopleSentence()",
      "items": [
@@ -11386,7 +12297,7 @@
     },
     {
      "kind": "list",
-     "line": 697,
+     "line": 728,
      "in": "hoursWord",
      "text": "hoursWord()",
      "items": [
@@ -11395,7 +12306,7 @@
     },
     {
      "kind": "list",
-     "line": 702,
+     "line": 733,
      "in": "abtestPlanSentence",
      "text": "abtestPlanSentence()",
      "items": [
@@ -11404,7 +12315,7 @@
     },
     {
      "kind": "list",
-     "line": 723,
+     "line": 754,
      "in": "abtestGroupsSentence",
      "text": "abtestGroupsSentence()",
      "items": [
@@ -11413,7 +12324,7 @@
     },
     {
      "kind": "list",
-     "line": 734,
+     "line": 765,
      "in": "abtestSizeHint",
      "text": "abtestSizeHint()",
      "items": [
@@ -11422,7 +12333,7 @@
     },
     {
      "kind": "list",
-     "line": 749,
+     "line": 780,
      "in": "otherVersion",
      "text": "otherVersion()",
      "items": [
@@ -11431,7 +12342,7 @@
     },
     {
      "kind": "list",
-     "line": 760,
+     "line": 791,
      "in": "winnerSentence",
      "text": "winnerSentence()",
      "items": [
@@ -11447,7 +12358,7 @@
     },
     {
      "kind": "list",
-     "line": 781,
+     "line": 812,
      "in": "noDecisionSentence",
      "text": "noDecisionSentence()",
      "items": [
@@ -11459,7 +12370,7 @@
     },
     {
      "kind": "list",
-     "line": 793,
+     "line": 824,
      "in": "phaseSentence",
      "text": "phaseSentence()",
      "items": [
@@ -11470,7 +12381,7 @@
     },
     {
      "kind": "list",
-     "line": 809,
+     "line": 840,
      "in": "pickRefusalSentence",
      "text": "pickRefusalSentence()",
      "items": [
@@ -11486,16 +12397,56 @@
    ],
    "db": []
   },
+  "components/correos/editing-lock.ts": {
+   "usedBy": [
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/nueva"
+   ],
+   "lines": 58,
+   "rows": [
+    {
+     "kind": "nav",
+     "line": 39,
+     "in": "to",
+     "text": "{address}",
+     "via": "window.location.assign"
+    },
+    {
+     "kind": "list",
+     "line": 44,
+     "text": "LOCK_WORDS",
+     "items": [
+      "No sabemos si la campaña se guardó.",
+      "El servidor tardó demasiado en responder: puede que la campaña se haya guardado o que no. Antes de volver a guardar, revisa la lista de campañas: si ya aparece…",
+      "No sabemos si los cambios se guardaron.",
+      "El servidor tardó demasiado en responder. Tus cambios siguen aquí: vuelve a guardar.",
+      "Campaña guardada.",
+      "Abriendo su página…",
+      "Todavía no se puede guardar.",
+      "Espera a que termine de subir la imagen para guardar.",
+      "La imagen tardó demasiado en subir. Inténtalo de nuevo.",
+      "La imagen no se subió porque se estaban guardando los cambios. Vuelve a elegirla."
+     ]
+    },
+    {
+     "kind": "string",
+     "line": 47,
+     "in": "LOCK_WORDS",
+     "text": "El servidor tardó demasiado en responder: puede que la campaña se haya guardado o que no. Antes de volver a guardar, revisa la lista de campañas: si ya aparece, ábrela desde ahí, para no crear otra igual."
+    }
+   ],
+   "db": []
+  },
   "components/correos/rich-convert.ts": {
    "usedBy": [
     "/admin/correos/campanas/[id]",
     "/admin/correos/campanas/nueva"
    ],
-   "lines": 387,
+   "lines": 412,
    "rows": [
     {
      "kind": "list",
-     "line": 296,
+     "line": 321,
      "in": "runToDoc",
      "text": "runToDoc()",
      "items": [
@@ -12477,11 +13428,11 @@
     "/admin/correos/usuarios",
     "/admin/correos/vista-previa"
    ],
-   "lines": 29,
+   "lines": 51,
    "rows": [
     {
      "kind": "nav",
-     "line": 17,
+     "line": 37,
      "in": "correosAdminPage",
      "when": "!viewer",
      "text": "/login?next=[*]",
@@ -12489,7 +13440,7 @@
     },
     {
      "kind": "nav",
-     "line": 22,
+     "line": 42,
      "in": "correosAdminPage",
      "when": "verdict !== 'allowed'",
      "text": "{forcedChangeRedirectPath(verdict)}",
@@ -12497,14 +13448,14 @@
     },
     {
      "kind": "access",
-     "line": 24,
+     "line": 44,
      "in": "correosAdminPage",
      "text": "if (!(await isGlobalAdmin(service, viewer.id))) { return { redirect: { destination: '/dashboard', permanent: false } }; }",
      "via": "isGlobalAdmin"
     },
     {
      "kind": "nav",
-     "line": 25,
+     "line": 45,
      "in": "correosAdminPage",
      "when": "!(await isGlobalAdmin(service, viewer.id))",
      "text": "/dashboard",
@@ -12631,20 +13582,11 @@
    "usedBy": [
     "/admin/correos/campanas/nueva"
    ],
-   "lines": 160,
+   "lines": 213,
    "rows": [
     {
      "kind": "list",
-     "line": 65,
-     "in": "newsletter",
-     "text": "blocks",
-     "items": [
-      "Imagen de muestra: formas grises sobre un fondo claro."
-     ]
-    },
-    {
-     "kind": "list",
-     "line": 123,
+     "line": 176,
      "text": "STARTING_DESIGNS",
      "items": [
       "Boletín",
@@ -12659,115 +13601,121 @@
     },
     {
      "kind": "string",
-     "line": 70,
+     "line": 73,
+     "in": "newsItem",
+     "text": "Imagen de muestra de la noticia: formas grises."
+    },
+    {
+     "kind": "string",
+     "line": 78,
+     "in": "newsItem",
+     "text": "Título de la noticia"
+    },
+    {
+     "kind": "string",
+     "line": 78,
+     "in": "newsItem",
+     "text": "Escribe aquí el texto de tu noticia."
+    },
+    {
+     "kind": "string",
+     "line": 90,
+     "in": "newsletter",
+     "text": "Imagen de muestra: formas grises sobre un fondo claro."
+    },
+    {
+     "kind": "string",
+     "line": 97,
      "in": "newsletter",
      "text": "Título del boletín"
     },
     {
      "kind": "string",
-     "line": 71,
+     "line": 98,
      "in": "newsletter",
      "text": "Escribe aquí una introducción breve: qué trae este número y por qué vale la pena leerlo."
     },
     {
      "kind": "string",
-     "line": 79,
-     "in": "newsletter",
-     "text": "Imagen de muestra de la noticia: formas grises."
-    },
-    {
-     "kind": "string",
-     "line": 80,
-     "in": "newsletter",
-     "text": "Título de la noticia"
-    },
-    {
-     "kind": "string",
-     "line": 80,
-     "in": "newsletter",
-     "text": "Escribe aquí el texto de tu noticia."
-    },
-    {
-     "kind": "string",
-     "line": 83,
+     "line": 107,
      "in": "newsletter",
      "text": "Ver más novedades"
     },
     {
      "kind": "string",
-     "line": 92,
+     "line": 123,
      "in": "invitation",
      "text": "Nombre del evento"
     },
     {
      "kind": "string",
-     "line": 93,
+     "line": 124,
      "in": "invitation",
      "text": "Escribe aquí una invitación breve: de qué se trata, a quién está dirigido y por qué vale la pena asistir."
     },
     {
      "kind": "string",
-     "line": 98,
+     "line": 133,
      "in": "invitation",
      "text": "Fecha:"
     },
     {
      "kind": "string",
-     "line": 98,
+     "line": 133,
      "in": "invitation",
      "text": "día, mes y hora"
     },
     {
      "kind": "string",
-     "line": 98,
+     "line": 133,
      "in": "invitation",
      "text": "Lugar:"
     },
     {
      "kind": "string",
-     "line": 98,
+     "line": 133,
      "in": "invitation",
      "text": "dirección del evento"
     },
     {
      "kind": "string",
-     "line": 100,
+     "line": 136,
      "in": "invitation",
      "text": "Más información"
     },
     {
      "kind": "string",
-     "line": 109,
+     "line": 152,
      "in": "announcement",
      "text": "Título del comunicado"
     },
     {
      "kind": "string",
-     "line": 110,
+     "line": 153,
      "in": "announcement",
      "text": "Escribe aquí el mensaje principal en pocas líneas."
     },
     {
      "kind": "string",
-     "line": 111,
+     "line": 154,
      "in": "announcement",
      "text": "Agrega en este párrafo los detalles que quien lee necesita conocer: qué cambia, desde cuándo y qué debe hacer."
     },
     {
      "kind": "string",
-     "line": 112,
+     "line": 155,
      "in": "announcement",
      "text": "Si hace falta, usa un párrafo más para las preguntas frecuentes o para dónde pedir ayuda."
     },
     {
      "kind": "string",
-     "line": 118,
+     "line": 165,
      "in": "announcement",
      "text": "Escribe aquí un saludo de cierre."
     },
     {
      "kind": "string",
-     "line": 118,
+     "line": 165,
      "in": "announcement",
      "text": "Nombre y cargo de quien firma"
     }
@@ -12915,6 +13863,280 @@
    ],
    "db": []
   },
+  "lib/correos/template.tsx": {
+   "usedBy": [
+    "/admin/correos/campanas/[id]",
+    "/admin/correos/campanas/nueva"
+   ],
+   "lines": 1053,
+   "rows": [
+    {
+     "kind": "list",
+     "line": 51,
+     "text": "LIST_LINK_WORDS",
+     "items": [
+      "Darse de baja",
+      "Preferencias de correo",
+      "Unsubscribe",
+      "Email preferences"
+     ]
+    },
+    {
+     "kind": "value",
+     "line": 181,
+     "in": "InlineParts",
+     "when": "each parts && part.type === 'text'",
+     "text": "{part.value}"
+    },
+    {
+     "kind": "link",
+     "line": 190,
+     "in": "InlineParts",
+     "when": "each parts",
+     "text": "[icon InlineParts]",
+     "target": "{part.href}"
+    },
+    {
+     "kind": "list",
+     "line": 214,
+     "text": "RICH_MARGINS",
+     "items": [
+      "0 0 16px 0",
+      "0 0 8px 0",
+      "0 0 0 24px",
+      "0 0 4px 0"
+     ]
+    },
+    {
+     "kind": "value",
+     "line": 234,
+     "in": "RichRunView",
+     "when": "run.italic === true",
+     "text": "{out}"
+    },
+    {
+     "kind": "value",
+     "line": 235,
+     "in": "RichRunView",
+     "when": "run.bold === true",
+     "text": "{out}"
+    },
+    {
+     "kind": "value",
+     "line": 236,
+     "in": "RichRunView",
+     "when": "color || size",
+     "text": "{out}"
+    },
+    {
+     "kind": "value",
+     "line": 250,
+     "in": "RichInlineView",
+     "when": "each richPieces(content) && !piece.href",
+     "text": "{runs}"
+    },
+    {
+     "kind": "link",
+     "line": 254,
+     "in": "RichInlineView",
+     "when": "each richPieces(content)",
+     "text": "{runs}",
+     "target": "{piece.href}",
+     "newTab": true
+    },
+    {
+     "kind": "gate",
+     "line": 283,
+     "in": "RichBodyView",
+     "when": "each nodes",
+     "text": "!node || typeof node !== 'object'"
+    },
+    {
+     "kind": "gate",
+     "line": 296,
+     "in": "RichBodyView",
+     "when": "each nodes",
+     "text": "node.type !== 'paragraph' && node.type !== 'heading'"
+    },
+    {
+     "kind": "list",
+     "line": 306,
+     "in": "RichBodyView",
+     "when": "each nodes && node.type === 'heading'",
+     "text": "Tag",
+     "items": [
+      "h3 / h2"
+     ]
+    },
+    {
+     "kind": "value",
+     "line": 308,
+     "in": "RichBodyView",
+     "when": "each nodes && node.type === 'heading'",
+     "text": "{inner}"
+    },
+    {
+     "kind": "value",
+     "line": 318,
+     "in": "RichBodyView",
+     "when": "each nodes",
+     "text": "{inner}"
+    },
+    {
+     "kind": "value",
+     "line": 360,
+     "in": "TextContent",
+     "when": "title?.trim()",
+     "text": "{title.trim()}"
+    },
+    {
+     "kind": "gate",
+     "line": 410,
+     "in": "PictureBlockView",
+     "text": "!src"
+    },
+    {
+     "kind": "link",
+     "line": 422,
+     "in": "PictureBlockView",
+     "when": "href",
+     "text": "{picture}",
+     "target": "{href}"
+    },
+    {
+     "kind": "hook",
+     "line": 438,
+     "in": "ButtonTable",
+     "text": "role=presentation",
+     "type": "role",
+     "tag": "table"
+    },
+    {
+     "kind": "button",
+     "line": 442,
+     "in": "ButtonTable",
+     "text": "{label}"
+    },
+    {
+     "kind": "gate",
+     "line": 481,
+     "in": "ButtonBlockView",
+     "text": "!href || !label?.trim()"
+    },
+    {
+     "kind": "value",
+     "line": 498,
+     "in": "ColoredBox",
+     "text": "{children}"
+    },
+    {
+     "kind": "list",
+     "line": 508,
+     "text": "BOX_PADDING",
+     "items": [
+      "20px 20px 4px 20px"
+     ]
+    },
+    {
+     "kind": "gate",
+     "line": 519,
+     "in": "ColoredTextBlockView",
+     "text": "!colors"
+    },
+    {
+     "kind": "gate",
+     "line": 532,
+     "in": "ColoredButtonBlockView",
+     "text": "!href || !label?.trim() || !colors"
+    },
+    {
+     "kind": "piece",
+     "line": 536,
+     "in": "ColoredButtonBlockView",
+     "text": "padding: 20px",
+     "tag": "ColoredBox"
+    },
+    {
+     "kind": "gate",
+     "line": 559,
+     "in": "HighlightBlockView",
+     "text": "!colors"
+    },
+    {
+     "kind": "gate",
+     "line": 595,
+     "in": "SpacerBlockView",
+     "text": "!pixels"
+    },
+    {
+     "kind": "gate",
+     "line": 614,
+     "in": "SizedPicture",
+     "text": "!src"
+    },
+    {
+     "kind": "link",
+     "line": 621,
+     "in": "SizedPicture",
+     "when": "href",
+     "text": "{picture}",
+     "target": "{href}",
+     "newTab": true
+    },
+    {
+     "kind": "value",
+     "line": 661,
+     "in": "ColumnSideView",
+     "when": "side?.picture && isPlainObjectValue(side.picture)",
+     "text": "{picture}"
+    },
+    {
+     "kind": "gate",
+     "line": 707,
+     "in": "ColumnsBlockView",
+     "text": "background !== null && !there"
+    },
+    {
+     "kind": "value",
+     "line": 747,
+     "in": "ColumnsBlockView",
+     "when": "there",
+     "text": "{sides}"
+    },
+    {
+     "kind": "gate",
+     "line": 760,
+     "in": "HeaderPictureView",
+     "text": "!src"
+    },
+    {
+     "kind": "list",
+     "line": 831,
+     "text": "PAGE_PADDING",
+     "items": [
+      "24px 0"
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 858,
+     "text": "LIST_LINKS_MARGIN",
+     "items": [
+      "12px 0 0 0"
+     ]
+    },
+    {
+     "kind": "list",
+     "line": 264,
+     "in": "alignOf",
+     "text": "alignOf()",
+     "items": [
+      "center / left"
+     ]
+    }
+   ],
+   "db": []
+  },
   "lib/correos/validate.ts": {
    "usedBy": [
     "/admin/correos/campanas/[id]/envio",
@@ -13005,7 +14227,7 @@
    "usedBy": [
     "/admin/correos/usuarios"
    ],
-   "lines": 286,
+   "lines": 372,
    "rows": [],
    "db": [
     {
@@ -13735,6 +14957,8 @@
     "__tests__/correos/campaign-screens-abtest.test.tsx",
     "__tests__/correos/campaign-screens.test.tsx",
     "__tests__/correos/design-picker-r8.test.tsx",
+    "__tests__/correos/editor-en-correo-r9.test.tsx",
+    "__tests__/correos/editor-fix3-r9.test.tsx",
     "__tests__/correos/editor-r8.test.tsx",
     "__tests__/correos/envio-gmail-r8.test.tsx",
     "__tests__/correos/rich-text-routes.test.ts",
@@ -13827,14 +15051,19 @@
     "/admin/correos/campanas/nueva"
    ],
    "referencedIn": [
+    "__tests__/correos/arrastrar-r9.test.tsx",
     "__tests__/correos/campaign-routes-abtest.test.ts",
     "__tests__/correos/campaign-routes.test.ts",
     "__tests__/correos/campaign-screens-abtest.test.tsx",
     "__tests__/correos/campaign-screens.test.tsx",
     "__tests__/correos/campaign-unsubscribe.test.ts",
+    "__tests__/correos/editor-en-correo-r9.test.tsx",
+    "__tests__/correos/editor-fix3-r9.test.tsx",
+    "__tests__/correos/leftovers-r9.test.tsx",
     "components/correos/CampaignEditor.tsx",
     "pages/admin/correos/campanas/index.tsx",
-    "tests/e2e/correos-campanas.spec.ts"
+    "tests/e2e/correos-campanas.spec.ts",
+    "tests/e2e/correos-editor-en-correo.spec.ts"
    ]
   },
   {
@@ -13989,12 +15218,16 @@
     "GET",
     "POST"
    ],
-   "guards": [],
+   "guards": [
+    "createServiceRoleClient"
+   ],
    "calledBy": [
     "/admin/correos/vista-previa"
    ],
    "referencedIn": [
+    "__tests__/correos/campaign-screens.test.tsx",
     "__tests__/correos/vista-previa-api.test.ts",
+    "__tests__/lib/email/admin-typed-test-rule.test.ts",
     "pages/admin/correos/vista-previa.tsx"
    ]
   },

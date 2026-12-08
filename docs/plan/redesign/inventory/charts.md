@@ -1,6 +1,6 @@
 # Charts on the platform
 
-Written by `scripts/redesign/inventory.mjs` from commit `60c05cc12`. For the later proposal of chart colours: the approved look fixes colours for one series only (DESIGN.md section 6).
+Written by `scripts/redesign/inventory.mjs` from commit `e3face77e`. For the later proposal of chart colours: the approved look fixes colours for one series only (DESIGN.md section 6).
 
 A series is one set of bars, one line, one area or one shape. A pie has one series and several slices.
 
@@ -20,12 +20,12 @@ A series is one set of bars, one line, one area or one shape. A pie has one seri
 | /consultor/sessions/reports | `pages/consultor/sessions/reports.tsx` l.731 | AreaChart | Area `avg_attendance_rate` «Asistencia (%)» | 1 | `{FNE_COLORS.brand_accent_light}` |  |
 | /consultor/sessions/reports | `pages/consultor/sessions/reports.tsx` l.752 | BarChart | Bar `total` «Total»; Bar `completed` «Completadas» | 2 | `rgb(var(--color-serie-1, var(--color-blue-500)))`, `rgb(var(--color-serie-2, var(--color-legacy-10b981)))` | `isAdmin && analyticsData.sessions_by_school.length > 0` |
 | /consultor/sessions/reports | `pages/consultor/sessions/reports.tsx` l.779 | BarChart | Bar `sessions_led` «Sesiones dirigidas» | 1 | `{FNE_COLORS.brand_accent}` | `isAdmin && analyticsData.top_consultants && analyticsData.top_consultants.length > 0` |
-| /directivo/assessments/dashboard | `pages/directivo/assessments/dashboard.tsx` l.553 | BarChart | Bar `score` (slices: one colour per data row) | 1 | per slice | `!(!hasResults) && activeTab === 'overview'` |
-| /directivo/assessments/dashboard | `pages/directivo/assessments/dashboard.tsx` l.584 | RadarChart | Radar `score` «Promedio» | 1 | `rgb(var(--color-blue-600))` | `!(!hasResults) && activeTab === 'overview' && radarData.length >= 3` |
-| /directivo/assessments/dashboard | `pages/directivo/assessments/dashboard.tsx` l.647 | PieChart | Pie `value` (slices: one colour per data row) | 1 | per slice | `!(!hasResults) && activeTab === 'courses' && scoredCourses.length > 0` |
 | /school/migration-plan | `pages/school/migration-plan/index.tsx` l.564 | PieChart | Pie `value` (slices: 2) | 1 | `none` | `grades.length > 0 && each [1, 2, 3, 4, 5]` |
 | /demo/assessments/[templateId]/results, /docente/assessments/[instanceId]/results | `components/assessment/results/ResultsCharts.tsx` l.44 | BarChart | Bar `score` | 1 | `#fbbf24` |  |
 | /demo/assessments/[templateId]/results, /docente/assessments/[instanceId]/results | `components/assessment/results/ResultsCharts.tsx` l.67 | RadarChart | Radar `score` «Puntuación» | 1 | `#fbbf24` | `moduleScores.length >= 3` |
+| /directivo/assessments/dashboard | `components/directivo-results/DirectivoResultsClasico.tsx` l.298 | BarChart | Bar `score` (slices: one colour per data row) | 1 | per slice | `!(!hasResults) && showsOverview` |
+| /directivo/assessments/dashboard | `components/directivo-results/DirectivoResultsClasico.tsx` l.329 | RadarChart | Radar `score` «Promedio» | 1 | `rgb(var(--color-blue-600))` | `!(!hasResults) && showsOverview && showsRadar` |
+| /directivo/assessments/dashboard | `components/directivo-results/DirectivoResultsClasico.tsx` l.392 | PieChart | Pie `value` (slices: one colour per data row) | 1 | per slice | `!(!hasResults) && showsCourses && showsCourseSummary` |
 | /reporte-horas | `components/hours/SchoolHoursReport.tsx` l.91 | PieChart | Pie `value` (slices: one colour per data row) | 1 | per slice |  |
 | /detailed-reports | `components/reports/AnalyticsDashboard.tsx` l.384 | LineChart | Line `lessons_completed` «Lecciones Completadas»; Line `unique_users` «Usuarios Activos» | 2 | `rgb(var(--color-serie-1, 10 10 10))`, `rgb(var(--color-serie-2, 251 191 36))` |  |
 | /detailed-reports | `components/reports/AnalyticsDashboard.tsx` l.425 | AreaChart | Area `total_time_hours` «Total Horas»; Area `avg_time_per_user` «Promedio por Usuario» | 2 | `{withAlpha('rgb(var(--color-serie-1, var(--color-legacy-10b981)))', '30')}`, `{withAlpha('rgb(var(--color-serie-2, var(--color-blue-500)))', '30')}` |  |

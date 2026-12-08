@@ -32,6 +32,7 @@ import type { EmailContent } from '../../lib/correos/types';
 import { LIVE_WORDS, LiveEmailPanel, LiveNotices, useLiveEmail, VersionChooser, type LivePayload } from './LiveEmail';
 import { EmailPicture, PICTURE_WORDS, useWideScreen } from './EmailPicture';
 import { RichTextEditor } from './RichTextEditor';
+import { BlockSortList, DRAG_WORDS, DragHandle, SortableBlock, type BlockDragParts } from './BlockDrag';
 
 const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
 
@@ -524,6 +525,7 @@ export function CampaignEditor({
               brand={brand}
               blocks={pictureVersion === 'B' ? blocksB : blocks}
               setBlocks={pictureVersion === 'B' ? setBlocksB : setBlocks}
+              onMoved={() => setErrors(NO_ERRORS)}
               selectedKey={selected?.version === pictureVersion ? selected.key : null}
               onSelect={selectBlock}
               version={pictureVersion}
@@ -651,6 +653,268 @@ function BlocksEditor({
     });
   };
 
+  const cards = blocks.map((block, index) => {
+    const place = index + 1;
+    const kindWord = BLOCK_KIND_WORDS[block.kind] ?? block.kind;
+    const err = errors[index] ?? {};
+    const suffix = ` del bloque ${place}${of}`;
+    const background = takesBackground(block.kind) ? ((block as { background?: string | null }).background ?? null) : null;
+    // Messages the block's own fields do not show (everything for a kind without fields of its own).
+    const shownBeside: FieldName[] =
+      block.kind === 'text'
+        ? ['title', 'body']
+        : block.kind === 'picture'
+          ? ['url', 'description', 'link']
+          : block.kind === 'header-picture'
+            ? ['url', 'description']
+            : block.kind === 'button'
+              ? ['label', 'link']
+              : block.kind === 'highlight'
+                ? ['body']
+                : [];
+    const otherMessages = (Object.entries(err) as [FieldName, string | undefined][]).filter(([field, message]) => message && !shownBeside.includes(field));
+    const isSelected = selectedKey === block.key;
+    const card = (drag: BlockDragParts | null) => (
+      <Card
+        data-testid={t('correos-bloque')}
+        data-kind={block.kind}
+        data-block-key={block.key}
+        data-selected={isSelected ? 'true' : undefined}
+        className={isSelected ? 'scroll-mt-28 ring-2 ring-blue-600 ring-offset-2' : 'scroll-mt-28'}
+      >
+        <CardHeader className="flex flex-wrap items-center justify-between gap-2">
+          <span className="flex min-w-0 items-center gap-2">
+            {drag ? (
+              <DragHandle
+                drag={drag}
+                blockKey={block.key}
+                label={DRAG_WORDS.handle(place, blocks.length, kindWord, of)}
+                testId={t('correos-bloque-arrastrar')}
+                className="-ml-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-gray-500 hover:bg-gray-100 hover:text-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand_accent"
+              />
+            ) : null}
+            <CardTitle as="h3">
+              Bloque {place}: {kindWord.toLowerCase()}
+              {isSelected ? (
+                <span className="ml-2 rounded bg-blue-600 px-2 py-0.5 text-xs font-semibold text-white" data-testid={t('correos-bloque-seleccionado')}>
+                  {PICTURE_WORDS.selectedCard}
+                </span>
+              ) : null}
+            </CardTitle>
+          </span>
+          {readOnly ? null : (
+            <span className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={index === 0}
+                aria-label={`Subir el bloque ${place}${of}`}
+                onClick={() => {
+                  clearErrors();
+                  setBlocks((current) => moveBlock(current, index, -1));
+                }}
+                data-testid={t('correos-bloque-subir')}
+              >
+                Subir
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={index === blocks.length - 1}
+                aria-label={`Bajar el bloque ${place}${of}`}
+                onClick={() => {
+                  clearErrors();
+                  setBlocks((current) => moveBlock(current, index, 1));
+                }}
+                data-testid={t('correos-bloque-bajar')}
+              >
+                Bajar
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="quiet"
+                aria-label={`Quitar el bloque ${place}${of}`}
+                onClick={() => {
+                  clearErrors();
+                  setBlocks((current) => removeBlock(current, index));
+                }}
+                data-testid={t('correos-bloque-quitar')}
+              >
+                Quitar
+              </Button>
+            </span>
+          )}
+        </CardHeader>
+        <CardBody className="flex min-w-0 flex-col gap-4">
+          {otherMessages.length > 0 ? (
+            <Notice tone="error" data-testid={t('correos-bloque-errores')}>
+              {otherMessages.length === 1 ? (
+                otherMessages[0][1]
+              ) : (
+                <ul className="list-disc pl-5">
+                  {otherMessages.map(([field, message]) => (
+                    <li key={field}>{message}</li>
+                  ))}
+                </ul>
+              )}
+            </Notice>
+          ) : null}
+          {block.kind === 'text' ? (
+            <>
+              <Field label="Título" help="Opcional." error={err.title}>
+                <Input
+                  value={block.title ?? ''}
+                  readOnly={readOnly}
+                  onChange={(event) => update(index, { ...block, title: event.currentTarget.value })}
+                  data-testid={t('correos-bloque-titulo')}
+                />
+              </Field>
+              <RichTextEditor
+                value={block.body}
+                onChange={(body) => updateByKey(block.key, (current) => (current.kind === 'text' ? { ...current, body } : current))}
+                brand={brand}
+                background={background}
+                label="Texto"
+                required
+                error={err.body}
+                help="Usa los botones para dar formato: negrita, títulos, tamaño, viñetas, enlaces y colores de la marca."
+                readOnly={readOnly}
+                testId={t('correos-bloque-texto')}
+                t={t}
+                nameSuffix={suffix}
+              />
+            </>
+          ) : null}
+          {block.kind === 'highlight' ? (
+            <RichTextEditor
+              value={block.body}
+              onChange={(body) => updateByKey(block.key, (current) => (current.kind === 'highlight' ? { ...current, body } : current))}
+              brand={brand}
+              background={background}
+              label="Texto del recuadro"
+              required
+              error={err.body}
+              help="El recuadro destaca este texto del resto del correo."
+              readOnly={readOnly}
+              testId={t('correos-bloque-recuadro-texto')}
+              t={t}
+              nameSuffix={suffix}
+            />
+          ) : null}
+          {block.kind === 'picture' ? (
+            <PictureFields
+              value={block}
+              withLink
+              inputId={`${isB ? 'correos-b-bloque' : 'correos-bloque'}-${index}-archivo`}
+              ids={{
+                file: t('correos-bloque-imagen-archivo'),
+                description: t('correos-bloque-imagen-descripcion'),
+                link: t('correos-bloque-imagen-enlace'),
+                error: t('correos-bloque-imagen-error'),
+              }}
+              readOnly={readOnly}
+              canUpload={canUpload}
+              uploading={uploading === block.key}
+              errors={err}
+              onChange={(next) => update(index, { ...block, url: next.url, description: next.description, link: next.link ?? '' })}
+              onFile={(file) => onFile(index, block, file)}
+            />
+          ) : null}
+          {block.kind === 'header-picture' ? (
+            <>
+              <p className="text-sm text-gray-600">La imagen ocupa todo el ancho del correo, de borde a borde.</p>
+              <PictureFields
+                value={block}
+                withLink={false}
+                inputId={`${isB ? 'correos-b-cabecera' : 'correos-cabecera'}-${index}-archivo`}
+                ids={{
+                  file: t('correos-bloque-cabecera-archivo'),
+                  description: t('correos-bloque-cabecera-descripcion'),
+                  link: t('correos-bloque-cabecera-enlace'),
+                  error: t('correos-bloque-cabecera-error'),
+                }}
+                readOnly={readOnly}
+                canUpload={canUpload}
+                uploading={uploading === block.key}
+                errors={err}
+                nameSuffix={suffix}
+                onChange={(next) => update(index, { ...block, url: next.url, description: next.description })}
+                onFile={(file) => onFile(index, block, file)}
+              />
+            </>
+          ) : null}
+          {block.kind === 'button' ? (
+            <>
+              <Field label="Texto del botón" required error={err.label}>
+                <Input
+                  value={block.label}
+                  readOnly={readOnly}
+                  onChange={(event) => update(index, { ...block, label: event.currentTarget.value })}
+                  data-testid={t('correos-bloque-boton-texto')}
+                />
+              </Field>
+              <Field label="Enlace del botón" required error={err.link} help="Empieza con https://, http:// o mailto:.">
+                <Input
+                  type="url"
+                  value={block.link}
+                  readOnly={readOnly}
+                  onChange={(event) => update(index, { ...block, link: event.currentTarget.value })}
+                  data-testid={t('correos-bloque-boton-enlace')}
+                />
+              </Field>
+            </>
+          ) : null}
+          {block.kind === 'columns' ? (
+            <ColumnsFields
+              block={block}
+              brand={brand}
+              readOnly={readOnly}
+              canUpload={canUpload}
+              uploading={uploading}
+              uploadTo={uploadTo}
+              partErrors={partErrors}
+              setPartError={setPartError}
+              onChange={(change) => updateByKey(block.key, (current) => (current.kind === 'columns' ? change(current) : current))}
+              t={t}
+              nameSuffix={suffix}
+            />
+          ) : null}
+          {block.kind === 'divider' ? <p className="text-sm text-gray-600">{SETTINGS_WORDS.divider}</p> : null}
+          {block.kind === 'spacer' ? (
+            <SpacerField
+              value={block.height}
+              name={`${t('correos-bloque-espacio')}-${block.key}`}
+              readOnly={readOnly}
+              onChoose={(height) => update(index, { ...block, height })}
+              t={t}
+            />
+          ) : null}
+          {takesBackground(block.kind) ? (
+            <BackgroundField
+              value={background}
+              brand={brand}
+              readOnly={readOnly}
+              onChoose={(key) => chooseBackground(block, key)}
+              t={t}
+              nameSuffix={suffix}
+              notice={colorNotices[block.key] ?? null}
+            />
+          ) : null}
+        </CardBody>
+      </Card>
+    );
+    return readOnly ? (
+      <React.Fragment key={block.key}>{card(null)}</React.Fragment>
+    ) : (
+      <SortableBlock key={block.key} id={block.key}>
+        {card}
+      </SortableBlock>
+    );
+  });
+
   return (
     <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-4" data-testid={isB ? 'correos-editor-bloques-b' : undefined}>
       <h2 id={headingId} className="text-lg font-semibold text-brand_primary">
@@ -661,250 +925,21 @@ function BlocksEditor({
           Agrega al menos un bloque de texto, imagen o botón.
         </Notice>
       ) : null}
-      {blocks.map((block, index) => {
-        const place = index + 1;
-        const kindWord = BLOCK_KIND_WORDS[block.kind] ?? block.kind;
-        const err = errors[index] ?? {};
-        const suffix = ` del bloque ${place}${of}`;
-        const background = takesBackground(block.kind) ? ((block as { background?: string | null }).background ?? null) : null;
-        // Messages the block's own fields do not show (everything for a kind without fields of its own).
-        const shownBeside: FieldName[] =
-          block.kind === 'text'
-            ? ['title', 'body']
-            : block.kind === 'picture'
-              ? ['url', 'description', 'link']
-              : block.kind === 'header-picture'
-                ? ['url', 'description']
-                : block.kind === 'button'
-                  ? ['label', 'link']
-                  : block.kind === 'highlight'
-                    ? ['body']
-                    : [];
-        const otherMessages = (Object.entries(err) as [FieldName, string | undefined][]).filter(([field, message]) => message && !shownBeside.includes(field));
-        const isSelected = selectedKey === block.key;
-        return (
-          <Card
-            key={block.key}
-            data-testid={t('correos-bloque')}
-            data-kind={block.kind}
-            data-block-key={block.key}
-            data-selected={isSelected ? 'true' : undefined}
-            className={isSelected ? 'scroll-mt-28 ring-2 ring-blue-600 ring-offset-2' : 'scroll-mt-28'}
-          >
-            <CardHeader className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle as="h3">
-                Bloque {place}: {kindWord.toLowerCase()}
-                {isSelected ? (
-                  <span className="ml-2 rounded bg-blue-600 px-2 py-0.5 text-xs font-semibold text-white" data-testid={t('correos-bloque-seleccionado')}>
-                    {PICTURE_WORDS.selectedCard}
-                  </span>
-                ) : null}
-              </CardTitle>
-              {readOnly ? null : (
-                <span className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={index === 0}
-                    aria-label={`Subir el bloque ${place}${of}`}
-                    onClick={() => {
-                      clearErrors();
-                      setBlocks((current) => moveBlock(current, index, -1));
-                    }}
-                    data-testid={t('correos-bloque-subir')}
-                  >
-                    Subir
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={index === blocks.length - 1}
-                    aria-label={`Bajar el bloque ${place}${of}`}
-                    onClick={() => {
-                      clearErrors();
-                      setBlocks((current) => moveBlock(current, index, 1));
-                    }}
-                    data-testid={t('correos-bloque-bajar')}
-                  >
-                    Bajar
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="quiet"
-                    aria-label={`Quitar el bloque ${place}${of}`}
-                    onClick={() => {
-                      clearErrors();
-                      setBlocks((current) => removeBlock(current, index));
-                    }}
-                    data-testid={t('correos-bloque-quitar')}
-                  >
-                    Quitar
-                  </Button>
-                </span>
-              )}
-            </CardHeader>
-            <CardBody className="flex min-w-0 flex-col gap-4">
-              {otherMessages.length > 0 ? (
-                <Notice tone="error" data-testid={t('correos-bloque-errores')}>
-                  {otherMessages.length === 1 ? (
-                    otherMessages[0][1]
-                  ) : (
-                    <ul className="list-disc pl-5">
-                      {otherMessages.map(([field, message]) => (
-                        <li key={field}>{message}</li>
-                      ))}
-                    </ul>
-                  )}
-                </Notice>
-              ) : null}
-              {block.kind === 'text' ? (
-                <>
-                  <Field label="Título" help="Opcional." error={err.title}>
-                    <Input
-                      value={block.title ?? ''}
-                      readOnly={readOnly}
-                      onChange={(event) => update(index, { ...block, title: event.currentTarget.value })}
-                      data-testid={t('correos-bloque-titulo')}
-                    />
-                  </Field>
-                  <RichTextEditor
-                    value={block.body}
-                    onChange={(body) => updateByKey(block.key, (current) => (current.kind === 'text' ? { ...current, body } : current))}
-                    brand={brand}
-                    background={background}
-                    label="Texto"
-                    required
-                    error={err.body}
-                    help="Usa los botones para dar formato: negrita, títulos, tamaño, viñetas, enlaces y colores de la marca."
-                    readOnly={readOnly}
-                    testId={t('correos-bloque-texto')}
-                    t={t}
-                    nameSuffix={suffix}
-                  />
-                </>
-              ) : null}
-              {block.kind === 'highlight' ? (
-                <RichTextEditor
-                  value={block.body}
-                  onChange={(body) => updateByKey(block.key, (current) => (current.kind === 'highlight' ? { ...current, body } : current))}
-                  brand={brand}
-                  background={background}
-                  label="Texto del recuadro"
-                  required
-                  error={err.body}
-                  help="El recuadro destaca este texto del resto del correo."
-                  readOnly={readOnly}
-                  testId={t('correos-bloque-recuadro-texto')}
-                  t={t}
-                  nameSuffix={suffix}
-                />
-              ) : null}
-              {block.kind === 'picture' ? (
-                <PictureFields
-                  value={block}
-                  withLink
-                  inputId={`${isB ? 'correos-b-bloque' : 'correos-bloque'}-${index}-archivo`}
-                  ids={{
-                    file: t('correos-bloque-imagen-archivo'),
-                    description: t('correos-bloque-imagen-descripcion'),
-                    link: t('correos-bloque-imagen-enlace'),
-                    error: t('correos-bloque-imagen-error'),
-                  }}
-                  readOnly={readOnly}
-                  canUpload={canUpload}
-                  uploading={uploading === block.key}
-                  errors={err}
-                  onChange={(next) => update(index, { ...block, url: next.url, description: next.description, link: next.link ?? '' })}
-                  onFile={(file) => onFile(index, block, file)}
-                />
-              ) : null}
-              {block.kind === 'header-picture' ? (
-                <>
-                  <p className="text-sm text-gray-600">La imagen ocupa todo el ancho del correo, de borde a borde.</p>
-                  <PictureFields
-                    value={block}
-                    withLink={false}
-                    inputId={`${isB ? 'correos-b-cabecera' : 'correos-cabecera'}-${index}-archivo`}
-                    ids={{
-                      file: t('correos-bloque-cabecera-archivo'),
-                      description: t('correos-bloque-cabecera-descripcion'),
-                      link: t('correos-bloque-cabecera-enlace'),
-                      error: t('correos-bloque-cabecera-error'),
-                    }}
-                    readOnly={readOnly}
-                    canUpload={canUpload}
-                    uploading={uploading === block.key}
-                    errors={err}
-                    nameSuffix={suffix}
-                    onChange={(next) => update(index, { ...block, url: next.url, description: next.description })}
-                    onFile={(file) => onFile(index, block, file)}
-                  />
-                </>
-              ) : null}
-              {block.kind === 'button' ? (
-                <>
-                  <Field label="Texto del botón" required error={err.label}>
-                    <Input
-                      value={block.label}
-                      readOnly={readOnly}
-                      onChange={(event) => update(index, { ...block, label: event.currentTarget.value })}
-                      data-testid={t('correos-bloque-boton-texto')}
-                    />
-                  </Field>
-                  <Field label="Enlace del botón" required error={err.link} help="Empieza con https://, http:// o mailto:.">
-                    <Input
-                      type="url"
-                      value={block.link}
-                      readOnly={readOnly}
-                      onChange={(event) => update(index, { ...block, link: event.currentTarget.value })}
-                      data-testid={t('correos-bloque-boton-enlace')}
-                    />
-                  </Field>
-                </>
-              ) : null}
-              {block.kind === 'columns' ? (
-                <ColumnsFields
-                  block={block}
-                  brand={brand}
-                  readOnly={readOnly}
-                  canUpload={canUpload}
-                  uploading={uploading}
-                  uploadTo={uploadTo}
-                  partErrors={partErrors}
-                  setPartError={setPartError}
-                  onChange={(change) => updateByKey(block.key, (current) => (current.kind === 'columns' ? change(current) : current))}
-                  t={t}
-                  nameSuffix={suffix}
-                />
-              ) : null}
-              {block.kind === 'divider' ? <p className="text-sm text-gray-600">{SETTINGS_WORDS.divider}</p> : null}
-              {block.kind === 'spacer' ? (
-                <SpacerField
-                  value={block.height}
-                  name={`${t('correos-bloque-espacio')}-${block.key}`}
-                  readOnly={readOnly}
-                  onChoose={(height) => update(index, { ...block, height })}
-                  t={t}
-                />
-              ) : null}
-              {takesBackground(block.kind) ? (
-                <BackgroundField
-                  value={background}
-                  brand={brand}
-                  readOnly={readOnly}
-                  onChoose={(key) => chooseBackground(block, key)}
-                  t={t}
-                  nameSuffix={suffix}
-                  notice={colorNotices[block.key] ?? null}
-                />
-              ) : null}
-            </CardBody>
-          </Card>
-        );
-      })}
+      {readOnly ? cards : (
+        <BlockSortList
+          blocks={blocks}
+          setBlocks={setBlocks}
+          place="list"
+          onEnd={(_key, moved) => {
+            // The server's refusals are kept by place: after a move they would stand beside another block.
+            if (moved) clearErrors();
+          }}
+        >
+          {cards}
+        </BlockSortList>
+      )}
+
+
 
       {readOnly ? null : (
         <div className="flex min-w-0 flex-col gap-2" role="group" aria-labelledby={`${headingId}-agregar`}>

@@ -50,6 +50,7 @@ import { BLOCK_KIND_WORDS, changeByKey, withBodyAt, type EditorBlock } from './c
 import { textKeysFor, type EditorBrand, type EmailLook } from './editor-brand';
 import { useFitScale } from './LiveEmail';
 import { RichToolbar, useRichBody, useTabLeavesList } from './RichTextEditor';
+import { BlockSortList, DRAG_WORDS, DragHandle, useBlockSortable } from './BlockDrag';
 
 export const PICTURE_WORDS = Object.freeze({
   modes: 'Qué se muestra',
@@ -87,6 +88,7 @@ export function useWideScreen(): boolean {
 }
 
 const BLOCK_TEST_ID = 'correos-editor-en-correo-bloque';
+const HANDLE_TEST_ID = 'correos-editor-en-correo-arrastrar';
 const TEXT_TEST_ID = 'correos-editor-en-correo-texto';
 
 /**
@@ -122,6 +124,13 @@ function pictureRules(): string {
     `[data-testid="${BLOCK_TEST_ID}"]:focus{outline:none}`,
     `[data-testid="${BLOCK_TEST_ID}"]:focus-visible{outline:2px dashed #4b5563}`,
     `[data-testid="${BLOCK_TEST_ID}"][data-selected="true"]{outline:2px solid #2563eb}`,
+    // Release 9, part 9b: the drag handle, over the left margin beside the block (never in the flow), shown only on the
+    // block under the pointer and on the selected one (hidden, it cannot be reached with Tab either).
+    `[data-testid="${HANDLE_TEST_ID}"]{visibility:hidden}`,
+    `[data-testid="${BLOCK_TEST_ID}"]:hover>[data-testid="${HANDLE_TEST_ID}"],[data-testid="${BLOCK_TEST_ID}"][data-selected="true"]>[data-testid="${HANDLE_TEST_ID}"]{visibility:visible}`,
+    `[data-testid="${HANDLE_TEST_ID}"]:hover{background:#e5e7eb;color:#111827}`,
+    `[data-testid="${HANDLE_TEST_ID}"]:focus{outline:none}`,
+    `[data-testid="${HANDLE_TEST_ID}"]:focus-visible{outline:2px solid #2563eb;outline-offset:1px}`,
   ].join('\n');
 }
 
@@ -210,11 +219,13 @@ export interface EmailPictureProps {
   onSelect: (key: string | null) => void;
   /** The version these blocks belong to ('B' only for version B's own content). */
   version: 'A' | 'B';
+  /** Release 9, part 9b: the blocks were dragged into a new order here. */
+  onMoved?: () => void;
 }
 
 type ActiveText = { editor: Editor; background: string | null };
 
-export function EmailPicture({ look, brand, blocks, setBlocks, selectedKey, onSelect, version }: EmailPictureProps) {
+export function EmailPicture({ look, brand, blocks, setBlocks, selectedKey, onSelect, version, onMoved }: EmailPictureProps) {
   // The template draws from a whole brand; the sender and reply address are never drawn.
   const drawBrand = useMemo(() => ({ ...look, sender: { name: '', address: '' } }) as Brand, [look]);
   const [active, setActive] = useState<ActiveText | null>(null);
@@ -242,6 +253,8 @@ export function EmailPicture({ look, brand, blocks, setBlocks, selectedKey, onSe
   selectedRef.current = selectedKey;
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  // While a block is being dragged, Escape belongs to the drag (it puts the block back), not to the selection.
+  const dragging = useRef(false);
   useEffect(() => {
     const onDown = (event: MouseEvent) => {
       const key = selectedRef.current;
@@ -266,7 +279,7 @@ export function EmailPicture({ look, brand, blocks, setBlocks, selectedKey, onSe
 
   // React's events come up through the frame (it is drawn from here), so these see the picture's keys and presses.
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'Escape') return;
+    if (event.key !== 'Escape' || dragging.current) return;
     const target = event.target as HTMLElement;
     // The toolbar's own Escape closes its link field. (The editor marks every Escape as handled: it is not asked.)
     if (typeof target.closest !== 'function' || target.closest('[data-picture-toolbar]')) return;
@@ -300,6 +313,7 @@ export function EmailPicture({ look, brand, blocks, setBlocks, selectedKey, onSe
       onSelect={onSelect}
       onBody={setBody}
       onActive={(editor, background) => setActive({ editor, background })}
+      handleLabel={DRAG_WORDS.handle((placeOf.get(item as Block) ?? 0) + 1, count, BLOCK_KIND_WORDS[item.kind] ?? item.kind)}
     />
   );
 
@@ -315,6 +329,20 @@ export function EmailPicture({ look, brand, blocks, setBlocks, selectedKey, onSe
           <div ref={frameBox} style={{ width: `${EMAIL_WIDTH}px`, transform: scale < 1 ? `scale(${scale})` : undefined, transformOrigin: 'top left' }}>
             <PictureFrame title={PICTURE_WORDS.picture} doc={doc} onDocument={(next) => setDoc((current) => (current === next ? current : next))}>
               <style>{PICTURE_RULES}</style>
+              <BlockSortList
+                blocks={blocks}
+                setBlocks={setBlocks}
+                place="picture"
+                onStart={(key) => {
+                  dragging.current = true;
+                  // The block picked up is the selected one: its handle stays in view and its card is marked.
+                  if (selectedRef.current !== key) onSelect(key);
+                }}
+                onEnd={(_key, moved) => {
+                  dragging.current = false;
+                  if (moved) onMoved?.();
+                }}
+              >
               <div
                 role="region"
                 aria-label={PICTURE_WORDS.picture}
@@ -371,6 +399,7 @@ export function EmailPicture({ look, brand, blocks, setBlocks, selectedKey, onSe
                   </div>
                 </div>
               </div>
+              </BlockSortList>
             </PictureFrame>
           </div>
         </div>
@@ -395,6 +424,9 @@ function SharedToolbar({ active, brand }: { active: ActiveText | null; brand: Ed
   return <RichToolbar editor={editor} brand={brand} allowed={textKeysFor(brand, editor ? active?.background : null)} t={pictureTester} nameSuffix={PICTURE_WORDS.toolbarSuffix} />;
 }
 
+/** The handle's width: the margin beside the blocks (`GUTTER`, 24 px) holds it. */
+const HANDLE_WIDTH = 22;
+
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 function PictureBlock({
@@ -409,6 +441,7 @@ function PictureBlock({
   onSelect,
   onBody,
   onActive,
+  handleLabel,
 }: {
   block: EditorBlock;
   index: number;
@@ -421,7 +454,9 @@ function PictureBlock({
   onSelect: (key: string | null) => void;
   onBody: (key: string, place: BodyPlace, body: TextBody) => void;
   onActive: (editor: Editor, background: string | null) => void;
+  handleLabel: string;
 }) {
+  const drag = useBlockSortable(block.key);
   const kindWord = BLOCK_KIND_WORDS[block.kind] ?? block.kind;
   const view = useRef<HTMLDivElement>(null);
   const [drawn, setDrawn] = useState(true);
@@ -449,6 +484,9 @@ function PictureBlock({
 
   return (
     <div
+      ref={drag.setNodeRef}
+      // Positioned (with no offset: nothing moves) so that the handle can sit over the margin beside it.
+      style={{ ...drag.style, position: 'relative', zIndex: drag.isDragging ? 10 : undefined }}
       role="group"
       tabIndex={0}
       aria-label={`${PICTURE_WORDS.block(index + 1, count, kindWord)}${selected ? PICTURE_WORDS.selected : ''}`}
@@ -478,6 +516,31 @@ function PictureBlock({
         >
           {kindWord}: {PICTURE_WORDS.notDrawn}
         </p>
+      )}
+      {/* Not on a header picture (it is drawn from edge to edge, at the top): it moves from the form's list. Last in the block, so the block's drawing stays its first child. */}
+      {header ? null : (
+        <DragHandle
+          drag={drag}
+          blockKey={block.key}
+          label={handleLabel}
+          testId={HANDLE_TEST_ID}
+          style={{
+            position: 'absolute',
+            top: '0',
+            left: `-${HANDLE_WIDTH}px`,
+            width: `${HANDLE_WIDTH}px`,
+            height: '28px',
+            margin: '0',
+            padding: '0',
+            border: '0',
+            borderRadius: '4px',
+            background: '#f3f4f6',
+            color: '#4b5563',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        />
       )}
     </div>
   );

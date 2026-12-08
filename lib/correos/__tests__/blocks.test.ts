@@ -199,30 +199,38 @@ describe('drawing the new blocks in HTML', () => {
     }
   });
 
-  it('draws two columns as two inline-block cells of 276 px that may wrap, pictures at most 264 px', async () => {
+  // Release 9, part 9c (L5): the gap is a cell of its own (264 + 24 + 264), so stacked sides share their left edge.
+  it('draws two columns as two inline-block cells of 264 px with a 24 px gap cell between, that may wrap, pictures at most 264 px', async () => {
     const { html } = await renderEmail(AURORA, content([{ kind: 'columns', left: FULL_LEFT, right: FULL_RIGHT }]), LINKS);
     const left = html.match(/<td[^>]*data-side="left"[^>]*>/)?.[0] ?? '';
     const right = html.match(/<td[^>]*data-side="right"[^>]*>/)?.[0] ?? '';
     for (const cell of [left, right]) {
-      expect(cell).toContain('width="276"');
+      expect(cell).toContain('width="264"');
       expect(cell).toContain('valign="top"');
-      expect(cell).toMatch(/display:inline-block;width:276px;max-width:100%;vertical-align:top/);
+      expect(cell).toMatch(/display:inline-block;width:264px;max-width:100%;vertical-align:top/);
     }
-    expect(html.indexOf('data-side="left"')).toBeLessThan(html.indexOf('data-side="right"'));
+    const gap = html.match(/<td[^>]*data-gap=""[^>]*>/)?.[0] ?? '';
+    expect(gap).toContain('width="24"');
+    expect(gap).toMatch(/display:inline-block;width:24px;max-width:100%;vertical-align:top;font-size:1px;line-height:1px/);
+    expect(html.indexOf('data-side="left"')).toBeLessThan(html.indexOf('data-gap=""'));
+    expect(html.indexOf('data-gap=""')).toBeLessThan(html.indexOf('data-side="right"'));
+    // No side carries padding of its own: a stacked right side starts at the left side's edge.
+    expect(html).not.toMatch(/padding:0 12px 0 0|padding:0 0 0 12px/);
     expect(html.match(/<img[^>]*izquierda\.png[^>]*>/)?.[0]).toMatch(/max-width:264px;height:auto" width="264"/);
     // Left side first: picture, text, button; then the right side.
     const order = ['Foto de la izquierda', 'Un título corto', 'Ver la izquierda', 'Foto de la derecha', 'antiguo', 'Ver la derecha'].map((word) => html.indexOf(word));
     expect(order.every((at) => at > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    // On a background, the room inside the box is shared: 256 px each.
+    // On a background, the room inside the box is shared: 244 px each and the 24 px gap.
     const boxed = (await renderEmail(AURORA, content([{ kind: 'columns', left: FULL_LEFT, right: FULL_RIGHT, background: 'bosque' }]), LINKS)).html;
-    expect(boxed.match(/<td[^>]*data-side="left"[^>]*>/)?.[0]).toContain('width="256"');
+    expect(boxed.match(/<td[^>]*data-side="left"[^>]*>/)?.[0]).toContain('width="244"');
+    expect(boxed.match(/<td[^>]*data-gap=""[^>]*>/)?.[0]).toContain('width="24"');
     expect(boxed).toContain('bgcolor="#0f3d2c"');
   });
 
   it('keeps an empty side as an empty cell, so the other side keeps its place', async () => {
     const { html } = await renderEmail(AURORA, content([{ kind: 'columns', left: {}, right: { text: 'Solo a la derecha.' } }]), LINKS);
-    expect(html).toMatch(/data-side="left"[^>]*><table[^>]*><tbody><tr><td style="padding:0 12px 0 0"><\/td>/);
+    expect(html).toMatch(/data-side="left"[^>]*><table[^>]*><tbody><tr><td><\/td>/);
     expect(html).toContain('Solo a la derecha.');
   });
 

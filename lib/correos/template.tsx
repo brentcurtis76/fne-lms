@@ -623,7 +623,11 @@ function SizedPicture({ url, description, link, width }: { url: string; descript
   );
 }
 
-/** The space between the two columns, split as padding inside each (left side: on its right; right side: on its left). */
+/**
+ * The space between the two columns. Release 9, part 9c (L5): carried by a narrow empty cell of its own between the
+ * sides (no longer as padding inside each), so that when the sides stack on a phone both start at the same left
+ * edge and a picture fills its side's whole width.
+ */
 const COLUMN_GAP = 24;
 
 /**
@@ -688,6 +692,11 @@ function isPlainObjectValue(value: unknown): value is Record<string, never> {
  * display and draws two cells side by side; every other program lays them out as inline boxes, which sit side by
  * side when the sheet is 600 px wide and wrap (the left side first, then the right) when it is narrower. Pictures
  * in a side shrink with it.
+ *
+ * Release 9, part 9c (L5): three cells, the left side, the gap and the right side, each inline-block with a fixed
+ * width; the sides carry no padding. Side by side (and in Outlook on Windows) they lie exactly as before (264 px,
+ * 24 px, 264 px); stacked, the right side wraps to the same left edge as the left side, and a side's picture is as
+ * wide as the side. The gap cell is one pixel tall, so it adds nothing visible where it wraps.
  */
 function ColumnsBlockView({ block, brand, slot }: { block: ColumnsBlock; brand: Brand; slot?: BodySlot }) {
   const background = typeof block.background === 'string' ? block.background : null;
@@ -697,29 +706,34 @@ function ColumnsBlockView({ block, brand, slot }: { block: ColumnsBlock; brand: 
   const room = there ? CONTENT_WIDTH - BOX_SIDE * 2 : CONTENT_WIDTH;
   const half = Math.floor(room / 2);
   const inner = half - COLUMN_GAP / 2;
+  const gap = room - inner * 2;
+  const sideCell = (side: 'left' | 'right') => (
+    <td key={side} data-side={side} width={inner} valign="top" style={{ display: 'inline-block', width: `${inner}px`, maxWidth: '100%', verticalAlign: 'top' }}>
+      <table {...LAYOUT} width="100%" style={{ width: '100%' }}>
+        <tbody>
+          <tr>
+            <td>
+              <ColumnSideView side={block[side] ?? {}} width={inner} colors={colors} backgroundKey={background} brand={brand} place={side} slot={slot} />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </td>
+  );
   const sides = (
     <table {...LAYOUT} width="100%" style={{ width: '100%' }}>
       <tbody>
         <tr>
-          {COLUMN_SIDES.map(({ side }) => (
-            <td
-              key={side}
-              data-side={side}
-              width={half}
-              valign="top"
-              style={{ display: 'inline-block', width: `${half}px`, maxWidth: '100%', verticalAlign: 'top' }}
-            >
-              <table {...LAYOUT} width="100%" style={{ width: '100%' }}>
-                <tbody>
-                  <tr>
-                    <td style={{ padding: side === 'left' ? `0 ${COLUMN_GAP / 2}px 0 0` : `0 0 0 ${COLUMN_GAP / 2}px` }}>
-                      <ColumnSideView side={block[side] ?? {}} width={inner} colors={colors} backgroundKey={background} brand={brand} place={side} slot={slot} />
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </td>
-          ))}
+          {sideCell('left')}
+          <td
+            data-gap=""
+            width={gap}
+            valign="top"
+            style={{ display: 'inline-block', width: `${gap}px`, maxWidth: '100%', verticalAlign: 'top', fontSize: '1px', lineHeight: '1px' }}
+          >
+            {'\u00a0'}
+          </td>
+          {sideCell('right')}
         </tr>
       </tbody>
     </table>

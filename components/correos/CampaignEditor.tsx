@@ -26,7 +26,7 @@ import {
   type FieldErrors,
   type FieldName,
 } from './campaign-screens';
-import { BackgroundField, ColumnsFields, PictureFields, SETTINGS_WORDS, SpacerField, withBackground, type UploadTo } from './BlockSettings';
+import { BackgroundField, ColumnsFields, PictureFields, placeOfBlock, SETTINGS_WORDS, SpacerField, uploadPlace, withBackground, type UploadTo } from './BlockSettings';
 import type { EditorBrand } from './editor-brand';
 import type { EmailContent } from '../../lib/correos/types';
 import { LIVE_WORDS, LiveEmailPanel, LiveNotices, useLiveEmail, VersionChooser, type LivePayload } from './LiveEmail';
@@ -63,6 +63,8 @@ type Result = { tone: 'success' | 'error' | 'warning'; title: string; text?: str
 const LATE = Object.freeze({ late: true as const });
 type Late = typeof LATE;
 const isLate = (value: unknown): value is Late => value === LATE;
+/** No picture uploading (a read-only editor). */
+const NOTHING_UPLOADING: ReadonlySet<string> = new Set<string>();
 type Version = 'A' | 'B';
 type BlockErrors = Record<number, Partial<Record<FieldName, string>>>;
 
@@ -148,11 +150,41 @@ export function CampaignEditor({
   const abAddLocked = campaign !== null && campaign.state === 'scheduled' && (!storedOn.current || campaign.abtestOn !== true);
   const [errors, setErrors] = useState<FieldErrors>(NO_ERRORS);
   const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState<string | null>(null);
-  // Release 9, fix 3: how many pictures are uploading (any block, the form or a column; version A or B). While one is,
-  // «Guardar» is off and `save` refuses: its answer would change the content after the request was made.
-  const uploadsRef = useRef(0);
-  const [uploadsPending, setUploadsPending] = useState(0);
+  // Release 9, fix 4: the same as `saving`, read at once (an upload asks it before it starts).
+  const savingNow = useRef(false);
+  const lockForSave = (on: boolean) => {
+    savingNow.current = on;
+    setSaving(on);
+  };
+  // Release 9, fix 3: while a picture is uploading (any block, the form or a column; version A or B) «Guardar» is off
+  // and `save` refuses: its answer would change the content after the request was made.
+  // Release 9, fix 4: the uploads under way, one per place (`uploadPlace`: a block's key and which picture of it), with
+  // the token of the newest upload of each place. Only that upload may write its answer. A newer upload to the same
+  // place replaces it (the older request is cancelled), and removing the picture or its block forgets the place
+  // (`forgetUploads`): an answer whose token is no longer here is dropped without a word. The places listed are the
+  // fields shown busy, and their number is what holds «Guardar».
+  const uploads = useRef(new Map<string, { token: number; controller: AbortController | null }>());
+  const lastToken = useRef(0);
+  const [uploading, setUploading] = useState<ReadonlySet<string>>(NOTHING_UPLOADING);
+  const showUploads = () => setUploading(new Set(uploads.current.keys()));
+  const uploadsPending = uploading.size;
+  /** Forgets every upload under way at a place `gone` names (its picture or its block was removed). */
+  const forgetUploads = (gone: (place: string) => boolean) => {
+    let forgot = false;
+    uploads.current.forEach((upload, place) => {
+      if (!gone(place)) return;
+      upload.controller?.abort();
+      uploads.current.delete(place);
+      forgot = true;
+    });
+    if (forgot) showUploads();
+  };
+  // Release 9, fix 4: the blocks as they are now, so that an upload's answer finds its block's place in the list
+  // (the block may have moved meanwhile).
+  const blocksNow = useRef({ A: blocks, B: blocksB });
+  useEffect(() => {
+    blocksNow.current = { A: blocks, B: blocksB };
+  });
   const [result, setResult] = useState<Result | null>(() =>
     campaign && router?.query?.guardada === '1' ? { tone: 'success', title: 'Campaña guardada.', text: 'Ya puedes agregar imágenes y ver la vista previa.', n: 0 } : null
   );
@@ -215,7 +247,7 @@ export function CampaignEditor({
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
     if (readOnly) return;
-    if (uploadsRef.current > 0) {
+    if (uploads.current.size > 0) {
       // The button is off then; this holds for any other way of sending the form too.
       show({ tone: 'warning', title: LOCK_WORDS.uploadPendingTitle, text: LOCK_WORDS.uploadPending });
       return;
@@ -242,7 +274,7 @@ export function CampaignEditor({
     // Release 9, fix 2: from here until the answer (and, for a new campaign, until its page has taken over) nothing
     // of the email can be changed: the request carries the blocks as they are now, so what was typed or moved
     // meanwhile would be lost (a new campaign's page shows only what was sent) or called saved when it was not.
-    setSaving(true);
+    lockForSave(true);
     const sentOn = abOn;
     const body = { subject, previewLine, blocks: toStoredBlocks(blocks), listIds: campaign?.target_list_ids ?? [], ...abtestFields() };
     // Release 9, fix 3: the wait has a deadline (the request itself is cancelled a moment later, so a late answer
@@ -255,7 +287,7 @@ export function CampaignEditor({
     // Left the page meanwhile: nothing more to do here (also no move to the saved campaign's page).
     if (!alive.current) return;
     if (isLate(answer)) {
-      setSaving(false);
+      lockForSave(false);
       // A first save may have created the campaign: saving again without looking could make a second draft.
       show(
         campaign
@@ -268,7 +300,7 @@ export function CampaignEditor({
       openSaved(`/admin/correos/campanas/${(answer.body as { id: string }).id}?guardada=1`);
       return;
     }
-    setSaving(false);
+    lockForSave(false);
     if (answer.status === 200) {
       storedOn.current = sentOn;
       show({ tone: 'success', title: 'Cambios guardados.' });
@@ -315,19 +347,31 @@ export function CampaignEditor({
    *
    * Release 9, fix 3: every upload counts as pending from the moment it is sent until it ends, whether it worked,
    * failed or ran out of time (`UPLOAD_DEADLINE_MS`: the request is then cancelled and its late end changes nothing).
+   *
+   * Release 9, fix 4: the upload belongs to `place` and answers only while it is that place's newest upload (see
+   * `uploads`); otherwise neither `done` nor `fail` is called. One that is replaced, or whose picture or block is
+   * removed, is cancelled then and stops being pending at once. Nothing starts while a save is on its way: a file
+   * chooser opened before «Guardar» can still deliver a file then.
    */
-  const uploadTo: UploadTo = async (busyKey, file, done, fail) => {
+  const uploadTo: UploadTo = async (place, file, done, fail) => {
     if (!file || !campaign) return;
+    if (savingNow.current) {
+      fail(LOCK_WORDS.uploadWhileSaving);
+      return;
+    }
     if (file.size > IMAGE_MAX_BYTES) {
       fail('La imagen pesa más de 2 MB. Elige una más liviana.');
       return;
     }
-    setUploading(busyKey);
-    uploadsRef.current += 1;
-    setUploadsPending(uploadsRef.current);
+    // A newer upload to the same place replaces the one under way there: that request is cancelled.
+    uploads.current.get(place)?.controller?.abort();
+    lastToken.current += 1;
+    const token = lastToken.current;
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    uploads.current.set(place, { token, controller });
+    showUploads();
     const form = new FormData();
     form.append('file', file);
-    const controller = typeof AbortController === 'function' ? new AbortController() : null;
     const sending = (async () => {
       try {
         const response = await fetch(campaignApi(campaign.id, 'imagen'), {
@@ -345,10 +389,11 @@ export function CampaignEditor({
     const ended = await waitAtMost(sending, UPLOAD_DEADLINE_MS);
     // Left the page meanwhile: nothing more to do here.
     if (!alive.current) return;
+    // Replaced by a newer upload of its place, or its picture or block removed: this answer is dropped.
+    if (uploads.current.get(place)?.token !== token) return;
     // Worked, failed or ran out of time: the upload is no longer pending.
-    uploadsRef.current = Math.max(0, uploadsRef.current - 1);
-    setUploadsPending(uploadsRef.current);
-    setUploading(null);
+    uploads.current.delete(place);
+    showUploads();
     if (isLate(ended)) {
       controller?.abort();
       fail(LOCK_WORDS.uploadLate);
@@ -363,11 +408,16 @@ export function CampaignEditor({
     fail(failureText({ status, body: answerBody }));
   };
 
-  /** A picture block's or a header picture's file: its address on the block, a refusal beside its field. */
-  const upload = (version: Version, index: number, block: Extract<EditorBlock, { kind: 'picture' | 'header-picture' }>, file: File | undefined) => {
+  /**
+   * A picture block's or a header picture's file: its address on the block, a refusal beside its field. Release 9,
+   * fix 4: both go to the block by its key, wherever it is in the list when the answer comes.
+   */
+  const upload = (version: Version, block: Extract<EditorBlock, { kind: 'picture' | 'header-picture' }>, file: File | undefined) => {
     const key = version === 'A' ? 'blocks' : 'blocksB';
     const setRows = version === 'A' ? setBlocks : setBlocksB;
-    const setUrlError = (message: string | null) =>
+    const setUrlError = (message: string | null) => {
+      const index = blocksNow.current[version].findIndex((item) => item.key === block.key);
+      if (index < 0) return;
       setErrors((current) => {
         const rows = current[key] ?? {};
         const row = { ...(rows[index] ?? {}) };
@@ -375,8 +425,9 @@ export function CampaignEditor({
         else row.url = message;
         return { ...current, [key]: { ...rows, [index]: row } };
       });
+    };
     void uploadTo(
-      block.key,
+      uploadPlace(block.key, 'picture'),
       file,
       (url) => {
         setRows((current) => current.map((item) => (item.key === block.key && (item.kind === 'picture' || item.kind === 'header-picture') ? { ...item, url } : item)));
@@ -403,6 +454,9 @@ export function CampaignEditor({
       cancelLabel: 'Mantener el contenido propio',
     });
     if (!yes) return;
+    // Release 9, fix 4: B's blocks go, and with them their uploads.
+    const goneKeys = blocksNow.current.B.map((block) => block.key);
+    forgetUploads((place) => goneKeys.some((blockKey) => placeOfBlock(place, blockKey)));
     setOwnBody(false);
     setBlocksB([]);
     setErrors((current) => ({ ...current, blocksB: {} }));
@@ -511,8 +565,9 @@ export function CampaignEditor({
           readOnly={readOnly}
           canUpload={campaign !== null}
           uploading={uploading}
-          onFile={(index, block, file) => upload('A', index, block, file)}
+          onFile={(block, file) => upload('A', block, file)}
           uploadTo={uploadTo}
+          forgetUploads={forgetUploads}
           brand={brand}
           selectedKey={selectedOf('A')}
         />
@@ -607,8 +662,9 @@ export function CampaignEditor({
             readOnly={false}
             canUpload={campaign !== null}
             uploading={uploading}
-            onFile={(index, block, file) => upload('B', index, block, file)}
+            onFile={(block, file) => upload('B', block, file)}
             uploadTo={uploadTo}
+            forgetUploads={forgetUploads}
             brand={brand}
             selectedKey={selectedOf('B')}
           />
@@ -724,9 +780,10 @@ function AbtestReadOnly({ campaign, blocksB, brand }: { campaign: CampaignDetail
           clearErrors={() => undefined}
           readOnly
           canUpload={false}
-          uploading={null}
+          uploading={NOTHING_UPLOADING}
           onFile={() => undefined}
           uploadTo={() => undefined}
+          forgetUploads={() => undefined}
           brand={brand}
         />
       ) : null}
@@ -749,6 +806,7 @@ function BlocksEditor({
   uploading,
   onFile,
   uploadTo,
+  forgetUploads,
   brand,
   selectedKey = null,
 }: {
@@ -759,9 +817,12 @@ function BlocksEditor({
   clearErrors: () => void;
   readOnly: boolean;
   canUpload: boolean;
-  uploading: string | null;
-  onFile: (index: number, block: Extract<EditorBlock, { kind: 'picture' | 'header-picture' }>, file: File | undefined) => void;
+  /** The places whose upload is under way (release 9, fix 4: `uploadPlace`). */
+  uploading: ReadonlySet<string>;
+  onFile: (block: Extract<EditorBlock, { kind: 'picture' | 'header-picture' }>, file: File | undefined) => void;
   uploadTo: UploadTo;
+  /** Release 9, fix 4: forgets the uploads under way at the places `gone` names (a picture or block removed). */
+  forgetUploads: (gone: (place: string) => boolean) => void;
   brand: EditorBrand | null;
   /** Release 9: the block selected in the editable picture (its card is marked). */
   selectedKey?: string | null;
@@ -884,6 +945,8 @@ function BlocksEditor({
                 aria-label={`Quitar el bloque ${place}${of}`}
                 onClick={() => {
                   clearErrors();
+                  // Release 9, fix 4: a removed block's uploads end with it (their late answers write nothing).
+                  forgetUploads((place) => placeOfBlock(place, block.key));
                   setBlocks((current) => removeBlock(current, index));
                 }}
                 data-testid={t('correos-bloque-quitar')}
@@ -962,10 +1025,10 @@ function BlocksEditor({
               }}
               readOnly={readOnly}
               canUpload={canUpload}
-              uploading={uploading === block.key}
+              uploading={uploading.has(uploadPlace(block.key, 'picture'))}
               errors={err}
               onChange={(next) => update(index, { ...block, url: next.url, description: next.description, link: next.link ?? '' })}
-              onFile={(file) => onFile(index, block, file)}
+              onFile={(file) => onFile(block, file)}
             />
           ) : null}
           {block.kind === 'header-picture' ? (
@@ -983,11 +1046,11 @@ function BlocksEditor({
                 }}
                 readOnly={readOnly}
                 canUpload={canUpload}
-                uploading={uploading === block.key}
+                uploading={uploading.has(uploadPlace(block.key, 'picture'))}
                 errors={err}
                 nameSuffix={suffix}
                 onChange={(next) => update(index, { ...block, url: next.url, description: next.description })}
-                onFile={(file) => onFile(index, block, file)}
+                onFile={(file) => onFile(block, file)}
               />
             </>
           ) : null}
@@ -1020,6 +1083,7 @@ function BlocksEditor({
               canUpload={canUpload}
               uploading={uploading}
               uploadTo={uploadTo}
+              forgetUpload={(place) => forgetUploads((other) => other === place)}
               partErrors={partErrors}
               setPartError={setPartError}
               onChange={(change) => updateByKey(block.key, (current) => (current.kind === 'columns' ? change(current) : current))}

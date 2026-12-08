@@ -279,7 +279,26 @@ export function PictureFields({
 // Two columns
 // ---------------------------------------------------------------------------------------------------------
 
-export type UploadTo = (busyKey: string, file: File | undefined, done: (url: string) => void, fail: (message: string) => void) => void;
+/**
+ * Uploads `file` for the picture at `place` (`uploadPlace`): `done` gets its address, `fail` a plain message. Release 9,
+ * fix 4: only the newest upload of a place answers; an older one, or one whose picture or block was removed meanwhile,
+ * calls neither.
+ */
+export type UploadTo = (place: string, file: File | undefined, done: (url: string) => void, fail: (message: string) => void) => void;
+
+/**
+ * Release 9, fix 4: the place of one picture of a block, the place an upload belongs to: the block's key (which stays
+ * the same when the block moves) and which picture of it (`picture` for a picture or header picture block, the side
+ * for a column's picture).
+ */
+export function uploadPlace(blockKey: string, which: 'picture' | 'left' | 'right'): string {
+  return `${blockKey}:${which}`;
+}
+
+/** Release 9, fix 4: whether `place` is one of the block's pictures. */
+export function placeOfBlock(place: string, blockKey: string): boolean {
+  return place.startsWith(`${blockKey}:`);
+}
 
 function sideHasSomething(side: ColumnSide): boolean {
   return side.picture !== undefined || side.text !== undefined || side.button !== undefined;
@@ -296,6 +315,7 @@ export function ColumnsFields({
   canUpload,
   uploading,
   uploadTo,
+  forgetUpload,
   partErrors,
   setPartError,
   onChange,
@@ -306,8 +326,11 @@ export function ColumnsFields({
   brand: EditorBrand | null | undefined;
   readOnly: boolean;
   canUpload: boolean;
-  uploading: string | null;
+  /** The places whose upload is under way (release 9, fix 4). */
+  uploading: ReadonlySet<string>;
   uploadTo: UploadTo;
+  /** Release 9, fix 4: drops the upload under way at a place whose picture is removed (its late answer writes nothing). */
+  forgetUpload: (place: string) => void;
   partErrors: Record<string, string>;
   setPartError: (key: string, message: string | null) => void;
   /** Called with a function of the block as it is at that moment (an upload may finish after other changes). */
@@ -324,7 +347,7 @@ export function ColumnsFields({
         const base = `correos-columna-${sideId}`;
         const label = capital(name);
         const of = ` del ${name}${nameSuffix}`;
-        const busyKey = `${block.key}:${side}`;
+        const place = uploadPlace(block.key, side);
         // Release 9, part 9c (L1, way b): before the campaign's first save a side cannot be given a picture, since
         // the picture could not be uploaded and the email could not be saved with it; the same reason as the
         // add-picture buttons is said beside the box. A picture the side already holds (a starting design's) stays.
@@ -350,7 +373,13 @@ export function ColumnsFields({
                   aria-describedby={pictureLocked ? whyId : undefined}
                   onChange={(event) => {
                     if (pictureLocked) return;
-                    set('picture', event.currentTarget.checked, (): ColumnPicture => ({ url: '', description: '' }));
+                    const on = event.currentTarget.checked;
+                    // Release 9, fix 4: a picture taken away takes its upload (and its refusal) with it.
+                    if (!on) {
+                      forgetUpload(place);
+                      setPartError(place, null);
+                    }
+                    set('picture', on, (): ColumnPicture => ({ url: '', description: '' }));
                   }}
                   data-testid={t(`${base}-con-imagen`)}
                 />
@@ -384,21 +413,22 @@ export function ColumnsFields({
                 ids={{ file: t(`${base}-imagen-archivo`), description: t(`${base}-imagen-descripcion`), link: t(`${base}-imagen-enlace`), error: t(`${base}-imagen-error`) }}
                 readOnly={readOnly}
                 canUpload={canUpload}
-                uploading={uploading === busyKey}
-                errors={partErrors[busyKey] ? { url: partErrors[busyKey] } : {}}
+                uploading={uploading.has(place)}
+                errors={partErrors[place] ? { url: partErrors[place] } : {}}
                 nameSuffix={of}
                 onChange={(picture) =>
                   changeSide(side, (current) => ({ ...current, picture: { url: picture.url, description: picture.description, ...(picture.link !== undefined ? { link: picture.link } : {}) } }))
                 }
                 onFile={(file) =>
                   uploadTo(
-                    busyKey,
+                    place,
                     file,
                     (url) => {
-                      setPartError(busyKey, null);
-                      changeSide(side, (current) => ({ ...current, picture: { ...(current.picture ?? { description: '' }), url } }));
+                      setPartError(place, null);
+                      // Into the side's picture as it is now: a picture taken away is never brought back.
+                      changeSide(side, (current) => (current.picture ? { ...current, picture: { ...current.picture, url } } : current));
                     },
-                    (message) => setPartError(busyKey, message)
+                    (message) => setPartError(place, message)
                   )
                 }
               />

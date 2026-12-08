@@ -52,4 +52,6 @@ export const LOCK_WORDS = {
   uploadPendingTitle: 'Todavía no se puede guardar.',
   uploadPending: 'Espera a que termine de subir la imagen para guardar.',
   uploadLate: 'La imagen tardó demasiado en subir. Inténtalo de nuevo.',
+  // Release 9, fix 4: a file chosen while a save is on its way is not uploaded.
+  uploadWhileSaving: 'La imagen no se subió porque se estaban guardando los cambios. Vuelve a elegirla.',
 } as const;

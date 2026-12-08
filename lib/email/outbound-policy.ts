@@ -97,7 +97,10 @@ export async function authorizeUserEmail(
 
 /** The longest address the typed-test rule judges (the database's own limit for an address). */
 const TYPED_TEST_MAX_ADDRESS = 254;
-/** Accounts read for one typed address at most (an address is one account; more is a data fault, judged all). */
+/**
+ * Accounts read for one typed address at most (an address is one account; more is a data fault, judged all). A read
+ * that comes back with this many rows may have cut an account off, so it refuses (`user_lookup_failed`).
+ */
 const TYPED_TEST_ACCOUNT_READ = 20;
 // eslint-disable-next-line no-control-regex
 const TYPED_TEST_FORBIDDEN = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\s"()[\]\\:;,<>]/;
@@ -112,7 +115,7 @@ function escapeLikePattern(value: string): string {
  * break or a control character is `invalid_recipient`). It does not pretend the address is the admin's and is not
  * the visitor rule: when the address belongs to a platform account (any letter case), it is judged as that
  * account (`authorizeUserEmail`: tied to a QA school is suppressed, a school or user that cannot be read refuses);
- * a failed account lookup refuses. Otherwise, and when every account found is allowed, the answer is the scope
+ * a failed account lookup refuses, and so does one that comes back full (`TYPED_TEST_ACCOUNT_READ` rows). Otherwise, and when every account found is allowed, the answer is the scope
  * `admin_typed_test`.
  *
  * Callers: only the Correos host's single-message path, for a destination of kind `typed_test`
@@ -143,6 +146,8 @@ export async function authorizeAdminTypedTestEmail(
       .ilike('email', escapeLikePattern(trimmed))
       .limit(TYPED_TEST_ACCOUNT_READ);
     if (error || !Array.isArray(data)) return { kind: 'refuse', reason: 'user_lookup_failed' };
+    // A full read may have left an account of a QA school unread: never allow on it.
+    if (data.length >= TYPED_TEST_ACCOUNT_READ) return { kind: 'refuse', reason: 'user_lookup_failed' };
     const lower = trimmed.toLowerCase();
     accounts = [
       ...new Set(

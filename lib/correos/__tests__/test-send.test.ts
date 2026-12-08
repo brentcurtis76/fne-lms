@@ -20,6 +20,8 @@ type Answer = { data?: unknown; error?: unknown };
 interface DbOptions {
   contacts?: Record<string, unknown>[] | (() => Answer);
   suppression?: Record<string, unknown>[] | (() => Answer);
+  /** The read of contacts by pattern (fix 1, F2: rows stored with hidden characters around); no rows when absent. */
+  legacy?: Record<string, unknown>[] | (() => Answer);
   claim?: (args: Record<string, unknown>) => Answer;
   outcome?: (args: Record<string, unknown>) => Answer;
 }
@@ -32,8 +34,14 @@ function fakeDb(options: DbOptions = {}) {
   const reads: { table: string; ops: { method: string; args: unknown[] }[] }[] = [];
   const rpcs: { name: string; args: Record<string, unknown> }[] = [];
   let next = 0;
-  const answerFor = (table: string): Answer => {
-    const source = table === 'email_contacts' ? options.contacts : table === 'email_suppression' ? options.suppression : undefined;
+  const answerFor = (table: string, byPattern = false): Answer => {
+    const source = byPattern
+      ? options.legacy
+      : table === 'email_contacts'
+        ? options.contacts
+        : table === 'email_suppression'
+          ? options.suppression
+          : undefined;
     if (typeof source === 'function') return source();
     if (table !== 'email_contacts' && table !== 'email_suppression') return { data: null, error: { message: 'unexpected table' } };
     return { data: source ?? [], error: null };
@@ -50,7 +58,7 @@ function fakeDb(options: DbOptions = {}) {
               return (resolve: (v: unknown) => unknown, reject: (e: unknown) => unknown) =>
                 Promise.resolve()
                   .then(() => {
-                    const a = answerFor(table);
+                    const a = answerFor(table, record.ops.some((o) => o.method === 'ilike'));
                     return { data: a.data ?? null, error: a.error ?? null };
                   })
                   .then(resolve, reject);
@@ -245,6 +253,13 @@ describe('P4: exactly one address, checked on the server', () => {
     ['null', null],
     ['a number', 42],
     ['true', true],
+    ['a trailing dot (fix 1, F1)', `${TYPED}.`],
+    ['an empty label in the domain (fix 1, F1)', 'persona.prueba@example..test'],
+    ['a zero-width space at the end (fix 1, F1)', `${TYPED}\u200b`],
+    ['a no-break space at the start (fix 1, F1)', `\u00a0${TYPED}`],
+    ['a word joiner in the middle (fix 1, F1)', 'persona.prueba\u2060@example.test'],
+    ['a byte-order mark at the end (fix 1, F1)', `${TYPED}\ufeff`],
+    ['a right-to-left override at the start (fix 1, F1)', `\u202e${TYPED}`],
   ];
   for (const [name, value] of refused) {
     it(`refuses ${name}: nothing read, claimed or sent`, async () => {

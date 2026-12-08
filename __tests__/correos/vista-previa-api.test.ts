@@ -46,6 +46,8 @@ interface TenantOptions {
   /** Release 10: rows of the two blocked-address reads, or an error. */
   contacts?: Record<string, unknown>[] | 'error';
   suppression?: Record<string, unknown>[] | 'error';
+  /** Fix 1 (F2): the contacts read by pattern; no rows when absent. */
+  legacy?: Record<string, unknown>[] | 'error';
   /** Release 10: the claim's answer (default: granted). */
   claim?: () => { data?: unknown; error?: unknown };
 }
@@ -127,16 +129,23 @@ function tenantClient(options: TenantOptions = {}) {
         };
       }
       if (table === 'email_contacts' || table === 'email_suppression') {
-        const read: { table: string; eq?: unknown[] } = { table };
+        const read: { table: string; eq?: unknown[]; ilike?: unknown[] } = { table };
         reads.push(read);
-        const rows = table === 'email_contacts' ? options.contacts : options.suppression;
         const chain: any = {
           select: () => chain,
           eq: (...args: unknown[]) => {
             read.eq = args;
             return chain;
           },
-          limit: async () => (rows === 'error' ? { data: null, error: { message: 'x' } } : { data: rows ?? [], error: null }),
+          // Fix 1 (F2): the read of contacts by pattern, for rows stored with hidden characters around the address.
+          ilike: (...args: unknown[]) => {
+            read.ilike = args;
+            return chain;
+          },
+          limit: async () => {
+            const rows = read.ilike ? options.legacy : table === 'email_contacts' ? options.contacts : options.suppression;
+            return rows === 'error' ? { data: null, error: { message: 'x' } } : { data: rows ?? [], error: null };
+          },
         };
         return chain;
       }
@@ -336,6 +345,35 @@ describe('L7: send a test (release 10: to the own address, or to ONE typed addre
     }
     expect(sdkSend).not.toHaveBeenCalled();
     expect(auth.client.rpcs).toEqual([]);
+  });
+
+  it('fix 1 (F1): a hidden character at the start, in the middle or at the end, or a trailing dot: address_invalid; nothing sent, read or counted', async () => {
+    signedInAs(ADMIN, true);
+    const values: string[] = [`${OTHER}.`];
+    for (const hidden of ['\u200b', '\u00a0', '\u2060', '\ufeff', '\u202e']) {
+      values.push(`${hidden}${OTHER}`, OTHER.replace('@', `${hidden}@`), `${OTHER}${hidden}`);
+    }
+    for (const to of values) {
+      auth.client = tenantClient();
+      const result = await call('POST', { to });
+      expect(result.status, JSON.stringify(to)).toBe(422);
+      expect(result.json).toEqual({ status: 'not_sent', reason: 'address_invalid' });
+      expect(auth.client.rpcs).toEqual([]);
+      expect(auth.client.reads).toEqual([]);
+    }
+    expect(sdkSend).not.toHaveBeenCalled();
+  });
+
+  it('fix 1 (F2): a contact stored with hidden characters around the address, unsubscribed, still blocks; nothing sent or counted', async () => {
+    signedInAs(ADMIN, true);
+    auth.client = tenantClient({
+      legacy: [{ email_normalized: `\u00a0${OTHER.toUpperCase()}\u00a0`, suppressed_at: null, unsubscribed_at: '2026-11-01T10:00:00Z', anonymized_at: null }],
+    });
+    const result = await call('POST', { to: OTHER });
+    expect(result.status).toBe(422);
+    expect(result.json).toEqual({ status: 'not_sent', reason: 'address_blocked' });
+    expect(auth.client.rpcs).toEqual([]);
+    expect(sdkSend).not.toHaveBeenCalled();
   });
 
   it('P5: an address Correos holds as blocked or unsubscribed (any capitals) is refused with one reason; nothing sent or counted', async () => {

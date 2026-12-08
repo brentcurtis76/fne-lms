@@ -87,12 +87,13 @@ function policyDb(accounts: Account[], schools: any[] = [CLIENT_SCHOOL, QA_SCHOO
           },
           order: () => chain,
           gt: () => chain,
-          limit: async () => {
+          limit: async (count?: number) => {
             if (state.pattern !== undefined) {
               if (fail.byEmail) return { data: null, error: { message: 'x' } };
-              // ilike with the escapes removed, any letter case.
+              // ilike with the escapes removed, any letter case; at most `count` rows, as the database answers.
               const plain = state.pattern.replace(/\\([\\%_])/g, '$1').toLowerCase();
-              return { data: accounts.filter((a) => a.email.toLowerCase() === plain).map((a) => ({ id: a.id, email: a.email })), error: null };
+              const found = accounts.filter((a) => a.email.toLowerCase() === plain).map((a) => ({ id: a.id, email: a.email }));
+              return { data: typeof count === 'number' ? found.slice(0, count) : found, error: null };
             }
             return { data: accounts.filter((a) => state.in?.includes(a.id)).map((a) => ({ id: a.id, school_id: a.schoolId ?? null })), error: null };
           },
@@ -214,6 +215,27 @@ describe('authorizeAdminTypedTestEmail: the rule of its own', () => {
       authorizeAdminTypedTestEmail(policyDb([{ id: 'u-1', email: TYPED, schoolId: 11 }], undefined, { roles: true }).client, TYPED)
     ).resolves.toEqual({ kind: 'refuse', reason: 'user_lookup_failed' });
     await expect(authorizeAdminTypedTestEmail(policyDb([{ id: 'u-1', email: TYPED, schoolId: 999 }]).client, TYPED)).resolves.toMatchObject({ kind: 'refuse' });
+  });
+
+  it('P7 (fix 1, F3): a read of accounts that comes back full refuses, never allows (an account may be cut off)', async () => {
+    // profiles.email is not unique: 21 accounts share the address in different capitals; the one of the QA school is
+    // the 21st, beyond the 20 rows read.
+    const capitals = (index: number) => TYPED.split('').map((c, i) => ((index >> i % 5) & 1 ? c.toUpperCase() : c)).join('');
+    const many: Account[] = Array.from({ length: 20 }, (_, index) => ({ id: `u-${index}`, email: capitals(index), schoolId: 11 }));
+    many.push({ id: 'u-qa', email: TYPED.toUpperCase(), schoolId: 257 });
+    await expect(authorizeAdminTypedTestEmail(policyDb(many).client, TYPED)).resolves.toEqual({ kind: 'refuse', reason: 'user_lookup_failed' });
+    // Exactly 20 ordinary rows is a full read too: refused.
+    await expect(authorizeAdminTypedTestEmail(policyDb(many.slice(0, 20)).client, TYPED)).resolves.toEqual({
+      kind: 'refuse',
+      reason: 'user_lookup_failed',
+    });
+  });
+
+  it('P7 (fix 1, F3): 19 rows of which the last belongs to the QA school are refused; 19 ordinary rows are allowed', async () => {
+    const ordinary: Account[] = Array.from({ length: 19 }, (_, index) => ({ id: `u-${index}`, email: index % 2 ? TYPED.toUpperCase() : TYPED, schoolId: 11 }));
+    await expect(authorizeAdminTypedTestEmail(policyDb(ordinary).client, TYPED)).resolves.toEqual({ kind: 'allow', scope: 'admin_typed_test' });
+    const lastIsQa = [...ordinary.slice(0, 18), { id: 'u-qa', email: TYPED, schoolId: 257 }];
+    await expect(authorizeAdminTypedTestEmail(policyDb(lastIsQa).client, TYPED)).resolves.toMatchObject({ kind: 'suppressed_qa' });
   });
 
   it('looks the address up as one exact pattern (LIKE wildcards escaped), never as a list', async () => {

@@ -334,20 +334,36 @@ test.describe('Correos campaigns — admin', () => {
     const typedAddress = `prueba.${STAMP}@example.org`;
     const outboxBeforeTyped = readOutbox().length;
     await testField.fill(typedAddress);
+    // The expectation comes from the server's answer, never from the screen under test (fix 1, F4): the response
+    // is awaited from before the click.
+    const typedAnswerPromise = page.waitForResponse(
+      (response) => response.request().method() === 'POST' && /\/api\/admin\/correos\/campanas\/[^/?#]+\/prueba(?:[?#]|$)/.test(response.url()),
+      { timeout: 30_000 }
+    );
     await page.getByTestId('correos-campana-prueba').click();
+    const typedAnswer = await typedAnswerPromise;
+    const typedStatus = typedAnswer.status();
+    const typedBody = (await typedAnswer.json().catch(() => null)) as { status?: unknown; to?: unknown; code?: unknown } | null;
+    // P14: the browser remembers only an address a test was confirmed sent to. With a mail key the server answers
+    // 200 «sent» to the typed address: the screen says «Prueba enviada» with that address, and the field offers it
+    // after a reload. This stand has no mail key, so the server answers 503 «not configured» after the outbox has
+    // recorded the message: the screen says so, nothing is remembered and the field offers the admin's own address.
+    const typedSent = typedStatus === 200 && typedBody?.status === 'sent';
+    if (typedSent) expect(typedBody?.to).toBe(typedAddress);
+    else expect({ status: typedStatus, code: typedBody?.code }).toEqual({ status: 503, code: 'not_configured' });
     const typedMessage = await waitFor('the test to a typed address', () => messagesTo(typedAddress, subject)[0] ?? null);
     expect(typedMessage.subject).toContain('[PRUEBA]');
     const testResult = page.getByTestId('correos-campana-prueba-resultado');
-    await expect(testResult).toContainText(/Prueba enviada|no está configurado/, { timeout: 30_000 });
+    if (typedSent) {
+      await expect(testResult).toContainText('Prueba enviada', { timeout: 30_000 });
+      await expect(testResult).toContainText(typedAddress);
+    } else {
+      await expect(testResult).toContainText('no está configurado', { timeout: 30_000 });
+      await expect(testResult).not.toContainText('Prueba enviada');
+    }
     expect(messagesTo(typedAddress, subject)).toHaveLength(1);
     expect(readOutbox().slice(outboxBeforeTyped).filter((entry) => entry.subject.includes(subject)).map((entry) => entry.to)).toEqual([typedAddress]);
     for (const email of people) expect(messagesTo(email, subject)).toHaveLength(0);
-    // P14: the browser remembers only an address a test was confirmed sent to. This stand has no mail key, so the
-    // server answers «not configured» after the outbox has recorded the message: nothing is remembered and the field
-    // offers the admin's own address again. With a mail key the answer is «Prueba enviada» and the field offers the
-    // typed address after a reload.
-    const typedSent = /Prueba enviada/.test((await testResult.textContent()) ?? '');
-    if (typedSent) await expect(testResult).toContainText(typedAddress);
     await page.reload();
     await expect(testField).toHaveValue(typedSent ? typedAddress : ADMIN_EMAIL, { timeout: 30_000 });
 

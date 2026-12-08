@@ -366,6 +366,21 @@ describe('W3: the test send (release 10: to the own address, or to ONE typed add
     expect(sdkSend).not.toHaveBeenCalled();
   });
 
+  it('fix 1 (F1): a hidden character at the start, in the middle or at the end, or a trailing dot: 422 address_invalid, nothing sent or counted', async () => {
+    const values: string[] = [`${TYPED}.`];
+    for (const hidden of ['\u200b', '\u00a0', '\u2060', '\ufeff', '\u202e']) {
+      values.push(`${hidden}${TYPED}`, TYPED.replace('@', `${hidden}@`), `${TYPED}${hidden}`);
+    }
+    for (const to of values) {
+      auth.db = testDb();
+      const result = await call(prueba, 'POST', { query: Q, body: { to } });
+      expect(result.status, JSON.stringify(to)).toBe(422);
+      expect(result.json).toEqual({ error: CAMPAIGN_MESSAGES.testAddressInvalid, code: 'address_invalid' });
+      expect(auth.db.rpcs).toEqual([]);
+    }
+    expect(sdkSend).not.toHaveBeenCalled();
+  });
+
   it('a blocked or unsubscribed address: 422 address_blocked, nothing sent or counted', async () => {
     auth.db = testDb();
     const base = auth.db.client.from;

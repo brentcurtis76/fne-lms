@@ -7,6 +7,10 @@
  *   it: today's sender (`resolveSender()`), the outbound policy for the recipient user first
  *   (`authorizeUserEmail`, so anyone tied to a QA school is suppressed and a failed lookup refuses), the local
  *   E2E outbox only for authorized mail, then `deliverOutboundEmail` with the brand file's reply-to when it has one.
+ *   Release 10: the destination says what it is. `own_account` keeps exactly that per-user rule. `typed_test` (one
+ *   address an admin typed for a test) is authorised by its own rule, `authorizeAdminTypedTestEmail` (one message,
+ *   one address, never a list; an address of a GENERA account is judged as that account, so a QA-school account
+ *   is suppressed and a failed lookup refuses). Any other kind is refused. This is the only caller of that rule.
  * - Release 2, one message to a visitor (`buildPublicCorreosHost`): the public outbound policy
  *   (`PUBLIC_OUTBOUND_EMAIL`, as the contact and pasantías forms), from the brand file's campaign sender with the
  *   brand file's reply-to, the local E2E outbox (headers, text and links too), then `deliverOutboundEmail`.
@@ -28,7 +32,12 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { checkIsAdmin, createServiceRoleClient, getForcedPasswordChangeVerdict } from '../api-auth';
-import { authorizeUserEmail, PUBLIC_OUTBOUND_EMAIL, type OutboundEmailAuthorization } from '../email/outbound-policy';
+import {
+  authorizeAdminTypedTestEmail,
+  authorizeUserEmail,
+  PUBLIC_OUTBOUND_EMAIL,
+  type OutboundEmailAuthorization,
+} from '../email/outbound-policy';
 import { captureOutboundEmail, linksIn, outboxPath } from '../email/outbox';
 import {
   deliverOutboundEmail,
@@ -89,14 +98,24 @@ async function sendSingle(message: SingleMessage, options: GeneraHostOptions, re
   // An invalid sender can never be delivered: stop before anything else.
   if (resolveSender() === null) return { status: 'not_configured' };
 
+  const destination = message.to;
   let authorization: OutboundEmailAuthorization;
   try {
-    authorization = await authorizeUserEmail(createServiceRoleClient() as SupabaseClient, message.to.userId);
+    if (destination?.kind === 'own_account') {
+      authorization = await authorizeUserEmail(createServiceRoleClient() as SupabaseClient, destination.userId);
+    } else if (destination?.kind === 'typed_test') {
+      authorization = await authorizeAdminTypedTestEmail(createServiceRoleClient() as SupabaseClient, destination.address);
+    } else {
+      // A destination of no known kind is never sent, and never treated as the admin's own address.
+      return { status: 'refused', reason: 'destination_unknown' };
+    }
   } catch {
     authorization = { kind: 'refuse', reason: 'user_lookup_failed' };
   }
 
-  const to = message.to.address;
+  const to = destination.address;
+  // Exactly one address, as a string: anything else is never handed to the provider.
+  if (typeof to !== 'string' || to.length === 0) return { status: 'refused', reason: 'invalid_recipient' };
   // The local E2E outbox mirrors only authorized mail; the sender was validated above.
   if (authorization.kind === 'allow') captureOutboundEmail({ to, subject: message.subject, html: message.html });
 
@@ -130,6 +149,9 @@ export function buildCorreosHost(req: NextApiRequest, res: NextApiResponse, opti
     ...campaign,
     identify: () => identify(req, res),
     sendSingle: (message) => sendSingle(message, options, campaign.brand.replyTo),
+    // Release 10: sendSingle holds a rule of its own for a typed test address (above). GENERA keeps no security
+    // record of its own for a test (`recordTestSend` left out): Correos' record of tests is kept either way.
+    typedTestAddresses: true,
   };
 }
 

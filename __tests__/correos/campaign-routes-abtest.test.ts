@@ -117,10 +117,21 @@ function campaignDb(row: Record<string, unknown> = ROW, rpcAnswer: (name: string
     if (record.table === 'email_lists') return { data: [{ id: LIST_ID, archived_at: null }], error: null };
     return { data: [], error: null };
   }, rpcAnswer);
-  // The outbound policy of the test send reads the admin's schools: none.
+  // The outbound policy of the test send reads the admin's schools: none. Release 10: a typed address is looked
+  // up by e-mail (the host's rule for addresses and the typed rule): no account has it.
   const base = db.client.from;
   db.client.from = (table: string) => {
-    if (table === 'profiles') return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { school_id: null }, error: null }) }) }) };
+    if (table === 'profiles') {
+      const chain: any = {
+        select: () => chain,
+        eq: () => ({ maybeSingle: async () => ({ data: { school_id: null }, error: null }) }),
+        ilike: () => chain,
+        in: () => chain,
+        limit: async () => ({ data: [], error: null }),
+        then: (resolve: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve),
+      };
+      return chain;
+    }
     if (table === 'user_roles') {
       const chain: any = { select: () => chain, eq: () => chain, not: async () => ({ data: [], error: null }) };
       return chain;
@@ -355,9 +366,14 @@ describe('Release 5: scheduling an A/B campaign whose audience is too small is r
 });
 
 describe('A6: the test send and the preview of version B', () => {
-  it('version B: subject B and body B, to the admin\'s own address only', async () => {
-    auth.db = campaignDb(AB_ROW);
-    const result = await call(prueba, 'POST', { query: Q, body: { version: 'B', to: 'otra.persona@correos-prueba.invalid' } });
+  /** Release 10: the record of tests answers (a claim granted, the outcome written); nothing else may be called. */
+  const testRpc = (name: string) =>
+    name === 'email_test_send_claim' ? { data: { ok: true, id: 'entrada-1' } } : name === 'email_test_send_outcome' ? { data: true } : { error: { message: 'no rpc expected' } };
+  const TYPED = 'otra.persona@correos-prueba.invalid';
+
+  it('version B: subject B and body B, to the admin\'s own address when no `to` is given', async () => {
+    auth.db = campaignDb(AB_ROW, testRpc);
+    const result = await call(prueba, 'POST', { query: Q, body: { version: 'B', cc: TYPED } });
     expect(result.status).toBe(200);
     expect(result.json).toEqual({ status: 'sent', to: ADMIN.email });
     expect(sdkSend).toHaveBeenCalledTimes(1);
@@ -367,12 +383,26 @@ describe('A6: the test send and the preview of version B', () => {
     expect(sent.text).toContain('Hola B');
     expect(sent.text).not.toContain('Hola A');
     expect(JSON.stringify(sdkSend.mock.calls)).not.toContain('correos-prueba.invalid');
-    expect(auth.db.rpcs).toEqual([]);
+    expect(auth.db.rpcs.map((r) => r.name)).toEqual(['email_test_send_claim', 'email_test_send_outcome']);
+    expect(auth.db.writes()).toEqual([]);
+  });
+
+  it('R10 P15: version B to a typed address: the chosen version, to exactly that address', async () => {
+    auth.db = campaignDb(AB_ROW, testRpc);
+    const result = await call(prueba, 'POST', { query: Q, body: { version: 'B', to: TYPED } });
+    expect(result.status).toBe(200);
+    expect(result.json).toEqual({ status: 'sent', to: TYPED });
+    expect(sdkSend).toHaveBeenCalledTimes(1);
+    const sent = sdkSend.mock.calls[0][0];
+    expect(sent.to).toBe(TYPED);
+    expect(sent.subject).toBe('[PRUEBA] Asunto B inventado');
+    expect(sent.text).toContain('Hola B');
+    expect(auth.db.rpcs[0].args).toMatchObject({ p_destination: 'typed_address' });
     expect(auth.db.writes()).toEqual([]);
   });
 
   it('version B with "same body as A": subject B and A\'s body', async () => {
-    auth.db = campaignDb({ ...AB_ROW, content_b: null });
+    auth.db = campaignDb({ ...AB_ROW, content_b: null }, testRpc);
     await call(prueba, 'POST', { query: Q, body: { version: 'B' } });
     const sent = sdkSend.mock.calls[0][0];
     expect(sent.subject).toBe('[PRUEBA] Asunto B inventado');
@@ -380,7 +410,7 @@ describe('A6: the test send and the preview of version B', () => {
   });
 
   it('no version, or A: version A as in release 3', async () => {
-    auth.db = campaignDb(AB_ROW);
+    auth.db = campaignDb(AB_ROW, testRpc);
     await call(prueba, 'POST', { query: Q });
     await call(prueba, 'POST', { query: Q, body: { version: 'A' } });
     expect(sdkSend.mock.calls.map((c) => c[0].subject)).toEqual(['[PRUEBA] Asunto A inventado', '[PRUEBA] Asunto A inventado']);

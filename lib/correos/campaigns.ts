@@ -84,6 +84,11 @@ export const CAMPAIGN_MESSAGES = {
   testNotConfigured: 'El envío de correos no está configurado en este ambiente.',
   testNotSent: 'No se pudo enviar la prueba. Inténtalo de nuevo en un momento.',
   testNoAddress: 'Tu cuenta no tiene una dirección de correo a la que enviar la prueba.',
+  // Release 10: the test to a typed address.
+  testAddressInvalid: 'Escribe una sola dirección de correo válida, sin nombre ni otras direcciones.',
+  testAddressBlocked: 'Esa dirección está dada de baja o bloqueada en Correos: no se le envían correos, tampoco pruebas.',
+  testAddressUnsupported: 'Aquí la prueba solo puede ir a tu propia dirección.',
+  testOverCeiling: 'Ya enviaste 20 pruebas en la última hora. Espera un momento antes de enviar otra.',
   readFailed: 'No se pudieron leer las campañas. Inténtalo de nuevo en un momento.',
   // Release 4: the A/B test.
   abtestOnInvalid: 'Indica si la prueba A/B está activada o no.',
@@ -710,17 +715,21 @@ export async function setDailyLimit(db: SupabaseClient, value: unknown, now: Dat
 // ---------------------------------------------------------------------------------------------------------
 
 /**
- * "Enviarme una prueba" of THIS campaign's stored content, to the signed-in admin's own address only. Release 4
- * (A6): `version` 'B' sends version B (its subject, its body or A's when "same body"); B of a campaign without
- * A/B is refused (409). A by default.
+ * "Enviarme una prueba" of THIS campaign's stored content. Release 4 (A6): `version` 'B' sends version B (its
+ * subject, its body or A's when "same body"); B of a campaign without A/B is refused (409). A by default.
+ * Release 10: `request.to` absent sends to the signed-in admin's own address; present, it must be exactly one
+ * typed address and passes every safeguard of `sendTestEmail` (blocked or unsubscribed, the host's own rule, the
+ * ceiling of 20 per hour). The test is recorded with this campaign's id. No send row, no state change, not counted
+ * against the daily limit.
  */
 export async function testSendCampaign(
   db: SupabaseClient,
   host: CorreosHost,
   identity: AdminIdentity,
   id: unknown,
-  version: unknown = 'A'
-): Promise<{ ok: true; to: string; version: CampaignVersion } | (Failure & { result?: TestSendResult['status'] })> {
+  version: unknown = 'A',
+  request: { to?: unknown } = {}
+): Promise<{ ok: true; to: string; version: CampaignVersion } | (Failure & { result?: TestSendResult['status']; retryAfterSeconds?: number })> {
   const which = readVersion(version ?? 'A');
   if (!which) return fail(422, CAMPAIGN_MESSAGES.versionInvalid, 'version_invalid');
   const found = await getCampaign(db, id);
@@ -730,7 +739,8 @@ export async function testSendCampaign(
       ? campaignContent({ subject: found.campaign.subject, preheader: found.campaign.previewLine, content: { blocks: found.campaign.blocks } })
       : detailContent(found.campaign, 'B');
   if (!content) return found.campaign.abtestOn ? fail(422, CAMPAIGN_MESSAGES.abtestSubjectB, 'content_invalid') : fail(409, CAMPAIGN_MESSAGES.testNotAbtest, 'not_abtest');
-  const result = await sendTestEmail(host, identity, content);
+  const typed = request && Object.prototype.hasOwnProperty.call(request, 'to') ? { to: request.to } : {};
+  const result = await sendTestEmail(db, host, identity, content, { ...typed, campaignId: found.campaign.id });
   switch (result.status) {
     case 'sent':
       return { ok: true, to: result.to, version: which };
@@ -740,6 +750,14 @@ export async function testSendCampaign(
       return { ...fail(503, CAMPAIGN_MESSAGES.testNotConfigured, 'not_configured'), result: 'not_configured' };
     case 'refused':
       return fail(403, 'Solo administradores');
+    case 'address_invalid':
+      return { ...fail(422, CAMPAIGN_MESSAGES.testAddressInvalid, 'address_invalid'), result: 'address_invalid' };
+    case 'address_blocked':
+      return { ...fail(422, CAMPAIGN_MESSAGES.testAddressBlocked, 'address_blocked'), result: 'address_blocked' };
+    case 'typed_address_unsupported':
+      return { ...fail(422, CAMPAIGN_MESSAGES.testAddressUnsupported, 'typed_address_unsupported'), result: 'typed_address_unsupported' };
+    case 'over_ceiling':
+      return { ...fail(429, CAMPAIGN_MESSAGES.testOverCeiling, 'over_ceiling'), result: 'over_ceiling', retryAfterSeconds: result.retryAfterSeconds };
     default:
       return result.reason === 'missing_recipient'
         ? { ...fail(422, CAMPAIGN_MESSAGES.testNoAddress, 'missing_recipient'), result: 'not_sent' }

@@ -6,13 +6,17 @@ import { parseSchoolTenantControls, SCHOOL_TENANT_CONTROLS_SELECT } from '../typ
 export type OutboundEmailAuthorization =
   | {
       kind: 'allow';
-      scope: 'public' | 'client' | 'operator' | 'unscoped_user';
+      /**
+       * `admin_typed_test` (Correos release 10): ONE test message to ONE address an admin typed. Only
+       * `authorizeAdminTypedTestEmail` gives it, and only the Correos test path calls that.
+       */
+      scope: 'public' | 'client' | 'operator' | 'unscoped_user' | 'admin_typed_test';
       schoolId?: number;
     }
   | { kind: 'suppressed_qa'; schoolId: number; reason: 'qa_tenant' }
   | {
       kind: 'refuse';
-      reason: 'invalid_school' | 'school_lookup_failed' | 'qa_school_not_allowlisted' | 'user_lookup_failed';
+      reason: 'invalid_school' | 'school_lookup_failed' | 'qa_school_not_allowlisted' | 'user_lookup_failed' | 'invalid_recipient';
     };
 
 /** Public website messages are unambiguously outside any tenant. */
@@ -85,6 +89,83 @@ export async function authorizeUserEmail(
     allowed = decision;
   }
   return allowed ?? { kind: 'refuse', reason: 'user_lookup_failed' };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// One test message to one address an admin typed (Correos release 10)
+// ---------------------------------------------------------------------------------------------------------
+
+/** The longest address the typed-test rule judges (the database's own limit for an address). */
+const TYPED_TEST_MAX_ADDRESS = 254;
+/** Accounts read for one typed address at most (an address is one account; more is a data fault, judged all). */
+const TYPED_TEST_ACCOUNT_READ = 20;
+// eslint-disable-next-line no-control-regex
+const TYPED_TEST_FORBIDDEN = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\s"()[\]\\:;,<>]/;
+
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
+}
+
+/**
+ * The rule of its own for a Correos test email to an address an admin typed: ONE message to ONE address, never a
+ * list. It takes exactly one string and nothing else (an array, a list in one string, a display-name form, a line
+ * break or a control character is `invalid_recipient`). It does not pretend the address is the admin's and is not
+ * the visitor rule: when the address belongs to a platform account (any letter case), it is judged as that
+ * account (`authorizeUserEmail`: tied to a QA school is suppressed, a school or user that cannot be read refuses);
+ * a failed account lookup refuses. Otherwise, and when every account found is allowed, the answer is the scope
+ * `admin_typed_test`.
+ *
+ * Callers: only the Correos host's single-message path, for a destination of kind `typed_test`
+ * (`lib/correos-host/host.ts`). A list send, a campaign send or any other path must never call it; a repository
+ * test holds that.
+ */
+export async function authorizeAdminTypedTestEmail(
+  client: SupabaseClient,
+  address: unknown
+): Promise<OutboundEmailAuthorization> {
+  if (typeof address !== 'string') return { kind: 'refuse', reason: 'invalid_recipient' };
+  const trimmed = address.trim();
+  if (
+    trimmed.length === 0 ||
+    trimmed.length > TYPED_TEST_MAX_ADDRESS ||
+    TYPED_TEST_FORBIDDEN.test(address.replace(/^ +| +$/g, '')) ||
+    trimmed.indexOf('@') <= 0 ||
+    trimmed.indexOf('@') !== trimmed.lastIndexOf('@')
+  ) {
+    return { kind: 'refuse', reason: 'invalid_recipient' };
+  }
+
+  let accounts: string[];
+  try {
+    const { data, error } = await client
+      .from('profiles')
+      .select('id, email')
+      .ilike('email', escapeLikePattern(trimmed))
+      .limit(TYPED_TEST_ACCOUNT_READ);
+    if (error || !Array.isArray(data)) return { kind: 'refuse', reason: 'user_lookup_failed' };
+    const lower = trimmed.toLowerCase();
+    accounts = [
+      ...new Set(
+        (data as { id?: unknown; email?: unknown }[])
+          .filter((row) => typeof row?.email === 'string' && row.email.trim().toLowerCase() === lower)
+          .map((row) => (typeof row.id === 'string' ? row.id : ''))
+      ),
+    ];
+  } catch {
+    return { kind: 'refuse', reason: 'user_lookup_failed' };
+  }
+
+  for (const userId of accounts) {
+    if (!userId) return { kind: 'refuse', reason: 'user_lookup_failed' };
+    let decision: OutboundEmailAuthorization;
+    try {
+      decision = await authorizeUserEmail(client, userId);
+    } catch {
+      return { kind: 'refuse', reason: 'user_lookup_failed' };
+    }
+    if (decision.kind !== 'allow') return decision;
+  }
+  return { kind: 'allow', scope: 'admin_typed_test' };
 }
 
 // ---------------------------------------------------------------------------------------------------------

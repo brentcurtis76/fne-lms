@@ -24,7 +24,7 @@ import { identify } from './host';
 
 export interface CorreosAdminContext {
   adminId: string;
-  /** The signed-in admin's own address (release 3's test send goes there and nowhere else). */
+  /** The signed-in admin's own address (a test send without a typed address goes there). */
   adminEmail: string;
   db: SupabaseClient;
 }

@@ -17,6 +17,8 @@ export type {
   PictureBlock,
   RenderedEmail,
   SingleMessage,
+  SingleDestination,
+  TestSendRecord,
   SingleSendResult,
   TextBlock,
   TextBody,
@@ -90,7 +92,9 @@ export {
 export { contrastRatio, relativeLuminance, isReadable, isReadablePaletteText, paletteColor, readableOn, MIN_CONTRAST } from './contrast';
 export type { ReadableColors } from './contrast';
 export { sendTestEmail, TEST_SUBJECT_PREFIX } from './test-send';
-export type { TestSendResult } from './test-send';
+export type { TestSendResult, TestSendRequest } from './test-send';
+// Release 10: the one typed address of a test, and whether Correos holds it as blocked or unsubscribed.
+export { readTestAddress, sameAddress, testAddressBlocked, MAX_TEST_ADDRESS_LENGTH } from './test-address';
 export { sampleContent } from './sample';
 // Release 8: the starting designs of a new email.
 export { STARTING_DESIGNS, STARTING_DESIGN_KEYS, findStartingDesign } from './designs';

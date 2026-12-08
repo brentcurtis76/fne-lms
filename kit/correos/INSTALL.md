@@ -298,7 +298,7 @@ this file writes those two addresses, use yours.
 
 ### 4.2 Add the kit's migrations
 
-The kit's migrations are numbered `0001` to `0014`. Copy them into `supabase/migrations/` in that order, each with a
+The kit's migrations are numbered `0001` to `0015`. Copy them into `supabase/migrations/` in that order, each with a
 version later than your newest migration (here: today's date and time, plus the file's position). `supabase init`
 does not create the `migrations/` folder, so the first line makes it:
 
@@ -309,7 +309,7 @@ does not create the `migrations/` folder, so the first line makes it:
       n=$((n+1))
       cp "$f" "supabase/migrations/${base}$(printf '%02d' "$n")_$(basename "$f" | cut -d_ -f2-)"
     done
-    ls supabase/migrations | tail -14
+    ls supabase/migrations | tail -15
 
 Do not change their content. `0006_email_lists_seed.sql` creates the two starting lists; the public form and the
 browser tests need «Boletín general», so keep it. `0014_correos_host_sources_people.sql` registers the source name
@@ -333,7 +333,7 @@ rule:
     supabase db reset --local
     supabase test db --local
 
-**Check:** the last lines say `All tests successful.`, `Files=16, Tests=1534` (plus your own tests' numbers, if you
+**Check:** the last lines say `All tests successful.`, `Files=17, Tests=1629` (plus your own tests' numbers, if you
 have any in `supabase/tests/`).
 
 Then take the kit's tests out again: after step 4.4 exactly one of them (test 3 of `001-correos-host-hooks.sql`,
@@ -486,6 +486,16 @@ prueba** is held back by your own sending rule: when the host's `sendSingle` in 
 `{ status: 'refused', reason: 'suppressed_qa' }` (for example because the admin's account is a test account your app
 never mails). The sample's `host.ts` never gives that answer, so the sentence only shows once you add such a rule;
 write it in your own words, in Spanish like the rest of the screen.
+
+**A test to a typed address.** `sendSingle` receives `message.to.kind`: `own_account` (the admin's own address) or
+`typed_test` (ONE address an admin typed). The sample host allows a typed address by its own rule in
+`lib/correos-host/typed-test.ts` (one plain address, not refused by `refusedAddresses`) and says so with
+`typedTestAddresses: true` in `buildCorreosHost`; take that line out and the kit sends tests to the admin's own address
+only (a typed address is then refused, never sent to the admin instead). If your app has its own rule for an address
+(for example, an address of one of your accounts is judged as that account), put it in `typed-test.ts`. Whatever the
+host says, the kit refuses an address it holds as blocked or unsubscribed and allows 20 tests per admin in any sixty
+minutes, counted in the database (migration `0015`). `recordTestSend` is optional: your own security record of a test,
+called with who, which campaign, which kind of destination and the outcome (never the address).
 
 **Your organisation's name** (the sample's placeholder is `[Su organización]`) goes in every one of these places:
 

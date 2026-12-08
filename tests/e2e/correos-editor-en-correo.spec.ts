@@ -456,3 +456,131 @@ test.describe('Correos r9 — dragging blocks (admin)', () => {
     });
   });
 });
+
+/**
+ * CORREOS r9, part 9c — the leftovers of release 8 (scenarios L1, L2, L4, L5), as an admin, with invented words and an
+ * invented 1 x 1 picture only.
+ */
+// A 1 x 1 PNG, invented.
+const PICTURE_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+
+test.describe('Correos r9 — leftovers of release 8 (admin)', () => {
+  test.describe.configure({ mode: 'default' });
+  test.use({ storageState: storageStatePath('admin') });
+  test.beforeAll(async ({ browser }) => {
+    test.setTimeout(120_000);
+    await ensureStorageState(browser, 'admin');
+  });
+
+  test('L4: a chosen design shows at once without a subject (picture, real email, narrow), the missing subject said quietly; the focus is on the subject', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/admin/correos/campanas/nueva');
+    await expect(page.getByTestId('correos-campana-nueva')).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('correos-diseno-comunicado').click();
+    await expect(page.getByTestId('correos-editor-asunto')).toBeFocused({ timeout: 30_000 });
+    await expect(page.getByTestId('correos-editor-asunto')).toHaveValue('');
+    // The editable picture draws the design at once.
+    const frame = await pictureFrame(page);
+    await expect(frame.getByTestId('correos-editor-en-correo-bloque').first()).toBeVisible();
+    await expect(page.getByTestId('correos-editor-vista-viva-sin-asunto')).toHaveText('Falta el asunto: escríbelo para poder guardar el correo.', { timeout: 30_000 });
+    // The real email too, with no subject typed.
+    await page.getByTestId('correos-editor-modo-real').click();
+    await expect(page.getByTestId('correos-editor-correo')).toHaveAttribute('srcdoc', /data-part="blocks"/, { timeout: 30_000 });
+    await expect(page.getByTestId('correos-editor-vista-viva-asunto')).toContainText('todavía sin asunto');
+    await expect(page.getByTestId('correos-editor-vista-viva-sin-asunto')).toBeVisible();
+    // The subject typed: said no more, and shown above the email.
+    await page.getByTestId('correos-editor-asunto').fill(`Asunto tardio ${STAMP}`);
+    await expect(page.getByTestId('correos-editor-vista-viva-asunto')).toContainText(`Asunto tardio ${STAMP}`, { timeout: 30_000 });
+    await expect(page.getByTestId('correos-editor-vista-viva-sin-asunto')).toHaveCount(0);
+
+    // The narrow layout draws at once as well.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/admin/correos/campanas/nueva');
+    await expect(page.getByTestId('correos-campana-nueva')).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('correos-diseno-invitacion').click();
+    await expect(page.getByTestId('correos-editor-asunto')).toBeFocused({ timeout: 30_000 });
+    await expect(page.getByTestId('correos-editor-correo')).toHaveAttribute('srcdoc', /data-part="blocks"/, { timeout: 30_000 });
+    await expect(page.getByTestId('correos-editor-vista-viva-sin-asunto')).toBeVisible();
+  });
+
+  test('L1: before the first save a side cannot get a picture, and says why; after it the picture is uploaded and saved', async ({ page }) => {
+    await newEmail(page, 'correos-diseno-comunicado', `Columnas con imagen ${STAMP}`);
+    await page.getByTestId('correos-agregar-columnas').click();
+    const columns = page.getByTestId('correos-bloque').last();
+    for (const side of ['izquierda', 'derecha']) {
+      await expect(columns.getByTestId(`correos-columna-${side}-con-imagen`)).toBeDisabled();
+      await expect(columns.getByTestId(`correos-columna-${side}-imagen-por-que`)).toHaveText('Guarda la campaña una vez para agregar imágenes.');
+    }
+    await expect(columns.getByTestId('correos-columna-izquierda-imagen-archivo')).toHaveCount(0);
+    // A text on the right, and the first save.
+    await columns.getByTestId('correos-columna-derecha-con-texto').check();
+    await columns.getByTestId('correos-columna-derecha-texto').click();
+    await page.keyboard.type('Texto inventado a la derecha');
+    await page.getByTestId('correos-editor-guardar').click();
+    await expect(page).toHaveURL(/\/admin\/correos\/campanas\/[0-9a-f-]{36}\?guardada=1$/, { timeout: 30_000 });
+
+    // Saved once: the left side takes a picture, uploaded, described, saved.
+    const saved = page.getByTestId('correos-bloque').last();
+    await expect(saved).toHaveAttribute('data-kind', 'columns', { timeout: 30_000 });
+    const box = saved.getByTestId('correos-columna-izquierda-con-imagen');
+    await expect(box).toBeEnabled();
+    await expect(saved.getByTestId('correos-columna-izquierda-imagen-por-que')).toHaveCount(0);
+    await box.check();
+    await saved.getByTestId('correos-columna-izquierda-imagen-archivo').setInputFiles({ name: 'inventada.png', mimeType: 'image/png', buffer: PICTURE_PNG });
+    await expect(saved.getByTestId('correos-columna-izquierda').locator('img')).toBeVisible({ timeout: 30_000 });
+    await saved.getByTestId('correos-columna-izquierda-imagen-descripcion').fill('Un punto inventado');
+    await page.getByTestId('correos-editor-guardar').click();
+    await expect(page.getByText('Cambios guardados.')).toBeVisible({ timeout: 30_000 });
+  });
+
+  test('L2: the sample preview page calls the wide view «Computador», as the editor does', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/admin/correos/vista-previa');
+    await expect(page.getByTestId('correos-vista-previa')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('correos-ancho-escritorio')).toHaveText('Computador');
+    await expect(page.getByTestId('correos-ancho-telefono')).toHaveText('Teléfono');
+  });
+
+  test('L5: in the real email at 375 px the stacked columns share their left edge and a column picture is as wide as its column; side by side at 600', async ({ page }) => {
+    await newEmail(page, 'correos-diseno-boletin', `Columnas en telefono ${STAMP}`);
+    await page.getByTestId('correos-editor-modo-real').click();
+    const email = page.getByTestId('correos-editor-correo');
+    await expect(email).toHaveAttribute('srcdoc', /data-side="right"/, { timeout: 30_000 });
+    const measureColumns = async () => {
+      const frame = await framesOf(page, 'correos-editor-correo');
+      await picturesLoaded(frame);
+      return frame.evaluate(() =>
+        Array.from(document.querySelectorAll<HTMLElement>('[data-block="columns"]')).map((block) => {
+          const left = block.querySelector<HTMLElement>('td[data-side="left"]')!.getBoundingClientRect();
+          const right = block.querySelector<HTMLElement>('td[data-side="right"]')!.getBoundingClientRect();
+          const pictures = Array.from(block.querySelectorAll<HTMLElement>('[data-part="column-picture"] img')).map((image) => ({
+            image: image.getBoundingClientRect().width,
+            column: image.closest<HTMLElement>('td[data-side]')!.getBoundingClientRect().width,
+          }));
+          return { left: { x: left.left, y: left.top, width: left.width }, right: { x: right.left, y: right.top, width: right.width }, pictures };
+        })
+      );
+    };
+
+    // Side by side at 600.
+    const wide = await measureColumns();
+    expect(wide.length).toBeGreaterThan(0);
+    for (const block of wide) expect(block.right.x).toBeGreaterThan(block.left.x + block.left.width);
+
+    // Stacked at 375.
+    await page.getByTestId('correos-editor-ancho-telefono').click();
+    await expect(email).toHaveAttribute('data-width', '375');
+    await expect.poll(async () => (await measureColumns()).every((block) => block.right.y > block.left.y)).toBe(true);
+    const narrow = await measureColumns();
+    let pictures = 0;
+    for (const block of narrow) {
+      expect(Math.abs(block.right.x - block.left.x), 'both columns start at the same left edge').toBeLessThanOrEqual(1);
+      for (const picture of block.pictures) {
+        expect(Math.abs(picture.image - picture.column), 'the picture is as wide as its column').toBeLessThanOrEqual(1);
+        pictures += 1;
+      }
+    }
+    expect(pictures).toBeGreaterThan(0);
+    console.log(`[L5] ${narrow.length} column blocks at 375: ${JSON.stringify(narrow.map((block) => ({ left: block.left, right: block.right, pictures: block.pictures })))}`);
+  });
+});

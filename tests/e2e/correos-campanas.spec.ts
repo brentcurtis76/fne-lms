@@ -307,6 +307,9 @@ test.describe('Correos campaigns — admin', () => {
     await expect(frame).toHaveAttribute('srcdoc', /inventado/);
     await expect(frame).toHaveAttribute('srcdoc', /Ver más/);
     await expect(frame).toHaveAttribute('srcdoc', /Un punto inventado/);
+    // Release 9 (L2): the wide view has the editor's word, «Computador», in the preview too.
+    await expect(page.getByTestId('correos-campana-ancho-escritorio')).toHaveText('Computador');
+    await expect(page.getByTestId('correos-campana-ancho-telefono')).toHaveText('Teléfono');
     await page.getByTestId('correos-campana-ancho-telefono').click();
     await expect(frame).toHaveAttribute('style', /width: 375px/);
 

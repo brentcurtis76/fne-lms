@@ -11,6 +11,7 @@ import {
   abtestPlanSentence,
   BLOCK_KIND_WORDS,
   changeByKey,
+  formatChileDateTime,
   moveBlock,
   newBlock,
   NO_ERRORS,
@@ -19,6 +20,7 @@ import {
   removeBlock,
   replaceBlock,
   sortRefusals,
+  STARTED,
   stateWord,
   toEditorBlocks,
   toStoredBlocks,
@@ -33,6 +35,7 @@ import { LIVE_WORDS, LiveEmailPanel, LiveNotices, useLiveEmail, VersionChooser, 
 import { EmailPicture, PICTURE_WORDS, useWideScreen } from './EmailPicture';
 import { RichTextEditor } from './RichTextEditor';
 import { BlockSortList, DRAG_WORDS, DragHandle, SortableBlock, type BlockDragParts } from './BlockDrag';
+import { addressPart, describeTestAnswer, screenCheck, screenRefusal, TestAddressField, TestResult, useTestAddress, type TestOutcome, type TestViewer } from './TestAddress';
 import { ABORT_AFTER_MS, EditingLock, LOCK_WORDS, OPEN_DEADLINE_MS, pageLoad, SAVE_DEADLINE_MS, UPLOAD_DEADLINE_MS } from './editing-lock';
 
 const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
@@ -103,6 +106,15 @@ type BlockErrors = Record<number, Partial<Record<FieldName, string>>>;
  *
  * Release 9, part 9c (L4): `focusFirst` (the new-email page passes it once a starting design is chosen) moves the
  * keyboard focus to the subject, the form's first field, when the editor opens.
+ *
+ * Release 10 (P1, P11 to P13): with `viewer` (the signed-in admin, from the page guard) and a saved, editable
+ * campaign, the button row also offers «Guardar y enviar prueba» with the test's address field (`TestAddress`). It
+ * saves through the same path as «Guardar cambios» and only when that save succeeded posts the test (the version
+ * shown, for an A/B email). A refused save shows the save's own message and sends nothing. A new campaign (no id
+ * yet) offers no test: the line beside the button says the test comes once the campaign is saved (its first save
+ * moves to the campaign's own page). Enter in the address field neither saves nor sends. A scheduled campaign says
+ * beside the button when it goes out and that saving changes what goes out then; a campaign that has started says
+ * that it is already going out, and offers no test here (it is read-only).
  */
 export function CampaignEditor({
   campaign,
@@ -110,12 +122,14 @@ export function CampaignEditor({
   brand = null,
   start = null,
   focusFirst = false,
+  viewer = null,
 }: {
   campaign: CampaignDetail | null;
   onSaved?: () => void;
   brand?: EditorBrand | null;
   start?: EmailContent | null;
   focusFirst?: boolean;
+  viewer?: TestViewer | null;
 }) {
   const router = useRouter();
   const readOnly = campaign !== null && !campaign.editable;
@@ -263,18 +277,28 @@ export function CampaignEditor({
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (readOnly) return;
+    await saveNow();
+  };
+
+  /**
+   * The save itself (release 10: shared by «Guardar cambios» and «Guardar y enviar prueba»). Answers whether the
+   * campaign's changes were saved (200), and with which A/B setting. `quiet`: on success the save's own notice is
+   * not shown (the test's message says it); every refusal shows the save's own message as always.
+   */
+  const saveNow = async ({ quiet = false }: { quiet?: boolean } = {}): Promise<{ saved: boolean; abOn: boolean }> => {
+    const notSaved = { saved: false, abOn };
+    if (readOnly) return notSaved;
     if (uploads.current.size > 0) {
       // The button is off then; this holds for any other way of sending the form too.
       show({ tone: 'warning', title: LOCK_WORDS.uploadPendingTitle, text: LOCK_WORDS.uploadPending });
-      return;
+      return notSaved;
     }
     setErrors(NO_ERRORS);
     setResult(null);
     if (abOn && abAddLocked) {
       // Also refused here, so that a page left open from before the schedule cannot add the test either.
       show({ tone: 'error', title: 'No se guardó.', text: AB_MESSAGES.scheduledNoAdd });
-      return;
+      return notSaved;
     }
     if (abOn) {
       // The form's own checks of version B: nothing is sent without its subject or with a number out of range.
@@ -285,7 +309,7 @@ export function CampaignEditor({
       if (own.subjectB || own.share || own.wait) {
         setErrors(own);
         show({ tone: 'error', title: 'No se guardó.', text: 'Revisa los campos marcados.' });
-        return;
+        return notSaved;
       }
     }
     // Release 9, fix 2: from here until the answer (and, for a new campaign, until its page has taken over) nothing
@@ -306,7 +330,7 @@ export function CampaignEditor({
     void request.then(tracked.done);
     const answer = await waitAtMost(request, SAVE_DEADLINE_MS);
     // Left the page meanwhile: nothing more to do here (also no move to the saved campaign's page).
-    if (!alive.current) return;
+    if (!alive.current) return notSaved;
     if (isLate(answer)) {
       lockForSave(false);
       // A first save may have created the campaign: saving again without looking could make a second draft.
@@ -315,27 +339,71 @@ export function CampaignEditor({
           ? { tone: 'warning', title: LOCK_WORDS.laterLateTitle, text: LOCK_WORDS.laterLate }
           : { tone: 'warning', title: LOCK_WORDS.firstLateTitle, text: LOCK_WORDS.firstLate }
       );
-      return;
+      return notSaved;
     }
     if (answer.status === 201 && answer.body && typeof (answer.body as { id?: unknown }).id === 'string') {
       openSaved(`/admin/correos/campanas/${(answer.body as { id: string }).id}?guardada=1`);
-      return;
+      return notSaved;
     }
     lockForSave(false);
     if (answer.status === 200) {
       storedOn.current = sentOn;
-      show({ tone: 'success', title: 'Cambios guardados.' });
+      if (quiet) setResult(null);
+      else show({ tone: 'success', title: 'Cambios guardados.' });
       onSaved?.();
-      return;
+      return { saved: true, abOn: sentOn };
     }
     if (answer.status === 422) {
       const sorted = sortRefusals(refusalMessages(answer.body));
       setErrors(sorted);
       show({ tone: 'error', title: 'No se guardó.', text: 'Revisa los campos marcados.' });
-      return;
+      return notSaved;
     }
     show({ tone: 'error', title: 'No se guardó.', text: failureText(answer) });
     if (answer.status === 409) onSaved?.();
+    return notSaved;
+  };
+
+  // Release 10: «Guardar y enviar prueba» (a saved, editable campaign and a known admin only).
+  const testOffered = campaign !== null && !readOnly && viewer !== null;
+  const testAddress = useTestAddress(viewer);
+  const [testing, setTesting] = useState(false);
+  const testingNow = useRef(false);
+  const [testOutcome, setTestOutcome] = useState<TestOutcome | null>(null);
+  const saveAndTest = async () => {
+    if (!campaign || !testOffered || testingNow.current || savingNow.current) return;
+    const typed = testAddress.value;
+    const refused = screenCheck(typed);
+    if (refused) {
+      // Nothing saved and nothing sent: the address is fixed first.
+      setTestOutcome(screenRefusal(refused));
+      return;
+    }
+    testingNow.current = true;
+    setTesting(true);
+    setTestOutcome(null);
+    const saved = await saveNow({ quiet: true });
+    if (!alive.current) return;
+    if (!saved.saved) {
+      // The save's own message is shown; no test.
+      testingNow.current = false;
+      setTesting(false);
+      return;
+    }
+    const version: Version | null = saved.abOn ? shownVersion : null;
+    const body = { ...(version ? { version } : {}), ...addressPart(typed, testAddress.own) };
+    const tracked = startRequest();
+    const answer = await callApi<{ status?: string; to?: string }>(
+      campaignApi(campaign.id, 'prueba'),
+      Object.keys(body).length > 0 ? { method: 'POST', body, signal: tracked.controller?.signal } : { method: 'POST', signal: tracked.controller?.signal }
+    );
+    tracked.done();
+    if (!alive.current) return;
+    testingNow.current = false;
+    setTesting(false);
+    const next = describeTestAnswer(answer, { version, saved: true, typed });
+    testAddress.remember(next);
+    setTestOutcome(next);
   };
 
   /**
@@ -537,6 +605,9 @@ export function CampaignEditor({
         {readOnly && campaign ? (
           <Notice tone="neutral" title="Solo lectura." data-testid="correos-editor-solo-lectura">
             Esta campaña está «{stateWord(campaign.state, campaign.cancel_reason).toLowerCase()}» y su contenido ya no se puede cambiar.
+            {STARTED.includes(campaign.state) ? (
+              <span data-testid="correos-editor-ya-sale"> Ya empezó a enviarse, así que desde aquí no se envía ninguna prueba.</span>
+            ) : null}
           </Notice>
         ) : null}
 
@@ -713,8 +784,44 @@ export function CampaignEditor({
                 {LOCK_WORDS.uploadPending}
               </span>
             ) : null}
+            {campaign === null && viewer !== null ? (
+              <span className="text-sm text-gray-600" data-testid="correos-editor-prueba-despues">
+                La prueba se puede enviar cuando la campaña esté guardada.
+              </span>
+            ) : null}
           </div>
         )}
+
+        {testOffered ? (
+          <div className="flex min-w-0 flex-col gap-3" data-testid="correos-editor-prueba">
+            <TestAddressField
+              id="correos-editor-prueba-destino"
+              value={testAddress.value}
+              onChange={testAddress.setValue}
+              testId="correos-editor-prueba-destino"
+            >
+              <Button
+                type="button"
+                variant="default"
+                loading={testing}
+                disabled={uploadsPending > 0}
+                aria-describedby={uploadsPending > 0 ? 'correos-editor-guardar-por-que' : undefined}
+                onClick={() => void saveAndTest()}
+                className="w-full sm:w-auto"
+                data-testid="correos-editor-guardar-prueba"
+              >
+                Guardar y enviar prueba
+              </Button>
+            </TestAddressField>
+            {campaign?.state === 'scheduled' && campaign.scheduled_at ? (
+              <p className="text-sm text-gray-700" data-testid="correos-editor-prueba-programada">
+                Esta campaña está programada para el {formatChileDateTime(campaign.scheduled_at)} (hora de Chile). Guardar cambia lo que saldrá a esa
+                hora; la programación se mantiene.
+              </p>
+            ) : null}
+            {testOutcome ? <TestResult key={testOutcome.n} outcome={testOutcome} testId="correos-editor-prueba-resultado" /> : null}
+          </div>
+        ) : null}
       </fieldset>
       <aside className="min-w-0 xl:sticky xl:top-24 xl:self-start" aria-label="El correo como lo verán las personas">
         {pictureOffered ? (

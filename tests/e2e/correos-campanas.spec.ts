@@ -7,7 +7,8 @@ import fixtures from '../../scripts/ci/e2e-fixtures.json';
 /**
  * CORREOS r3 — the campaign screens as an admin, with invented people only: W1 (a campaign with the three kinds
  * of block, moved up and down, saved and reopened the same), W2 (the preview in the real template, desktop and
- * phone width), W3 (a test to the admin's own address, read from the mail outbox), W4 (an invented list of three
+ * phone width), W3 (a test to the admin's own address, read from the mail outbox; release 10: the address field, a
+ * test to a typed invented address, a malformed one refused, «Guardar y enviar prueba» after an unsaved edit), W4 (an invented list of three
  * invented people, the number, «Enviar ahora» asked once), then the per-minute timer route called with the
  * stand's CRON_SECRET, S12 and R6 (progress and the report agree with the outbox), S10 (both unsubscribe
  * headers on every message). The list, the editor and the report at 390 px without sideways scrolling, and the
@@ -313,7 +314,10 @@ test.describe('Correos campaigns — admin', () => {
     await page.getByTestId('correos-campana-ancho-telefono').click();
     await expect(frame).toHaveAttribute('style', /width: 375px/);
 
-    // W3: a test to the admin's own address only.
+    // W3: a test to the admin's own address. Release 10 (P1): the field beside the button offers that address.
+    const testField = page.getByTestId('correos-campana-prueba-destino');
+    await expect(testField).toHaveValue(ADMIN_EMAIL, { timeout: 30_000 });
+    await expect(page.getByLabel('Enviar la prueba a')).toBeVisible();
     const before = messagesTo(ADMIN_EMAIL, subject).length;
     await page.getByTestId('correos-campana-prueba').click();
     // The stand has no mail key: release 1's single-message path records the message in the outbox and then
@@ -324,6 +328,58 @@ test.describe('Correos campaigns — admin', () => {
       return all.length > before ? all[all.length - 1] : null;
     });
     expect(testMessage.subject).toContain('[PRUEBA]');
+    for (const email of people) expect(messagesTo(email, subject)).toHaveLength(0);
+
+    // Release 10 (P2): a test to a typed, invented address reaches exactly that address, once, and nobody else.
+    const typedAddress = `prueba.${STAMP}@example.org`;
+    const outboxBeforeTyped = readOutbox().length;
+    await testField.fill(typedAddress);
+    await page.getByTestId('correos-campana-prueba').click();
+    const typedMessage = await waitFor('the test to a typed address', () => messagesTo(typedAddress, subject)[0] ?? null);
+    expect(typedMessage.subject).toContain('[PRUEBA]');
+    const testResult = page.getByTestId('correos-campana-prueba-resultado');
+    await expect(testResult).toContainText(/Prueba enviada|no está configurado/, { timeout: 30_000 });
+    expect(messagesTo(typedAddress, subject)).toHaveLength(1);
+    expect(readOutbox().slice(outboxBeforeTyped).filter((entry) => entry.subject.includes(subject)).map((entry) => entry.to)).toEqual([typedAddress]);
+    for (const email of people) expect(messagesTo(email, subject)).toHaveLength(0);
+    // P14: the browser remembers only an address a test was confirmed sent to. This stand has no mail key, so the
+    // server answers «not configured» after the outbox has recorded the message: nothing is remembered and the field
+    // offers the admin's own address again. With a mail key the answer is «Prueba enviada» and the field offers the
+    // typed address after a reload.
+    const typedSent = /Prueba enviada/.test((await testResult.textContent()) ?? '');
+    if (typedSent) await expect(testResult).toContainText(typedAddress);
+    await page.reload();
+    await expect(testField).toHaveValue(typedSent ? typedAddress : ADMIN_EMAIL, { timeout: 30_000 });
+
+    // P4 on the screen: a malformed address is refused by the server, announced, and nothing new is in the outbox.
+    const outboxBeforeBad = readOutbox().length;
+    await testField.fill(`persona.${STAMP}@sin-punto`);
+    await testField.press('Enter');
+    await expect(testResult).toContainText('Escribe una sola dirección de correo válida', { timeout: 30_000 });
+    await expect(testResult).toHaveAttribute('role', 'alert');
+    expect(readOutbox().slice(outboxBeforeBad).filter((entry) => entry.subject.includes(subject))).toHaveLength(0);
+
+    // P18: at 390 wide the field and the button stack and nothing scrolls sideways.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(testField).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    // P11: «Guardar y enviar prueba» in the editor, right after an edit that was not saved: the test carries it.
+    await page.getByTestId('correos-campana-tab-contenido').click();
+    await expect(page.getByTestId('correos-bloque-titulo')).toHaveValue('Hola', { timeout: 30_000 });
+    await page.getByTestId('correos-bloque-titulo').fill(`Hola otra vez ${STAMP}`);
+    const editorField = page.getByTestId('correos-editor-prueba-destino');
+    await editorField.fill(ADMIN_EMAIL);
+    const beforeEditorTest = messagesTo(ADMIN_EMAIL, subject).length;
+    await page.getByRole('button', { name: 'Guardar y enviar prueba' }).click();
+    const editorTest = await waitFor('the test from the editor', () => {
+      const all = messagesTo(ADMIN_EMAIL, subject);
+      return all.length > beforeEditorTest ? all[all.length - 1] : null;
+    });
+    expect(editorTest.subject).toContain('[PRUEBA]');
+    expect(editorTest.html).toContain(`Hola otra vez ${STAMP}`);
+    await expect(page.getByTestId('correos-editor-prueba-resultado')).toContainText('Los cambios se guardaron.', { timeout: 30_000 });
     for (const email of people) expect(messagesTo(email, subject)).toHaveLength(0);
 
     // W4: the lists, then the number from the route, then «Enviar ahora» asked once with the number.

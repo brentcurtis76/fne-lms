@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { BASIS_NOTE, expectNoSidewaysScroll, messagesTo as outboxTo, storageStatePath, USERS, waitFor } from './support';
+import { BASIS_NOTE, BLOCKED_ADDRESS, expectNoSidewaysScroll, messagesTo as outboxTo, readOutbox, storageStatePath, USERS, waitFor } from './support';
 
 /**
  * Release 8: a text body is written in the rich editor (a writing surface with a toolbar, test id unchanged), no
@@ -250,7 +250,10 @@ test.describe('Correos campaigns — admin', () => {
     await page.getByTestId('correos-campana-ancho-telefono').click();
     await expect(frame).toHaveAttribute('style', /width: 375px/);
 
-    // W3: a test to the admin's own address only.
+    // W3: a test to the admin's own address. The field beside the button offers that address.
+    const testField = page.getByTestId('correos-campana-prueba-destino');
+    await expect(testField).toHaveValue(ADMIN_EMAIL, { timeout: 30_000 });
+    await expect(page.getByLabel('Enviar la prueba a')).toBeVisible();
     const before = messagesTo(ADMIN_EMAIL, subject).length;
     await page.getByTestId('correos-campana-prueba').click();
     // With the outbox on, the sample host records the message and answers «sent».
@@ -260,6 +263,60 @@ test.describe('Correos campaigns — admin', () => {
       return all.length > before ? all[all.length - 1] : null;
     });
     expect(testMessage.subject).toContain('[PRUEBA]');
+    for (const email of people) expect(messagesTo(email, subject)).toHaveLength(0);
+
+    // A test to a typed, invented address (the sample host gives the rule for it: `typedTestAddresses: true`):
+    // exactly that address, once, and nobody else; the screen names the address the server answered.
+    const typedAddress = `prueba.${STAMP}@example.org`;
+    const outboxBeforeTyped = readOutbox().length;
+    await testField.fill(typedAddress);
+    await page.getByTestId('correos-campana-prueba').click();
+    const typedMessage = await waitFor('the test to a typed address', () => messagesTo(typedAddress, subject)[0] ?? null);
+    expect(typedMessage.subject).toContain('[PRUEBA]');
+    const testResult = page.getByTestId('correos-campana-prueba-resultado');
+    await expect(testResult).toContainText(typedAddress, { timeout: 30_000 });
+    expect(messagesTo(typedAddress, subject)).toHaveLength(1);
+    expect(readOutbox().slice(outboxBeforeTyped).filter((entry) => entry.subject.includes(subject)).map((entry) => entry.to)).toEqual([typedAddress]);
+    for (const email of people) expect(messagesTo(email, subject)).toHaveLength(0);
+    // The browser remembers the address the test went to: after a reload the field offers it.
+    await page.reload();
+    await expect(testField).toHaveValue(typedAddress, { timeout: 30_000 });
+
+    // A malformed address is refused by the server, announced, and nothing new is in the outbox.
+    const outboxBeforeBad = readOutbox().length;
+    await testField.fill(`persona.${STAMP}@sin-punto`);
+    await testField.press('Enter');
+    await expect(testResult).toContainText('Escribe una sola dirección de correo válida', { timeout: 30_000 });
+    await expect(testResult).toHaveAttribute('role', 'alert');
+    // A blocked address is refused without saying why it is blocked; nothing is sent to it.
+    await testField.fill(BLOCKED_ADDRESS);
+    await page.getByTestId('correos-campana-prueba').click();
+    await expect(testResult).toContainText('dada de baja o bloqueada', { timeout: 30_000 });
+    expect(readOutbox().slice(outboxBeforeBad).filter((entry) => entry.subject.includes(subject))).toHaveLength(0);
+    expect(messagesTo(BLOCKED_ADDRESS, subject)).toHaveLength(0);
+
+    // At 390 wide the field and the button stack and nothing scrolls sideways.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(testField).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    // «Guardar y enviar prueba» in the editor, right after an edit that was not saved: the test carries it.
+    await page.getByTestId('correos-campana-tab-contenido').click();
+    await expect(page.getByTestId('correos-bloque-titulo')).toHaveValue('Hola', { timeout: 30_000 });
+    await page.getByTestId('correos-bloque-titulo').fill(`Hola otra vez ${STAMP}`);
+    const editorField = page.getByTestId('correos-editor-prueba-destino');
+    await editorField.fill(ADMIN_EMAIL);
+    const beforeEditorTest = messagesTo(ADMIN_EMAIL, subject).length;
+    await page.getByRole('button', { name: 'Guardar y enviar prueba' }).click();
+    const editorTest = await waitFor('the test from the editor', () => {
+      const all = messagesTo(ADMIN_EMAIL, subject);
+      return all.length > beforeEditorTest ? all[all.length - 1] : null;
+    });
+    expect(editorTest.subject).toContain('[PRUEBA]');
+    expect(editorTest.html).toContain(`Hola otra vez ${STAMP}`);
+    await expect(page.getByTestId('correos-editor-prueba-resultado')).toContainText('Los cambios se guardaron.', { timeout: 30_000 });
+    await expect(page.getByTestId('correos-editor-prueba-resultado')).toContainText('Prueba enviada.');
     for (const email of people) expect(messagesTo(email, subject)).toHaveLength(0);
 
     // W4: the lists, then the number from the route, then «Enviar ahora» asked once with the number.

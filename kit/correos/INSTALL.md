@@ -481,7 +481,7 @@ uses them): `public/correos/disenos/cabecera.png` (1200 x 400) and `public/corre
 `public/correos/disenos/noticia-2.png` and `public/correos/disenos/noticia-3.png` (600 x 400). Keep them or replace them with pictures of the same sizes; `designPictureUrls` turns
 them into absolute addresses for the new-email page.
 
-`TEST_ACCOUNT_NOT_SENT_TEXT` is the sentence the preview page shows (under «No se envió.») when **Enviarme una
+`TEST_ACCOUNT_NOT_SENT_TEXT` is the sentence the preview page shows (under «No se envió la prueba.») when **Enviar
 prueba** is held back by your own sending rule: when the host's `sendSingle` in `lib/correos-host/host.ts` answers
 `{ status: 'refused', reason: 'suppressed_qa' }` (for example because the admin's account is a test account your app
 never mails). The sample's `host.ts` never gives that answer, so the sentence only shows once you add such a rule;
@@ -1169,8 +1169,9 @@ Send the first days to your most engaged people (recent sign-ups, people who ope
 6. Tab **Campañas**, button **Nueva campaña**: the page asks first how to start («Elige cómo empezar»); choose a
    starting design (for example «Comunicado»). The form opens on the left and, at computer width, the email on the
    right. Write a subject, a title and a text; **Guardar campaña**. Open the tab
-   **Vista previa**: the email with your brand. Click **Enviarme una prueba**: it says «Prueba enviada», and
-   `tail -n 1 .correos-e2e/outbox.jsonl` shows a message to your admin address with `[PRUEBA]` in the subject.
+   **Vista previa**: the email with your brand. The field «Enviar la prueba a» holds your admin address; click
+   **Enviar prueba**: it says «Prueba enviada» and names the address, and `tail -n 1 .correos-e2e/outbox.jsonl`
+   shows a message to your admin address with `[PRUEBA]` in the subject.
 7. Tab **Listas y envío**: tick «Prueba local», **Continuar**, it says «Se enviará a 1 persona.», **Enviar ahora**,
    confirm. The progress page opens.
 8. Call the timer yourself (the `CRON_SECRET` of your `.env.local`):
@@ -1193,7 +1194,14 @@ Send the first days to your most engaged people (recent sign-ups, people who ope
    verified domain and the privacy reply mailbox (wording file) is a real address, then start **without**
    the outbox: `npm run dev`.
 2. Sign in with a local user whose address is **your own real mailbox** (make one as in step 11.2), open a campaign,
-   tab **Vista previa**, **Enviarme una prueba**. The test goes only to the signed-in admin's own address.
+   tab **Vista previa**. The field «Enviar la prueba a» holds the signed-in admin's own address; leave it so and
+   click **Enviar prueba**. A test is always ONE message to ONE address: by default the admin's own address; another
+   address typed in the field only when your host gives the outbound rule for a typed test address
+   (`typedTestAddresses: true` with the rule in `typed-test.ts`, see «A test to a typed address» above; without it
+   a typed address is refused and nothing is sent). A blocked or unsubscribed address is always refused, and each
+   admin may send at most 20 tests in any sixty minutes, from all three places together (both preview pages and
+   **Guardar y enviar prueba** in the editor). The browser remembers, for each admin, the last address a test was
+   sent to.
 3. In your mail program, check:
    - it arrived in the inbox (not spam), from your sender name and address, subject starting with `[PRUEBA]`;
    - the logo, colours and footer lines are yours (legal name and postal address);

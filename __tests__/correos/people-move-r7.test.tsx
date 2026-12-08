@@ -171,7 +171,8 @@ describe('N and K: the preview page\'s sentence for a test account comes from th
     expect(SAMPLE_TEST_ACCOUNT_NOT_SENT_TEXT).toMatch(/prueba/);
     // The page takes the sentence from the host's file and has no GENERA word of its own.
     const page = readFileSync(join(__dirname, '../../pages/admin/correos/vista-previa.tsx'), 'utf8');
-    expect(page).toContain('text: TEST_ACCOUNT_NOT_SENT_TEXT,');
+    // Release 10: the sentence is the page's answer to the host's own refusal `suppressed_qa` (shared test messages).
+    expect(page).toContain("reason === 'suppressed_qa' ? TEST_ACCOUNT_NOT_SENT_TEXT");
     expect(page).not.toMatch(/colegio de prueba/i);
   });
 });

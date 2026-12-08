@@ -44,10 +44,25 @@ import CorreosCampanaProgreso from '../../pages/admin/correos/campanas/[id]/prog
 import CorreosCampanaInforme from '../../pages/admin/correos/campanas/[id]/informe';
 import CorreosCampanas from '../../pages/admin/correos/campanas/index';
 import CorreosCampanaVistaPrevia from '../../pages/admin/correos/campanas/[id]/vista-previa';
+import CorreosVistaPrevia from '../../pages/admin/correos/vista-previa';
+import {
+  addressPart,
+  describeTestAnswer,
+  readRemembered,
+  rememberedKey,
+  screenCheck,
+  TEST_ADDRESS_WORDS,
+  writeRemembered,
+} from '../../components/correos/TestAddress';
 import { CAMPAIGN_MESSAGES } from '../../lib/correos/campaigns';
 import { stringToRich } from '../../lib/correos/rich';
 
 const ID = '33333333-3333-4333-8333-333333333333';
+// Release 10: two invented admins (ids and addresses).
+const ADMIN_A = '66666666-6666-4666-8666-666666666661';
+const ADMIN_B = '66666666-6666-4666-8666-666666666662';
+const VIEWER_A = { id: ADMIN_A, email: 'admin@example.test' };
+const VIEWER_B = { id: ADMIN_B, email: 'otra.admin@example.test' };
 const LIST_A = '44444444-4444-4444-8444-444444444441';
 const LIST_B = '44444444-4444-4444-8444-444444444442';
 
@@ -883,7 +898,7 @@ describe('the state words and the list', () => {
 
 // ---------------------------------------------------------------------------------------------------------
 
-describe('W3: the outcome of «Enviarme una prueba»', () => {
+describe('W3: the outcome of the test (release 10: «Enviar prueba»)', () => {
   function previewRoutes(test: Answer) {
     return fakeFetch((url, init) => {
       if (url === `/api/admin/correos/campanas/${ID}`) return { status: 200, body: { campaign: campaignOf() } };
@@ -895,7 +910,7 @@ describe('W3: the outcome of «Enviarme una prueba»', () => {
 
   it('mail not configured (503): «No se envió la prueba.» appears exactly once in the outcome notice', async () => {
     previewRoutes({ status: 503, body: { error: CAMPAIGN_MESSAGES.testNotConfigured, code: 'not_configured' } });
-    render(<CorreosCampanaVistaPrevia />);
+    render(<CorreosCampanaVistaPrevia viewer={{ id: ADMIN_A, email: 'admin@example.test' }} />);
     const button = await screen.findByTestId('correos-campana-prueba');
     await waitFor(() => expect(button).not.toBeDisabled());
     fireEvent.click(button);
@@ -908,7 +923,7 @@ describe('W3: the outcome of «Enviarme una prueba»', () => {
 
   it('sent (200): «Prueba enviada.» with the admin’s own address', async () => {
     previewRoutes({ status: 200, body: { status: 'sent', to: 'admin@example.test' } });
-    render(<CorreosCampanaVistaPrevia />);
+    render(<CorreosCampanaVistaPrevia viewer={{ id: ADMIN_A, email: 'admin@example.test' }} />);
     const button = await screen.findByTestId('correos-campana-prueba');
     await waitFor(() => expect(button).not.toBeDisabled());
     fireEvent.click(button);
@@ -916,6 +931,314 @@ describe('W3: the outcome of «Enviarme una prueba»', () => {
     expect(notice).toHaveTextContent('Prueba enviada.');
     expect(notice).toHaveTextContent('admin@example.test');
     expect(notice).not.toHaveTextContent('No se envió la prueba.');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------
+
+describe('Release 10 (P1, P2, P11 to P14, P16 to P18): the test to a typed address on the screens', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+  });
+
+  const answerOf = (status: number, body: unknown) => ({ status, body });
+
+  it('the request: the own address (any capitals, spaces around) carries no `to`; a typed one is trimmed', () => {
+    expect(addressPart('  ADMIN@Example.TEST ', 'admin@example.test')).toEqual({});
+    expect(addressPart('  otra.persona@example.org  ', 'admin@example.test')).toEqual({ to: 'otra.persona@example.org' });
+    // An account without an address: whatever is typed is sent as `to`, and the server decides.
+    expect(addressPart('alguien@example.com', '')).toEqual({ to: 'alguien@example.com' });
+  });
+
+  it('the screen check is a convenience: empty and obviously-not-one-address only', () => {
+    expect(screenCheck('   ')).toBe(TEST_ADDRESS_WORDS.empty);
+    for (const bad of ['sin-arroba', 'a@example.com, b@example.com', 'a@example.com;b@example.com', 'a b@example.com', 'a@@example.com', '@example.com', 'a@'])
+      expect(screenCheck(bad), bad).toBe(TEST_ADDRESS_WORDS.invalid);
+    // Left to the server (C2): a shape the screen does not judge.
+    expect(screenCheck('persona@sin-punto')).toBeNull();
+    expect(screenCheck(' persona@example.com ')).toBeNull();
+  });
+
+  it('every answer of both routes has its own message; an unknown code is "could not be sent"', () => {
+    const sent = describeTestAnswer(answerOf(200, { status: 'sent', to: 'servidor@example.org' }), { typed: 'otra@example.org' });
+    expect(sent.tone).toBe('success');
+    expect(sent.text).toContain('servidor@example.org');
+    expect(sent.sentTo).toBe('servidor@example.org');
+    const cases: [ReturnType<typeof answerOf>, string][] = [
+      [answerOf(422, { status: 'not_sent', reason: 'address_invalid' }), TEST_ADDRESS_WORDS.invalid],
+      [answerOf(422, { error: 'x', code: 'address_invalid' }), TEST_ADDRESS_WORDS.invalid],
+      [answerOf(422, { status: 'not_sent', reason: 'address_blocked' }), TEST_ADDRESS_WORDS.blocked],
+      [answerOf(422, { error: 'x', code: 'address_blocked' }), TEST_ADDRESS_WORDS.blocked],
+      [answerOf(422, { status: 'not_sent', reason: 'typed_address_unsupported' }), TEST_ADDRESS_WORDS.unsupported],
+      [answerOf(422, { error: 'x', code: 'typed_address_unsupported' }), TEST_ADDRESS_WORDS.unsupported],
+      [answerOf(503, { status: 'not_configured' }), TEST_ADDRESS_WORDS.notConfigured],
+      [answerOf(503, { error: 'x', code: 'not_configured' }), TEST_ADDRESS_WORDS.notConfigured],
+      [answerOf(502, { error: 'x', code: 'not_sent' }), TEST_ADDRESS_WORDS.notSent],
+      [answerOf(422, { status: 'not_sent', reason: 'host_refused' }), TEST_ADDRESS_WORDS.notSent],
+      [answerOf(422, { status: 'not_sent', reason: 'algo_nuevo' }), TEST_ADDRESS_WORDS.notSent],
+    ];
+    for (const [answer, text] of cases) {
+      const outcome = describeTestAnswer(answer);
+      expect(outcome.text, JSON.stringify(answer)).toBe(text);
+      expect(outcome.sentTo).toBeNull();
+    }
+    // The wait, in whole minutes from `retryAfterSeconds`, from either shape.
+    expect(describeTestAnswer(answerOf(429, { status: 'not_sent', reason: 'over_ceiling', retryAfterSeconds: 125 })).text).toBe(
+      'Ya enviaste 20 pruebas en la última hora. Podrás enviar otra en unos 3 minutos.'
+    );
+    expect(describeTestAnswer(answerOf(429, { error: 'x', code: 'over_ceiling', retryAfterSeconds: 30 })).text).toBe(
+      'Ya enviaste 20 pruebas en la última hora. Podrás enviar otra en un minuto.'
+    );
+    // The blocked message never says which reason applies.
+    expect(TEST_ADDRESS_WORDS.blocked).toMatch(/dada de baja o bloqueada/);
+  });
+
+  it('the memory is per admin, and a store that throws breaks nothing', () => {
+    writeRemembered(ADMIN_A, 'recordada@example.org');
+    expect(window.localStorage.getItem(rememberedKey(ADMIN_A))).toBe('recordada@example.org');
+    expect(readRemembered(ADMIN_A)).toBe('recordada@example.org');
+    expect(readRemembered(ADMIN_B)).toBeNull();
+    // The store's very accessor throws (a blocked or private browser).
+    vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new Error('bloqueado');
+    });
+    expect(readRemembered(ADMIN_A)).toBeNull();
+    expect(() => writeRemembered(ADMIN_A, 'otra@example.org')).not.toThrow();
+  });
+
+  function previewRoutes(test: (body: unknown) => Answer) {
+    return fakeFetch((url, init) => {
+      if (url === `/api/admin/correos/campanas/${ID}`) return { status: 200, body: { campaign: campaignOf() } };
+      if (url === `/api/admin/correos/campanas/${ID}/vista-previa`) return { status: 200, body: { subject: 'Campaña inventada', html: '<p>Hola</p>' } };
+      if (url === `/api/admin/correos/campanas/${ID}/prueba` && init?.method === 'POST')
+        return test(typeof init.body === 'string' ? JSON.parse(init.body) : undefined);
+      return undefined;
+    });
+  }
+  const sentTo = (body: unknown) => ({ status: 200, body: { status: 'sent', to: (body as { to?: string } | undefined)?.to ?? 'admin@example.test' } });
+
+  it('campaign preview: the field is labelled, described, filled with the own address; the own address sends no `to`', async () => {
+    const calls = previewRoutes(sentTo);
+    render(<CorreosCampanaVistaPrevia viewer={VIEWER_A} />);
+    const field = await screen.findByLabelText(TEST_ADDRESS_WORDS.label);
+    await waitFor(() => expect(field).toHaveValue('admin@example.test'));
+    expect(field).toHaveAttribute('type', 'email');
+    expect(field).toHaveAttribute('autocomplete', 'off');
+    expect(field).toHaveAttribute('inputmode', 'email');
+    expect(field).toHaveAttribute('placeholder', 'nombre@ejemplo.test');
+    expect(field).toHaveAccessibleDescription(expect.stringContaining('un solo mensaje, a esta única dirección'));
+    expect(screen.getByTestId('correos-campana-vista-previa').textContent).not.toContain('solo a tu propia dirección');
+    fireEvent.change(field, { target: { value: '  ADMIN@example.TEST ' } });
+    const button = screen.getByTestId('correos-campana-prueba');
+    await waitFor(() => expect(button).not.toBeDisabled());
+    fireEvent.click(button);
+    const notice = await screen.findByTestId('correos-campana-prueba-resultado');
+    expect(notice).toHaveAttribute('role', 'status');
+    expect(calls.find((call) => call.url.endsWith('/prueba'))?.body).toBeUndefined();
+  });
+
+  it('campaign preview: a typed address is sent trimmed, named from the server, remembered for this admin only; Enter sends', async () => {
+    const calls = previewRoutes(sentTo);
+    render(<CorreosCampanaVistaPrevia viewer={VIEWER_A} />);
+    const field = await screen.findByTestId('correos-campana-prueba-destino');
+    await waitFor(() => expect(screen.getByTestId('correos-campana-prueba')).not.toBeDisabled());
+    fireEvent.change(field, { target: { value: '  otra.persona@example.org ' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    const notice = await screen.findByTestId('correos-campana-prueba-resultado');
+    expect(notice).toHaveTextContent('Prueba enviada.');
+    expect(notice).toHaveTextContent('otra.persona@example.org');
+    expect(calls.filter((call) => call.url.endsWith('/prueba')).map((call) => call.body)).toEqual([{ to: 'otra.persona@example.org' }]);
+    expect(window.localStorage.getItem(rememberedKey(ADMIN_A))).toBe('otra.persona@example.org');
+    expect(Object.keys(window.localStorage)).toEqual([rememberedKey(ADMIN_A)]);
+
+    cleanup();
+    render(<CorreosCampanaVistaPrevia viewer={VIEWER_A} />);
+    await waitFor(() => expect(screen.getByTestId('correos-campana-prueba-destino')).toHaveValue('otra.persona@example.org'));
+    cleanup();
+    render(<CorreosCampanaVistaPrevia viewer={VIEWER_B} />);
+    await waitFor(() => expect(screen.getByTestId('correos-campana-prueba-destino')).toHaveValue('otra.admin@example.test'));
+  });
+
+  it('campaign preview: a refusal is an alert with its own message and nothing is remembered', async () => {
+    previewRoutes(() => ({ status: 422, body: { error: 'x', code: 'address_blocked' } }));
+    render(<CorreosCampanaVistaPrevia viewer={VIEWER_A} />);
+    const field = await screen.findByTestId('correos-campana-prueba-destino');
+    await waitFor(() => expect(screen.getByTestId('correos-campana-prueba')).not.toBeDisabled());
+    fireEvent.change(field, { target: { value: 'baja@example.org' } });
+    fireEvent.click(screen.getByTestId('correos-campana-prueba'));
+    const notice = await screen.findByTestId('correos-campana-prueba-resultado');
+    expect(notice).toHaveAttribute('role', 'alert');
+    expect(notice).toHaveTextContent(TEST_ADDRESS_WORDS.blocked);
+    expect(window.localStorage.getItem(rememberedKey(ADMIN_A))).toBeNull();
+  });
+
+  it('campaign preview: the screen refuses an empty field without a request', async () => {
+    const calls = previewRoutes(sentTo);
+    render(<CorreosCampanaVistaPrevia viewer={VIEWER_A} />);
+    const field = await screen.findByTestId('correos-campana-prueba-destino');
+    await waitFor(() => expect(screen.getByTestId('correos-campana-prueba')).not.toBeDisabled());
+    fireEvent.change(field, { target: { value: '   ' } });
+    fireEvent.click(screen.getByTestId('correos-campana-prueba'));
+    expect(await screen.findByTestId('correos-campana-prueba-resultado')).toHaveTextContent(TEST_ADDRESS_WORDS.empty);
+    expect(calls.filter((call) => call.url.endsWith('/prueba'))).toEqual([]);
+  });
+
+  it('campaign preview: with the browser store unavailable the page works and offers the own address', async () => {
+    // The store's very accessor throws (a blocked or private browser).
+    vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new Error('bloqueado');
+    });
+    previewRoutes(sentTo);
+    render(<CorreosCampanaVistaPrevia viewer={VIEWER_A} />);
+    const field = await screen.findByTestId('correos-campana-prueba-destino');
+    await waitFor(() => expect(field).toHaveValue('admin@example.test'));
+    await waitFor(() => expect(screen.getByTestId('correos-campana-prueba')).not.toBeDisabled());
+    fireEvent.change(field, { target: { value: 'otra.persona@example.org' } });
+    fireEvent.click(screen.getByTestId('correos-campana-prueba'));
+    expect(await screen.findByTestId('correos-campana-prueba-resultado')).toHaveTextContent('Prueba enviada.');
+  });
+
+  it('sample preview: the own address sends no body, a typed one `{to}`; the wait and "not configured" are said', async () => {
+    let next: Answer = { status: 200, body: { status: 'sent', to: 'admin@example.test' } };
+    const calls = fakeFetch((url, init) => {
+      if (url === '/api/admin/correos/vista-previa' && (init?.method ?? 'GET') === 'GET') return { status: 200, body: { subject: 'Ejemplo', html: '<p>Hola</p>' } };
+      if (url === '/api/admin/correos/vista-previa' && init?.method === 'POST') return next;
+      return undefined;
+    });
+    render(<CorreosVistaPrevia viewer={VIEWER_A} />);
+    const field = await screen.findByLabelText(TEST_ADDRESS_WORDS.label);
+    await waitFor(() => expect(field).toHaveValue('admin@example.test'));
+    fireEvent.click(screen.getByTestId('correos-enviar-prueba'));
+    expect(await screen.findByTestId('correos-resultado')).toHaveTextContent('Prueba enviada.');
+    expect(calls.filter((call) => call.method === 'POST').map((call) => call.body)).toEqual([undefined]);
+
+    next = { status: 429, body: { status: 'not_sent', reason: 'over_ceiling', retryAfterSeconds: 600 } };
+    fireEvent.change(field, { target: { value: ' otra.persona@example.org ' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(screen.getByTestId('correos-resultado')).toHaveTextContent('Podrás enviar otra en unos 10 minutos.'));
+    expect(screen.getByTestId('correos-resultado')).toHaveAttribute('role', 'alert');
+    expect(calls.filter((call) => call.method === 'POST').map((call) => call.body)).toEqual([undefined, { to: 'otra.persona@example.org' }]);
+    // A refused test is not remembered: the address kept is the own one the first test went to.
+    expect(window.localStorage.getItem(rememberedKey(ADMIN_A))).toBe('admin@example.test');
+
+    next = { status: 503, body: { status: 'not_configured' } };
+    fireEvent.click(screen.getByTestId('correos-enviar-prueba'));
+    await waitFor(() => expect(screen.getByTestId('correos-resultado')).toHaveTextContent(TEST_ADDRESS_WORDS.notConfigured));
+  });
+
+  function editorRoutes(save: Answer, test: Answer = { status: 200, body: { status: 'sent', to: 'admin@example.test' } }) {
+    return fakeFetch((url, init) => {
+      if (url === `/api/admin/correos/campanas/${ID}` && init?.method === 'PATCH') return save;
+      if (url === `/api/admin/correos/campanas/${ID}/prueba` && init?.method === 'POST') return test;
+      return undefined;
+    });
+  }
+
+  it('editor: «Guardar y enviar prueba» saves the unsaved edit first, then posts the test (P11)', async () => {
+    const calls = editorRoutes({ status: 200, body: { ok: true } }, { status: 200, body: { status: 'sent', to: 'otra.persona@example.org' } });
+    render(<CampaignEditor campaign={campaignOf()} viewer={VIEWER_A} />);
+    const field = screen.getByLabelText(TEST_ADDRESS_WORDS.label);
+    await waitFor(() => expect(field).toHaveValue('admin@example.test'));
+    fireEvent.change(screen.getByTestId('correos-editor-asunto'), { target: { value: 'Asunto cambiado y sin guardar' } });
+    fireEvent.change(field, { target: { value: ' otra.persona@example.org ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar y enviar prueba' }));
+    const notice = await screen.findByTestId('correos-editor-prueba-resultado');
+    expect(notice).toHaveTextContent('Los cambios se guardaron.');
+    expect(notice).toHaveTextContent('Prueba enviada.');
+    expect(notice).toHaveTextContent('otra.persona@example.org');
+    const sent = calls.filter((call) => call.method !== 'GET' || call.url.endsWith('/prueba'));
+    expect(sent.map((call) => `${call.method} ${call.url}`)).toEqual([`PATCH /api/admin/correos/campanas/${ID}`, `POST /api/admin/correos/campanas/${ID}/prueba`]);
+    expect((sent[0].body as { subject: string }).subject).toBe('Asunto cambiado y sin guardar');
+    expect(sent[1].body).toEqual({ to: 'otra.persona@example.org' });
+    expect(window.localStorage.getItem(rememberedKey(ADMIN_A))).toBe('otra.persona@example.org');
+  });
+
+  it('editor: with the own address the test carries no body', async () => {
+    const calls = editorRoutes({ status: 200, body: { ok: true } });
+    render(<CampaignEditor campaign={campaignOf()} viewer={VIEWER_A} />);
+    await waitFor(() => expect(screen.getByLabelText(TEST_ADDRESS_WORDS.label)).toHaveValue('admin@example.test'));
+    fireEvent.click(screen.getByTestId('correos-editor-guardar-prueba'));
+    await screen.findByTestId('correos-editor-prueba-resultado');
+    expect(calls.find((call) => call.url.endsWith('/prueba'))?.body).toBeUndefined();
+  });
+
+  it('editor: a refused save shows the save\'s message and sends no test', async () => {
+    const calls = editorRoutes({ status: 422, body: { error: 'El correo necesita un asunto.', errors: ['El correo necesita un asunto.'] } });
+    render(<CampaignEditor campaign={campaignOf()} viewer={VIEWER_A} />);
+    fireEvent.click(screen.getByTestId('correos-editor-guardar-prueba'));
+    await screen.findByText('No se guardó.');
+    expect(screen.getByTestId('correos-editor-asunto')).toHaveAccessibleDescription(expect.stringContaining('El correo necesita un asunto.'));
+    expect(calls.filter((call) => call.url.endsWith('/prueba'))).toEqual([]);
+    expect(screen.queryByTestId('correos-editor-prueba-resultado')).toBeNull();
+  });
+
+  it('editor: Enter in the address field neither saves nor sends', async () => {
+    const calls = editorRoutes({ status: 200, body: { ok: true } });
+    render(<CampaignEditor campaign={campaignOf()} viewer={VIEWER_A} />);
+    const field = screen.getByTestId('correos-editor-prueba-destino');
+    // The key's default (the browser's implicit submit of the editor's form) is stopped, and nothing else runs.
+    expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(false);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(calls.filter((call) => call.method !== 'GET')).toEqual([]);
+    expect(screen.queryByTestId('correos-editor-resultado')).toBeNull();
+  });
+
+  it('editor: an A/B email sends the version shown', async () => {
+    const calls = editorRoutes({ status: 200, body: { ok: true } });
+    render(<CampaignEditor campaign={campaignOf({ abtestOn: true, subjectB: 'Asunto B', blocksB: null, abtestShare: 10, abtestWaitHours: 4 })} viewer={VIEWER_A} />);
+    fireEvent.click(screen.getByTestId('correos-editor-guardar-prueba'));
+    await screen.findByTestId('correos-editor-prueba-resultado');
+    expect(calls.find((call) => call.url.endsWith('/prueba'))?.body).toEqual({ version: 'A' });
+  });
+
+  it('editor: a scheduled email says when it goes out and that saving changes it (P12)', () => {
+    render(<CampaignEditor campaign={campaignOf({ state: 'scheduled', scheduled_at: '2031-03-14T13:30:00.000Z' })} viewer={VIEWER_A} />);
+    const line = screen.getByTestId('correos-editor-prueba-programada');
+    expect(line).toHaveTextContent('programada para el');
+    expect(line).toHaveTextContent('2031');
+    expect(line).toHaveTextContent('10:30');
+    expect(line).toHaveTextContent('la programación se mantiene');
+    expect(screen.getByRole('button', { name: 'Guardar y enviar prueba' })).toBeEnabled();
+  });
+
+  it('editor: an email that has started offers no test and says it is already going out (P13)', () => {
+    render(<CampaignEditor campaign={campaignOf({ state: 'sending', editable: false })} viewer={VIEWER_A} />);
+    expect(screen.queryByTestId('correos-editor-guardar-prueba')).toBeNull();
+    expect(screen.queryByTestId('correos-editor-prueba-destino')).toBeNull();
+    expect(screen.getByTestId('correos-editor-solo-lectura')).toHaveTextContent('Ya empezó a enviarse');
+  });
+
+  it('editor: a new email offers the test once it is saved, and says so; without a viewer nothing changes (N3)', () => {
+    render(<CampaignEditor campaign={null} viewer={VIEWER_A} />);
+    expect(screen.queryByTestId('correos-editor-guardar-prueba')).toBeNull();
+    expect(screen.getByTestId('correos-editor-prueba-despues')).toHaveTextContent('cuando la campaña esté guardada');
+    cleanup();
+    render(<CampaignEditor campaign={campaignOf()} />);
+    expect(screen.queryByTestId('correos-editor-guardar-prueba')).toBeNull();
+    expect(screen.queryByTestId('correos-editor-prueba-despues')).toBeNull();
+  });
+
+  it('editor: a new email says the test comes after the first save, also as the new-email page draws it (no viewer); a saved one does not (fix 2, G2)', () => {
+    render(<CampaignEditor campaign={null} />);
+    expect(screen.queryByTestId('correos-editor-guardar-prueba')).toBeNull();
+    expect(screen.getByTestId('correos-editor-prueba-despues')).toHaveTextContent('La prueba se puede enviar cuando la campaña esté guardada.');
+    cleanup();
+    render(<CampaignEditor campaign={campaignOf()} viewer={VIEWER_A} />);
+    expect(screen.getByTestId('correos-editor-guardar-prueba')).toBeInTheDocument();
+    expect(screen.queryByTestId('correos-editor-prueba-despues')).toBeNull();
+    cleanup();
+    render(<CampaignEditor campaign={campaignOf()} />);
+    expect(screen.queryByTestId('correos-editor-prueba-despues')).toBeNull();
+  });
+
+  it('no real address in the field\'s words (P17)', () => {
+    expect(TEST_ADDRESS_WORDS.placeholder).toMatch(/\.test$/);
   });
 });
 
@@ -949,7 +1272,8 @@ describe('K4 and the release’s limits on the screens', () => {
   });
 
   it('every campaign page is guarded like its neighbours', () => {
-    for (const file of files.filter((f) => f.includes('/pages/'))) expect(readFileSync(file, 'utf8'), file).toContain('correosAdminPage(context)');
+    // Release 10: a page with the test field asks the same guard for the viewer (`correosAdminPage(context, {}, { viewer: true })`).
+    for (const file of files.filter((f) => f.includes('/pages/'))) expect(readFileSync(file, 'utf8'), file).toMatch(/correosAdminPage\(context(\)|, )/);
   });
 
   it('the preview frame cannot run scripts', () => {

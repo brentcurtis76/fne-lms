@@ -13,6 +13,12 @@
  *   With the test outbox active (`outbox.ts`), every message is written to the outbox file instead and the mail
  *   service is never called. With the outbox asked for but refused (production flags): not configured, and the
  *   mail service is never called either (fail closed). Without a key and without the outbox: not configured.
+ * - The admin's test email (`sendSingle`): to the admin's own account address, or (release 10) to ONE address the
+ *   admin typed, authorised by the sample's own neutral rule for that case (`typed-test.ts`: exactly one plain
+ *   address as a string, and not refused by `refusedAddresses`; a failure refuses). Any other destination kind is
+ *   refused, never sent to the admin instead. The kit itself checks the address first, leaves out blocked and
+ *   unsubscribed addresses and holds the ceiling of 20 tests per admin per hour; the sample keeps no security record
+ *   of its own (`recordTestSend` is left out).
  * - May these addresses be mailed (`refusedAddresses`): the sample host has no rule of its own and answers that
  *   every address may be mailed (the kit itself still leaves out blocked, erased and unsubscribed people). Put
  *   your app's own rule there if it has one (a fail-closed one: a failed lookup refuses).
@@ -38,6 +44,7 @@ import { sampleBrand } from './brand';
 import { siteBaseUrl } from './page-brand';
 import { boletinPublicWording } from './boletin-wording';
 import { captureOutboundEmail, linksIn, mailDelivery } from './outbox';
+import { singleDestination } from './typed-test';
 
 export interface SampleHostOptions {
   /** Tests only: the `fetch` every mail call uses (a recording fake; never the network in a test). */
@@ -216,9 +223,16 @@ async function sendOne(brand: Brand, message: OneMessage, options: SampleHostOpt
   }
 }
 
-/** The admin's test send: to the signed-in admin's own address (the kit decides that), under the brand. */
-async function sendSingle(brand: Brand, message: SingleMessage, options: SampleHostOptions): Promise<SingleSendResult> {
-  return sendOne(brand, { to: message.to.address, subject: message.subject, html: message.html, text: message.text }, options);
+/**
+ * The admin's test send, under the brand: to the signed-in admin's own address, or to one typed address the sample's
+ * own rule allows (`typed-test.ts`). Any other destination is refused. Never throws.
+ */
+export async function sendSingle(brand: Brand, message: SingleMessage, options: SampleHostOptions = {}): Promise<SingleSendResult> {
+  const destination = await singleDestination(message, noRefusedAddresses);
+  // Told apart by `in`, not by `ok`: the installer's tsconfig (INSTALL.md 2.4, `strict: false`) does not narrow a
+  // union on a boolean field.
+  if ('reason' in destination) return { status: 'refused', reason: destination.reason };
+  return sendOne(brand, { to: destination.address, subject: message.subject, html: message.html, text: message.text }, options);
 }
 
 /** One message to a visitor (the confirmation email), with its headers when given. Never throws. */
@@ -351,6 +365,8 @@ export function buildCorreosHost(req: NextApiRequest, res: NextApiResponse, opti
     ...campaign,
     identify: () => identify(req, res),
     sendSingle: (message) => sendSingle(campaign.brand, message, options),
+    // Release 10: sendSingle holds the sample's own rule for a typed test address (sampleTypedTestRule).
+    typedTestAddresses: true,
   };
 }
 

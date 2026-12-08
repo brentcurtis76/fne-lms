@@ -202,6 +202,8 @@ function fakeFetch(handler: Handler) {
   return calls;
 }
 
+/** Release 10: the signed-in admin as the page guard gives it (invented). */
+const VIEWER = { id: '55555555-5555-4555-8555-555555555555', email: 'admin.inventado@example.test' };
 const CAMPAIGN_URL = `/api/admin/correos/campanas/${ID}`;
 /**
  * Release 8 (changed on purpose): the calls that could store something. The live email beside the form (part 8d2)
@@ -933,24 +935,24 @@ describe('A6: preview and test send of version A and version B', () => {
 
   it('the choice switches the preview to ?version=B and the test sends {version: "B"}; the confirmation names it', async () => {
     const calls = previewRoutes();
-    render(<CorreosCampanaVistaPrevia />);
+    render(<CorreosCampanaVistaPrevia viewer={VIEWER} />);
     expect(await screen.findByTestId('correos-campana-preview-asunto')).toHaveTextContent('Asunto A inventado');
     fireEvent.click(screen.getByTestId('correos-campana-version-b'));
     await waitFor(() => expect(screen.getByTestId('correos-campana-preview-asunto')).toHaveTextContent('Asunto B inventado'));
     expect(screen.getByTestId('correos-campana-version-b')).toHaveAttribute('aria-pressed', 'true');
     const button = screen.getByTestId('correos-campana-prueba');
-    expect(button).toHaveTextContent('Enviarme una prueba de la versión B');
+    expect(button).toHaveTextContent('Enviar una prueba de la versión B');
     fireEvent.click(button);
     const notice = await screen.findByTestId('correos-campana-prueba-resultado');
     expect(notice).toHaveTextContent('Prueba de la versión B enviada.');
-    expect(notice).toHaveTextContent('Enviamos la versión B solo a tu dirección, admin.inventado@example.test.');
+    expect(notice).toHaveTextContent('Enviamos la versión B a admin.inventado@example.test.');
     const test = calls.find((call) => call.url.endsWith('/prueba'));
     expect(test?.body).toEqual({ version: 'B' });
   });
 
   it('version A is sent as {version: "A"} and named', async () => {
     const calls = previewRoutes();
-    render(<CorreosCampanaVistaPrevia />);
+    render(<CorreosCampanaVistaPrevia viewer={VIEWER} />);
     await screen.findByTestId('correos-campana-preview-asunto');
     fireEvent.click(screen.getByTestId('correos-campana-prueba'));
     expect(await screen.findByTestId('correos-campana-prueba-resultado')).toHaveTextContent('Prueba de la versión A enviada.');
@@ -964,13 +966,26 @@ describe('A6: preview and test send of version A and version B', () => {
       if (url === `${CAMPAIGN_URL}/prueba` && init?.method === 'POST') return { status: 200, body: { status: 'sent', to: 'admin.inventado@example.test' } };
       return undefined;
     });
-    render(<CorreosCampanaVistaPrevia />);
+    render(<CorreosCampanaVistaPrevia viewer={VIEWER} />);
     await screen.findByTestId('correos-campana-preview-asunto');
     expect(screen.queryByTestId('correos-campana-version')).toBeNull();
     fireEvent.click(screen.getByTestId('correos-campana-prueba'));
     expect(await screen.findByTestId('correos-campana-prueba-resultado')).toHaveTextContent('Prueba enviada.');
     expect(calls.filter((call) => call.url.includes('vista-previa')).map((call) => call.url)).toEqual([`${CAMPAIGN_URL}/vista-previa`]);
     expect(calls.find((call) => call.url.endsWith('/prueba'))?.body).toBeUndefined();
+  });
+
+  it('release 10 (P15): version B to a typed address sends {version: "B", to} with the address trimmed', async () => {
+    const calls = previewRoutes();
+    render(<CorreosCampanaVistaPrevia viewer={VIEWER} />);
+    await screen.findByTestId('correos-campana-preview-asunto');
+    fireEvent.click(screen.getByTestId('correos-campana-version-b'));
+    await waitFor(() => expect(screen.getByTestId('correos-campana-preview-asunto')).toHaveTextContent('Asunto B inventado'));
+    fireEvent.change(screen.getByTestId('correos-campana-prueba-destino'), { target: { value: '  otra.persona@example.org ' } });
+    fireEvent.click(screen.getByTestId('correos-campana-prueba'));
+    await screen.findByTestId('correos-campana-prueba-resultado');
+    expect(calls.find((call) => call.url.endsWith('/prueba'))?.body).toEqual({ version: 'B', to: 'otra.persona@example.org' });
+    window.localStorage.clear();
   });
 });
 

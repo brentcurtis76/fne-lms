@@ -7,7 +7,8 @@ import fixtures from '../../scripts/ci/e2e-fixtures.json';
 /**
  * CORREOS r3 — the campaign screens as an admin, with invented people only: W1 (a campaign with the three kinds
  * of block, moved up and down, saved and reopened the same), W2 (the preview in the real template, desktop and
- * phone width), W3 (a test to the admin's own address, read from the mail outbox), W4 (an invented list of three
+ * phone width), W3 (a test to the admin's own address, read from the mail outbox; release 10: the address field, a
+ * test to a typed invented address, a malformed one refused, «Guardar y enviar prueba» after an unsaved edit), W4 (an invented list of three
  * invented people, the number, «Enviar ahora» asked once), then the per-minute timer route called with the
  * stand's CRON_SECRET, S12 and R6 (progress and the report agree with the outbox), S10 (both unsubscribe
  * headers on every message). The list, the editor and the report at 390 px without sideways scrolling, and the
@@ -102,6 +103,15 @@ async function runTimerUntil(page: Page, campaignId: string, done: (report: AbRe
 }
 
 async function expectNoSidewaysScroll(page: Page) {
+  // Release 10 fix 1 (F5): after a change of the window's size, the platform's frame moves the page's left margin
+  // with a CSS transition (300 ms, older than Correos); measured during it, the page is still as wide as before.
+  // Wait until no CSS transition is running (transitions always end; endless animations such as a spinner are not
+  // waited for), then measure the page at rest, with the same limit.
+  await page.waitForFunction(
+    () => document.getAnimations().every((animation) => !(animation instanceof CSSTransition) || animation.playState !== 'running'),
+    undefined,
+    { timeout: 10_000 }
+  );
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, 'the page scrolls sideways').toBeLessThanOrEqual(1);
 }
@@ -313,7 +323,10 @@ test.describe('Correos campaigns — admin', () => {
     await page.getByTestId('correos-campana-ancho-telefono').click();
     await expect(frame).toHaveAttribute('style', /width: 375px/);
 
-    // W3: a test to the admin's own address only.
+    // W3: a test to the admin's own address. Release 10 (P1): the field beside the button offers that address.
+    const testField = page.getByTestId('correos-campana-prueba-destino');
+    await expect(testField).toHaveValue(ADMIN_EMAIL, { timeout: 30_000 });
+    await expect(page.getByLabel('Enviar la prueba a')).toBeVisible();
     const before = messagesTo(ADMIN_EMAIL, subject).length;
     await page.getByTestId('correos-campana-prueba').click();
     // The stand has no mail key: release 1's single-message path records the message in the outbox and then
@@ -324,6 +337,74 @@ test.describe('Correos campaigns — admin', () => {
       return all.length > before ? all[all.length - 1] : null;
     });
     expect(testMessage.subject).toContain('[PRUEBA]');
+    for (const email of people) expect(messagesTo(email, subject)).toHaveLength(0);
+
+    // Release 10 (P2): a test to a typed, invented address reaches exactly that address, once, and nobody else.
+    const typedAddress = `prueba.${STAMP}@example.org`;
+    const outboxBeforeTyped = readOutbox().length;
+    await testField.fill(typedAddress);
+    // The expectation comes from the server's answer, never from the screen under test (fix 1, F4): the response
+    // is awaited from before the click.
+    const typedAnswerPromise = page.waitForResponse(
+      (response) => response.request().method() === 'POST' && /\/api\/admin\/correos\/campanas\/[^/?#]+\/prueba(?:[?#]|$)/.test(response.url()),
+      { timeout: 30_000 }
+    );
+    await page.getByTestId('correos-campana-prueba').click();
+    const typedAnswer = await typedAnswerPromise;
+    const typedStatus = typedAnswer.status();
+    const typedBody = (await typedAnswer.json().catch(() => null)) as { status?: unknown; to?: unknown; code?: unknown } | null;
+    // P14: the browser remembers only an address a test was confirmed sent to. With a mail key the server answers
+    // 200 «sent» to the typed address: the screen says «Prueba enviada» with that address, and the field offers it
+    // after a reload. This stand has no mail key, so the server answers 503 «not configured» after the outbox has
+    // recorded the message: the screen says so, nothing is remembered and the field offers the admin's own address.
+    const typedSent = typedStatus === 200 && typedBody?.status === 'sent';
+    if (typedSent) expect(typedBody?.to).toBe(typedAddress);
+    else expect({ status: typedStatus, code: typedBody?.code }).toEqual({ status: 503, code: 'not_configured' });
+    const typedMessage = await waitFor('the test to a typed address', () => messagesTo(typedAddress, subject)[0] ?? null);
+    expect(typedMessage.subject).toContain('[PRUEBA]');
+    const testResult = page.getByTestId('correos-campana-prueba-resultado');
+    if (typedSent) {
+      await expect(testResult).toContainText('Prueba enviada', { timeout: 30_000 });
+      await expect(testResult).toContainText(typedAddress);
+    } else {
+      await expect(testResult).toContainText('no está configurado', { timeout: 30_000 });
+      await expect(testResult).not.toContainText('Prueba enviada');
+    }
+    expect(messagesTo(typedAddress, subject)).toHaveLength(1);
+    expect(readOutbox().slice(outboxBeforeTyped).filter((entry) => entry.subject.includes(subject)).map((entry) => entry.to)).toEqual([typedAddress]);
+    for (const email of people) expect(messagesTo(email, subject)).toHaveLength(0);
+    await page.reload();
+    await expect(testField).toHaveValue(typedSent ? typedAddress : ADMIN_EMAIL, { timeout: 30_000 });
+
+    // P4 on the screen: a malformed address is refused by the server, announced, and nothing new is in the outbox.
+    const outboxBeforeBad = readOutbox().length;
+    await testField.fill(`persona.${STAMP}@sin-punto`);
+    await testField.press('Enter');
+    await expect(testResult).toContainText('Escribe una sola dirección de correo válida', { timeout: 30_000 });
+    await expect(testResult).toHaveAttribute('role', 'alert');
+    expect(readOutbox().slice(outboxBeforeBad).filter((entry) => entry.subject.includes(subject))).toHaveLength(0);
+
+    // P18: at 390 wide the field and the button stack and nothing scrolls sideways.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(testField).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await page.setViewportSize({ width: 1280, height: 900 });
+
+    // P11: «Guardar y enviar prueba» in the editor, right after an edit that was not saved: the test carries it.
+    await page.getByTestId('correos-campana-tab-contenido').click();
+    await expect(page.getByTestId('correos-bloque-titulo')).toHaveValue('Hola', { timeout: 30_000 });
+    await page.getByTestId('correos-bloque-titulo').fill(`Hola otra vez ${STAMP}`);
+    const editorField = page.getByTestId('correos-editor-prueba-destino');
+    await editorField.fill(ADMIN_EMAIL);
+    const beforeEditorTest = messagesTo(ADMIN_EMAIL, subject).length;
+    await page.getByRole('button', { name: 'Guardar y enviar prueba' }).click();
+    const editorTest = await waitFor('the test from the editor', () => {
+      const all = messagesTo(ADMIN_EMAIL, subject);
+      return all.length > beforeEditorTest ? all[all.length - 1] : null;
+    });
+    expect(editorTest.subject).toContain('[PRUEBA]');
+    expect(editorTest.html).toContain(`Hola otra vez ${STAMP}`);
+    await expect(page.getByTestId('correos-editor-prueba-resultado')).toContainText('Los cambios se guardaron.', { timeout: 30_000 });
     for (const email of people) expect(messagesTo(email, subject)).toHaveLength(0);
 
     // W4: the lists, then the number from the route, then «Enviar ahora» asked once with the number.
@@ -521,6 +602,26 @@ test.describe('Correos campaigns — admin', () => {
     await page.getByTestId('correos-editor-guardar').click();
     await expect(page.getByTestId('correos-editor-resultado')).toContainText('Cambios guardados', { timeout: 30_000 });
     expect(await read()).toEqual(first);
+
+    // Release 10 fix 2 (G1): the saved email's «Guardar y enviar prueba» stays whole inside the left column, beside
+    // the email, at 1280 and at 1440 (measured at rest, after the frame's transition).
+    const testButton = page.getByTestId('correos-editor-guardar-prueba');
+    for (const width of [1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(testButton).toBeVisible({ timeout: 30_000 });
+      await expectNoSidewaysScroll(page);
+      const fits = await testButton.evaluate((button) => {
+        const own = button.getBoundingClientRect();
+        const left = document.querySelector('[data-testid="correos-editor-campos"]')!.getBoundingClientRect();
+        const email = document.querySelector('aside[aria-label="El correo como lo verán las personas"]')!.getBoundingClientRect();
+        const overlaps = own.left < email.right && email.left < own.right && own.top < email.bottom && email.top < own.bottom;
+        return { right: own.right, leftColumnRight: left.right, overlaps, scrollWidth: button.scrollWidth, clientWidth: button.clientWidth };
+      });
+      expect(fits.right, `at ${width} the test button ends inside the left column`).toBeLessThanOrEqual(fits.leftColumnRight + 1);
+      expect(fits.overlaps, `at ${width} the test button is not under the email`).toBe(false);
+      expect(fits.scrollWidth, `at ${width} the test button's label is whole`).toBeLessThanOrEqual(fits.clientWidth + 1);
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
 
     // E1 at 390: the email below the form, nothing sideways.
     await page.setViewportSize({ width: 390, height: 844 });

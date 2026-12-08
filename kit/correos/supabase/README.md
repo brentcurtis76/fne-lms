@@ -21,6 +21,7 @@ own latest migration (the numbers here are neutral; keep the order and the names
 | `0007` to `0011` | sending: state columns, the view of who would be mailed, the sending functions, schedule, start when due |
 | `0012`, `0013` | A/B tests: columns, guards, functions |
 | `0014_correos_host_sources_people.sql` | registers `host_users`, the source name of the kit's people screen with the sample's people file (`lib/correos-host/people.ts`), in `correos_host_sources` |
+| `0015_email_test_sends.sql` | the record of test emails and the ceiling of 20 tests per admin per sixty minutes: the table `email_test_sends` (no address, no content), `email_test_send_claim` and `email_test_send_outcome` (server role only) |
 
 Later files carry later versions of some functions (`CREATE OR REPLACE`), exactly as upstream; nothing was folded.
 
@@ -61,8 +62,8 @@ changes. `email_add_contacts` asks for a basis note only for `manual` and `csv_i
 
 ## Differences from the upstream database (all of them)
 
-1. `email_contacts.imported_by` and `email_campaigns.created_by` reference `auth.users(id)` (upstream: the host's
-   user table), with the same `ON DELETE SET NULL`.
+1. `email_contacts.imported_by`, `email_campaigns.created_by` and `email_test_sends.admin_id` reference
+   `auth.users(id)` (upstream: the host's user table), with the same `ON DELETE SET NULL`.
 2. The source lists (`email_contacts_source_check`, `email_list_members_joined_via_check`, the source test in
    `email_add_contacts`) keep only the generic values and add `|| public.correos_host_sources()`. The kit's
    hook registers `host_users` (0014); the upstream app has its own source names instead.
@@ -91,7 +92,7 @@ cp kit/correos/supabase/tests/*.sql <project>/supabase/tests/
 cd <project> && supabase db reset --local && supabase test db --local
 ```
 
-Expected: 16 files, 1534 tests, all passing.
+Expected: 17 files, 1629 tests, all passing.
 
 ## Proving "the same"
 

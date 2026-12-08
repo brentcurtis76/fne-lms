@@ -1,22 +1,37 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { GetServerSideProps } from 'next';
 import { useRouter } from 'next/router';
 import { Button, LoadingBlock, Notice } from '../../../../../components/ui/kit';
 import { callApi, failureText } from '../../../../../components/correos/api';
-import { CampaignFrame, campaignApi, ResultNotice, useCampaign, type CampaignDetail } from '../../../../../components/correos/CampaignFrame';
+import { CampaignFrame, campaignApi, useCampaign, type CampaignDetail } from '../../../../../components/correos/CampaignFrame';
 import { refusalMessages } from '../../../../../components/correos/campaign-screens';
 import { correosAdminPage } from '../../../../../lib/correos-host/page-guard';
+import {
+  addressPart,
+  describeTestAnswer,
+  screenCheck,
+  screenRefusal,
+  TestAddressField,
+  TestResult,
+  useTestAddress,
+  type TestOutcome,
+  type TestViewer,
+} from '../../../../../components/correos/TestAddress';
 
 /**
  * The preview of one campaign (W2), drawn by the route with the same renderer the sending uses, inside a frame
- * that cannot run scripts, at desktop and phone width; and «Enviarme una prueba» (W3), which goes only to the
- * signed-in admin's own address. Admins only.
+ * that cannot run scripts, at desktop and phone width; and the test (W3). Release 10: the test goes to the address
+ * in the field (`TestAddress`), filled with the signed-in admin's own address and editable: ONE message to that ONE
+ * address, checked by the server. Admins only.
  *
  * Release 4 (A6): for an A/B campaign a choice «Versión A» / «Versión B»; the preview (`?version=B`) and the test
  * (`{ version: 'B' }`) follow it, and the confirmation says which version went. Without A/B: as in release 3.
  */
 
-export const getServerSideProps: GetServerSideProps = (context) => correosAdminPage(context);
+type Props = { viewer: TestViewer };
+
+// Release 10: with the signed-in admin's own id and address for the test field.
+export const getServerSideProps: GetServerSideProps<Props> = (context) => correosAdminPage(context, {}, { viewer: true });
 
 const WIDTHS = {
   escritorio: { label: 'Computador', px: 600 },
@@ -24,16 +39,15 @@ const WIDTHS = {
 } as const;
 type WidthKey = keyof typeof WIDTHS;
 
-type Outcome = { tone: 'success' | 'error' | 'warning'; title: string; text: string; n: number };
 type Version = 'A' | 'B';
 
-function Preview({ campaign }: { campaign: CampaignDetail }) {
+function Preview({ campaign, viewer }: { campaign: CampaignDetail; viewer: TestViewer | null }) {
   const [preview, setPreview] = useState<{ subject: string; html: string } | null>(null);
   const [loadError, setLoadError] = useState<string[] | null>(null);
   const [width, setWidth] = useState<WidthKey>('escritorio');
   const [sending, setSending] = useState(false);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const counter = useRef(0);
+  const [outcome, setOutcome] = useState<TestOutcome | null>(null);
+  const address = useTestAddress(viewer);
   const abOn = campaign.abtestOn === true;
   const [version, setVersion] = useState<Version>('A');
 
@@ -53,31 +67,25 @@ function Preview({ campaign }: { campaign: CampaignDetail }) {
   }, [campaign.id, abOn, version]);
 
   const sendTest = async () => {
+    if (sending || !preview) return;
     const sent: Version = abOn ? version : 'A';
+    const typed = address.value;
+    const refused = screenCheck(typed);
+    if (refused) {
+      setOutcome(screenRefusal(refused, abOn ? sent : null));
+      return;
+    }
     setSending(true);
     setOutcome(null);
+    const body = { ...(abOn ? { version: sent } : {}), ...addressPart(typed, address.own) };
     const answer = await callApi<{ status?: string; to?: string }>(
       campaignApi(campaign.id, 'prueba'),
-      abOn ? { method: 'POST', body: { version: sent } } : { method: 'POST' }
+      Object.keys(body).length > 0 ? { method: 'POST', body } : { method: 'POST' }
     );
     setSending(false);
-    counter.current += 1;
-    if (answer.status === 200 && answer.body?.status === 'sent') {
-      const where = `solo a tu dirección${answer.body.to ? `, ${answer.body.to}` : ''}`;
-      setOutcome({
-        tone: 'success',
-        title: abOn ? `Prueba de la versión ${sent} enviada.` : 'Prueba enviada.',
-        text: abOn ? `Enviamos la versión ${sent} ${where}. Revisa tu bandeja de entrada.` : `La enviamos ${where}. Revisa tu bandeja de entrada.`,
-        n: counter.current,
-      });
-    } else {
-      setOutcome({
-        tone: answer.status === 503 ? 'warning' : 'error',
-        title: abOn ? `No se envió la prueba de la versión ${sent}.` : 'No se envió la prueba.',
-        text: failureText(answer),
-        n: counter.current,
-      });
-    }
+    const next = describeTestAnswer(answer, { version: abOn ? sent : null, typed });
+    address.remember(next);
+    setOutcome(next);
   };
 
   const frameWidth = WIDTHS[width].px;
@@ -104,21 +112,29 @@ function Preview({ campaign }: { campaign: CampaignDetail }) {
           <span className="text-sm text-gray-600">La vista previa y la prueba son de la versión {version}.</span>
         </div>
       ) : null}
-      <div className="flex flex-col gap-2">
-        <div>
-          <Button variant="primary" loading={sending} onClick={sendTest} disabled={!preview} data-testid="correos-campana-prueba">
-            {abOn ? `Enviarme una prueba de la versión ${version}` : 'Enviarme una prueba'}
+      <form
+        noValidate
+        className="min-w-0"
+        aria-label="Enviar una prueba"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void sendTest();
+        }}
+      >
+        <TestAddressField
+          id="correos-campana-prueba-destino"
+          value={address.value}
+          onChange={address.setValue}
+          onEnter={() => void sendTest()}
+          note="No cuenta para el límite diario ni cambia la campaña."
+          testId="correos-campana-prueba-destino"
+        >
+          <Button type="submit" variant="primary" loading={sending} disabled={!preview} className="w-full sm:w-auto" data-testid="correos-campana-prueba">
+            {abOn ? `Enviar una prueba de la versión ${version}` : 'Enviar prueba'}
           </Button>
-        </div>
-        <p className="text-sm text-gray-600">
-          La prueba llega solo a tu propia dirección, con «[PRUEBA]» en el asunto. No cuenta para el límite diario ni cambia la campaña.
-        </p>
-      </div>
-      {outcome ? (
-        <ResultNotice key={outcome.n} tone={outcome.tone} title={outcome.title} testId="correos-campana-prueba-resultado">
-          {outcome.text}
-        </ResultNotice>
-      ) : null}
+        </TestAddressField>
+      </form>
+      {outcome ? <TestResult key={outcome.n} outcome={outcome} testId="correos-campana-prueba-resultado" /> : null}
 
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Ancho de la vista previa">
         {(Object.keys(WIDTHS) as WidthKey[]).map((key) => (
@@ -172,13 +188,13 @@ function Preview({ campaign }: { campaign: CampaignDetail }) {
   );
 }
 
-export default function CorreosCampanaVistaPrevia() {
+export default function CorreosCampanaVistaPrevia({ viewer = null }: { viewer?: TestViewer | null }) {
   const router = useRouter();
   const id = typeof router.query.id === 'string' ? router.query.id : null;
   const { campaign, error } = useCampaign(id);
   return (
     <CampaignFrame campaign={campaign} loadError={error} current="vista-previa" title="Vista previa de la campaña" testId="correos-campana-vista-previa">
-      {(loaded) => <Preview campaign={loaded} />}
+      {(loaded) => <Preview campaign={loaded} viewer={viewer} />}
     </CampaignFrame>
   );
 }

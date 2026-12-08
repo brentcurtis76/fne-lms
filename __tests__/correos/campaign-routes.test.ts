@@ -7,8 +7,9 @@
  *   W5  every route and method: a visitor 401, a non-admin 403, an admin held by the forced password change 403;
  *       nothing read or written; other methods 405.
  *   W1  content checked on the server (plain Spanish); a started campaign cannot be changed.
- *   W3  the test send: one message through the single-message path, to the admin's own address only; no send
- *       row, no state change, no database function.
+ *   W3  the test send: one message through the single-message path, to the admin's own address or (release 10)
+ *       to ONE typed address; counted and recorded through the two functions of the record of tests and nothing
+ *       else; no send row, no state change.
  *   W4  the number: the database's count; no list refused; sending with no list or nobody refused plainly.
  *       Send and schedule carry the confirmed lists and go only if the stored lists are that same set.
  *   R6  the report is passed through unchanged.
@@ -18,6 +19,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMocks } from 'node-mocks-http';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { arg, fakeDb, has, type FakeDb } from './fake-db';
+import { CAMPAIGN_MESSAGES } from '../../lib/correos/campaigns';
 
 const { auth, sdkSend } = vi.hoisted(() => ({
   auth: { checkIsAdmin: vi.fn(), getForcedPasswordChangeVerdict: vi.fn(), db: null as any },
@@ -282,21 +284,43 @@ describe('W2: the preview', () => {
   });
 });
 
-describe('W3: the test send', () => {
+describe('W3: the test send (release 10: to the own address, or to ONE typed address)', () => {
   beforeEach(asAdmin);
-  it('hands exactly one message to the single-message path, to the admin\'s own address; no send row, no state change, no function', async () => {
-    auth.db = campaignDb();
-    // The outbound policy reads the admin's schools: none.
-    const base = auth.db.client.from;
-    auth.db.client.from = (table: string) => {
-      if (table === 'profiles') return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { school_id: null }, error: null }) }) }) };
+  const TYPED = 'otra.persona@correos-prueba.invalid';
+
+  /** The record of tests: a claim granted (or the given answer) and the outcome written. */
+  const testRpc = (claim: { data?: unknown; error?: unknown } = { data: { ok: true, id: 'entrada-1' } }) => (name: string) =>
+    name === 'email_test_send_claim' ? claim : name === 'email_test_send_outcome' ? { data: true } : { data: null, error: { message: 'no rpc expected' } };
+
+  /** The campaign row, the record of tests, and the outbound policy of the own address (no schools). */
+  function testDb(claim?: { data?: unknown; error?: unknown }) {
+    const db = campaignDb('draft', testRpc(claim));
+    const base = db.client.from;
+    db.client.from = (table: string) => {
+      if (table === 'profiles') {
+        const chain: any = {
+          select: () => chain,
+          eq: () => ({ maybeSingle: async () => ({ data: { school_id: null }, error: null }) }),
+          // The typed rule and the host's rule for addresses look the address up: no account has it.
+          ilike: () => chain,
+          in: () => chain,
+          limit: async () => ({ data: [], error: null }),
+          then: (resolve: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve),
+        };
+        return chain;
+      }
       if (table === 'user_roles') {
         const chain: any = { select: () => chain, eq: () => chain, not: async () => ({ data: [], error: null }) };
         return chain;
       }
       return base(table);
     };
-    const result = await call(prueba, 'POST', { query: Q, body: { to: 'otra.persona@correos-prueba.invalid' } });
+    return db;
+  }
+
+  it("without `to`: exactly one message, to the admin's own address; counted and recorded with the campaign; no send row, no state change", async () => {
+    auth.db = testDb();
+    const result = await call(prueba, 'POST', { query: Q, body: { cc: TYPED, bcc: [TYPED], recipients: [TYPED], email: TYPED } });
     expect(result.status).toBe(200);
     expect(result.json).toEqual({ status: 'sent', to: ADMIN.email });
     expect(sdkSend).toHaveBeenCalledTimes(1);
@@ -304,23 +328,103 @@ describe('W3: the test send', () => {
     expect(sent.to).toBe(ADMIN.email);
     expect(sent.subject).toBe('[PRUEBA] Asunto inventado');
     expect(JSON.stringify(sdkSend.mock.calls)).not.toContain('correos-prueba.invalid');
-    expect(auth.db.rpcs).toEqual([]);
+    expect(auth.db.rpcs).toEqual([
+      { name: 'email_test_send_claim', args: { p_admin_id: ADMIN.id, p_campaign_id: CAMPAIGN_ID, p_destination: 'own_account' } },
+      { name: 'email_test_send_outcome', args: { p_id: 'entrada-1', p_outcome: 'sent' } },
+    ]);
     expect(auth.db.writes()).toEqual([]);
     expect(auth.db.queries.every((q) => q.table !== 'email_campaign_sends')).toBe(true);
   });
 
-  it('not configured here: 503, nothing sent', async () => {
-    vi.stubEnv('RESEND_API_KEY', '');
-    auth.db = campaignDb();
+  it('with `to`: exactly one message to exactly that address; recorded as typed; no send row, no state change, no list member', async () => {
+    auth.db = testDb();
+    const result = await call(prueba, 'POST', { query: { ...Q, to: 'tercera@correos-prueba.invalid' }, body: { to: TYPED, cc: ADMIN.email } });
+    expect(result.status).toBe(200);
+    expect(result.json).toEqual({ status: 'sent', to: TYPED });
+    expect(sdkSend).toHaveBeenCalledTimes(1);
+    const sent = sdkSend.mock.calls[0][0];
+    expect(sent.to).toBe(TYPED);
+    expect(sent).not.toHaveProperty('cc');
+    expect(sent).not.toHaveProperty('bcc');
+    expect(sent.subject).toBe('[PRUEBA] Asunto inventado');
+    expect(JSON.stringify(sdkSend.mock.calls)).not.toContain('tercera@');
+    expect(auth.db.rpcs.map((r) => r.name)).toEqual(['email_test_send_claim', 'email_test_send_outcome']);
+    expect(auth.db.rpcs[0].args).toEqual({ p_admin_id: ADMIN.id, p_campaign_id: CAMPAIGN_ID, p_destination: 'typed_address' });
+    expect(JSON.stringify(auth.db.rpcs)).not.toContain('correos-prueba.invalid');
+    expect(auth.db.writes()).toEqual([]);
+    expect(auth.db.queries.every((q) => !['email_campaign_sends', 'email_list_members'].includes(q.table))).toBe(true);
+  });
+
+  it('a `to` that is not exactly one address: 422 address_invalid in plain Spanish, nothing sent or counted', async () => {
+    for (const to of [[TYPED], `${TYPED}, ${ADMIN.email}`, `Nombre <${TYPED}>`, '', { address: TYPED }]) {
+      auth.db = testDb();
+      const result = await call(prueba, 'POST', { query: Q, body: { to } });
+      expect(result.status).toBe(422);
+      expect(result.json).toEqual({ error: CAMPAIGN_MESSAGES.testAddressInvalid, code: 'address_invalid' });
+      expect(auth.db.rpcs).toEqual([]);
+    }
+    expect(sdkSend).not.toHaveBeenCalled();
+  });
+
+  it('fix 1 (F1): a hidden character at the start, in the middle or at the end, or a trailing dot: 422 address_invalid, nothing sent or counted', async () => {
+    const values: string[] = [`${TYPED}.`];
+    for (const hidden of ['\u200b', '\u00a0', '\u2060', '\ufeff', '\u202e']) {
+      values.push(`${hidden}${TYPED}`, TYPED.replace('@', `${hidden}@`), `${TYPED}${hidden}`);
+    }
+    for (const to of values) {
+      auth.db = testDb();
+      const result = await call(prueba, 'POST', { query: Q, body: { to } });
+      expect(result.status, JSON.stringify(to)).toBe(422);
+      expect(result.json).toEqual({ error: CAMPAIGN_MESSAGES.testAddressInvalid, code: 'address_invalid' });
+      expect(auth.db.rpcs).toEqual([]);
+    }
+    expect(sdkSend).not.toHaveBeenCalled();
+  });
+
+  it('a blocked or unsubscribed address: 422 address_blocked, nothing sent or counted', async () => {
+    auth.db = testDb();
     const base = auth.db.client.from;
     auth.db.client.from = (table: string) => {
-      if (table === 'profiles') return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { school_id: null }, error: null }) }) }) };
-      if (table === 'user_roles') {
-        const chain: any = { select: () => chain, eq: () => chain, not: async () => ({ data: [], error: null }) };
+      if (table === 'email_suppression') {
+        const chain: any = { select: () => chain, eq: () => chain, limit: async () => ({ data: [{ email_hash: 'x' }], error: null }) };
         return chain;
       }
       return base(table);
     };
+    const result = await call(prueba, 'POST', { query: Q, body: { to: TYPED } });
+    expect(result.status).toBe(422);
+    expect(result.json).toEqual({ error: CAMPAIGN_MESSAGES.testAddressBlocked, code: 'address_blocked' });
+    expect(sdkSend).not.toHaveBeenCalled();
+    expect(auth.db.rpcs).toEqual([]);
+  });
+
+  it('over the ceiling: 429 over_ceiling with the wait, nothing sent', async () => {
+    auth.db = testDb({ data: { ok: false, code: 'over_ceiling', limit: 20, retry_after_seconds: 1200 } });
+    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+      method: 'POST',
+      url: '/api/admin/correos/x',
+      query: Q,
+      headers: { 'content-type': 'application/json' },
+      body: { to: TYPED } as any,
+    });
+    await prueba(req, res);
+    expect(res._getStatusCode()).toBe(429);
+    expect(JSON.parse(res._getData())).toEqual({ error: CAMPAIGN_MESSAGES.testOverCeiling, code: 'over_ceiling', retryAfterSeconds: 1200 });
+    expect(res.getHeader('Retry-After')).toBe('1200');
+    expect(sdkSend).not.toHaveBeenCalled();
+  });
+
+  it('a claim that cannot be made: 502 not_sent (fail closed), nothing sent', async () => {
+    auth.db = testDb({ error: { message: 'x' } });
+    const result = await call(prueba, 'POST', { query: Q, body: { to: TYPED } });
+    expect(result.status).toBe(502);
+    expect(result.json).toEqual({ error: CAMPAIGN_MESSAGES.testNotSent, code: 'not_sent' });
+    expect(sdkSend).not.toHaveBeenCalled();
+  });
+
+  it('not configured here: 503, nothing sent', async () => {
+    vi.stubEnv('RESEND_API_KEY', '');
+    auth.db = testDb();
     const result = await call(prueba, 'POST', { query: Q });
     expect(result.status).toBe(503);
     expect(sdkSend).not.toHaveBeenCalled();

@@ -289,13 +289,37 @@ export type AdminIdentity =
   | { kind: 'admin'; adminId: string; email: string }
   | { kind: 'refused'; reason: 'not_signed_in' | 'not_admin' };
 
+/**
+ * Where a single message goes, and what kind of destination it is (release 10). Always exactly one address, as a
+ * string: there is no list form.
+ *   own_account  the signed-in admin's own account address, with the host's id for that person (the host checks
+ *                its own per-user rule on it).
+ *   typed_test   one address an admin typed for a test email. The host authorises it by a rule of its own for
+ *                exactly this case (one test message, typed by an admin, never a list). A host without such a rule
+ *                must refuse it, and must never treat it as the admin's own address.
+ */
+export type SingleDestination =
+  | { kind: 'own_account'; address: string; userId: string }
+  | { kind: 'typed_test'; address: string; adminId: string };
+
 /** One finished message for exactly one recipient. */
 export interface SingleMessage {
-  /** The one recipient: an address and the host's id for that person (the host checks its own policy on it). */
-  to: { address: string; userId: string };
+  /** The one recipient (see `SingleDestination`). */
+  to: SingleDestination;
   subject: string;
   html: string;
   text: string;
+}
+
+/**
+ * One entry of a host's own security record for a test email (release 10). Never an address, never content: who,
+ * which campaign (null for the sample), which kind of destination, and how it ended.
+ */
+export interface TestSendRecord {
+  adminId: string;
+  campaignId: string | null;
+  destination: 'own_account' | 'typed_address';
+  outcome: 'sent' | 'refused' | 'not_configured' | 'failed';
 }
 
 export type SingleSendResult =
@@ -312,6 +336,18 @@ export interface CorreosHost extends CampaignHost {
   identify(): Promise<AdminIdentity>;
   /** Send one single message to one address. Never throws: every failure is a result. */
   sendSingle(message: SingleMessage): Promise<SingleSendResult>;
+  /**
+   * Release 10: true only when `sendSingle` holds an outbound rule of its own for a `typed_test` destination. Absent
+   * or false: the kit sends no test to a typed address at all (only to the admin's own address), and refuses the
+   * request; it never falls back to the admin's address.
+   */
+  typedTestAddresses?: boolean;
+  /**
+   * Release 10, optional: the host's own security record of a test email, called once per test that reached the
+   * mail service step (after the outcome is known). It receives no address and no content. A host may leave it
+   * out: the kit's own record (`email_test_sends`) is kept either way. A failure here never changes the result.
+   */
+  recordTestSend?(record: TestSendRecord): Promise<void>;
 }
 
 // ---------------------------------------------------------------------------------------------------------

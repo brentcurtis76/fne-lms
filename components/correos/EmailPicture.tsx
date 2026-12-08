@@ -119,18 +119,20 @@ function pictureRules(): string {
     // A size has no effect in a heading (the email ignores it).
     `${text} h2 [data-correos-size],${text} h3 [data-correos-size]{font-size:inherit!important;line-height:inherit}`,
     // A block: a hand over it, a thin line when the pointer is on it, a dashed one when focused, a strong one when selected.
+    // The page's styles do not reach the frame's document, so these marks (and the inline ones below) use literal
+    // neutrals of the platform's kit (black, dark grey, medium grey, white): the hex values the stray-colours test accepts.
     `[data-testid="${BLOCK_TEST_ID}"]{cursor:pointer;outline-offset:2px}`,
-    `[data-testid="${BLOCK_TEST_ID}"]:hover{outline:1px solid #93c5fd}`,
+    `[data-testid="${BLOCK_TEST_ID}"]:hover{outline:1px solid #6b7280}`,
     `[data-testid="${BLOCK_TEST_ID}"]:focus{outline:none}`,
-    `[data-testid="${BLOCK_TEST_ID}"]:focus-visible{outline:2px dashed #4b5563}`,
-    `[data-testid="${BLOCK_TEST_ID}"][data-selected="true"]{outline:2px solid #2563eb}`,
+    `[data-testid="${BLOCK_TEST_ID}"]:focus-visible{outline:2px dashed #1f1f1f}`,
+    `[data-testid="${BLOCK_TEST_ID}"][data-selected="true"]{outline:2px solid #0a0a0a}`,
     // Release 9, part 9b: the drag handle, over the left margin beside the block (never in the flow), shown only on the
     // block under the pointer and on the selected one (hidden, it cannot be reached with Tab either).
     `[data-testid="${HANDLE_TEST_ID}"]{visibility:hidden}`,
     `[data-testid="${BLOCK_TEST_ID}"]:hover>[data-testid="${HANDLE_TEST_ID}"],[data-testid="${BLOCK_TEST_ID}"][data-selected="true"]>[data-testid="${HANDLE_TEST_ID}"]{visibility:visible}`,
-    `[data-testid="${HANDLE_TEST_ID}"]:hover{background:#e5e7eb;color:#111827}`,
+    `[data-testid="${HANDLE_TEST_ID}"]:hover{background:#1f1f1f;color:#ffffff}`,
     `[data-testid="${HANDLE_TEST_ID}"]:focus{outline:none}`,
-    `[data-testid="${HANDLE_TEST_ID}"]:focus-visible{outline:2px solid #2563eb;outline-offset:1px}`,
+    `[data-testid="${HANDLE_TEST_ID}"]:focus-visible{outline:2px solid #0a0a0a;outline-offset:1px}`,
   ].join('\n');
 }
 
@@ -511,7 +513,7 @@ function PictureBlock({
       </div>
       {drawn ? null : (
         <p
-          style={{ margin: '0 0 8px 0', padding: '8px 12px', border: '1px dashed #9ca3af', color: '#4b5563', fontSize: '14px', lineHeight: '20px', fontFamily: drawBrand.fontStack }}
+          style={{ margin: '0 0 8px 0', padding: '8px 12px', border: '1px dashed #6b7280', color: '#1f1f1f', fontSize: '14px', lineHeight: '20px', fontFamily: drawBrand.fontStack }}
           data-testid="correos-editor-en-correo-vacio"
         >
           {kindWord}: {PICTURE_WORDS.notDrawn}
@@ -534,8 +536,8 @@ function PictureBlock({
             padding: '0',
             border: '0',
             borderRadius: '4px',
-            background: '#f3f4f6',
-            color: '#4b5563',
+            background: '#ffffff',
+            color: '#6b7280',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',

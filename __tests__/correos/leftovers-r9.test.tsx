@@ -14,6 +14,7 @@ vi.mock('next/router', () => ({ useRouter: () => router }));
 import { CampaignEditor } from '../../components/correos/CampaignEditor';
 import type { CampaignDetail } from '../../components/correos/CampaignFrame';
 import { editorBrand } from '../../components/correos/editor-brand';
+import { RICH_EDITOR_WORDS, RichToolbar } from '../../components/correos/RichTextEditor';
 import { generaBrand } from '../../lib/correos-host/brand';
 import type { EmailContent, RichBody, RichInline, RichNode } from '../../lib/correos/types';
 
@@ -147,5 +148,30 @@ describe('L1: a picture in a side of a two-column block before the first save (w
     const sent = calls.find((call) => call.url === '/api/admin/correos/campanas')!.body as { blocks: unknown[] };
     expect(sent.blocks[0]).toMatchObject({ kind: 'columns', left: { picture: { url: 'https://example.test/muestra.png', description: '' } } });
     await waitFor(() => expect(screen.getAllByText(/necesita una descripción de la imagen/).length).toBeGreaterThan(0));
+  });
+});
+
+describe('L3: the centre button reads as "centre" and its tooltip names no block number', () => {
+  it('in a block’s toolbar: a drawn centring icon, «Centrar el texto» as the tooltip, the block’s number kept in the name only', () => {
+    quietFetch();
+    render(<CampaignEditor campaign={campaignOf()} brand={EDITOR_BRAND} />);
+    const centre = screen.getByTestId('correos-texto-centro');
+    expect(centre).toHaveAttribute('title', RICH_EDITOR_WORDS.centerTip);
+    expect(RICH_EDITOR_WORDS.centerTip).toBe('Centrar el texto');
+    expect(centre.getAttribute('title')).not.toMatch(/bloque|\d/);
+    expect(centre.getAttribute('aria-label')).toMatch(/^Centrar .*bloque 1/);
+    expect(centre.textContent).not.toContain('↔');
+    expect(centre.querySelector('svg')).not.toBeNull();
+    const left = screen.getByTestId('correos-texto-izquierda');
+    expect(left.getAttribute('title')).not.toMatch(/bloque|\d/);
+    expect(left.querySelector('svg')).not.toBeNull();
+  });
+
+  it('in the shared toolbar of the editable picture: the same tooltip and icon', () => {
+    render(<RichToolbar editor={null} brand={EDITOR_BRAND} allowed={[]} t={(name) => name.replace(/^correos-texto/, 'correos-editor-en-correo-texto')} nameSuffix=" en el correo" />);
+    const centre = screen.getByTestId('correos-editor-en-correo-texto-centro');
+    expect(centre).toHaveAttribute('title', 'Centrar el texto');
+    expect(centre).toHaveAccessibleName('Centrar en el correo');
+    expect(centre.querySelector('svg')).not.toBeNull();
   });
 });

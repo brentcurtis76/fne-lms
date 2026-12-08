@@ -11,6 +11,7 @@
  */
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
+import { AlignCenter, AlignLeft } from 'lucide-react';
 import { Mark, mergeAttributes, type JSONContent } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Link from '@tiptap/extension-link';
@@ -34,6 +35,9 @@ export const RICH_EDITOR_WORDS = Object.freeze({
   sizeLarge: 'Letra grande',
   left: 'Alinear a la izquierda',
   center: 'Centrar',
+  /** Release 9, part 9c (L3): the visible tooltips of the alignment buttons name no block number. */
+  leftTip: 'Alinear el texto a la izquierda',
+  centerTip: 'Centrar el texto',
   bullets: 'Viñetas',
   link: 'Enlace',
   color: 'Color del texto',
@@ -412,6 +416,7 @@ const TOOL = [
 
 function ToolButton({
   label,
+  tip,
   pressed,
   disabled,
   onPress,
@@ -421,6 +426,8 @@ function ToolButton({
   controls,
 }: {
   label: string;
+  /** The visible tooltip, when it differs from the accessible name (which may carry the block's number). */
+  tip?: string;
   pressed?: boolean;
   disabled?: boolean;
   onPress: () => void;
@@ -434,7 +441,7 @@ function ToolButton({
       type="button"
       className={TOOL}
       aria-label={label}
-      title={label}
+      title={tip ?? label}
       aria-pressed={pressed === undefined ? undefined : pressed}
       aria-expanded={expanded}
       aria-controls={controls}
@@ -602,21 +609,23 @@ export function RichToolbar({ editor, brand, allowed, t, nameSuffix }: { editor:
         <span className="mx-1 h-5 w-px bg-gray-300" aria-hidden="true" />
         <ToolButton
           label={n(RICH_EDITOR_WORDS.left)}
+          tip={RICH_EDITOR_WORDS.leftTip}
           pressed={!centred}
           disabled={off || inList}
           onPress={() => run((c) => c.unsetTextAlign())}
           testId={t('correos-texto-izquierda')}
         >
-          <span aria-hidden="true">⇤</span>
+          <AlignLeft aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
         </ToolButton>
         <ToolButton
           label={n(RICH_EDITOR_WORDS.center)}
+          tip={RICH_EDITOR_WORDS.centerTip}
           pressed={centred}
           disabled={off || inList}
           onPress={() => run((c) => c.setTextAlign('center'))}
           testId={t('correos-texto-centro')}
         >
-          <span aria-hidden="true">↔</span>
+          <AlignCenter aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
         </ToolButton>
         <ToolButton label={n(RICH_EDITOR_WORDS.bullets)} pressed={active('bulletList')} disabled={off} onPress={() => run((c) => c.toggleBulletList())} testId={t('correos-texto-vinetas')}>
           <span aria-hidden="true">•</span>

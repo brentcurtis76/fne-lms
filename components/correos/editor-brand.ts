@@ -6,6 +6,9 @@
  * offers exactly what the server accepts; the server still checks everything.
  *
  * Nothing of the host is imported here: the page hands in the host's brand (`buildCampaignHost(req).brand`).
+ *
+ * Release 9 (part 9a): `look` carries the brand as the email draws it (logo, colours, font, legal footer, language;
+ * not the sender nor the reply address), so the editor's picture of the email is drawn from the same values.
  */
 import { isReadable, readableOn } from '../../lib/correos/contrast';
 import type { Brand } from '../../lib/correos/types';
@@ -15,6 +18,9 @@ export interface EditorColor {
   label: string;
   value: string;
 }
+
+/** The brand as the email draws it: everything but who sends it and where replies go. */
+export type EmailLook = Omit<Brand, 'sender' | 'replyTo'>;
 
 export interface EditorBrand {
   /** The palette, in the brand's order. */
@@ -31,6 +37,16 @@ export interface EditorBrand {
   textKeysOn: Record<string, string[]>;
   /** The palette keys a block may take as its background, in palette order. */
   backgrounds: string[];
+  /** Release 9: the brand as the email draws it, for the editor's picture (absent: no picture, the real email only). */
+  look?: EmailLook;
+}
+
+/** The brand's look, as plain values that travel to the browser (no sender, no reply address, nothing undefined). */
+export function emailLook(brand: Brand): EmailLook {
+  const { sender: _sender, replyTo: _replyTo, ...look } = brand;
+  void _sender;
+  void _replyTo;
+  return JSON.parse(JSON.stringify(look)) as EmailLook;
 }
 
 /** The editor's view of a brand. A palette colour on which the brand's text, headings or links do not read is no background. */
@@ -57,6 +73,7 @@ export function editorBrand(brand: Brand): EditorBrand {
     textKeysOn,
     inkOn,
     backgrounds,
+    look: emailLook(brand),
   };
 }
 

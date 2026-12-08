@@ -11,6 +11,7 @@
  */
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
+import { AlignCenter, AlignLeft } from 'lucide-react';
 import { Mark, mergeAttributes, type JSONContent } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Link from '@tiptap/extension-link';
@@ -21,6 +22,7 @@ import { openTextBody, validateRichBody } from '../../lib/correos/validate';
 import type { RichSize, TextBody } from '../../lib/correos/types';
 import { asRich, COLOR_MARK, docToRich, listsAsStored, richToDoc, SIZE_MARK, type DocNode } from './rich-convert';
 import { surfaceOf, textKeysFor, type EditorBrand, type EditorColor } from './editor-brand';
+import { useEditingLocked } from './editing-lock';
 
 /** The words of the toolbar and the link field. */
 export const RICH_EDITOR_WORDS = Object.freeze({
@@ -34,6 +36,9 @@ export const RICH_EDITOR_WORDS = Object.freeze({
   sizeLarge: 'Letra grande',
   left: 'Alinear a la izquierda',
   center: 'Centrar',
+  /** Release 9, part 9c (L3): the visible tooltips of the alignment buttons name no block number. */
+  leftTip: 'Alinear el texto a la izquierda',
+  centerTip: 'Centrar el texto',
   bullets: 'Viñetas',
   link: 'Enlace',
   color: 'Color del texto',
@@ -248,6 +253,159 @@ function shapeLists(editor: Editor): boolean {
   return true;
 }
 
+/**
+ * Release 9, fix 2 (scenarios I2, I3): takes out of the editor's own document, at once and visibly, the formatting
+ * that `docToRich` would drop on its way to the shared state and that would still show here: a colour that does not
+ * read on the block's background (`allowed`). Without it the editor would keep showing what the state, the other side
+ * and what is saved no longer hold. Marks only, so the caret and the text stay where they are. A colour waiting to be
+ * typed (a stored mark) that is not allowed is dropped too. True when it changed anything; that change comes back
+ * through the editor's update, which then gives out the body. (A size inside a heading is dropped by the state too,
+ * but it shows nowhere: both surfaces draw a heading at its own size; release 8 keeps it for when the line stops
+ * being a heading, and so does this.)
+ */
+function dropRefused(editor: Editor, allowed: readonly string[]): boolean {
+  const { state } = editor;
+  const colorType = state.schema.marks[COLOR_MARK];
+  // The ranges are named `start` and `end`, not `from` and `to`, on purpose; keep these names.
+  const refused: { start: number; end: number; mark: (typeof state.doc.marks)[number] }[] = [];
+  state.doc.descendants((node, pos) => {
+    if (!node.isText) return true;
+    for (const mark of node.marks) {
+      if (mark.type === colorType && !allowed.includes(String(mark.attrs.key ?? ''))) refused.push({ start: pos, end: pos + node.nodeSize, mark });
+    }
+    return false;
+  });
+  const stored = state.storedMarks;
+  const keptStored = stored ? stored.filter((mark) => !(mark.type === colorType && !allowed.includes(String(mark.attrs.key ?? '')))) : null;
+  const storedChanged = Boolean(stored && keptStored && keptStored.length !== stored.length);
+  if (refused.length === 0 && !storedChanged) return false;
+  const tr = state.tr;
+  for (const item of refused) tr.removeMark(item.start, item.end, item.mark);
+  if (storedChanged) tr.setStoredMarks(keptStored);
+  // Not a step of its own for undo: undoing the admin's last step takes this with it.
+  tr.setMeta('addToHistory', false);
+  editor.view.dispatch(tr);
+  return true;
+}
+
+/** What `useRichBody` needs: the body, where its changes go, the brand and background, and the surface's attributes. */
+export interface RichBodyOptions {
+  value: TextBody;
+  onChange: (body: TextBody) => void;
+  brand?: EditorBrand | null;
+  background?: string | null;
+  readOnly?: boolean;
+  /** The writing surface's own attributes (class, names, test id, style); they follow every render. */
+  attributes: Record<string, string>;
+  /**
+   * Release 9: the document the editor lives in when it is not the page's own (the editor's picture of the email is a
+   * frame of its own): the editor is made there from the start, so it listens to that document's selection.
+   */
+  ownerDocument?: Document | null;
+}
+
+/**
+ * The TipTap editor of one rich body (release 9, part 9a: shared by the form and the editor's picture of the email,
+ * so both have the same extensions, the same list shaping, the same converters and so the same allow-list).
+ *
+ * The same body can be mounted twice (the form and the picture). Each editor remembers every body it gave out: a
+ * `value` that is one of them is its own (the latest, or an older one still on its way through React while the
+ * admin types fast) and is never put back into the editor, so the caret of the side being typed in never moves and
+ * no keystroke is lost. Any other `value` comes from outside (the other side, a background change that removed a
+ * colour, a block copied for version B) and replaces the content without calling `onChange`, so nothing loops.
+ */
+export function useRichBody({ value, onChange, brand, background = null, readOnly = false, attributes, ownerDocument = null }: RichBodyOptions): Editor | null {
+  const colors = useMemo(() => brand?.colors ?? [], [brand]);
+  // Release 9, fix 2: while a save is on its way the text cannot be changed (see `editing-lock.ts`).
+  const locked = useEditingLocked();
+  const allowed = textKeysFor(brand, background);
+  const allowedRef = useRef(allowed);
+  allowedRef.current = allowed;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  // The body this editor last gave out (or was given), and every body it gave out.
+  const lastValue = useRef<TextBody>(value);
+  const given = useRef(new WeakSet<object>());
+  // True while `dropRefused` runs from `onUpdate` (see there).
+  const dropping = useRef(false);
+
+  const editor = useEditor(
+    {
+      ...(ownerDocument ? { element: ownerDocument.createElement('div') } : {}),
+      extensions: extensionsFor(colors),
+      content: richToDoc(asRich(value)) as JSONContent,
+      editable: !readOnly,
+      // In the browser the editor starts with the first render (the page and the tests find it at once); on the
+      // server there is no editor, only the empty frame it fills.
+      immediatelyRender: typeof window !== 'undefined',
+      editorProps: { attributes },
+      onUpdate: ({ editor: current }) => {
+        // A list shape the stored tree cannot hold (a list inside a bullet, an aligned bullet: pasted content, «- »
+        // typed in a bullet) is put right in the editor at once, visibly; that change calls this again.
+        if (shapeLists(current)) return;
+        // Formatting the state would drop leaves this document too (one state: neither side shows what the other does not).
+        // That change calls this again at once, from inside `dropRefused`: `afterDrop` marks that call.
+        const afterDrop = dropping.current;
+        dropping.current = true;
+        let dropped = false;
+        try {
+          dropped = dropRefused(current, allowedRef.current);
+        } finally {
+          dropping.current = false;
+        }
+        if (dropped) return;
+        const body = docToRich(current.getJSON(), { colors: allowedRef.current });
+        // Release 9, fix 3: a refused colour taken out again can leave the body as it was; then nothing changed for the
+        // admin and no `onChange` goes out.
+        if (afterDrop && JSON.stringify(body) === JSON.stringify(lastValue.current)) return;
+        lastValue.current = body;
+        given.current.add(body);
+        onChangeRef.current(body);
+      },
+      // A colour chosen with no text selected waits for the next letters: one that is not allowed is not kept.
+      onTransaction: ({ editor: current, transaction }) => {
+        if (!transaction.docChanged && transaction.storedMarksSet) dropRefused(current, allowedRef.current);
+      },
+    },
+    [colors, ownerDocument]
+  );
+
+  // A value from outside replaces the content (without calling `onChange`: nothing changed for the admin).
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || value === lastValue.current) return;
+    if (value && typeof value === 'object' && given.current.has(value)) return;
+    lastValue.current = value;
+    editor.commands.setContent(richToDoc(asRich(value)) as JSONContent, false);
+  }, [editor, value]);
+
+  // The surface's names, colours and state follow the props.
+  const attributeKey = JSON.stringify(attributes);
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.setOptions({ editorProps: { attributes: JSON.parse(attributeKey) as Record<string, string> } });
+    editor.setEditable(!readOnly && !locked, false);
+  }, [editor, attributeKey, readOnly, locked]);
+
+  return editor;
+}
+
+/**
+ * Tab in a bullet does not make a list inside it (the stored tree has one level of bullets): the key is kept from
+ * the editor, so it moves the focus on as it does everywhere else.
+ */
+export function useTabLeavesList(box: React.RefObject<HTMLElement>, editor: Editor | null) {
+  useEffect(() => {
+    const element = box.current;
+    if (!element || !editor) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (!editor.isDestroyed && editor.isActive('listItem')) event.stopPropagation();
+    };
+    element.addEventListener('keydown', onKey, true);
+    return () => element.removeEventListener('keydown', onKey, true);
+  }, [box, editor]);
+}
+
 /** The toolbar editor itself. */
 function RichSurface({ value, onChange, brand, background = null, label, help, error, required, readOnly = false, testId, t = (name) => name, nameSuffix = '' }: RichTextEditorProps) {
   const auto = useId();
@@ -255,18 +413,10 @@ function RichSurface({ value, onChange, brand, background = null, label, help, e
   const helpId = help ? `${auto}-help` : undefined;
   const errorId = error ? `${auto}-error` : undefined;
   const describedBy = [helpId, errorId].filter(Boolean).join(' ') || undefined;
-  const colors = useMemo(() => brand?.colors ?? [], [brand]);
   const allowed = textKeysFor(brand, background);
-  const allowedRef = useRef(allowed);
-  allowedRef.current = allowed;
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
-  // The body this editor last gave out (or was given): a new `value` that is not it comes from outside (a
-  // background change that removed a colour, a block copied for version B) and replaces the content.
-  const lastValue = useRef<TextBody>(value);
   const surface = surfaceOf(brand, background);
 
-  const attributes = (): Record<string, string> => ({
+  const attributes: Record<string, string> = {
     class: `${SURFACE} ${HEADING_SIZE_RESET}`,
     role: 'textbox',
     'aria-multiline': 'true',
@@ -277,57 +427,11 @@ function RichSurface({ value, onChange, brand, background = null, label, help, e
     ...(readOnly ? { 'aria-readonly': 'true' } : {}),
     'data-testid': testId,
     ...(surface ? { style: `background-color: ${surface.background}; color: ${surface.color}` } : {}),
-  });
+  };
 
-  const editor = useEditor(
-    {
-      extensions: extensionsFor(colors),
-      content: richToDoc(asRich(value)) as JSONContent,
-      editable: !readOnly,
-      // In the browser the editor starts with the first render (the page and the tests find it at once); on the
-      // server there is no editor, only the empty frame it fills.
-      immediatelyRender: typeof window !== 'undefined',
-      editorProps: { attributes: attributes() },
-      onUpdate: ({ editor: current }) => {
-        // A list shape the stored tree cannot hold (a list inside a bullet, an aligned bullet: pasted content, «- »
-        // typed in a bullet) is put right in the editor at once, visibly; that change calls this again.
-        if (shapeLists(current)) return;
-        const body = docToRich(current.getJSON(), { colors: allowedRef.current });
-        lastValue.current = body;
-        onChangeRef.current(body);
-      },
-    },
-    [colors]
-  );
-
-  // A value from outside replaces the content (without calling `onChange`: nothing changed for the admin).
-  useEffect(() => {
-    if (!editor || editor.isDestroyed || value === lastValue.current) return;
-    lastValue.current = value;
-    editor.commands.setContent(richToDoc(asRich(value)) as JSONContent, false);
-  }, [editor, value]);
-
-  // Tab in a bullet does not make a list inside it (the stored tree has one level of bullets): the key is kept
-  // from the editor, so it moves the focus on as it does everywhere else.
+  const editor = useRichBody({ value, onChange, brand, background, readOnly, attributes });
   const surfaceBox = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const box = surfaceBox.current;
-    if (!box || !editor) return undefined;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Tab' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
-      if (!editor.isDestroyed && editor.isActive('listItem')) event.stopPropagation();
-    };
-    box.addEventListener('keydown', onKey, true);
-    return () => box.removeEventListener('keydown', onKey, true);
-  }, [editor]);
-
-  // The surface's names, colours and state follow the props.
-  const attributeKey = JSON.stringify(attributes());
-  useEffect(() => {
-    if (!editor || editor.isDestroyed) return;
-    editor.setOptions({ editorProps: { attributes: JSON.parse(attributeKey) as Record<string, string> } });
-    editor.setEditable(!readOnly, false);
-  }, [editor, attributeKey, readOnly]);
+  useTabLeavesList(surfaceBox, editor);
 
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -339,7 +443,7 @@ function RichSurface({ value, onChange, brand, background = null, label, help, e
           </span>
         ) : null}
       </span>
-      {readOnly ? null : <Toolbar editor={editor} brand={brand} allowed={allowed} t={t} nameSuffix={nameSuffix} />}
+      {readOnly ? null : <RichToolbar editor={editor} brand={brand} allowed={allowed} t={t} nameSuffix={nameSuffix} />}
       <div ref={surfaceBox} className={readOnly ? 'rounded-lg border border-gray-200 [&>div>div]:rounded-lg [&>div>div]:border-0' : ''}>
         <EditorContent editor={editor} />
       </div>
@@ -370,6 +474,7 @@ const TOOL = [
 
 function ToolButton({
   label,
+  tip,
   pressed,
   disabled,
   onPress,
@@ -379,6 +484,8 @@ function ToolButton({
   controls,
 }: {
   label: string;
+  /** The visible tooltip, when it differs from the accessible name (which may carry the block's number). */
+  tip?: string;
   pressed?: boolean;
   disabled?: boolean;
   onPress: () => void;
@@ -392,7 +499,7 @@ function ToolButton({
       type="button"
       className={TOOL}
       aria-label={label}
-      title={label}
+      title={tip ?? label}
       aria-pressed={pressed === undefined ? undefined : pressed}
       aria-expanded={expanded}
       aria-controls={controls}
@@ -418,17 +525,23 @@ function moveFocus(event: React.KeyboardEvent<HTMLDivElement>) {
   next?.focus();
 }
 
-function Toolbar({ editor, brand, allowed, t, nameSuffix }: { editor: Editor | null; brand?: EditorBrand | null; allowed: string[]; t: Tester; nameSuffix: string }) {
+/**
+ * The toolbar of one rich body (release 9: exported so the editor's picture of the email can show the same buttons
+ * for the text that has the caret there). `allowed` holds the palette keys readable on that text's background.
+ */
+export function RichToolbar({ editor, brand, allowed, t, nameSuffix }: { editor: Editor | null; brand?: EditorBrand | null; allowed: string[]; t: Tester; nameSuffix: string }) {
   const auto = useId();
   const [panel, setPanel] = useState<'link' | 'color' | null>(null);
   const [address, setAddress] = useState('');
   const [linkError, setLinkError] = useState<string | null>(null);
   const linkInput = useRef<HTMLInputElement>(null);
-  const off = !editor;
+  // Release 9, fix 2: every button is off while a save is on its way (see `editing-lock.ts`).
+  const locked = useEditingLocked();
+  const off = !editor || locked;
   const active = (name: string, attrs?: Record<string, unknown>) => Boolean(editor?.isActive(name, attrs));
   const inHeading = active('heading');
   const run = (command: (chain: ReturnType<Editor['chain']>) => ReturnType<Editor['chain']>) => {
-    if (!editor) return;
+    if (!editor || locked) return;
     command(editor.chain().focus()).run();
   };
   const sizeOf = (): RichSize => {
@@ -458,7 +571,7 @@ function Toolbar({ editor, brand, allowed, t, nameSuffix }: { editor: Editor | n
   };
 
   const setLink = () => {
-    if (!editor) return;
+    if (!editor || locked) return;
     const typed = address.trim();
     const href = typed.length <= MAX_RICH_LINK_LENGTH ? safeUrl(typed, { allowMailto: true }) : null;
     if (!href || href.length > MAX_RICH_LINK_LENGTH) {
@@ -556,21 +669,23 @@ function Toolbar({ editor, brand, allowed, t, nameSuffix }: { editor: Editor | n
         <span className="mx-1 h-5 w-px bg-gray-300" aria-hidden="true" />
         <ToolButton
           label={n(RICH_EDITOR_WORDS.left)}
+          tip={RICH_EDITOR_WORDS.leftTip}
           pressed={!centred}
           disabled={off || inList}
           onPress={() => run((c) => c.unsetTextAlign())}
           testId={t('correos-texto-izquierda')}
         >
-          <span aria-hidden="true">⇤</span>
+          <AlignLeft aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
         </ToolButton>
         <ToolButton
           label={n(RICH_EDITOR_WORDS.center)}
+          tip={RICH_EDITOR_WORDS.centerTip}
           pressed={centred}
           disabled={off || inList}
           onPress={() => run((c) => c.setTextAlign('center'))}
           testId={t('correos-texto-centro')}
         >
-          <span aria-hidden="true">↔</span>
+          <AlignCenter aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
         </ToolButton>
         <ToolButton label={n(RICH_EDITOR_WORDS.bullets)} pressed={active('bulletList')} disabled={off} onPress={() => run((c) => c.toggleBulletList())} testId={t('correos-texto-vinetas')}>
           <span aria-hidden="true">•</span>
@@ -608,7 +723,7 @@ function Toolbar({ editor, brand, allowed, t, nameSuffix }: { editor: Editor | n
         </ToolButton>
       </div>
 
-      {panel === 'link' ? (
+      {panel === 'link' && !off ? (
         <div id={linkPanelId} className="flex min-w-0 flex-col gap-2 border border-t-0 border-gray-300 bg-white p-2" data-testid={t('correos-texto-enlace-panel')}>
           <label htmlFor={`${linkPanelId}-campo`} className="text-sm font-medium text-gray-700">
             {RICH_EDITOR_WORDS.linkField}
@@ -671,7 +786,7 @@ function Toolbar({ editor, brand, allowed, t, nameSuffix }: { editor: Editor | n
         </div>
       ) : null}
 
-      {panel === 'color' ? (
+      {panel === 'color' && !off ? (
         <div
           id={colorPanelId}
           role="group"

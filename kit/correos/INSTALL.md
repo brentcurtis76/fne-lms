@@ -32,6 +32,16 @@ Correos is an email newsletter and campaign tool for a Next.js app. It adds:
   `email_list_members`, `email_campaigns`, `email_campaign_sends`, `email_suppression`, `email_settings` and the
   webhook ledger, their functions, row-security policies, a storage bucket `email-campaign-images` for campaign
   pictures, and two starting lists, «Boletín general» (public) and «Directivos»;
+- in the campaign editor, at computer width the right side shows the email itself, and the admin types inside it
+  (the switch «Editar en el correo» / «Correo real» shows instead the real email as the server draws it); blocks are
+  put in a new order by dragging their handle, with the mouse or the keyboard, in the form or in the email. At
+  narrow widths composing stays in the form, with the real email below it. A new campaign first asks for a starting
+  design («Elige cómo empezar»: Boletín, Invitación, Comunicado or En blanco); the form and the email appear once one
+  is chosen. With the keyboard, a block moves like this: Tab to its handle (named «Arrastrar el bloque 2 de 3: …»),
+  Space or Enter to pick it up, the up and down arrows to move it, Space or Enter to drop it there, Escape to put it
+  back where it was. Inside the email a block is selected by clicking it, or with Tab to it and Enter; Escape leaves
+  it; the selected block (or the one under the mouse) shows its handle at its left edge. A header picture has no
+  handle inside the email: it is moved from the form, with its handle there;
 - its own **unit tests** (`lib/correos/__tests__/` and the sample host's `lib/correos-host/__tests__/`, vitest),
   **database tests** (`kit/correos/supabase/tests/`, pgTAP) and **browser tests** (`tests/correos-e2e/`,
   Playwright).
@@ -109,13 +119,24 @@ At the time of writing these are: `@radix-ui/react-dialog`, `@react-email/compon
 `@supabase/auth-helpers-nextjs`, `@supabase/supabase-js`, `file-type` (version 16: the kit uses its CommonJS
 `fromBuffer`; do not upgrade to 17 or later), `formidable` (version 2), `lucide-react`, `next`, `react`,
 `react-dom`, `svix`; the campaign editor's `@tiptap/core`, `@tiptap/extension-link`, `@tiptap/extension-text-align`,
-`@tiptap/react` and `@tiptap/starter-kit` (TipTap version 2, all five at the one version the manifest names; do not
-mix in TipTap 3); and for development `@playwright/test`, `@types/formidable`, `@types/node`, `@types/react`,
-`autoprefixer`, `postcss`, `tailwindcss`, `typescript`, `vitest`. If your app already uses another version of
-`next`, `react` or Tailwind, keep yours only if it is the same major version.
+`@tiptap/react` and `@tiptap/starter-kit` (TipTap version 2, these five at the version the manifest names; do not
+mix in TipTap 3), and its drag packages `@dnd-kit/core`, `@dnd-kit/modifiers`, `@dnd-kit/sortable` and
+`@dnd-kit/utilities` (dragging blocks into a new order, at the versions the manifest names); and for development
+`@playwright/test`, `@types/formidable`, `@types/node`, `@types/react`, `autoprefixer`, `postcss`, `tailwindcss`,
+`typescript`, `vitest`. If your app already uses another version of `next`, `react` or Tailwind, keep yours only if
+it is the same major version.
 
-**Check:** `npm ls @supabase/auth-helpers-nextjs file-type formidable svix @playwright/test` shows each once, with
-no `missing` and no `invalid`.
+The editor also needs `@tiptap/pm`, TipTap's own required companion, which the kit does not import itself and so is
+not in the manifest: npm installs it together with `@tiptap/core`. The TipTap packages are asked for with caret
+ranges (such as `^2.27.2`), which allow any later 2.x version, so npm may install `@tiptap/pm`, and the extensions that
+`@tiptap/starter-kit` and `@tiptap/react` bring along themselves, at a later 2.x than the version the manifest names;
+the versions named here and in the manifest are the ones seen when the kit was checked (`@tiptap/pm` 2.27.3 where the
+manifest names 2.27.2), not a promise. This is expected and works: the versions are not all one. Only if an install or a build reports `@tiptap/pm` missing, install it at
+the version the manifest names for `@tiptap/core` (2.27.2 at the time of writing): `npm install @tiptap/pm@2.27.2`.
+
+**Check:** `npm ls @supabase/auth-helpers-nextjs file-type formidable svix @playwright/test @tiptap/pm @dnd-kit/sortable`
+shows none missing and none invalid: no line says `missing` or `invalid`. A package may be listed several times
+(`@tiptap/pm` is, under each TipTap package that uses it), the repeats marked `deduped`; that is fine.
 
 ### 2.4 TypeScript settings (the build fails without them)
 
@@ -1126,12 +1147,18 @@ Send the first days to your most engaged people (recent sign-ups, people who ope
         psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -c "insert into public.correos_admins (user_id) select id from auth.users where email = 'admin@example.com';"
 
    (With your own admin rule from step 4.4, make the user an admin your way instead of the `insert`.)
+
+   Use this admin of your own to try the screens by hand, also after you have run the browser tests (step 14). The
+   invented admin those tests make (`correos.admin.e2e@example.com`) belongs to them: every run sets its password
+   again and works with its rows, so do not use it by hand.
 3. Open `http://localhost:3000/admin/correos/campanas`: you are sent to `/correos-login`. Sign in with that address
    and password: the campaigns list opens (empty).
 4. Tab **Listas**, button **Nueva lista**: name it «Prueba local», save. It shows 0 subscribed.
 5. Tab **Contactos**, button **Agregar persona**: an invented address (`persona@example.org`), tick «Prueba local»,
    choose where the permission comes from, write a note, save: the notice says the person «quedó suscrita».
-6. Tab **Campañas**, button **Nueva campaña**: a subject, a title, a text; **Guardar campaña**. Open the tab
+6. Tab **Campañas**, button **Nueva campaña**: the page asks first how to start («Elige cómo empezar»); choose a
+   starting design (for example «Comunicado»). The form opens on the left and, at computer width, the email on the
+   right. Write a subject, a title and a text; **Guardar campaña**. Open the tab
    **Vista previa**: the email with your brand. Click **Enviarme una prueba**: it says «Prueba enviada», and
    `tail -n 1 .correos-e2e/outbox.jsonl` shows a message to your admin address with `[PRUEBA]` in the subject.
 7. Tab **Listas y envío**: tick «Prueba local», **Continuar**, it says «Se enviará a 1 persona.», **Enviar ahora**,
@@ -1187,7 +1214,7 @@ Tick every line:
 
 ## 14. The kit's browser tests
 
-The tests (`tests/correos-e2e/`, 42 tests in five files) cover the lists and contacts, the CSV import, the campaigns (a whole
+The tests (`tests/correos-e2e/`, 43 tests in five files) cover the lists and contacts, the CSV import, the campaigns (a whole
 campaign to the report, and an A/B test with a hand-picked winner), the three public pages at desktop and phone
 width, the screen «Usuarios de la aplicación» with the sample's people file (`usuarios.spec.ts`: its filters, ticking
 a page and everyone found, the reason chosen by hand, the extra question above 200, an add in groups, the leave-out
@@ -1223,6 +1250,10 @@ account `cuenta.suspendida.plataforma@example.com`, and four new lists per run n
 time stamp. They stay in your local database (in its sign-in accounts too) until `supabase db reset --local`; their
 first run takes a few minutes longer while the accounts are created.
 
+The invented admin and member the seed makes (`correos.admin.e2e@example.com` and `correos.miembro.e2e@example.com`)
+are the tests' own: every run sets their passwords again. To try the screens by hand, sign in with the admin you made
+yourself in step 11.2, not with these.
+
 Run them (the first command once, to download the browser; on a Linux distribution Playwright does not support
 directly it downloads a «fallback build» for a similar one, for example ubuntu24.04-arm64, which works):
 
@@ -1252,7 +1283,7 @@ the Supabase address is not local, in your shell or in one of the env files abov
 the app with `RESEND_API_KEY` empty, whatever `.env.local` holds, with the outbox on and without any `VERCEL…`
 setting.
 
-**Check:** the summary says `45 passed` (the 42 tests and the 3 steps of the setup: the seed and the two sign-ins). A failure
+**Check:** the summary says `46 passed` (the 43 tests and the 3 steps of the setup: the seed and the two sign-ins). A failure
 leaves a trace and a screenshot in `.correos-e2e/test-results/`; `npx playwright show-report .correos-e2e/report`
 shows them.
 

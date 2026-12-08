@@ -110,6 +110,14 @@ async function expectNoSidewaysScroll(page: Page) {
  * Release 8: a text body is written in the rich editor (a writing surface with a toolbar, test id unchanged), no
  * longer in a textarea. Replaces what the surface holds with plain words, typed as a person types them.
  */
+/** Release 9: at computer width the right side shows the editable picture first; «Correo real» shows the real email. */
+async function showRealEmail(page: Page) {
+  const real = page.getByTestId('correos-editor-modo-real');
+  await expect(real).toBeVisible({ timeout: 30_000 });
+  await real.click();
+  await expect(page.getByTestId('correos-editor-vista-viva')).toBeVisible();
+}
+
 async function writeRich(page: Page, surface: Locator, words: string) {
   await surface.click();
   await page.keyboard.press('ControlOrMeta+A');
@@ -299,6 +307,9 @@ test.describe('Correos campaigns — admin', () => {
     await expect(frame).toHaveAttribute('srcdoc', /inventado/);
     await expect(frame).toHaveAttribute('srcdoc', /Ver más/);
     await expect(frame).toHaveAttribute('srcdoc', /Un punto inventado/);
+    // Release 9 (L2): the wide view has the editor's word, «Computador», in the preview too.
+    await expect(page.getByTestId('correos-campana-ancho-escritorio')).toHaveText('Computador');
+    await expect(page.getByTestId('correos-campana-ancho-telefono')).toHaveText('Teléfono');
     await page.getByTestId('correos-campana-ancho-telefono').click();
     await expect(frame).toHaveAttribute('style', /width: 375px/);
 
@@ -412,11 +423,13 @@ test.describe('Correos campaigns — admin', () => {
     await expect(page.getByTestId('correos-campana-nueva')).toBeVisible({ timeout: 30_000 });
     // Release 8 (8e): a new email first asks for a starting design; «En blanco» opens the editor as before.
     await page.getByTestId('correos-diseno-en-blanco').click();
+    // Release 9: at computer width the right side opens on the editable picture; this test reads the real email.
+    await showRealEmail(page);
     const blocks = page.getByTestId('correos-bloque');
     const live = page.getByTestId('correos-editor-correo');
 
     // Before a subject, the right side says so quietly.
-    await expect(page.getByTestId('correos-editor-vista-viva-aviso')).toContainText('Escribe un asunto para ver el correo');
+    await expect(page.getByTestId('correos-editor-vista-viva-aviso')).toContainText('Falta el asunto: escríbelo para poder guardar el correo');
     await page.getByTestId('correos-editor-asunto').fill(subject);
 
     // The text block: a large heading, then words with a bold word and a link, all with the toolbar.

@@ -8,12 +8,13 @@
 import { describe, expect, it } from 'vitest';
 import { cleanBlocks, parseCampaignInput } from '../campaigns';
 import { BACKGROUND_KINDS, BLOCK_KINDS, BLOCK_KIND_NAMES, SPACER_HEIGHTS, SPACER_PIXELS, blockReadableColors } from '../blocks';
-import { contrastRatio, isReadable, paletteColor, readableOn } from '../contrast';
+import { contrastRatio, dividerColor, isReadable, MIN_RULE_CONTRAST, paletteColor, readableOn } from '../contrast';
 import { buttonColors, renderEmail, renderText } from '../template';
 import type { Block, Brand, EmailContent } from '../types';
 import { MAX_BLOCKS, validateBlocks, validateContent } from '../validate';
 import { ALL_KINDS, BLOCKS_CONTENT, FULL_LEFT, FULL_RIGHT, MINIMAL_KINDS, RICH_SHORT, richWithColor } from './blocks-fixtures';
 import { AURORA, BOREAL } from './fixtures';
+import { drawUnchecked } from './draw-unchecked';
 
 const LINKS = { unsubscribeUrl: 'https://aurora.example.test/baja?t=1', preferencesUrl: 'https://aurora.example.test/preferencias?t=1' };
 
@@ -199,36 +200,50 @@ describe('drawing the new blocks in HTML', () => {
     }
   });
 
-  it('draws two columns as two inline-block cells of 276 px that may wrap, pictures at most 264 px', async () => {
+  // Release 9, part 9c (L5): the gap is a cell of its own (264 + 24 + 264), so stacked sides share their left edge.
+  it('draws two columns as two inline-block cells of 264 px with a 24 px gap cell between, that may wrap, pictures at most 264 px', async () => {
     const { html } = await renderEmail(AURORA, content([{ kind: 'columns', left: FULL_LEFT, right: FULL_RIGHT }]), LINKS);
     const left = html.match(/<td[^>]*data-side="left"[^>]*>/)?.[0] ?? '';
     const right = html.match(/<td[^>]*data-side="right"[^>]*>/)?.[0] ?? '';
     for (const cell of [left, right]) {
-      expect(cell).toContain('width="276"');
+      expect(cell).toContain('width="264"');
       expect(cell).toContain('valign="top"');
-      expect(cell).toMatch(/display:inline-block;width:276px;max-width:100%;vertical-align:top/);
+      expect(cell).toMatch(/display:inline-block;width:264px;max-width:100%;vertical-align:top/);
     }
-    expect(html.indexOf('data-side="left"')).toBeLessThan(html.indexOf('data-side="right"'));
+    const gap = html.match(/<td[^>]*data-gap=""[^>]*>/)?.[0] ?? '';
+    expect(gap).toContain('width="24"');
+    expect(gap).toMatch(/display:inline-block;width:24px;max-width:100%;vertical-align:top;font-size:1px;line-height:1px/);
+    expect(html.indexOf('data-side="left"')).toBeLessThan(html.indexOf('data-gap=""'));
+    expect(html.indexOf('data-gap=""')).toBeLessThan(html.indexOf('data-side="right"'));
+    // No side carries padding of its own: a stacked right side starts at the left side's edge.
+    expect(html).not.toMatch(/padding:0 12px 0 0|padding:0 0 0 12px/);
     expect(html.match(/<img[^>]*izquierda\.png[^>]*>/)?.[0]).toMatch(/max-width:264px;height:auto" width="264"/);
     // Left side first: picture, text, button; then the right side.
     const order = ['Foto de la izquierda', 'Un título corto', 'Ver la izquierda', 'Foto de la derecha', 'antiguo', 'Ver la derecha'].map((word) => html.indexOf(word));
     expect(order.every((at) => at > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    // On a background, the room inside the box is shared: 256 px each.
+    // On a background, the room inside the box is shared: 244 px each and the 24 px gap.
     const boxed = (await renderEmail(AURORA, content([{ kind: 'columns', left: FULL_LEFT, right: FULL_RIGHT, background: 'bosque' }]), LINKS)).html;
-    expect(boxed.match(/<td[^>]*data-side="left"[^>]*>/)?.[0]).toContain('width="256"');
+    expect(boxed.match(/<td[^>]*data-side="left"[^>]*>/)?.[0]).toContain('width="244"');
+    expect(boxed.match(/<td[^>]*data-gap=""[^>]*>/)?.[0]).toContain('width="24"');
     expect(boxed).toContain('bgcolor="#0f3d2c"');
   });
 
   it('keeps an empty side as an empty cell, so the other side keeps its place', async () => {
     const { html } = await renderEmail(AURORA, content([{ kind: 'columns', left: {}, right: { text: 'Solo a la derecha.' } }]), LINKS);
-    expect(html).toMatch(/data-side="left"[^>]*><table[^>]*><tbody><tr><td style="padding:0 12px 0 0"><\/td>/);
+    expect(html).toMatch(/data-side="left"[^>]*><table[^>]*><tbody><tr><td><\/td>/);
     expect(html).toContain('Solo a la derecha.');
   });
 
-  it('draws a divider in the rule colour, and spacers at 16, 32 and 64 px', async () => {
+  // Release 9, part 9c (L6): the line stands out at 3 to 1 on the sheet; AURORA's pale rule colour does not, so
+  // the divider takes its quieter text colour (the footer's border keeps the rule colour).
+  it('draws a divider in a brand colour that stands out on the sheet, and spacers at 16, 32 and 64 px', async () => {
     const { html } = await renderEmail(AURORA, content([{ kind: 'divider' }, ...SPACER_HEIGHTS.map((height) => ({ kind: 'spacer', height }))]), LINKS);
-    expect(html).toMatch(new RegExp(`<td height="1" bgcolor="${AURORA.ruleColor}" style="height:1px;line-height:1px;font-size:1px;background-color:${AURORA.ruleColor}">`));
+    const line = dividerColor(AURORA);
+    expect(line).toBe(AURORA.mutedTextColor);
+    expect(contrastRatio(line, AURORA.sheetBackgroundColor)).toBeGreaterThanOrEqual(MIN_RULE_CONTRAST);
+    expect(html).toMatch(new RegExp(`<td height="1" bgcolor="${line}" style="height:1px;line-height:1px;font-size:1px;background-color:${line}">`));
+    expect(html).toContain(`border-top:1px solid ${AURORA.ruleColor}`);
     for (const px of [16, 32, 64]) expect(html).toContain(`<td height="${px}" style="height:${px}px;line-height:${px}px;font-size:1px">`);
   });
 
@@ -297,14 +312,13 @@ describe('drawing the new blocks in HTML', () => {
   });
 
   it('draws nothing of a block whose addresses are unsafe (even if it skipped the checks)', async () => {
-    const { html, text } = await renderEmail(
-      AURORA,
-      content([
-        { kind: 'header-picture', url: 'javascript:alert(1)', description: 'x' },
-        { kind: 'columns', left: { picture: { url: 'data:image/png;base64,AA', description: 'y' }, button: { label: 'Ir', link: 'javascript:alert(2)' } }, right: { text: 'Hola.' } },
-      ]),
-      LINKS
-    );
+    const unsafe = content([
+      { kind: 'header-picture', url: 'javascript:alert(1)', description: 'x' },
+      { kind: 'columns', left: { picture: { url: 'data:image/png;base64,AA', description: 'y' }, button: { label: 'Ir', link: 'javascript:alert(2)' } }, right: { text: 'Hola.' } },
+    ]);
+    // Release 9 (L7): renderEmail refuses it by itself; the drawing below it stays harmless all the same.
+    await expect(renderEmail(AURORA, unsafe, LINKS)).rejects.toThrow(/^Contenido no válido: /);
+    const { html, text } = await drawUnchecked(AURORA, unsafe, LINKS);
     expect(html).not.toMatch(/javascript:|data:image/);
     expect(text).not.toMatch(/javascript:|data:image|\[x\]|\[y\]/);
   });
@@ -426,6 +440,8 @@ describe('a second brand draws the same blocks in its own colours', () => {
         BOREAL.textColor,
         BOREAL.headingColor,
         BOREAL.linkColor,
+        // Release 9 (L6): the divider's line takes the quieter text colour when the rule colour is too pale.
+        BOREAL.mutedTextColor,
         BOREAL.pageBackgroundColor,
         BOREAL.sheetBackgroundColor,
         BOREAL.ruleColor,

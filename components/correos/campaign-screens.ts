@@ -326,12 +326,43 @@ export function moveBlock<T>(blocks: T[], index: number, direction: -1 | 1): T[]
   return copy;
 }
 
+/**
+ * Release 9, part 9b: the block with this key moved to place `index` (from 0), the others keeping their order. Every
+ * drag (the form's list, the picture, the keyboard) goes through it. Nothing changes (the SAME array comes back) when
+ * the key is not in the list, when the index is not a whole number inside the list, or when the block is already there;
+ * no block is ever lost or doubled.
+ */
+export function moveBlockTo<T extends { key: string }>(blocks: T[], key: string, index: number): T[] {
+  const from = blocks.findIndex((block) => block.key === key);
+  if (from < 0 || !Number.isInteger(index) || index < 0 || index >= blocks.length || index === from) return blocks;
+  const copy = blocks.slice();
+  const [moved] = copy.splice(from, 1);
+  copy.splice(index, 0, moved);
+  return copy;
+}
+
 export function removeBlock<T>(blocks: T[], index: number): T[] {
   return blocks.filter((_, place) => place !== index);
 }
 
 export function replaceBlock<T>(blocks: T[], index: number, block: T): T[] {
   return blocks.map((current, place) => (place === index ? block : current));
+}
+
+/** A change to the block with this key as it is at that moment (it may have moved). Release 9: shared by the form and the picture. */
+export function changeByKey(blocks: EditorBlock[], key: string, change: (block: EditorBlock) => EditorBlock): EditorBlock[] {
+  return blocks.map((item) => (item.key === key ? change(item) : item));
+}
+
+/**
+ * Release 9: a block with one of its text bodies replaced: `body` is the text of a text block or a highlighted box,
+ * `left` and `right` the text of a column side. Any other block, or a place the block does not have, is unchanged.
+ */
+export function withBodyAt(block: EditorBlock, place: 'body' | 'left' | 'right', body: TextBody): EditorBlock {
+  if (place === 'body') return block.kind === 'text' || block.kind === 'highlight' ? { ...block, body } : block;
+  if (block.kind !== 'columns') return block;
+  const side: ColumnSide = block[place] ?? {};
+  return { ...block, [place]: { ...side, text: body } };
 }
 
 export const BLOCK_KIND_WORDS: Record<Block['kind'], string> = {

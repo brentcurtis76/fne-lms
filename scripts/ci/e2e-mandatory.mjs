@@ -169,6 +169,10 @@ export const MANDATORY_SPECS = [
   // of one person: no «Programar», «Enviar sin prueba A/B» (A5); 390 px; the sidebar entry under «Comunicación»
   // (G1).
   'tests/e2e/correos-campanas.spec.ts',
+  // CORREOS r9 (9a) — typing inside the email: the editable picture measured against the real email for the four
+  // starting designs (I6, within 6 px), typing in either side and kept after saving, the toolbar inside the email,
+  // selecting a block by click and by keyboard, Escape, and no picture at 390 (I1 to I12).
+  'tests/e2e/correos-editor-en-correo.spec.ts',
 ];
 
 /** The JSON report nests suites; flatten to one entry per spec. */

@@ -701,3 +701,61 @@ test.describe('Correos r9 — leftovers of release 8 (admin)', () => {
     console.log(`[L5] ${narrow.length} column blocks at 375: ${JSON.stringify(narrow.map((block) => ({ left: block.left, right: block.right, pictures: block.pictures })))}`);
   });
 });
+
+/**
+ * CORREOS r9, fix 5 — the first press on a control outside the picture is never lost while a block is selected.
+ * A press outside the picture clears the selection on mouse-down (I4); if clearing it changed the height of anything
+ * in the form, the control would move away from under the pointer before mouse-up and the click would be lost. These
+ * run on a page that is NOT scrolled (a short email on a tall window), where nothing hides such a shift.
+ */
+test.describe('Correos r9 — fix 5: the first click is not lost while a block is selected (admin)', () => {
+  test.describe.configure({ mode: 'default' });
+  test.use({ storageState: storageStatePath('admin') });
+  test.beforeAll(async ({ browser }) => {
+    test.setTimeout(120_000);
+    await ensureStorageState(browser, 'admin');
+  });
+
+  /** «En blanco» on a tall window: one text block, its text typed into inside the picture, so that block is selected. */
+  async function blankSelected(page: Page, width: number, subject: string) {
+    await newEmail(page, 'correos-diseno-en-blanco', subject);
+    await page.setViewportSize({ width, height: 1900 });
+    const frame = await pictureFrame(page);
+    const block = frame.getByTestId('correos-editor-en-correo-bloque').first();
+    await frame.getByTestId('correos-editor-en-correo-texto').first().click();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.type(' Escrito antes de guardar.');
+    await expect(page.getByTestId('correos-bloque').first().getByTestId('correos-bloque-texto')).toContainText('Escrito antes de guardar.');
+    await expect(block).toHaveAttribute('data-selected', 'true');
+    await expect(page.getByTestId('correos-bloque-seleccionado')).toBeVisible();
+    // A short email on a tall window: the page is not scrolled.
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    return block;
+  }
+
+  test('at 1280 x 1900: the first press on «Guardar» saves; the button does not move when the press clears the selection', async ({ page }) => {
+    const block = await blankSelected(page, 1280, `Primer clic ${STAMP}`);
+    const save = page.getByTestId('correos-editor-guardar');
+    const before = (await save.boundingBox())!;
+    await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+    await page.mouse.down();
+    // The press outside the picture cleared the selection (I4) ...
+    await expect(block).toHaveAttribute('data-selected', 'false');
+    await expect(page.getByTestId('correos-bloque-seleccionado')).toHaveCount(0);
+    // ... and «Guardar» is still where the press began.
+    const during = (await save.boundingBox())!;
+    expect(during.y, 'the button’s top edge').toBe(before.y);
+    expect(during.height, 'the button’s height').toBe(before.height);
+    await page.mouse.up();
+    await expect(page).toHaveURL(/\/admin\/correos\/campanas\/[0-9a-f-]{36}\?guardada=1$/, { timeout: 30_000 });
+  });
+
+  test('at 1536 x 1900: the first real click on «Agregar» below the selected card adds the block', async ({ page }) => {
+    await blankSelected(page, 1536, `Primer clic agregar ${STAMP}`);
+    expect(await formKinds(page)).toEqual(['text']);
+    const add = (await page.getByTestId('correos-agregar-linea').boundingBox())!;
+    await page.mouse.click(add.x + add.width / 2, add.y + add.height / 2);
+    await expect.poll(() => formKinds(page)).toEqual(['text', 'divider']);
+    await expect(page.getByTestId('correos-bloque-seleccionado')).toHaveCount(0);
+  });
+});

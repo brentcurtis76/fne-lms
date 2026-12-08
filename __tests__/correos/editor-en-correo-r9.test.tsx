@@ -560,6 +560,51 @@ describe('I4, I12: selecting a block, by click and by keyboard; Escape and a cli
     fireEvent.mouseDown(inFrame().getByTestId('correos-editor-en-correo-pie'));
     expect(blocks[1]).toHaveAttribute('data-selected', 'false');
   });
+
+  it('fix 5: the card’s mark «Seleccionado en el correo» is out of the flow; selecting and clearing change nothing else in the card', async () => {
+    fakeFetch();
+    newEditor(CONTENT);
+    await framed();
+    const blocks = pictureBlocks();
+    const card = screen.getAllByTestId('correos-bloque')[1];
+    const header = card.firstElementChild as HTMLElement;
+    // The card is the mark's place in both states (the class does not come and go with the selection).
+    expect(card.className).toMatch(/(^|\s)relative(\s|$)/);
+    const headerAtRest = header.outerHTML;
+    const withoutMark = () => {
+      const copy = header.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll('[data-testid="correos-bloque-seleccionado"]').forEach((mark) => mark.remove());
+      return copy.outerHTML;
+    };
+
+    const select = (index: number) => fireEvent.click(blocks[index]);
+    const clears: [string, () => void][] = [
+      ['a press outside', () => fireEvent.mouseDown(screen.getByTestId('correos-editor-asunto'))],
+      ['Escape', () => fireEvent.keyDown(blocks[1], { key: 'Escape' })],
+      ['another block selected', () => select(0)],
+    ];
+    for (const [how, clear] of clears) {
+      select(1);
+      const mark = within(card).getByTestId('correos-bloque-seleccionado');
+      expect(mark).toHaveTextContent(PICTURE_WORDS.selectedCard);
+      // Out of the flow, on one line, placed by the card itself (no positioned box between them).
+      expect(mark.className).toMatch(/(^|\s)absolute(\s|$)/);
+      expect(mark.className).toMatch(/(^|\s)whitespace-nowrap(\s|$)/);
+      let between = mark.parentElement;
+      while (between && between !== card) {
+        expect(between.className, 'nothing between the mark and its card places it').not.toMatch(/(^|\s)(relative|absolute|fixed|sticky)(\s|$)/);
+        between = between.parentElement;
+      }
+      expect(card.className).toMatch(/(^|\s)relative(\s|$)/);
+      // Apart from the mark the header is exactly as it is at rest: no class, element or word added for the selection.
+      expect(withoutMark()).toBe(headerAtRest);
+      clear();
+      expect(blocks[1]).toHaveAttribute('data-selected', 'false');
+      expect(within(card).queryByTestId('correos-bloque-seleccionado')).toBeNull();
+      expect(header.outerHTML, `after ${how}`).toBe(headerAtRest);
+      expect(card.className).toMatch(/(^|\s)relative(\s|$)/);
+    }
+  });
 });
 
 // ---------------------------------------------------------------------------------------------------------

@@ -911,7 +911,7 @@ function BlocksEditor({
         data-kind={block.kind}
         data-block-key={block.key}
         data-selected={isSelected ? 'true' : undefined}
-        className={isSelected ? 'scroll-mt-28 ring-2 ring-blue-600 ring-offset-2' : 'scroll-mt-28'}
+        className={isSelected ? 'relative scroll-mt-28 ring-2 ring-blue-600 ring-offset-2' : 'relative scroll-mt-28'}
       >
         <CardHeader className="flex flex-wrap items-center justify-between gap-2">
           <span className="flex min-w-0 items-center gap-2">
@@ -926,8 +926,14 @@ function BlocksEditor({
             ) : null}
             <CardTitle as="h3">
               Bloque {place}: {kindWord.toLowerCase()}
+              {/* The mark sits on the card's top edge, out of the flow: selecting or clearing a block never changes the
+                  height of the card or the place of anything below it (a press outside clears the selection on
+                  mouse-down, and a control that moved before mouse-up would lose its click). */}
               {isSelected ? (
-                <span className="ml-2 rounded bg-blue-600 px-2 py-0.5 text-xs font-semibold text-white" data-testid={t('correos-bloque-seleccionado')}>
+                <span
+                  className="absolute -top-2.5 left-4 whitespace-nowrap rounded bg-blue-600 px-2 py-0.5 text-xs font-semibold text-white"
+                  data-testid={t('correos-bloque-seleccionado')}
+                >
                   {PICTURE_WORDS.selectedCard}
                 </span>
               ) : null}

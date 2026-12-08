@@ -19,7 +19,7 @@ import { correosAdminPage } from '../../../../../lib/correos-host/page-guard';
 export const getServerSideProps: GetServerSideProps = (context) => correosAdminPage(context);
 
 const WIDTHS = {
-  escritorio: { label: 'Escritorio', px: 600 },
+  escritorio: { label: 'Computador', px: 600 },
   telefono: { label: 'Teléfono', px: 375 },
 } as const;
 type WidthKey = keyof typeof WIDTHS;

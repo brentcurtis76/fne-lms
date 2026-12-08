@@ -252,3 +252,207 @@ test.describe('Correos r9 — typing inside the email (admin)', () => {
     expect(live.y, 'the email is below the form').toBeGreaterThan(save.y);
   });
 });
+
+/**
+ * CORREOS r9, part 9b — dragging blocks into a new order (scenarios G1 to G7), as an admin, with invented words only.
+ * Real pointer drags (the mouse moves in steps past the handle's start distance) and real keys; the order is read from
+ * the form's cards, from the picture's blocks and from the real email the server drew (`data-block` of its rows).
+ */
+const formKinds = (page: Page) => page.getByTestId('correos-bloque').evaluateAll((cards) => cards.map((card) => card.getAttribute('data-kind')));
+const pictureKinds = (page: Page) =>
+  page.frameLocator('[data-testid="correos-editor-en-correo-marco"]').getByTestId('correos-editor-en-correo-bloque').evaluateAll((blocks) => blocks.map((block) => block.getAttribute('data-kind')));
+
+/** A mouse drag from the middle of `from` to `toY` (page pixels), in real steps; `toX` to leave the list sideways. */
+async function mouseDrag(page: Page, from: { x: number; y: number; width: number; height: number }, toY: number, toX?: number) {
+  const x = from.x + from.width / 2;
+  const y = from.y + from.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  // Past the start distance first (a click stays a click), then to the place, in steps.
+  await page.mouse.move(x, y + 12, { steps: 4 });
+  await page.mouse.move(toX ?? x, toY, { steps: 20 });
+  await page.mouse.move(toX ?? x, toY + 1, { steps: 2 });
+  await page.mouse.up();
+}
+
+/** The middle of a card's box (page pixels). */
+async function middleOf(page: Page, index: number): Promise<number> {
+  const box = (await page.getByTestId('correos-bloque').nth(index).boundingBox())!;
+  return box.y + box.height / 2;
+}
+
+/** A drag that puts the card at `from` onto the place of the card at `to`: the dragged card's middle ends on the other's. */
+async function dragCard(page: Page, from: number, to: number) {
+  const handle = (await page.getByTestId('correos-bloque-arrastrar').nth(from).boundingBox())!;
+  const shift = (await middleOf(page, to)) - (await middleOf(page, from));
+  await mouseDrag(page, handle, handle.y + handle.height / 2 + shift);
+}
+
+/** A keyboard drag on a handle: Space picks up, the arrows move, then Space drops or Escape puts back. */
+async function keyboardDrag(page: Page, handle: ReturnType<Page['getByTestId']>, arrows: string[], finish: 'Space' | 'Escape') {
+  await handle.focus();
+  await page.keyboard.press('Space');
+  await expect(handle).toHaveAttribute('aria-pressed', 'true');
+  // dnd-kit measures the blocks and listens for the arrows from the next turn on: a moment before the first one.
+  await page.waitForTimeout(300);
+  for (const arrow of arrows) {
+    await page.keyboard.press(arrow);
+    // The sorting animates; the next key waits for it.
+    await page.waitForTimeout(300);
+  }
+  await page.keyboard.press(finish);
+  // Dropped or put back: the handle is no longer held (dnd-kit marks only the held one).
+  await expect(handle).not.toHaveAttribute('aria-pressed', 'true');
+}
+
+test.describe('Correos r9 — dragging blocks (admin)', () => {
+  test.describe.configure({ mode: 'default' });
+  test.use({ storageState: storageStatePath('admin') });
+  test.beforeAll(async ({ browser }) => {
+    test.setTimeout(120_000);
+    await ensureStorageState(browser, 'admin');
+  });
+
+  /** «Invitación»: text, highlighted box, button (three kinds, so the order reads plainly), tall enough to see whole. */
+  async function invitation(page: Page, subject: string) {
+    await newEmail(page, 'correos-diseno-invitacion', subject);
+    await page.setViewportSize({ width: 1280, height: 1600 });
+    await pictureFrame(page);
+    await expect.poll(() => formKinds(page)).toEqual(['text', 'highlight', 'button']);
+  }
+
+  test('G1, G7: a mouse drag by the form’s handle reorders the form, the picture and the real email; kept after «Guardar» and a reload', async ({ page }) => {
+    await invitation(page, `Arrastre con raton ${STAMP}`);
+    await dragCard(page, 0, 1);
+    await expect.poll(() => formKinds(page)).toEqual(['highlight', 'text', 'button']);
+    await expect.poll(() => pictureKinds(page)).toEqual(['highlight', 'text', 'button']);
+    // The focus is on the moved block's handle.
+    await expect(page.getByTestId('correos-bloque-arrastrar').nth(1)).toBeFocused();
+
+    await page.getByTestId('correos-editor-modo-real').click();
+    await expect.poll(async () => (await measureRealEmail(page)).map((row) => row.kind), { timeout: 30_000 }).toEqual(['highlight', 'text', 'button']);
+
+    await page.getByTestId('correos-editor-guardar').click();
+    await expect(page).toHaveURL(/\/admin\/correos\/campanas\/[0-9a-f-]{36}\?guardada=1$/, { timeout: 30_000 });
+    await page.reload();
+    await pictureFrame(page);
+    await expect.poll(() => formKinds(page), { timeout: 30_000 }).toEqual(['highlight', 'text', 'button']);
+    await expect.poll(() => pictureKinds(page)).toEqual(['highlight', 'text', 'button']);
+  });
+
+  test('G4: a keyboard drag (Space, ArrowDown, Space) reorders; Escape puts the block back', async ({ page }) => {
+    await invitation(page, `Arrastre con teclado ${STAMP}`);
+    await keyboardDrag(page, page.getByTestId('correos-bloque-arrastrar').first(), ['ArrowDown'], 'Space');
+    await expect.poll(() => formKinds(page)).toEqual(['highlight', 'text', 'button']);
+    await expect.poll(() => pictureKinds(page)).toEqual(['highlight', 'text', 'button']);
+    await expect(page.getByTestId('correos-bloque-arrastrar').nth(1)).toBeFocused();
+    await expect(page.getByTestId('correos-bloque-arrastrar').nth(1)).toHaveAccessibleName('Arrastrar el bloque 2 de 3: texto');
+
+    // Escape: picked up, moved two places, put back.
+    await keyboardDrag(page, page.getByTestId('correos-bloque-arrastrar').first(), ['ArrowDown', 'ArrowDown'], 'Escape');
+    await expect.poll(() => formKinds(page)).toEqual(['highlight', 'text', 'button']);
+    await expect(page.getByTestId('correos-bloque-arrastrar').first()).toBeFocused();
+
+    // The real email follows the order.
+    await page.getByTestId('correos-editor-modo-real').click();
+    await expect.poll(async () => (await measureRealEmail(page)).map((row) => row.kind), { timeout: 30_000 }).toEqual(['highlight', 'text', 'button']);
+  });
+
+  test('G5: a block dropped far outside the list goes back to its place', async ({ page }) => {
+    await invitation(page, `Arrastre fuera ${STAMP}`);
+    const handleLocator = page.getByTestId('correos-bloque-arrastrar').first();
+    const handle = (await handleLocator.boundingBox())!;
+    const lastMiddle = await middleOf(page, 2);
+    const x = handle.x + handle.width / 2;
+    const y = handle.y + handle.height / 2;
+    // Picked up for real (the handle is held), then down to the last card's height but far to the right (over the
+    // picture), and released there.
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + 12, { steps: 4 });
+    await expect(handleLocator).toHaveAttribute('aria-pressed', 'true');
+    await page.mouse.move(1250, lastMiddle, { steps: 20 });
+    await page.mouse.up();
+    await expect(handleLocator).not.toHaveAttribute('aria-pressed', 'true');
+    await page.waitForTimeout(400);
+    expect(await formKinds(page)).toEqual(['text', 'highlight', 'button']);
+    expect(await pictureKinds(page)).toEqual(['text', 'highlight', 'button']);
+
+    // Selecting words with the mouse inside a card (down the card, across the next one) starts no drag.
+    const text = (await page.getByTestId('correos-bloque').first().getByTestId('correos-bloque-texto').boundingBox())!;
+    await page.mouse.move(text.x + 10, text.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(text.x + 10, (await middleOf(page, 1)) + 20, { steps: 15 });
+    await page.mouse.up();
+    await expect(page.locator('[data-drag-handle][aria-pressed="true"]')).toHaveCount(0);
+    expect(await formKinds(page)).toEqual(['text', 'highlight', 'button']);
+  });
+
+  test('G2: dragging a block by its handle inside the picture reorders the same list', async ({ page }) => {
+    await invitation(page, `Arrastre en el correo ${STAMP}`);
+    const frame = page.frameLocator('[data-testid="correos-editor-en-correo-marco"]');
+    const blocks = frame.getByTestId('correos-editor-en-correo-bloque');
+    // The handle shows on the block under the pointer (or the selected one); never on the logo or the footer.
+    const first = (await blocks.nth(0).boundingBox())!;
+    await page.mouse.move(first.x + first.width / 2, first.y + 8);
+    const handle = blocks.nth(0).getByTestId('correos-editor-en-correo-arrastrar');
+    await expect(handle).toBeVisible();
+    await expect(frame.locator('[data-part="logo"] [data-drag-handle], [data-part="footer"] [data-drag-handle]')).toHaveCount(0);
+    const box = (await handle.boundingBox())!;
+    const second = (await blocks.nth(1).boundingBox())!;
+    const shift = second.y + second.height / 2 - (first.y + first.height / 2);
+    await mouseDrag(page, box, box.y + box.height / 2 + shift);
+    await expect.poll(() => pictureKinds(page)).toEqual(['highlight', 'text', 'button']);
+    await expect.poll(() => formKinds(page)).toEqual(['highlight', 'text', 'button']);
+    // The moved block is the selected one, its card in the form marked.
+    await expect(blocks.nth(1)).toHaveAttribute('data-selected', 'true');
+    await expect(page.getByTestId('correos-bloque').nth(1)).toHaveAttribute('data-selected', 'true');
+
+    // And by keyboard inside the picture: its handle, Space, ArrowUp, Space.
+    const moved = blocks.nth(1).getByTestId('correos-editor-en-correo-arrastrar');
+    await keyboardDrag(page, moved, ['ArrowUp'], 'Space');
+    await expect.poll(() => formKinds(page)).toEqual(['text', 'highlight', 'button']);
+    await expect.poll(() => pictureKinds(page)).toEqual(['text', 'highlight', 'button']);
+  });
+
+  test('G7: typing in a text, moving its block, then Ctrl+Z in that text undoes the typing only', async ({ page }) => {
+    await invitation(page, `Deshacer tras mover ${STAMP}`);
+    const text = page.getByTestId('correos-bloque').first().getByTestId('correos-bloque-texto');
+    await text.click();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.type(' Zeta');
+    await expect(text).toContainText('Zeta');
+    await keyboardDrag(page, page.getByTestId('correos-bloque-arrastrar').first(), ['ArrowDown', 'ArrowDown'], 'Space');
+    await expect.poll(() => formKinds(page)).toEqual(['highlight', 'button', 'text']);
+    const moved = page.getByTestId('correos-bloque').nth(2).getByTestId('correos-bloque-texto');
+    await expect(moved).toContainText('Zeta');
+    await moved.click();
+    await page.keyboard.press('ControlOrMeta+Z');
+    await expect(moved).not.toContainText('Zeta');
+    // The order stays, the content is whole (in the form and in the picture).
+    await expect(moved).toContainText('Nombre del evento');
+    expect(await formKinds(page)).toEqual(['highlight', 'button', 'text']);
+    await expect.poll(() => pictureKinds(page)).toEqual(['highlight', 'button', 'text']);
+    await expect(page.frameLocator('[data-testid="correos-editor-en-correo-marco"]').getByTestId('correos-editor-en-correo-texto').last()).not.toContainText('Zeta');
+  });
+
+  test(`I6 with a block selected (its handle showing): every block still within ${TOLERANCE_PX} px of the real email`, async ({ page }) => {
+    await newEmail(page, 'correos-diseno-boletin', `Medida con seleccion ${STAMP}`);
+    const frame = await pictureFrame(page);
+    const blocks = frame.getByTestId('correos-editor-en-correo-bloque');
+    await blocks.nth(2).click({ position: { x: 4, y: 4 } });
+    await expect(blocks.nth(2)).toHaveAttribute('data-selected', 'true');
+    await expect(blocks.nth(2).getByTestId('correos-editor-en-correo-arrastrar')).toBeVisible();
+    await expect(page.getByTestId('correos-editor-vista-viva-aviso')).not.toContainText(/Preparando|no tiene tus últimos/, { timeout: 30_000 });
+    const picture = await measurePicture(page);
+    await page.getByTestId('correos-editor-modo-real').click();
+    await expect(page.getByTestId('correos-editor-correo')).toHaveAttribute('srcdoc', /data-part="blocks"/, { timeout: 30_000 });
+    const email = await measureRealEmail(page);
+    expect(email.length).toBe(picture.length);
+    picture.forEach((mine, index) => {
+      expect(mine.kind).toBe(email[index].kind);
+      expect(Math.abs(mine.top - email[index].top), `${mine.kind}: top edge`).toBeLessThanOrEqual(TOLERANCE_PX);
+      expect(Math.abs(mine.height - email[index].height), `${mine.kind}: height`).toBeLessThanOrEqual(TOLERANCE_PX);
+    });
+  });
+});

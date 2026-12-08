@@ -758,4 +758,26 @@ test.describe('Correos r9 — fix 5: the first click is not lost while a block i
     await expect.poll(() => formKinds(page)).toEqual(['text', 'divider']);
     await expect(page.getByTestId('correos-bloque-seleccionado')).toHaveCount(0);
   });
+
+  test('a keyboard drag that goes down twice and up once leaves the block at place 2, in the form and in the picture', async ({ page }) => {
+    await newEmail(page, 'correos-diseno-invitacion', `Teclado abajo y arriba ${STAMP}`);
+    await page.setViewportSize({ width: 1280, height: 1600 });
+    const frame = await pictureFrame(page);
+    await expect.poll(() => formKinds(page)).toEqual(['text', 'highlight', 'button']);
+
+    // In the form's list: Space on the first block's handle, ArrowDown, ArrowDown, ArrowUp, Space.
+    await keyboardDrag(page, page.getByTestId('correos-bloque-arrastrar').first(), ['ArrowDown', 'ArrowDown', 'ArrowUp'], 'Space');
+    await expect.poll(() => formKinds(page)).toEqual(['highlight', 'text', 'button']);
+    await expect.poll(() => pictureKinds(page)).toEqual(['highlight', 'text', 'button']);
+
+    // In the picture: the selected first block's own handle, the same keys.
+    const blocks = frame.getByTestId('correos-editor-en-correo-bloque');
+    await blocks.nth(0).click({ position: { x: 4, y: 4 } });
+    await expect(blocks.nth(0)).toHaveAttribute('data-selected', 'true');
+    const handle = blocks.nth(0).getByTestId('correos-editor-en-correo-arrastrar');
+    await expect(handle).toBeVisible();
+    await keyboardDrag(page, handle, ['ArrowDown', 'ArrowDown', 'ArrowUp'], 'Space');
+    await expect.poll(() => pictureKinds(page)).toEqual(['text', 'highlight', 'button']);
+    await expect.poll(() => formKinds(page)).toEqual(['text', 'highlight', 'button']);
+  });
 });

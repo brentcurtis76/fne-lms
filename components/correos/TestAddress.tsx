@@ -231,6 +231,11 @@ export function useTestAddress(viewer: TestViewer | null | undefined) {
  * The labelled field with its help line and the place's button(s) beside it (below it on a phone). `onEnter`: what
  * Enter in the field does (the preview pages: send the test). Without it, Enter does nothing at all here (the
  * editor: it neither saves nor sends).
+ *
+ * `wrap` (the editor, release 10 fix 2, G1): the field sits in a column narrower than the window (the editor's left
+ * column, beside the live email), so the window's width does not say whether the field and the button fit side by
+ * side. With `wrap` the row wraps: when they do not fit, the button goes under the field, whole, and nothing leaves
+ * the column. Without it (the preview pages) the row is laid out as before.
  */
 export function TestAddressField({
   id,
@@ -240,6 +245,7 @@ export function TestAddressField({
   onEnter,
   note,
   testId,
+  wrap = false,
   children,
 }: {
   id: string;
@@ -250,6 +256,8 @@ export function TestAddressField({
   /** One more sentence for the help line (for example what the test does not change). */
   note?: string;
   testId: string;
+  /** Let the button go under the field when the two do not fit side by side in the place's own width. */
+  wrap?: boolean;
   children?: React.ReactNode;
 }) {
   const helpId = `${id}-ayuda`;
@@ -258,7 +266,7 @@ export function TestAddressField({
       <label htmlFor={id} className="text-sm font-medium text-gray-700 nuevo:text-[0.8125rem] nuevo:font-semibold nuevo:text-brand_primary">
         {TEST_ADDRESS_WORDS.label}
       </label>
-      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+      <div className={wrap ? 'flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center' : 'flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center'}>
         <Input
           id={id}
           type="email"

@@ -1224,6 +1224,19 @@ describe('Release 10 (P1, P2, P11 to P14, P16 to P18): the test to a typed addre
     expect(screen.queryByTestId('correos-editor-prueba-despues')).toBeNull();
   });
 
+  it('editor: a new email says the test comes after the first save, also as the new-email page draws it (no viewer); a saved one does not (fix 2, G2)', () => {
+    render(<CampaignEditor campaign={null} />);
+    expect(screen.queryByTestId('correos-editor-guardar-prueba')).toBeNull();
+    expect(screen.getByTestId('correos-editor-prueba-despues')).toHaveTextContent('La prueba se puede enviar cuando la campaña esté guardada.');
+    cleanup();
+    render(<CampaignEditor campaign={campaignOf()} viewer={VIEWER_A} />);
+    expect(screen.getByTestId('correos-editor-guardar-prueba')).toBeInTheDocument();
+    expect(screen.queryByTestId('correos-editor-prueba-despues')).toBeNull();
+    cleanup();
+    render(<CampaignEditor campaign={campaignOf()} />);
+    expect(screen.queryByTestId('correos-editor-prueba-despues')).toBeNull();
+  });
+
   it('no real address in the field\'s words (P17)', () => {
     expect(TEST_ADDRESS_WORDS.placeholder).toMatch(/\.test$/);
   });

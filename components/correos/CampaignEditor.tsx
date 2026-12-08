@@ -784,7 +784,9 @@ export function CampaignEditor({
                 {LOCK_WORDS.uploadPending}
               </span>
             ) : null}
-            {campaign === null && viewer !== null ? (
+            {/* Release 10 fix 2 (G2): while the email has never been saved there is no test button, so this says why.
+                The new-email page gives no viewer; the saved email's page does, and offers the test there. */}
+            {campaign === null ? (
               <span className="text-sm text-gray-600" data-testid="correos-editor-prueba-despues">
                 La prueba se puede enviar cuando la campaña esté guardada.
               </span>
@@ -799,6 +801,7 @@ export function CampaignEditor({
               value={testAddress.value}
               onChange={testAddress.setValue}
               testId="correos-editor-prueba-destino"
+              wrap
             >
               <Button
                 type="button"

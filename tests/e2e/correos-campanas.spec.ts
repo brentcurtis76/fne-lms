@@ -603,6 +603,26 @@ test.describe('Correos campaigns — admin', () => {
     await expect(page.getByTestId('correos-editor-resultado')).toContainText('Cambios guardados', { timeout: 30_000 });
     expect(await read()).toEqual(first);
 
+    // Release 10 fix 2 (G1): the saved email's «Guardar y enviar prueba» stays whole inside the left column, beside
+    // the email, at 1280 and at 1440 (measured at rest, after the frame's transition).
+    const testButton = page.getByTestId('correos-editor-guardar-prueba');
+    for (const width of [1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(testButton).toBeVisible({ timeout: 30_000 });
+      await expectNoSidewaysScroll(page);
+      const fits = await testButton.evaluate((button) => {
+        const own = button.getBoundingClientRect();
+        const left = document.querySelector('[data-testid="correos-editor-campos"]')!.getBoundingClientRect();
+        const email = document.querySelector('aside[aria-label="El correo como lo verán las personas"]')!.getBoundingClientRect();
+        const overlaps = own.left < email.right && email.left < own.right && own.top < email.bottom && email.top < own.bottom;
+        return { right: own.right, leftColumnRight: left.right, overlaps, scrollWidth: button.scrollWidth, clientWidth: button.clientWidth };
+      });
+      expect(fits.right, `at ${width} the test button ends inside the left column`).toBeLessThanOrEqual(fits.leftColumnRight + 1);
+      expect(fits.overlaps, `at ${width} the test button is not under the email`).toBe(false);
+      expect(fits.scrollWidth, `at ${width} the test button's label is whole`).toBeLessThanOrEqual(fits.clientWidth + 1);
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+
     // E1 at 390: the email below the form, nothing sideways.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();

@@ -10,7 +10,7 @@
  *   - no colour mark and no background key (a brand's palette is its own, so no key is in every palette);
  *   - no subject and no preview line: the admin writes them (a placeholder subject could be sent by accident).
  */
-import type { Block, EmailContent, RichBody, RichInline, RichNode } from './types';
+import type { Block, EmailContent, RichNode } from './types';
 
 export type StartingDesignKey = 'boletin' | 'invitacion' | 'comunicado' | 'en-blanco';
 
@@ -41,83 +41,136 @@ export interface StartingDesign {
 }
 
 // --- small builders of the rich body -----------------------------------------------------------------------
+// Why this shape: the hours-ledger inventory test traces every production file, and functions handed nested pieces
+// (`rich(paragraph(words(…)))`, `empty([...blocks])`) made its work explode; builders that take only words keep it small.
 
-const rich = (...nodes: RichNode[]): RichBody => ({ format: 'rich', version: 1, nodes });
-const words = (text: string): RichInline => ({ type: 'text', text });
-const bold = (text: string): RichInline => ({ type: 'text', text, bold: true });
-const paragraph = (...content: RichInline[]): RichNode => ({ type: 'paragraph', content });
-const heading = (level: 2 | 3, text: string): RichNode => ({ type: 'heading', level, content: [words(text)] });
+function heading(level: 2 | 3, text: string): RichNode {
+  return { type: 'heading', level, content: [{ type: 'text', text }] };
+}
+
+function paragraph(text: string): RichNode {
+  return { type: 'paragraph', content: [{ type: 'text', text }] };
+}
+
+function boldParagraph(text: string): RichNode {
+  return { type: 'paragraph', content: [{ type: 'text', text, bold: true }] };
+}
+
+/** A paragraph that opens with a bold label, as «Fecha: día, mes y hora». */
+function labelledParagraph(label: string, text: string): RichNode {
+  return { type: 'paragraph', content: [{ type: 'text', text: label, bold: true }, { type: 'text', text }] };
+}
 
 function siteAddress(baseUrl: string): string {
   return `${baseUrl.replace(/\/+$/, '')}/`;
 }
 
-function empty(blocks: Block[]): EmailContent {
-  return { subject: '', previewLine: '', blocks };
-}
-
 // --- the designs -------------------------------------------------------------------------------------------
 
-const ITEM_COUNT = 3;
+function newsItem(picture: string): Block {
+  return {
+    kind: 'columns',
+    left: { picture: { url: picture, description: 'Imagen de muestra de la noticia: formas grises.' } },
+    right: {
+      text: {
+        format: 'rich',
+        version: 1,
+        nodes: [heading(3, 'Título de la noticia'), paragraph('Escribe aquí el texto de tu noticia.')],
+      },
+    },
+  };
+}
 
 function newsletter(options: StartingDesignOptions): EmailContent {
   const items = options.pictures.items.length > 0 ? options.pictures.items : [options.pictures.header];
-  const blocks: Block[] = [
-    { kind: 'header-picture', url: options.pictures.header, description: 'Imagen de muestra: formas grises sobre un fondo claro.' },
-    {
-      kind: 'text',
-      body: rich(
-        heading(2, 'Título del boletín'),
-        paragraph(words('Escribe aquí una introducción breve: qué trae este número y por qué vale la pena leerlo.'))
-      ),
-    },
-  ];
-  for (let n = 0; n < ITEM_COUNT; n += 1) {
-    if (n > 0) blocks.push({ kind: 'divider' });
-    blocks.push({
-      kind: 'columns',
-      left: { picture: { url: items[n % items.length], description: 'Imagen de muestra de la noticia: formas grises.' } },
-      right: { text: rich(heading(3, 'Título de la noticia'), paragraph(words('Escribe aquí el texto de tu noticia.'))) },
-    });
-  }
-  blocks.push({ kind: 'button', label: 'Ver más novedades', link: siteAddress(options.baseUrl) });
-  return empty(blocks);
+  return {
+    subject: '',
+    previewLine: '',
+    blocks: [
+      { kind: 'header-picture', url: options.pictures.header, description: 'Imagen de muestra: formas grises sobre un fondo claro.' },
+      {
+        kind: 'text',
+        body: {
+          format: 'rich',
+          version: 1,
+          nodes: [
+            heading(2, 'Título del boletín'),
+            paragraph('Escribe aquí una introducción breve: qué trae este número y por qué vale la pena leerlo.'),
+          ],
+        },
+      },
+      newsItem(items[0]),
+      { kind: 'divider' },
+      newsItem(items[1 % items.length]),
+      { kind: 'divider' },
+      newsItem(items[2 % items.length]),
+      { kind: 'button', label: 'Ver más novedades', link: siteAddress(options.baseUrl) },
+    ],
+  };
 }
 
 function invitation(options: StartingDesignOptions): EmailContent {
-  return empty([
-    {
-      kind: 'text',
-      body: rich(
-        heading(2, 'Nombre del evento'),
-        paragraph(words('Escribe aquí una invitación breve: de qué se trata, a quién está dirigido y por qué vale la pena asistir.'))
-      ),
-    },
-    {
-      kind: 'highlight',
-      body: rich(paragraph(bold('Fecha:'), words(' día, mes y hora')), paragraph(bold('Lugar:'), words(' dirección del evento'))),
-    },
-    { kind: 'button', label: 'Más información', link: siteAddress(options.baseUrl) },
-  ]);
+  return {
+    subject: '',
+    previewLine: '',
+    blocks: [
+      {
+        kind: 'text',
+        body: {
+          format: 'rich',
+          version: 1,
+          nodes: [
+            heading(2, 'Nombre del evento'),
+            paragraph('Escribe aquí una invitación breve: de qué se trata, a quién está dirigido y por qué vale la pena asistir.'),
+          ],
+        },
+      },
+      {
+        kind: 'highlight',
+        body: {
+          format: 'rich',
+          version: 1,
+          nodes: [labelledParagraph('Fecha:', ' día, mes y hora'), labelledParagraph('Lugar:', ' dirección del evento')],
+        },
+      },
+      { kind: 'button', label: 'Más información', link: siteAddress(options.baseUrl) },
+    ],
+  };
 }
 
 function announcement(): EmailContent {
-  return empty([
-    {
-      kind: 'text',
-      body: rich(
-        heading(2, 'Título del comunicado'),
-        paragraph(words('Escribe aquí el mensaje principal en pocas líneas.')),
-        paragraph(words('Agrega en este párrafo los detalles que quien lee necesita conocer: qué cambia, desde cuándo y qué debe hacer.')),
-        paragraph(words('Si hace falta, usa un párrafo más para las preguntas frecuentes o para dónde pedir ayuda.'))
-      ),
-    },
-    { kind: 'divider' },
-    {
-      kind: 'text',
-      body: rich(paragraph(words('Escribe aquí un saludo de cierre.')), paragraph(bold('Nombre y cargo de quien firma'))),
-    },
-  ]);
+  return {
+    subject: '',
+    previewLine: '',
+    blocks: [
+      {
+        kind: 'text',
+        body: {
+          format: 'rich',
+          version: 1,
+          nodes: [
+            heading(2, 'Título del comunicado'),
+            paragraph('Escribe aquí el mensaje principal en pocas líneas.'),
+            paragraph('Agrega en este párrafo los detalles que quien lee necesita conocer: qué cambia, desde cuándo y qué debe hacer.'),
+            paragraph('Si hace falta, usa un párrafo más para las preguntas frecuentes o para dónde pedir ayuda.'),
+          ],
+        },
+      },
+      { kind: 'divider' },
+      {
+        kind: 'text',
+        body: {
+          format: 'rich',
+          version: 1,
+          nodes: [paragraph('Escribe aquí un saludo de cierre.'), boldParagraph('Nombre y cargo de quien firma')],
+        },
+      },
+    ],
+  };
+}
+
+function blank(): EmailContent {
+  return { subject: '', previewLine: '', blocks: [] };
 }
 
 export const STARTING_DESIGNS: readonly StartingDesign[] = [
@@ -147,7 +200,7 @@ export const STARTING_DESIGNS: readonly StartingDesign[] = [
     name: 'En blanco',
     description: 'Un correo vacío para armarlo bloque por bloque.',
     hasPictures: false,
-    build: () => empty([]),
+    build: blank,
   },
 ];
 

@@ -252,6 +252,40 @@ function shapeLists(editor: Editor): boolean {
   return true;
 }
 
+/**
+ * Release 9, fix 2 (scenarios I2, I3): takes out of the editor's own document, at once and visibly, the formatting
+ * that `docToRich` would drop on its way to the shared state and that would still show here: a colour that does not
+ * read on the block's background (`allowed`). Without it the editor would keep showing what the state, the other side
+ * and what is saved no longer hold. Marks only, so the caret and the text stay where they are. A colour waiting to be
+ * typed (a stored mark) that is not allowed is dropped too. True when it changed anything; that change comes back
+ * through the editor's update, which then gives out the body. (A size inside a heading is dropped by the state too,
+ * but it shows nowhere: both surfaces draw a heading at its own size; release 8 keeps it for when the line stops
+ * being a heading, and so does this.)
+ */
+function dropRefused(editor: Editor, allowed: readonly string[]): boolean {
+  const { state } = editor;
+  const colorType = state.schema.marks[COLOR_MARK];
+  const refused: { from: number; to: number; mark: (typeof state.doc.marks)[number] }[] = [];
+  state.doc.descendants((node, pos) => {
+    if (!node.isText) return true;
+    for (const mark of node.marks) {
+      if (mark.type === colorType && !allowed.includes(String(mark.attrs.key ?? ''))) refused.push({ from: pos, to: pos + node.nodeSize, mark });
+    }
+    return false;
+  });
+  const stored = state.storedMarks;
+  const keptStored = stored ? stored.filter((mark) => !(mark.type === colorType && !allowed.includes(String(mark.attrs.key ?? '')))) : null;
+  const storedChanged = Boolean(stored && keptStored && keptStored.length !== stored.length);
+  if (refused.length === 0 && !storedChanged) return false;
+  const tr = state.tr;
+  for (const item of refused) tr.removeMark(item.from, item.to, item.mark);
+  if (storedChanged) tr.setStoredMarks(keptStored);
+  // Not a step of its own for undo: undoing the admin's last step takes this with it.
+  tr.setMeta('addToHistory', false);
+  editor.view.dispatch(tr);
+  return true;
+}
+
 /** What `useRichBody` needs: the body, where its changes go, the brand and background, and the surface's attributes. */
 export interface RichBodyOptions {
   value: TextBody;
@@ -303,10 +337,16 @@ export function useRichBody({ value, onChange, brand, background = null, readOnl
         // A list shape the stored tree cannot hold (a list inside a bullet, an aligned bullet: pasted content, «- »
         // typed in a bullet) is put right in the editor at once, visibly; that change calls this again.
         if (shapeLists(current)) return;
+        // Formatting the state would drop leaves this document too (one state: neither side shows what the other does not).
+        if (dropRefused(current, allowedRef.current)) return;
         const body = docToRich(current.getJSON(), { colors: allowedRef.current });
         lastValue.current = body;
         given.current.add(body);
         onChangeRef.current(body);
+      },
+      // A colour chosen with no text selected waits for the next letters: one that is not allowed is not kept.
+      onTransaction: ({ editor: current, transaction }) => {
+        if (!transaction.docChanged && transaction.storedMarksSet) dropRefused(current, allowedRef.current);
       },
     },
     [colors, ownerDocument]

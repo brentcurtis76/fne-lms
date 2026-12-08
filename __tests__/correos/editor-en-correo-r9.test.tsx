@@ -418,6 +418,80 @@ describe('I3, I8, I13: the toolbar inside the email and what reaches the state',
   });
 });
 
+describe('I2, I3 (release 9, fix 2): the picture’s toolbar follows the block’s background, and what the state drops leaves the picture', () => {
+  const colourIds = () =>
+    within(screen.getByTestId('correos-editor-en-correo-texto-colores'))
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('data-testid'));
+  const pictureColour = (key: string) => `correos-editor-en-correo-texto-color-${key}`;
+  // The body as the shared state would hold it, read with every palette key, so a colour still in a document shows.
+  const everyKey = EDITOR_BRAND.colors.map((entry) => entry.key);
+  const fullBodyOf = (element: HTMLElement) => docToRich(editorOf(element).getJSON() as never, { colors: everyKey });
+
+  it('a background changed in the form changes the colours the picture offers at once, before any other focus', async () => {
+    fakeFetch();
+    newEditor({ subject: 'Asunto inventado', previewLine: '', blocks: [{ kind: 'text', body: rich(p(text('Hola mundo'))), background: 'azul' }] });
+    await framed();
+    const surface = pictureTexts()[0];
+    fireEvent.focus(surface);
+    act(() => {
+      editorOf(surface).commands.setTextSelection({ from: 1, to: 5 } as unknown as number);
+    });
+    fireEvent.click(screen.getByTestId('correos-editor-en-correo-texto-color'));
+    // On «Azul» white reads, so it is offered.
+    expect(colourIds()).toContain(pictureColour('blanco'));
+    fireEvent.click(screen.getByTestId('correos-editor-en-correo-texto-color'));
+
+    // The admin turns the block white in the form; the picture's text keeps the toolbar (no new focus).
+    fireEvent.click(screen.getByTestId('correos-bloque-fondo-blanco'));
+    fireEvent.click(screen.getByTestId('correos-editor-en-correo-texto-color'));
+    expect(colourIds()).not.toContain(pictureColour('blanco'));
+    expect(colourIds()).toEqual([...EDITOR_BRAND.textKeysOn.blanco.map(pictureColour), 'correos-editor-en-correo-texto-color-ninguno']);
+    // A colour chosen now is one the state keeps: picture, form and state agree.
+    fireEvent.click(screen.getByTestId(pictureColour('azul')));
+    const form = screen.getByTestId('correos-bloque-texto');
+    expect(fullBodyOf(surface)).toEqual(rich(p(text('Hola', { color: 'azul' }), text(' mundo'))));
+    expect(fullBodyOf(form)).toEqual(fullBodyOf(surface));
+  });
+
+  it('a colour the background refuses, set by any way, leaves the picture’s own document too (and the form never shows it)', async () => {
+    fakeFetch();
+    newEditor({ subject: 'Asunto inventado', previewLine: '', blocks: [{ kind: 'text', body: rich(p(text('Hola mundo'))), background: 'blanco' }] });
+    await framed();
+    const surface = pictureTexts()[0];
+    const form = screen.getByTestId('correos-bloque-texto');
+    const editor = editorOf(surface) as unknown as { commands: { setTextSelection: (range: unknown) => boolean; setMark: (name: string, attrs: unknown) => boolean; insertContent: (content: unknown) => boolean } };
+    // White on white: what a toolbar still holding an older background's list would do.
+    act(() => {
+      editor.commands.setTextSelection({ from: 1, to: 5 });
+      editor.commands.setMark('paletteColor', { key: 'blanco' });
+    });
+    expect(surface.querySelector('[data-correos-color]')).toBeNull();
+    expect(form.querySelector('[data-correos-color]')).toBeNull();
+    expect(fullBodyOf(surface)).toEqual(rich(p(text('Hola mundo'))));
+    expect(fullBodyOf(form)).toEqual(fullBodyOf(surface));
+
+    // Chosen with nothing selected, it is not kept for the next letters either.
+    act(() => {
+      editor.commands.setTextSelection(11);
+      editor.commands.setMark('paletteColor', { key: 'blanco' });
+      editor.commands.insertContent('!');
+    });
+    expect(surface.querySelector('[data-correos-color]')).toBeNull();
+    expect(fullBodyOf(surface)).toEqual(rich(p(text('Hola mundo!'))));
+    expect(fullBodyOf(form)).toEqual(fullBodyOf(surface));
+
+    // An allowed colour stays, on both sides.
+    act(() => {
+      editor.commands.setTextSelection({ from: 1, to: 5 });
+      editor.commands.setMark('paletteColor', { key: 'azul' });
+    });
+    // (The picture's nodes belong to its frame's document: their text is read directly.)
+    expect(surface.querySelector('[data-correos-color="azul"]')?.textContent).toBe('Hola');
+    expect(form.querySelector('[data-correos-color="azul"]')).toHaveTextContent('Hola');
+  });
+});
+
 // ---------------------------------------------------------------------------------------------------------
 
 describe('I4, I12: selecting a block, by click and by keyboard; Escape and a click outside', () => {

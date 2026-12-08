@@ -315,6 +315,7 @@ export function EmailPicture({ look, brand, blocks, setBlocks, selectedKey, onSe
       onSelect={onSelect}
       onBody={setBody}
       onActive={(editor, background) => setActive({ editor, background })}
+      onBackground={(editor, background) => setActive((current) => (current && current.editor === editor && current.background !== background ? { editor, background } : current))}
       handleLabel={DRAG_WORDS.handle((placeOf.get(item as Block) ?? 0) + 1, count, BLOCK_KIND_WORDS[item.kind] ?? item.kind)}
     />
   );
@@ -443,6 +444,7 @@ function PictureBlock({
   onSelect,
   onBody,
   onActive,
+  onBackground,
   handleLabel,
 }: {
   block: EditorBlock;
@@ -456,6 +458,7 @@ function PictureBlock({
   onSelect: (key: string | null) => void;
   onBody: (key: string, place: BodyPlace, body: TextBody) => void;
   onActive: (editor: Editor, background: string | null) => void;
+  onBackground: (editor: Editor, background: string | null) => void;
   handleLabel: string;
 }) {
   const drag = useBlockSortable(block.key);
@@ -481,6 +484,7 @@ function PictureBlock({
         label={PICTURE_WORDS.text(kindWord, place)}
         onChange={(next) => onBody(block.key, place, next)}
         onActive={onActive}
+        onBackground={onBackground}
       />
     );
 
@@ -559,6 +563,7 @@ function PictureText({
   label,
   onChange,
   onActive,
+  onBackground,
 }: {
   value: TextBody;
   colors: RichColors;
@@ -569,6 +574,8 @@ function PictureText({
   label: string;
   onChange: (body: TextBody) => void;
   onActive: (editor: Editor, background: string | null) => void;
+  /** Release 9, fix 2: the block's background changed; the toolbar, if it acts on this text, follows at once. */
+  onBackground: (editor: Editor, background: string | null) => void;
 }) {
   const attributes: Record<string, string> = {
     role: 'textbox',
@@ -596,6 +603,13 @@ function PictureText({
     return () => {
       editor.off('focus', mark);
     };
+  }, [editor, background]);
+  // The block's background changed (in the form): if the toolbar acts on this text, its colours follow before the
+  // next paint, not at the next focus, so it never offers a colour that does not read on the new background.
+  const onBackgroundRef = useRef(onBackground);
+  onBackgroundRef.current = onBackground;
+  useIsoLayoutEffect(() => {
+    if (editor && !editor.isDestroyed) onBackgroundRef.current(editor, background);
   }, [editor, background]);
   return (
     <div ref={box}>

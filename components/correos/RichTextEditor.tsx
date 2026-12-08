@@ -22,6 +22,7 @@ import { openTextBody, validateRichBody } from '../../lib/correos/validate';
 import type { RichSize, TextBody } from '../../lib/correos/types';
 import { asRich, COLOR_MARK, docToRich, listsAsStored, richToDoc, SIZE_MARK, type DocNode } from './rich-convert';
 import { surfaceOf, textKeysFor, type EditorBrand, type EditorColor } from './editor-brand';
+import { useEditingLocked } from './editing-lock';
 
 /** The words of the toolbar and the link field. */
 export const RICH_EDITOR_WORDS = Object.freeze({
@@ -314,6 +315,8 @@ export interface RichBodyOptions {
  */
 export function useRichBody({ value, onChange, brand, background = null, readOnly = false, attributes, ownerDocument = null }: RichBodyOptions): Editor | null {
   const colors = useMemo(() => brand?.colors ?? [], [brand]);
+  // Release 9, fix 2: while a save is on its way the text cannot be changed (see `editing-lock.ts`).
+  const locked = useEditingLocked();
   const allowed = textKeysFor(brand, background);
   const allowedRef = useRef(allowed);
   allowedRef.current = allowed;
@@ -365,8 +368,8 @@ export function useRichBody({ value, onChange, brand, background = null, readOnl
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     editor.setOptions({ editorProps: { attributes: JSON.parse(attributeKey) as Record<string, string> } });
-    editor.setEditable(!readOnly, false);
-  }, [editor, attributeKey, readOnly]);
+    editor.setEditable(!readOnly && !locked, false);
+  }, [editor, attributeKey, readOnly, locked]);
 
   return editor;
 }
@@ -517,11 +520,13 @@ export function RichToolbar({ editor, brand, allowed, t, nameSuffix }: { editor:
   const [address, setAddress] = useState('');
   const [linkError, setLinkError] = useState<string | null>(null);
   const linkInput = useRef<HTMLInputElement>(null);
-  const off = !editor;
+  // Release 9, fix 2: every button is off while a save is on its way (see `editing-lock.ts`).
+  const locked = useEditingLocked();
+  const off = !editor || locked;
   const active = (name: string, attrs?: Record<string, unknown>) => Boolean(editor?.isActive(name, attrs));
   const inHeading = active('heading');
   const run = (command: (chain: ReturnType<Editor['chain']>) => ReturnType<Editor['chain']>) => {
-    if (!editor) return;
+    if (!editor || locked) return;
     command(editor.chain().focus()).run();
   };
   const sizeOf = (): RichSize => {
@@ -551,7 +556,7 @@ export function RichToolbar({ editor, brand, allowed, t, nameSuffix }: { editor:
   };
 
   const setLink = () => {
-    if (!editor) return;
+    if (!editor || locked) return;
     const typed = address.trim();
     const href = typed.length <= MAX_RICH_LINK_LENGTH ? safeUrl(typed, { allowMailto: true }) : null;
     if (!href || href.length > MAX_RICH_LINK_LENGTH) {
@@ -703,7 +708,7 @@ export function RichToolbar({ editor, brand, allowed, t, nameSuffix }: { editor:
         </ToolButton>
       </div>
 
-      {panel === 'link' ? (
+      {panel === 'link' && !off ? (
         <div id={linkPanelId} className="flex min-w-0 flex-col gap-2 border border-t-0 border-gray-300 bg-white p-2" data-testid={t('correos-texto-enlace-panel')}>
           <label htmlFor={`${linkPanelId}-campo`} className="text-sm font-medium text-gray-700">
             {RICH_EDITOR_WORDS.linkField}
@@ -766,7 +771,7 @@ export function RichToolbar({ editor, brand, allowed, t, nameSuffix }: { editor:
         </div>
       ) : null}
 
-      {panel === 'color' ? (
+      {panel === 'color' && !off ? (
         <div
           id={colorPanelId}
           role="group"

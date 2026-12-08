@@ -33,6 +33,7 @@ import { LIVE_WORDS, LiveEmailPanel, LiveNotices, useLiveEmail, VersionChooser, 
 import { EmailPicture, PICTURE_WORDS, useWideScreen } from './EmailPicture';
 import { RichTextEditor } from './RichTextEditor';
 import { BlockSortList, DRAG_WORDS, DragHandle, SortableBlock, type BlockDragParts } from './BlockDrag';
+import { EditingLock } from './editing-lock';
 
 const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
 
@@ -190,17 +191,26 @@ export function CampaignEditor({
         return;
       }
     }
+    // Release 9, fix 2: from here until the answer (and, for a new campaign, until its page has taken over) nothing
+    // of the email can be changed: the request carries the blocks as they are now, so what was typed or moved
+    // meanwhile would be lost (a new campaign's page shows only what was sent) or called saved when it was not.
     setSaving(true);
     const sentOn = abOn;
     const body = { subject, previewLine, blocks: toStoredBlocks(blocks), listIds: campaign?.target_list_ids ?? [], ...abtestFields() };
     const answer = campaign
       ? await callApi(campaignApi(campaign.id), { method: 'PATCH', body })
       : await callApi<{ id: string }>('/api/admin/correos/campanas', { method: 'POST', body });
-    setSaving(false);
     if (answer.status === 201 && answer.body && typeof (answer.body as { id?: unknown }).id === 'string') {
-      router.replace(`/admin/correos/campanas/${(answer.body as { id: string }).id}?guardada=1`);
+      // Still locked while the saved campaign's page opens; unlocked only if that move does not happen.
+      Promise.resolve(router.replace(`/admin/correos/campanas/${(answer.body as { id: string }).id}?guardada=1`)).then(
+        (went) => {
+          if (went === false) setSaving(false);
+        },
+        () => setSaving(false)
+      );
       return;
     }
+    setSaving(false);
     if (answer.status === 200) {
       storedOn.current = sentOn;
       show({ tone: 'success', title: 'Cambios guardados.' });
@@ -329,14 +339,17 @@ export function CampaignEditor({
   const selectedOf = (version: Version) => (showPicture && selected?.version === version ? selected.key : null);
 
   return (
+    <EditingLock.Provider value={saving}>
     <form
       onSubmit={save}
       noValidate
       className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[minmax(24rem,1fr)_minmax(0,600px)]"
       data-testid="correos-editor"
       aria-label="Contenido de la campaña"
+      aria-busy={saving || undefined}
     >
-      <div className="flex min-w-0 flex-col gap-6">
+      {/* Release 9, fix 2: every field, button and handle of the form is off while a save is on its way. */}
+      <fieldset disabled={saving} className="m-0 flex min-w-0 flex-col gap-6 border-0 p-0" data-testid="correos-editor-campos">
         {readOnly && campaign ? (
           <Notice tone="neutral" title="Solo lectura." data-testid="correos-editor-solo-lectura">
             Esta campaña está «{stateWord(campaign.state, campaign.cancel_reason).toLowerCase()}» y su contenido ya no se puede cambiar.
@@ -504,7 +517,7 @@ export function CampaignEditor({
             <span className="text-sm text-gray-600">Guardar no envía nada.</span>
           </div>
         )}
-      </div>
+      </fieldset>
       <aside className="min-w-0 xl:sticky xl:top-24 xl:self-start" aria-label="El correo como lo verán las personas">
         {pictureOffered ? (
           <div className="mb-3 flex flex-wrap gap-1" role="group" aria-label={PICTURE_WORDS.modes} data-testid="correos-editor-modo">
@@ -555,6 +568,7 @@ export function CampaignEditor({
       </aside>
       {confirmDialog}
     </form>
+    </EditingLock.Provider>
   );
 }
 

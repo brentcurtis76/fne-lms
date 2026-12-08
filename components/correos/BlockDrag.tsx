@@ -36,6 +36,7 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalList
 import { restrictToParentElement, restrictToVerticalAxis, restrictToWindowEdges } from '@dnd-kit/modifiers';
 import { CSS } from '@dnd-kit/utilities';
 import { BLOCK_KIND_WORDS, moveBlockTo, type EditorBlock } from './campaign-screens';
+import { useEditingLocked } from './editing-lock';
 
 export const DRAG_WORDS = Object.freeze({
   handle: (place: number, count: number, kind: string, of = '') => `Arrastrar el bloque ${place} de ${count}: ${kind.toLowerCase()}${of}`,
@@ -211,15 +212,18 @@ export interface BlockDragParts {
 }
 
 export function useBlockSortable(key: string): BlockDragParts {
+  // Release 9, fix 2: no block can be picked up while a save is on its way (see `editing-lock.ts`).
+  const locked = useEditingLocked();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: key,
+    disabled: locked,
     attributes: { roleDescription: DRAG_WORDS.roleDescription },
   });
   return {
     setNodeRef,
     style: { transform: CSS.Translate.toString(transform), transition: transition ?? undefined },
     isDragging,
-    handle: { ref: setActivatorNodeRef, props: { ...attributes, ...(listeners ?? {}) } },
+    handle: { ref: setActivatorNodeRef, props: { ...attributes, ...(locked ? {} : listeners ?? {}), ...(locked ? { disabled: true } : {}) } },
   };
 }
 

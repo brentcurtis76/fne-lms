@@ -673,3 +673,150 @@ describe('I5, I11, I10: the switch, the narrow screen and version B', () => {
     expect(screen.getByTestId('correos-editor-vista-viva')).toBeInTheDocument();
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------
+
+describe('I2, I7, G5 (release 9, fix 2): nothing can be typed or dragged while a save is on its way', () => {
+  const CAMPAIGN_ID = '77777777-7777-4777-8777-777777777777';
+  const CREATE_URL = '/api/admin/correos/campanas';
+  const PATCH_URL = `/api/admin/correos/campanas/${CAMPAIGN_ID}`;
+  type Pending = { url: string; method: string; body: { subject: string; blocks: Block[] }; answer: (status: number, body: unknown) => Promise<void> };
+
+  /** The live preview answers at once; a save waits until the test answers it. */
+  function lateSaves() {
+    const pending: Pending[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (String(url) === LIVE_PREVIEW_URL) return new Response(JSON.stringify({ subject: 's', html: '<p>correo</p>', text: '', bytes: 100, tooLarge: false }), { status: 200 });
+        return new Promise<Response>((resolve) => {
+          pending.push({
+            url: String(url),
+            method: init?.method ?? 'GET',
+            body: typeof init?.body === 'string' ? JSON.parse(init.body) : {},
+            answer: async (status, body) => {
+              await act(async () => {
+                resolve(new Response(JSON.stringify(body), { status }));
+                await new Promise((done) => setTimeout(done, 0));
+              });
+            },
+          });
+        });
+      })
+    );
+    return pending;
+  }
+
+  const editable = (element: HTMLElement) => element.getAttribute('contenteditable') === 'true';
+  /** Everything an admin could change the email with: true when every one of them is off. */
+  function allLocked(): void {
+    expect(screen.getByTestId('correos-editor-asunto')).toBeDisabled();
+    expect(screen.getByTestId('correos-editor-vista-previa')).toBeDisabled();
+    for (const handle of screen.getAllByTestId('correos-bloque-arrastrar')) expect(handle).toBeDisabled();
+    for (const button of screen.getAllByTestId('correos-bloque-subir')) expect(button).toBeDisabled();
+    expect(screen.getByTestId('correos-agregar-texto')).toBeDisabled();
+    for (const surface of screen.getAllByTestId('correos-bloque-texto')) expect(editable(surface)).toBe(false);
+    for (const surface of pictureTexts()) expect(editable(surface)).toBe(false);
+    for (const handle of inFrame().getAllByTestId('correos-editor-en-correo-arrastrar')) expect((handle as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId('correos-editor-en-correo-texto-negrita')).toBeDisabled();
+    // What shows that it is saving: the button is busy, and so is the form.
+    expect(screen.getByTestId('correos-editor-guardar')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByTestId('correos-editor')).toHaveAttribute('aria-busy', 'true');
+  }
+  function noneLocked(): void {
+    expect(screen.getByTestId('correos-editor-asunto')).not.toBeDisabled();
+    for (const handle of screen.getAllByTestId('correos-bloque-arrastrar')) expect(handle).not.toBeDisabled();
+    for (const surface of screen.getAllByTestId('correos-bloque-texto')) expect(editable(surface)).toBe(true);
+    for (const surface of pictureTexts()) expect(editable(surface)).toBe(true);
+    for (const handle of inFrame().getAllByTestId('correos-editor-en-correo-arrastrar')) expect((handle as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByTestId('correos-editor-guardar')).not.toHaveAttribute('aria-busy');
+    expect(screen.getByTestId('correos-editor')).not.toHaveAttribute('aria-busy');
+  }
+  const TWO: EmailContent = {
+    subject: 'Asunto inventado',
+    previewLine: '',
+    blocks: [
+      { kind: 'text', body: rich(p(text('Primero'))) },
+      { kind: 'text', body: rich(p(text('Segundo'))) },
+    ],
+  };
+  const order = () => pictureTexts().map((surface) => surface.textContent);
+
+  it('the first save: locked from «Guardar» until the saved campaign’s page takes over; a key on a handle moves nothing', async () => {
+    const pending = lateSaves();
+    newEditor(TWO);
+    await framed();
+    fireEvent.click(screen.getByTestId('correos-editor-guardar'));
+    await waitFor(() => expect(pending).toHaveLength(1));
+    expect(pending[0]).toMatchObject({ url: CREATE_URL, method: 'POST' });
+    allLocked();
+    // A keyboard pick-up on a handle (form or picture) does nothing while the save is on its way.
+    for (const handle of [screen.getAllByTestId('correos-bloque-arrastrar')[0], inFrame().getAllByTestId('correos-editor-en-correo-arrastrar')[0]]) {
+      fireEvent.keyDown(handle, { key: ' ', code: 'Space' });
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+      fireEvent.keyDown(handle.ownerDocument.activeElement ?? handle.ownerDocument.body, { key: 'ArrowDown', code: 'ArrowDown' });
+      fireEvent.keyDown(handle.ownerDocument.activeElement ?? handle.ownerDocument.body, { key: ' ', code: 'Space' });
+    }
+    expect(order()).toEqual(['Primero', 'Segundo']);
+    // The answer: the saved campaign's page opens with what was sent, and nothing could change meanwhile.
+    await pending[0].answer(201, { id: CAMPAIGN_ID });
+    expect(router.replace).toHaveBeenCalledWith(`/admin/correos/campanas/${CAMPAIGN_ID}?guardada=1`);
+    expect(pending[0].body.blocks).toEqual(TWO.blocks);
+    allLocked();
+  });
+
+  it('a failed save unlocks everything with nothing lost; the focus goes to the result, as on release 8', async () => {
+    const pending = lateSaves();
+    newEditor(TWO);
+    await framed();
+    fireEvent.change(screen.getByTestId('correos-editor-asunto'), { target: { value: 'Asunto cambiado' } });
+    const save = screen.getByTestId('correos-editor-guardar');
+    save.focus();
+    fireEvent.click(save);
+    await waitFor(() => expect(pending).toHaveLength(1));
+    allLocked();
+    await pending[0].answer(500, { error: 'No se pudo guardar.' });
+    noneLocked();
+    expect(screen.getByTestId('correos-editor-resultado')).toHaveTextContent('No se guardó.');
+    expect(screen.getByTestId('correos-editor-asunto')).toHaveValue('Asunto cambiado');
+    expect(order()).toEqual(['Primero', 'Segundo']);
+    expect(document.activeElement).toBe(screen.getByTestId('correos-editor-resultado'));
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('a later save (the campaign exists) is locked the same way while it is on its way, and unlocked after', async () => {
+    const pending = lateSaves();
+    render(
+      <CampaignEditor
+        campaign={{
+          id: CAMPAIGN_ID,
+          subject: 'Asunto inventado',
+          previewLine: '',
+          blocks: TWO.blocks,
+          target_list_ids: [],
+          state: 'draft',
+          editable: true,
+          scheduled_at: null,
+          send_started_at: null,
+          completed_at: null,
+          stopped_at: null,
+          cancelled_at: null,
+          cancel_reason: null,
+          created_at: '2026-12-07T12:00:00Z',
+          updated_at: '2026-12-07T12:00:00Z',
+        }}
+        brand={EDITOR_BRAND}
+      />
+    );
+    await framed();
+    fireEvent.click(screen.getByTestId('correos-editor-guardar'));
+    await waitFor(() => expect(pending).toHaveLength(1));
+    expect(pending[0]).toMatchObject({ url: PATCH_URL, method: 'PATCH' });
+    allLocked();
+    await pending[0].answer(200, { ok: true });
+    noneLocked();
+    expect(screen.getByTestId('correos-editor-resultado')).toHaveTextContent('Cambios guardados.');
+  });
+});

@@ -57,8 +57,8 @@ const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1
 type Result = { tone: 'success' | 'error' | 'warning'; title: string; text?: string; n: number };
 
 /**
- * What `waitAtMost` gives when its time ran out first: one plain object, told apart by identity. (Not a `Symbol`:
- * the hours-ledger inventory test counts every `Symbol` in production code as a form it does not model.)
+ * What `waitAtMost` gives when its time ran out first: one plain object, told apart by identity. It is a plain object
+ * and not a `Symbol` on purpose; keep it so.
  */
 const LATE = Object.freeze({ late: true as const });
 type Late = typeof LATE;

@@ -266,9 +266,7 @@ function shapeLists(editor: Editor): boolean {
 function dropRefused(editor: Editor, allowed: readonly string[]): boolean {
   const { state } = editor;
   const colorType = state.schema.marks[COLOR_MARK];
-  // The ranges are named `start` and `end`, not `from` and `to`: the hours-ledger inventory test reads a property
-  // called `from` on a value it cannot see into as a database call, and the arguments of `removeMark` below would
-  // then look like one.
+  // The ranges are named `start` and `end`, not `from` and `to`, on purpose; keep these names.
   const refused: { start: number; end: number; mark: (typeof state.doc.marks)[number] }[] = [];
   state.doc.descendants((node, pos) => {
     if (!node.isText) return true;

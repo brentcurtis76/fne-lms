@@ -257,6 +257,11 @@ export interface RichBodyOptions {
   readOnly?: boolean;
   /** The writing surface's own attributes (class, names, test id, style); they follow every render. */
   attributes: Record<string, string>;
+  /**
+   * Release 9: the document the editor lives in when it is not the page's own (the editor's picture of the email is a
+   * frame of its own): the editor is made there from the start, so it listens to that document's selection.
+   */
+  ownerDocument?: Document | null;
 }
 
 /**
@@ -269,7 +274,7 @@ export interface RichBodyOptions {
  * no keystroke is lost. Any other `value` comes from outside (the other side, a background change that removed a
  * colour, a block copied for version B) and replaces the content without calling `onChange`, so nothing loops.
  */
-export function useRichBody({ value, onChange, brand, background = null, readOnly = false, attributes }: RichBodyOptions): Editor | null {
+export function useRichBody({ value, onChange, brand, background = null, readOnly = false, attributes, ownerDocument = null }: RichBodyOptions): Editor | null {
   const colors = useMemo(() => brand?.colors ?? [], [brand]);
   const allowed = textKeysFor(brand, background);
   const allowedRef = useRef(allowed);
@@ -282,6 +287,7 @@ export function useRichBody({ value, onChange, brand, background = null, readOnl
 
   const editor = useEditor(
     {
+      ...(ownerDocument ? { element: ownerDocument.createElement('div') } : {}),
       extensions: extensionsFor(colors),
       content: richToDoc(asRich(value)) as JSONContent,
       editable: !readOnly,
@@ -299,7 +305,7 @@ export function useRichBody({ value, onChange, brand, background = null, readOnl
         onChangeRef.current(body);
       },
     },
-    [colors]
+    [colors, ownerDocument]
   );
 
   // A value from outside replaces the content (without calling `onChange`: nothing changed for the admin).

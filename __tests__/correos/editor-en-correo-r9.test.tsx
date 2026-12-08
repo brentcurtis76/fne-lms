@@ -147,8 +147,16 @@ function newEditor(content: EmailContent) {
   return render(<CampaignEditor campaign={null} brand={EDITOR_BRAND} start={content} />);
 }
 
-const pictureBlocks = () => screen.getAllByTestId('correos-editor-en-correo-bloque');
-const pictureTexts = () => screen.getAllByTestId('correos-editor-en-correo-texto');
+/** The picture is drawn in a frame of its own: its document. */
+const frameDoc = () => (screen.getByTestId('correos-editor-en-correo-marco') as HTMLIFrameElement).contentDocument!;
+const inFrame = () => within(frameDoc().body);
+const pictureBlocks = () => inFrame().getAllByTestId('correos-editor-en-correo-bloque');
+const pictureTexts = () => inFrame().getAllByTestId('correos-editor-en-correo-texto');
+
+/** The picture's frame, once its document is ready. */
+async function framed(): Promise<void> {
+  await waitFor(() => expect(frameDoc().querySelector('[data-testid="correos-editor-en-correo-hoja"]')).not.toBeNull());
+}
 
 // ---------------------------------------------------------------------------------------------------------
 
@@ -158,8 +166,9 @@ describe('I1, I9, I13: the picture draws every block kind from the content tree 
     return <EmailPicture look={LOOK} brand={EDITOR_BRAND} blocks={rows} setBlocks={setRows} selectedKey={null} onSelect={() => undefined} version="A" />;
   }
 
-  it('one block in the picture per block, in order, with its kind; every rich body is a text to write in', () => {
+  it('one block in the picture per block, in order, with its kind; every rich body is a text to write in', async () => {
     render(<Picture blocks={EVERY_KIND} />);
+    await framed();
     expect(pictureBlocks().map((element) => element.getAttribute('data-kind'))).toEqual(EVERY_KIND.map((block) => block.kind));
     // Text, the two column sides, the highlighted box, the coloured text: five surfaces.
     expect(pictureTexts()).toHaveLength(5);
@@ -167,11 +176,15 @@ describe('I1, I9, I13: the picture draws every block kind from the content tree 
     // Every block of this content is drawn (no placeholder).
     for (const element of pictureBlocks()) expect(element).toHaveAttribute('data-drawn', 'yes');
     // A text on a background is written in that background's colours, from the brand.
-    expect(pictureTexts()[4]).toHaveStyle({ color: EDITOR_BRAND.inkOn.azul });
+    const hex = EDITOR_BRAND.inkOn.azul;
+    const rgb = `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`;
+    // (The frame is another window: its elements are read as plain values.)
+    expect(pictureTexts()[4].style.color).toBe(rgb);
   });
 
-  it('pictures, buttons, lines and spaces are the email’s own drawing, element for element', () => {
+  it('pictures, buttons, lines and spaces are the email’s own drawing, element for element', async () => {
     render(<Picture blocks={EVERY_KIND} />);
+    await framed();
     const byKind = (kind: string) => pictureBlocks().find((element) => element.getAttribute('data-kind') === kind)!;
     for (const block of EVERY_KIND.filter((item) => ['picture', 'button', 'divider', 'spacer'].includes(item.kind))) {
       const drawn = byKind(block.kind).firstElementChild!;
@@ -181,13 +194,14 @@ describe('I1, I9, I13: the picture draws every block kind from the content tree 
     }
   });
 
-  it('logo, header band and footer (legal lines and list links) are drawn, are not blocks and hold nothing to type in or follow', () => {
+  it('logo, header band and footer (legal lines and list links) are drawn, are not blocks and hold nothing to type in or follow', async () => {
     render(<Picture blocks={EVERY_KIND} />);
-    const sheet = screen.getByTestId('correos-editor-en-correo-hoja');
+    await framed();
+    const sheet = inFrame().getByTestId('correos-editor-en-correo-hoja');
     const logo = sheet.querySelector('[data-part="logo"] img')!;
     expect(logo).toHaveAttribute('src', BRAND.logo.url);
     expect(logo.closest('[data-testid="correos-editor-en-correo-bloque"]')).toBeNull();
-    const footer = screen.getByTestId('correos-editor-en-correo-pie');
+    const footer = inFrame().getByTestId('correos-editor-en-correo-pie');
     for (const line of BRAND.footerLines) expect(footer).toHaveTextContent(line);
     expect(footer).toHaveTextContent('Darse de baja');
     expect(footer).toHaveTextContent('Preferencias de correo');
@@ -197,10 +211,11 @@ describe('I1, I9, I13: the picture draws every block kind from the content tree 
     expect(sheet.innerHTML).not.toContain('dangerouslySetInnerHTML');
   });
 
-  it('a block the email cannot draw yet (a picture without its file) is still a block, with a placeholder', () => {
+  it('a block the email cannot draw yet (a picture without its file) is still a block, with a placeholder', async () => {
     render(<Picture blocks={[{ kind: 'picture', url: '', description: '' }]} />);
+    await framed();
     expect(pictureBlocks()[0]).toHaveAttribute('data-drawn', 'no');
-    expect(screen.getByTestId('correos-editor-en-correo-vacio')).toHaveTextContent(PICTURE_WORDS.notDrawn);
+    expect(inFrame().getByTestId('correos-editor-en-correo-vacio')).toHaveTextContent(PICTURE_WORDS.notDrawn);
   });
 });
 
@@ -210,6 +225,7 @@ describe('I2, I7: one state, typed from either side', () => {
   it('typing in the picture reaches the state once and the form shows it at once; typing in the form reaches the picture', async () => {
     fakeFetch();
     newEditor({ subject: 'Asunto inventado', previewLine: '', blocks: [{ kind: 'text', body: rich(p(text('Hola'))) }] });
+    await framed();
     const picture = pictureTexts()[0];
     const form = screen.getByTestId('correos-bloque-texto');
     act(() => {
@@ -227,7 +243,7 @@ describe('I2, I7: one state, typed from either side', () => {
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.every(([url]) => url === LIVE_PREVIEW_URL)).toBe(true));
   });
 
-  it('one keystroke in the picture is one change of the state, and the other mount gives out nothing (no loop)', () => {
+  it('one keystroke in the picture is one change of the state, and the other mount gives out nothing (no loop)', async () => {
     const form = vi.fn();
     const picture = vi.fn();
     function Two() {
@@ -261,6 +277,7 @@ describe('I2, I7: one state, typed from either side', () => {
       );
     }
     render(<Two />);
+    await framed();
     const surface = pictureTexts()[0];
     act(() => {
       editorOf(surface).commands.focus('end');
@@ -285,7 +302,7 @@ describe('I2: the same body mounted twice keeps the caret of the side typed in a
     return <EditorContent editor={editor} />;
   }
 
-  it('fast typing: an older body of its own that arrives late changes nothing; a body from outside replaces the content', () => {
+  it('fast typing: an older body of its own that arrives late changes nothing; a body from outside replaces the content', async () => {
     const given: TextBody[] = [];
     const start = rich(p(text('Hola')));
     const { rerender } = render(<Surface value={start} onChange={(body) => given.push(body)} />);
@@ -310,9 +327,10 @@ describe('I2: the same body mounted twice keeps the caret of the side typed in a
     expect(given).toHaveLength(10);
   });
 
-  it('typing fast in the picture of the whole editor loses nothing and leaves the caret at the end', () => {
+  it('typing fast in the picture of the whole editor loses nothing and leaves the caret at the end', async () => {
     fakeFetch();
     newEditor({ subject: 'Asunto inventado', previewLine: '', blocks: [{ kind: 'text', body: rich(p(text('Hola'))) }] });
+    await framed();
     const surface = pictureTexts()[0];
     const editor = editorOf(surface);
     act(() => editor.commands.focus('end'));
@@ -327,9 +345,10 @@ describe('I2: the same body mounted twice keeps the caret of the side typed in a
     expect(editorOf(screen.getByTestId('correos-bloque-texto')).getText()).toBe(`Hola${words}`);
   });
 
-  it('I8: undo and redo in the picture work on what was typed there', () => {
+  it('I8: undo and redo in the picture work on what was typed there', async () => {
     fakeFetch();
     newEditor({ subject: 'Asunto inventado', previewLine: '', blocks: [{ kind: 'text', body: rich(p(text('Hola'))) }] });
+    await framed();
     const surface = pictureTexts()[0];
     const editor = editorOf(surface);
     act(() => {
@@ -352,9 +371,10 @@ describe('I2: the same body mounted twice keeps the caret of the side typed in a
 // ---------------------------------------------------------------------------------------------------------
 
 describe('I3, I8, I13: the toolbar inside the email and what reaches the state', () => {
-  it('the shared toolbar acts on the text that has the caret in the picture, and the form shows it', () => {
+  it('the shared toolbar acts on the text that has the caret in the picture, and the form shows it', async () => {
     fakeFetch();
     newEditor({ subject: 'Asunto inventado', previewLine: '', blocks: [{ kind: 'text', body: rich(p(text('Hola mundo'))) }] });
+    await framed();
     // Before any text had the caret, the buttons are off.
     expect(screen.getByTestId('correos-editor-en-correo-texto-negrita')).toBeDisabled();
     const surface = pictureTexts()[0];
@@ -364,17 +384,18 @@ describe('I3, I8, I13: the toolbar inside the email and what reaches the state',
       editorOf(surface).commands.setTextSelection({ from: 1, to: 5 } as unknown as number);
     });
     fireEvent.click(screen.getByTestId('correos-editor-en-correo-texto-negrita'));
-    expect(surface.querySelector('strong')).toHaveTextContent('Hola');
+    expect(surface.querySelector('strong')?.textContent).toBe('Hola');
     expect(screen.getByTestId('correos-bloque-texto').querySelector('strong')).toHaveTextContent('Hola');
     fireEvent.click(screen.getByTestId('correos-editor-en-correo-texto-titulo-grande'));
-    expect(surface.querySelector('h2')).toHaveTextContent('Hola mundo');
+    expect(surface.querySelector('h2')?.textContent).toBe('Hola mundo');
     // The same buttons as the form, named as being in the email.
     expect(screen.getByRole('toolbar', { name: `Formato del texto${PICTURE_WORDS.toolbarSuffix}` })).toBeInTheDocument();
   });
 
-  it('whatever is pasted or typed in the picture, only the allowed shapes reach the state', () => {
+  it('whatever is pasted or typed in the picture, only the allowed shapes reach the state', async () => {
     fakeFetch();
     newEditor({ subject: 'Asunto inventado', previewLine: '', blocks: [{ kind: 'text', body: rich(p(text('Hola'))) }] });
+    await framed();
     const surface = pictureTexts()[0];
     const editor = editorOf(surface);
     act(() => {
@@ -410,9 +431,10 @@ describe('I4, I12: selecting a block, by click and by keyboard; Escape and a cli
     ],
   };
 
-  it('a click selects a block: outlined, named, and its card in the form marked; another click moves it; Escape clears it', () => {
+  it('a click selects a block: outlined, named, and its card in the form marked; another click moves it; Escape clears it', async () => {
     fakeFetch();
     newEditor(CONTENT);
+    await framed();
     const [first, second] = pictureBlocks();
     expect(first).toHaveAccessibleName('Bloque 1 de 3: texto');
     expect(second).toHaveAccessibleName('Bloque 2 de 3: botón');
@@ -434,15 +456,16 @@ describe('I4, I12: selecting a block, by click and by keyboard; Escape and a cli
     expect(screen.queryByTestId('correos-bloque-seleccionado')).toBeNull();
   });
 
-  it('every block is in the tab order; Enter selects the focused block, Escape leaves it; a click outside clears', () => {
+  it('every block is in the tab order; Enter selects the focused block, Escape leaves it; a click outside clears', async () => {
     fakeFetch();
     newEditor(CONTENT);
+    await framed();
     const blocks = pictureBlocks();
     for (const block of blocks) expect(block).toHaveAttribute('tabindex', '0');
     blocks[2].focus();
     fireEvent.keyDown(blocks[2], { key: 'Enter' });
     expect(blocks[2]).toHaveAttribute('data-selected', 'true');
-    expect(document.activeElement).toBe(blocks[2]);
+    expect(frameDoc().activeElement).toBe(blocks[2]);
     fireEvent.keyDown(blocks[2], { key: 'Escape' });
     expect(blocks[2]).toHaveAttribute('data-selected', 'false');
     // Escape inside a text leaves the text for its block.
@@ -451,7 +474,7 @@ describe('I4, I12: selecting a block, by click and by keyboard; Escape and a cli
     act(() => editorOf(surface).commands.focus());
     fireEvent.keyDown(surface, { key: 'Escape' });
     expect(blocks[0]).toHaveAttribute('data-selected', 'false');
-    expect(document.activeElement).toBe(blocks[0]);
+    expect(frameDoc().activeElement).toBe(blocks[0]);
     // A click outside the picture (but in the selected card) keeps it; anywhere else clears it.
     fireEvent.click(blocks[1]);
     fireEvent.mouseDown(within(screen.getAllByTestId('correos-bloque')[1]).getByTestId('correos-bloque-boton-texto'));
@@ -460,7 +483,7 @@ describe('I4, I12: selecting a block, by click and by keyboard; Escape and a cli
     expect(blocks[1]).toHaveAttribute('data-selected', 'false');
     // The footer and the logo are not blocks: a press there clears, and selects nothing.
     fireEvent.click(blocks[1]);
-    fireEvent.mouseDown(screen.getByTestId('correos-editor-en-correo-pie'));
+    fireEvent.mouseDown(inFrame().getByTestId('correos-editor-en-correo-pie'));
     expect(blocks[1]).toHaveAttribute('data-selected', 'false');
   });
 });
@@ -471,6 +494,7 @@ describe('I5, I11, I10: the switch, the narrow screen and version B', () => {
   it('the picture by default; «Correo real» shows release 8’s panel; the notes and the 90 KB warning show with the picture too', async () => {
     fakeFetch(() => ({ status: 200, body: { subject: 's', html: '<p>correo grande</p>', text: '', bytes: 95_000, tooLarge: true } }));
     newEditor({ subject: '', previewLine: '', blocks: [{ kind: 'text', body: rich(p(text('Hola'))) }] });
+    await framed();
     expect(screen.getByTestId('correos-editor-modo-editar')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('correos-editor-modo-editar')).toHaveTextContent(PICTURE_WORDS.edit);
     expect(screen.getByTestId('correos-editor-modo-real')).toHaveTextContent(PICTURE_WORDS.real);
@@ -490,6 +514,7 @@ describe('I5, I11, I10: the switch, the narrow screen and version B', () => {
     expect(screen.getByTestId('correos-editor-gmail-cortado')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('correos-editor-modo-editar'));
     expect(screen.getByTestId('correos-editor-en-correo')).toBeInTheDocument();
+    await framed();
   });
 
   it('below xl (and so at 390) neither the picture nor the switch: the real email as in release 8', () => {
@@ -501,9 +526,10 @@ describe('I5, I11, I10: the switch, the narrow screen and version B', () => {
     expect(screen.getByTestId('correos-editor-vista-viva')).toBeInTheDocument();
   });
 
-  it('turning the window narrow takes the picture away; wide again brings it back', () => {
+  it('turning the window narrow takes the picture away; wide again brings it back', async () => {
     fakeFetch();
     newEditor({ subject: 'Asunto inventado', previewLine: '', blocks: [{ kind: 'text', body: rich(p(text('Hola'))) }] });
+    await framed();
     expect(screen.getByTestId('correos-editor-en-correo')).toBeInTheDocument();
     act(() => {
       wide = false;
@@ -516,14 +542,17 @@ describe('I5, I11, I10: the switch, the narrow screen and version B', () => {
       listeners.forEach((listener) => listener());
     });
     expect(screen.getByTestId('correos-editor-en-correo')).toBeInTheDocument();
+    await framed();
   });
 
-  it('version B: its own content has the same picture, and typing there changes version B only', () => {
+  it('version B: its own content has the same picture, and typing there changes version B only', async () => {
     fakeFetch();
     newEditor({ subject: 'Asunto inventado', previewLine: '', blocks: [{ kind: 'text', body: rich(p(text('Versión A'))) }] });
+    await framed();
     fireEvent.click(screen.getByTestId('correos-editor-ab-activar'));
     fireEvent.click(screen.getByTestId('correos-editor-ab-propio'));
     fireEvent.click(screen.getByTestId('correos-editor-ver-b'));
+    await framed();
     expect(screen.getByTestId('correos-editor-en-correo')).toHaveAttribute('data-version', 'B');
     const surface = pictureTexts()[0];
     act(() => {
@@ -536,8 +565,9 @@ describe('I5, I11, I10: the switch, the narrow screen and version B', () => {
     fireEvent.click(pictureBlocks()[0]);
     expect(within(screen.getByTestId('correos-editor-bloques-b')).getByTestId('correos-b-bloque')).toHaveAttribute('data-selected', 'true');
     fireEvent.click(screen.getByTestId('correos-editor-ver-a'));
+    await framed();
     expect(screen.getByTestId('correos-editor-en-correo')).toHaveAttribute('data-version', 'A');
-    expect(pictureTexts()[0]).toHaveTextContent('Versión A');
+    expect(pictureTexts()[0].textContent).toBe('Versión A');
   });
 
   it('a read-only campaign keeps release 8’s right side (nothing to type in)', () => {

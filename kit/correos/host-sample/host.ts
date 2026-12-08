@@ -229,7 +229,9 @@ async function sendOne(brand: Brand, message: OneMessage, options: SampleHostOpt
  */
 export async function sendSingle(brand: Brand, message: SingleMessage, options: SampleHostOptions = {}): Promise<SingleSendResult> {
   const destination = await singleDestination(message, noRefusedAddresses);
-  if (!destination.ok) return { status: 'refused', reason: destination.reason };
+  // Told apart by `in`, not by `ok`: the installer's tsconfig (INSTALL.md 2.4, `strict: false`) does not narrow a
+  // union on a boolean field.
+  if ('reason' in destination) return { status: 'refused', reason: destination.reason };
   return sendOne(brand, { to: destination.address, subject: message.subject, html: message.html, text: message.text }, options);
 }
 

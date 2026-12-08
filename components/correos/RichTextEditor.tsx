@@ -248,6 +248,96 @@ function shapeLists(editor: Editor): boolean {
   return true;
 }
 
+/** What `useRichBody` needs: the body, where its changes go, the brand and background, and the surface's attributes. */
+export interface RichBodyOptions {
+  value: TextBody;
+  onChange: (body: TextBody) => void;
+  brand?: EditorBrand | null;
+  background?: string | null;
+  readOnly?: boolean;
+  /** The writing surface's own attributes (class, names, test id, style); they follow every render. */
+  attributes: Record<string, string>;
+}
+
+/**
+ * The TipTap editor of one rich body (release 9, part 9a: shared by the form and the editor's picture of the email,
+ * so both have the same extensions, the same list shaping, the same converters and so the same allow-list).
+ *
+ * The same body can be mounted twice (the form and the picture). Each editor remembers every body it gave out: a
+ * `value` that is one of them is its own (the latest, or an older one still on its way through React while the
+ * admin types fast) and is never put back into the editor, so the caret of the side being typed in never moves and
+ * no keystroke is lost. Any other `value` comes from outside (the other side, a background change that removed a
+ * colour, a block copied for version B) and replaces the content without calling `onChange`, so nothing loops.
+ */
+export function useRichBody({ value, onChange, brand, background = null, readOnly = false, attributes }: RichBodyOptions): Editor | null {
+  const colors = useMemo(() => brand?.colors ?? [], [brand]);
+  const allowed = textKeysFor(brand, background);
+  const allowedRef = useRef(allowed);
+  allowedRef.current = allowed;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  // The body this editor last gave out (or was given), and every body it gave out.
+  const lastValue = useRef<TextBody>(value);
+  const given = useRef(new WeakSet<object>());
+
+  const editor = useEditor(
+    {
+      extensions: extensionsFor(colors),
+      content: richToDoc(asRich(value)) as JSONContent,
+      editable: !readOnly,
+      // In the browser the editor starts with the first render (the page and the tests find it at once); on the
+      // server there is no editor, only the empty frame it fills.
+      immediatelyRender: typeof window !== 'undefined',
+      editorProps: { attributes },
+      onUpdate: ({ editor: current }) => {
+        // A list shape the stored tree cannot hold (a list inside a bullet, an aligned bullet: pasted content, «- »
+        // typed in a bullet) is put right in the editor at once, visibly; that change calls this again.
+        if (shapeLists(current)) return;
+        const body = docToRich(current.getJSON(), { colors: allowedRef.current });
+        lastValue.current = body;
+        given.current.add(body);
+        onChangeRef.current(body);
+      },
+    },
+    [colors]
+  );
+
+  // A value from outside replaces the content (without calling `onChange`: nothing changed for the admin).
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || value === lastValue.current) return;
+    if (value && typeof value === 'object' && given.current.has(value)) return;
+    lastValue.current = value;
+    editor.commands.setContent(richToDoc(asRich(value)) as JSONContent, false);
+  }, [editor, value]);
+
+  // The surface's names, colours and state follow the props.
+  const attributeKey = JSON.stringify(attributes);
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.setOptions({ editorProps: { attributes: JSON.parse(attributeKey) as Record<string, string> } });
+    editor.setEditable(!readOnly, false);
+  }, [editor, attributeKey, readOnly]);
+
+  return editor;
+}
+
+/**
+ * Tab in a bullet does not make a list inside it (the stored tree has one level of bullets): the key is kept from
+ * the editor, so it moves the focus on as it does everywhere else.
+ */
+export function useTabLeavesList(box: React.RefObject<HTMLElement>, editor: Editor | null) {
+  useEffect(() => {
+    const element = box.current;
+    if (!element || !editor) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (!editor.isDestroyed && editor.isActive('listItem')) event.stopPropagation();
+    };
+    element.addEventListener('keydown', onKey, true);
+    return () => element.removeEventListener('keydown', onKey, true);
+  }, [box, editor]);
+}
+
 /** The toolbar editor itself. */
 function RichSurface({ value, onChange, brand, background = null, label, help, error, required, readOnly = false, testId, t = (name) => name, nameSuffix = '' }: RichTextEditorProps) {
   const auto = useId();
@@ -255,18 +345,10 @@ function RichSurface({ value, onChange, brand, background = null, label, help, e
   const helpId = help ? `${auto}-help` : undefined;
   const errorId = error ? `${auto}-error` : undefined;
   const describedBy = [helpId, errorId].filter(Boolean).join(' ') || undefined;
-  const colors = useMemo(() => brand?.colors ?? [], [brand]);
   const allowed = textKeysFor(brand, background);
-  const allowedRef = useRef(allowed);
-  allowedRef.current = allowed;
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
-  // The body this editor last gave out (or was given): a new `value` that is not it comes from outside (a
-  // background change that removed a colour, a block copied for version B) and replaces the content.
-  const lastValue = useRef<TextBody>(value);
   const surface = surfaceOf(brand, background);
 
-  const attributes = (): Record<string, string> => ({
+  const attributes: Record<string, string> = {
     class: `${SURFACE} ${HEADING_SIZE_RESET}`,
     role: 'textbox',
     'aria-multiline': 'true',
@@ -277,57 +359,11 @@ function RichSurface({ value, onChange, brand, background = null, label, help, e
     ...(readOnly ? { 'aria-readonly': 'true' } : {}),
     'data-testid': testId,
     ...(surface ? { style: `background-color: ${surface.background}; color: ${surface.color}` } : {}),
-  });
+  };
 
-  const editor = useEditor(
-    {
-      extensions: extensionsFor(colors),
-      content: richToDoc(asRich(value)) as JSONContent,
-      editable: !readOnly,
-      // In the browser the editor starts with the first render (the page and the tests find it at once); on the
-      // server there is no editor, only the empty frame it fills.
-      immediatelyRender: typeof window !== 'undefined',
-      editorProps: { attributes: attributes() },
-      onUpdate: ({ editor: current }) => {
-        // A list shape the stored tree cannot hold (a list inside a bullet, an aligned bullet: pasted content, «- »
-        // typed in a bullet) is put right in the editor at once, visibly; that change calls this again.
-        if (shapeLists(current)) return;
-        const body = docToRich(current.getJSON(), { colors: allowedRef.current });
-        lastValue.current = body;
-        onChangeRef.current(body);
-      },
-    },
-    [colors]
-  );
-
-  // A value from outside replaces the content (without calling `onChange`: nothing changed for the admin).
-  useEffect(() => {
-    if (!editor || editor.isDestroyed || value === lastValue.current) return;
-    lastValue.current = value;
-    editor.commands.setContent(richToDoc(asRich(value)) as JSONContent, false);
-  }, [editor, value]);
-
-  // Tab in a bullet does not make a list inside it (the stored tree has one level of bullets): the key is kept
-  // from the editor, so it moves the focus on as it does everywhere else.
+  const editor = useRichBody({ value, onChange, brand, background, readOnly, attributes });
   const surfaceBox = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const box = surfaceBox.current;
-    if (!box || !editor) return undefined;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Tab' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
-      if (!editor.isDestroyed && editor.isActive('listItem')) event.stopPropagation();
-    };
-    box.addEventListener('keydown', onKey, true);
-    return () => box.removeEventListener('keydown', onKey, true);
-  }, [editor]);
-
-  // The surface's names, colours and state follow the props.
-  const attributeKey = JSON.stringify(attributes());
-  useEffect(() => {
-    if (!editor || editor.isDestroyed) return;
-    editor.setOptions({ editorProps: { attributes: JSON.parse(attributeKey) as Record<string, string> } });
-    editor.setEditable(!readOnly, false);
-  }, [editor, attributeKey, readOnly]);
+  useTabLeavesList(surfaceBox, editor);
 
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -339,7 +375,7 @@ function RichSurface({ value, onChange, brand, background = null, label, help, e
           </span>
         ) : null}
       </span>
-      {readOnly ? null : <Toolbar editor={editor} brand={brand} allowed={allowed} t={t} nameSuffix={nameSuffix} />}
+      {readOnly ? null : <RichToolbar editor={editor} brand={brand} allowed={allowed} t={t} nameSuffix={nameSuffix} />}
       <div ref={surfaceBox} className={readOnly ? 'rounded-lg border border-gray-200 [&>div>div]:rounded-lg [&>div>div]:border-0' : ''}>
         <EditorContent editor={editor} />
       </div>
@@ -418,7 +454,11 @@ function moveFocus(event: React.KeyboardEvent<HTMLDivElement>) {
   next?.focus();
 }
 
-function Toolbar({ editor, brand, allowed, t, nameSuffix }: { editor: Editor | null; brand?: EditorBrand | null; allowed: string[]; t: Tester; nameSuffix: string }) {
+/**
+ * The toolbar of one rich body (release 9: exported so the editor's picture of the email can show the same buttons
+ * for the text that has the caret there). `allowed` holds the palette keys readable on that text's background.
+ */
+export function RichToolbar({ editor, brand, allowed, t, nameSuffix }: { editor: Editor | null; brand?: EditorBrand | null; allowed: string[]; t: Tester; nameSuffix: string }) {
   const auto = useId();
   const [panel, setPanel] = useState<'link' | 'color' | null>(null);
   const [address, setAddress] = useState('');

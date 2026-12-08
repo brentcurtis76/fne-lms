@@ -160,8 +160,8 @@ export function useLiveEmail(payload: LivePayload | null, options: { delayMs?: n
   return state;
 }
 
-/** Fits a frame of `width` pixels into its column, scaled down when the column is narrower. */
-function useFitScale(width: number): [React.RefObject<HTMLDivElement>, number] {
+/** Fits a frame of `width` pixels into its column, scaled down when the column is narrower (release 9: also the picture). */
+export function useFitScale(width: number): [React.RefObject<HTMLDivElement>, number] {
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
   useEffect(() => {
@@ -190,11 +190,31 @@ export interface LiveEmailPanelProps {
   version?: { shown: 'A' | 'B'; choose: (version: 'A' | 'B') => void } | null;
 }
 
-/** The right side of the editor (below it on a phone). */
-export function LiveEmailPanel({ state, subject, version }: LiveEmailPanelProps) {
-  const [width, setWidth] = useState<LiveWidth>('computador');
-  const frameWidth = LIVE_WIDTHS[width];
-  const [box, scale] = useFitScale(frameWidth);
+/** With the A/B test on: the choice of the version shown (the real email's, and release 9's picture's). */
+export function VersionChooser({ version }: { version: NonNullable<LiveEmailPanelProps['version']> }) {
+  return (
+    <div className="flex flex-wrap gap-1" role="group" aria-label={LIVE_WORDS.version}>
+      {(['A', 'B'] as const).map((name) => (
+        <button
+          key={name}
+          type="button"
+          aria-pressed={version.shown === name}
+          onClick={() => version.choose(name)}
+          className="rounded border border-gray-300 px-3 py-1 text-sm aria-pressed:border-brand_primary aria-pressed:bg-brand_primary aria-pressed:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand_accent"
+          data-testid={`correos-editor-ver-${name.toLowerCase()}`}
+        >
+          Versión {name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * What the live request says about the latest content: what is missing (E5) and the 90 KB warning (E7). Release 9:
+ * shown above the real email and above the editor's picture of it (I5), from the same request.
+ */
+export function LiveNotices({ state, subject }: { state: LiveState; subject: string }) {
   const shownProblems = state.problems.slice(0, LIVE_MAX_MESSAGES);
   const moreProblems = state.problems.length - shownProblems.length;
 
@@ -211,6 +231,36 @@ export function LiveEmailPanel({ state, subject, version }: LiveEmailPanelProps)
   }
   const listProblems = state.problems.length > 0 && !(state.html === null && !subject.trim());
 
+  return (
+    <>
+      <div role="status" aria-live="polite" className="min-w-0 text-sm text-gray-700" data-testid="correos-editor-vista-viva-aviso">
+        {line ? <p>{line}</p> : null}
+        {listProblems ? (
+          <ul className="mt-1 list-disc pl-5" data-testid="correos-editor-vista-viva-faltas">
+            {shownProblems.map((message) => (
+              <li key={message} className="break-words">
+                {message}
+              </li>
+            ))}
+            {moreProblems > 0 ? <li>{LIVE_WORDS.more(moreProblems)}</li> : null}
+          </ul>
+        ) : null}
+      </div>
+
+      {state.html !== null && state.tooLarge ? (
+        <Notice tone="warning" title={GMAIL_CLIP_MESSAGES.title} data-testid="correos-editor-gmail-cortado">
+          {GMAIL_CLIP_MESSAGES.help}
+        </Notice>
+      ) : null}
+    </>
+  );
+}
+
+/** The right side of the editor (below it on a phone). */
+export function LiveEmailPanel({ state, subject, version }: LiveEmailPanelProps) {
+  const [width, setWidth] = useState<LiveWidth>('computador');
+  const frameWidth = LIVE_WIDTHS[width];
+  const [box, scale] = useFitScale(frameWidth);
   return (
     <section aria-labelledby="correos-editor-vista-viva-titulo" className="flex min-w-0 flex-col gap-3" data-testid="correos-editor-vista-viva">
       <h2 id="correos-editor-vista-viva-titulo" className="text-lg font-semibold text-brand_primary">
@@ -233,43 +283,10 @@ export function LiveEmailPanel({ state, subject, version }: LiveEmailPanelProps)
           ))}
         </div>
         <span className="text-sm text-gray-600">{frameWidth} px</span>
-        {version ? (
-          <div className="flex flex-wrap gap-1" role="group" aria-label={LIVE_WORDS.version}>
-            {(['A', 'B'] as const).map((name) => (
-              <button
-                key={name}
-                type="button"
-                aria-pressed={version.shown === name}
-                onClick={() => version.choose(name)}
-                className="rounded border border-gray-300 px-3 py-1 text-sm aria-pressed:border-brand_primary aria-pressed:bg-brand_primary aria-pressed:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand_accent"
-                data-testid={`correos-editor-ver-${name.toLowerCase()}`}
-              >
-                Versión {name}
-              </button>
-            ))}
-          </div>
-        ) : null}
+        {version ? <VersionChooser version={version} /> : null}
       </div>
 
-      <div role="status" aria-live="polite" className="min-w-0 text-sm text-gray-700" data-testid="correos-editor-vista-viva-aviso">
-        {line ? <p>{line}</p> : null}
-        {listProblems ? (
-          <ul className="mt-1 list-disc pl-5" data-testid="correos-editor-vista-viva-faltas">
-            {shownProblems.map((message) => (
-              <li key={message} className="break-words">
-                {message}
-              </li>
-            ))}
-            {moreProblems > 0 ? <li>{LIVE_WORDS.more(moreProblems)}</li> : null}
-          </ul>
-        ) : null}
-      </div>
-
-      {state.html !== null && state.tooLarge ? (
-        <Notice tone="warning" title={GMAIL_CLIP_MESSAGES.title} data-testid="correos-editor-gmail-cortado">
-          {GMAIL_CLIP_MESSAGES.help}
-        </Notice>
-      ) : null}
+      <LiveNotices state={state} subject={subject} />
 
       {state.html !== null ? (
         <p className="min-w-0 break-words text-sm text-gray-700" data-testid="correos-editor-vista-viva-asunto">

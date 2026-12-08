@@ -334,6 +334,22 @@ export function replaceBlock<T>(blocks: T[], index: number, block: T): T[] {
   return blocks.map((current, place) => (place === index ? block : current));
 }
 
+/** A change to the block with this key as it is at that moment (it may have moved). Release 9: shared by the form and the picture. */
+export function changeByKey(blocks: EditorBlock[], key: string, change: (block: EditorBlock) => EditorBlock): EditorBlock[] {
+  return blocks.map((item) => (item.key === key ? change(item) : item));
+}
+
+/**
+ * Release 9: a block with one of its text bodies replaced: `body` is the text of a text block or a highlighted box,
+ * `left` and `right` the text of a column side. Any other block, or a place the block does not have, is unchanged.
+ */
+export function withBodyAt(block: EditorBlock, place: 'body' | 'left' | 'right', body: TextBody): EditorBlock {
+  if (place === 'body') return block.kind === 'text' || block.kind === 'highlight' ? { ...block, body } : block;
+  if (block.kind !== 'columns') return block;
+  const side: ColumnSide = block[place] ?? {};
+  return { ...block, [place]: { ...side, text: body } };
+}
+
 export const BLOCK_KIND_WORDS: Record<Block['kind'], string> = {
   text: 'Texto',
   picture: 'Imagen',

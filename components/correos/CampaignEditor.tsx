@@ -10,6 +10,7 @@ import {
   AB_WAIT_HOURS,
   abtestPlanSentence,
   BLOCK_KIND_WORDS,
+  changeByKey,
   moveBlock,
   newBlock,
   NO_ERRORS,
@@ -28,7 +29,8 @@ import {
 import { BackgroundField, ColumnsFields, PictureFields, SETTINGS_WORDS, SpacerField, withBackground, type UploadTo } from './BlockSettings';
 import type { EditorBrand } from './editor-brand';
 import type { EmailContent } from '../../lib/correos/types';
-import { LiveEmailPanel, useLiveEmail, type LivePayload } from './LiveEmail';
+import { LIVE_WORDS, LiveEmailPanel, LiveNotices, useLiveEmail, VersionChooser, type LivePayload } from './LiveEmail';
+import { EmailPicture, PICTURE_WORDS, useWideScreen } from './EmailPicture';
 import { RichTextEditor } from './RichTextEditor';
 
 const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
@@ -81,6 +83,11 @@ type BlockErrors = Record<number, Partial<Record<FieldName, string>>>;
  * Release 8, part 8e: `start` is the first content of a NEW campaign, from the starting design the admin chose
  * (`lib/correos/designs.ts`); it is read once, when the editor opens, and only when `campaign` is null. Without it,
  * or with no block in it («En blanco»), a new campaign opens as before: one empty text block.
+ *
+ * Release 9, part 9a: at computer width (`xl`) the right side shows by default the editable picture of the email
+ * (`EmailPicture`), which reads and writes the same blocks as the form; a switch shows instead the real email of
+ * release 8 («Correo real»). A block selected in the picture marks its card in the form (the side panel with its
+ * settings). Below `xl`, on a read-only campaign, or without the brand's look, the right side is release 8's.
  */
 export function CampaignEditor({
   campaign,
@@ -285,6 +292,28 @@ export function CampaignEditor({
   );
   const live = useLiveEmail(livePayload);
 
+  // Release 9: the editable picture (computer width only, never on a read-only campaign) or the real email.
+  const wide = useWideScreen();
+  const look = brand?.look ?? null;
+  const pictureOffered = wide && !readOnly && look !== null && brand !== null;
+  const [rightSide, setRightSide] = useState<'editar' | 'real'>('editar');
+  const showPicture = pictureOffered && rightSide === 'editar';
+  // The picture shows the version shown: version B's own blocks, or version A's (also for B with the same content).
+  const pictureVersion: Version = showB && ownBody ? 'B' : 'A';
+  const [selected, setSelected] = useState<{ version: Version; key: string } | null>(null);
+  const selectBlock = (key: string | null) => {
+    if (key === null) {
+      setSelected(null);
+      return;
+    }
+    if (selected?.key === key && selected.version === pictureVersion) return;
+    setSelected({ version: pictureVersion, key });
+    // The block's card (its settings) comes into view in the form; the focus stays where it is.
+    const card = typeof document === 'undefined' ? null : document.querySelector<HTMLElement>(`[data-block-key="${key}"]`);
+    if (card && typeof card.scrollIntoView === 'function') card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  const selectedOf = (version: Version) => (showPicture && selected?.version === version ? selected.key : null);
+
   return (
     <form
       onSubmit={save}
@@ -352,6 +381,7 @@ export function CampaignEditor({
           onFile={(index, block, file) => upload('A', index, block, file)}
           uploadTo={uploadTo}
           brand={brand}
+          selectedKey={selectedOf('A')}
         />
 
         {readOnly ? (
@@ -447,6 +477,7 @@ export function CampaignEditor({
             onFile={(index, block, file) => upload('B', index, block, file)}
             uploadTo={uploadTo}
             brand={brand}
+            selectedKey={selectedOf('B')}
           />
         ) : null}
 
@@ -460,11 +491,51 @@ export function CampaignEditor({
         )}
       </div>
       <aside className="min-w-0 xl:sticky xl:top-24 xl:self-start" aria-label="El correo como lo verán las personas">
-        <LiveEmailPanel
-          state={live}
-          subject={showB ? subjectB : subject}
-          version={abOn ? { shown: shownVersion, choose: setShownVersion } : null}
-        />
+        {pictureOffered ? (
+          <div className="mb-3 flex flex-wrap gap-1" role="group" aria-label={PICTURE_WORDS.modes} data-testid="correos-editor-modo">
+            {(['editar', 'real'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={rightSide === mode}
+                onClick={() => {
+                  setRightSide(mode);
+                  setSelected(null);
+                }}
+                className="rounded border border-gray-300 px-3 py-1 text-sm aria-pressed:border-brand_primary aria-pressed:bg-brand_primary aria-pressed:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand_accent"
+                data-testid={`correos-editor-modo-${mode}`}
+              >
+                {mode === 'editar' ? PICTURE_WORDS.edit : PICTURE_WORDS.real}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {showPicture && look && brand ? (
+          <section aria-labelledby="correos-editor-en-correo-titulo" className="flex min-w-0 flex-col gap-3" data-testid="correos-editor-en-correo-panel">
+            <h2 id="correos-editor-en-correo-titulo" className="text-lg font-semibold text-brand_primary">
+              {LIVE_WORDS.title}
+            </h2>
+            {abOn ? <VersionChooser version={{ shown: shownVersion, choose: setShownVersion }} /> : null}
+            {/* The live request keeps running: what is missing and the 90 KB warning show here too (I5). */}
+            <LiveNotices state={live} subject={showB ? subjectB : subject} />
+            <EmailPicture
+              key={pictureVersion}
+              look={look}
+              brand={brand}
+              blocks={pictureVersion === 'B' ? blocksB : blocks}
+              setBlocks={pictureVersion === 'B' ? setBlocksB : setBlocks}
+              selectedKey={selected?.version === pictureVersion ? selected.key : null}
+              onSelect={selectBlock}
+              version={pictureVersion}
+            />
+          </section>
+        ) : (
+          <LiveEmailPanel
+            state={live}
+            subject={showB ? subjectB : subject}
+            version={abOn ? { shown: shownVersion, choose: setShownVersion } : null}
+          />
+        )}
       </aside>
       {confirmDialog}
     </form>
@@ -532,6 +603,7 @@ function BlocksEditor({
   onFile,
   uploadTo,
   brand,
+  selectedKey = null,
 }: {
   version: Version;
   blocks: EditorBlock[];
@@ -544,6 +616,8 @@ function BlocksEditor({
   onFile: (index: number, block: Extract<EditorBlock, { kind: 'picture' | 'header-picture' }>, file: File | undefined) => void;
   uploadTo: UploadTo;
   brand: EditorBrand | null;
+  /** Release 9: the block selected in the editable picture (its card is marked). */
+  selectedKey?: string | null;
 }) {
   const isB = version === 'B';
   // Test ids: version A keeps release 3's; version B's start with «correos-b-».
@@ -552,7 +626,7 @@ function BlocksEditor({
   const headingId = isB ? 'correos-editor-bloques-b' : 'correos-editor-bloques';
   const update = (index: number, block: EditorBlock) => setBlocks((current) => replaceBlock(current, index, block));
   /** A change to the block with this key as it is at that moment (it may have moved). */
-  const updateByKey = (key: string, change: (block: EditorBlock) => EditorBlock) => setBlocks((current) => current.map((item) => (item.key === key ? change(item) : item)));
+  const updateByKey = (key: string, change: (block: EditorBlock) => EditorBlock) => setBlocks((current) => changeByKey(current, key, change));
   const add = (kind: EditorBlock['kind']) => setBlocks((current) => [...current, newBlock(kind)]);
   const whyId = isB ? 'correos-b-agregar-imagen-por-que' : 'correos-agregar-imagen-por-que';
   // Per block (by its key): the quiet line after a background change removed a colour; a column picture's upload refusal.
@@ -607,11 +681,24 @@ function BlocksEditor({
                     ? ['body']
                     : [];
         const otherMessages = (Object.entries(err) as [FieldName, string | undefined][]).filter(([field, message]) => message && !shownBeside.includes(field));
+        const isSelected = selectedKey === block.key;
         return (
-          <Card key={block.key} data-testid={t('correos-bloque')} data-kind={block.kind}>
+          <Card
+            key={block.key}
+            data-testid={t('correos-bloque')}
+            data-kind={block.kind}
+            data-block-key={block.key}
+            data-selected={isSelected ? 'true' : undefined}
+            className={isSelected ? 'scroll-mt-28 ring-2 ring-blue-600 ring-offset-2' : 'scroll-mt-28'}
+          >
             <CardHeader className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle as="h3">
                 Bloque {place}: {kindWord.toLowerCase()}
+                {isSelected ? (
+                  <span className="ml-2 rounded bg-blue-600 px-2 py-0.5 text-xs font-semibold text-white" data-testid={t('correos-bloque-seleccionado')}>
+                    {PICTURE_WORDS.selectedCard}
+                  </span>
+                ) : null}
               </CardTitle>
               {readOnly ? null : (
                 <span className="flex flex-wrap gap-2">

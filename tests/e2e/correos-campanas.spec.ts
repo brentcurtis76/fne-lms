@@ -103,6 +103,15 @@ async function runTimerUntil(page: Page, campaignId: string, done: (report: AbRe
 }
 
 async function expectNoSidewaysScroll(page: Page) {
+  // Release 10 fix 1 (F5): after a change of the window's size, the platform's frame moves the page's left margin
+  // with a CSS transition (300 ms, older than Correos); measured during it, the page is still as wide as before.
+  // Wait until no CSS transition is running (transitions always end; endless animations such as a spinner are not
+  // waited for), then measure the page at rest, with the same limit.
+  await page.waitForFunction(
+    () => document.getAnimations().every((animation) => !(animation instanceof CSSTransition) || animation.playState !== 'running'),
+    undefined,
+    { timeout: 10_000 }
+  );
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, 'the page scrolls sideways').toBeLessThanOrEqual(1);
 }

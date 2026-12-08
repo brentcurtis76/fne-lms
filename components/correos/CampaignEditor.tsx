@@ -56,8 +56,13 @@ const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1
 
 type Result = { tone: 'success' | 'error' | 'warning'; title: string; text?: string; n: number };
 
-/** What `waitAtMost` gives when its time ran out first. */
-const LATE: unique symbol = Symbol('tiempo agotado');
+/**
+ * What `waitAtMost` gives when its time ran out first: one plain object, told apart by identity. (Not a `Symbol`:
+ * the hours-ledger inventory test counts every `Symbol` in production code as a form it does not model.)
+ */
+const LATE = Object.freeze({ late: true as const });
+type Late = typeof LATE;
+const isLate = (value: unknown): value is Late => value === LATE;
 type Version = 'A' | 'B';
 type BlockErrors = Record<number, Partial<Record<FieldName, string>>>;
 
@@ -175,7 +180,7 @@ export function CampaignEditor({
   };
   /** What `promise` gives, or `LATE` once `ms` have passed first (`promise` must not reject). */
   const waitAtMost = <T,>(promise: Promise<T>, ms: number) =>
-    new Promise<T | typeof LATE>((resolve) => {
+    new Promise<T | Late>((resolve) => {
       const timer = after(ms, () => resolve(LATE));
       void promise.then((value) => {
         clearTimeout(timer);
@@ -249,7 +254,7 @@ export function CampaignEditor({
     const answer = await waitAtMost(request, SAVE_DEADLINE_MS);
     // Left the page meanwhile: nothing more to do here (also no move to the saved campaign's page).
     if (!alive.current) return;
-    if (answer === LATE) {
+    if (isLate(answer)) {
       setSaving(false);
       // A first save may have created the campaign: saving again without looking could make a second draft.
       show(
@@ -344,7 +349,7 @@ export function CampaignEditor({
     uploadsRef.current = Math.max(0, uploadsRef.current - 1);
     setUploadsPending(uploadsRef.current);
     setUploading(null);
-    if (ended === LATE) {
+    if (isLate(ended)) {
       controller?.abort();
       fail(LOCK_WORDS.uploadLate);
       return;

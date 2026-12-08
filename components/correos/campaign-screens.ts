@@ -326,6 +326,21 @@ export function moveBlock<T>(blocks: T[], index: number, direction: -1 | 1): T[]
   return copy;
 }
 
+/**
+ * Release 9, part 9b: the block with this key moved to place `index` (from 0), the others keeping their order. Every
+ * drag (the form's list, the picture, the keyboard) goes through it. Nothing changes (the SAME array comes back) when
+ * the key is not in the list, when the index is not a whole number inside the list, or when the block is already there;
+ * no block is ever lost or doubled.
+ */
+export function moveBlockTo<T extends { key: string }>(blocks: T[], key: string, index: number): T[] {
+  const from = blocks.findIndex((block) => block.key === key);
+  if (from < 0 || !Number.isInteger(index) || index < 0 || index >= blocks.length || index === from) return blocks;
+  const copy = blocks.slice();
+  const [moved] = copy.splice(from, 1);
+  copy.splice(index, 0, moved);
+  return copy;
+}
+
 export function removeBlock<T>(blocks: T[], index: number): T[] {
   return blocks.filter((_, place) => place !== index);
 }

@@ -223,7 +223,8 @@ test.describe('Correos r9 — typing inside the email (admin)', () => {
     await page.keyboard.press('Escape');
     await expect(blocks.nth(0)).toHaveAttribute('data-selected', 'false');
     const order: string[] = [];
-    for (let i = 0; i < 12 && order.length < count; i += 1) {
+    // From the first block on, Tab passes each block (and the text inside it) in order, up to the last block.
+    for (let i = 0; i < 4 * count && order.length < count - 1; i += 1) {
       await page.keyboard.press('Tab');
       const label = await frame.locator(':focus').evaluateAll((found) => found[0]?.getAttribute('aria-label') ?? null);
       if (label && label.startsWith('Bloque ') && !order.includes(label)) order.push(label);

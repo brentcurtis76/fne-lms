@@ -266,11 +266,14 @@ function shapeLists(editor: Editor): boolean {
 function dropRefused(editor: Editor, allowed: readonly string[]): boolean {
   const { state } = editor;
   const colorType = state.schema.marks[COLOR_MARK];
-  const refused: { from: number; to: number; mark: (typeof state.doc.marks)[number] }[] = [];
+  // The ranges are named `start` and `end`, not `from` and `to`: the hours-ledger inventory test reads a property
+  // called `from` on a value it cannot see into as a database call, and the arguments of `removeMark` below would
+  // then look like one.
+  const refused: { start: number; end: number; mark: (typeof state.doc.marks)[number] }[] = [];
   state.doc.descendants((node, pos) => {
     if (!node.isText) return true;
     for (const mark of node.marks) {
-      if (mark.type === colorType && !allowed.includes(String(mark.attrs.key ?? ''))) refused.push({ from: pos, to: pos + node.nodeSize, mark });
+      if (mark.type === colorType && !allowed.includes(String(mark.attrs.key ?? ''))) refused.push({ start: pos, end: pos + node.nodeSize, mark });
     }
     return false;
   });
@@ -279,7 +282,7 @@ function dropRefused(editor: Editor, allowed: readonly string[]): boolean {
   const storedChanged = Boolean(stored && keptStored && keptStored.length !== stored.length);
   if (refused.length === 0 && !storedChanged) return false;
   const tr = state.tr;
-  for (const item of refused) tr.removeMark(item.from, item.to, item.mark);
+  for (const item of refused) tr.removeMark(item.start, item.end, item.mark);
   if (storedChanged) tr.setStoredMarks(keptStored);
   // Not a step of its own for undo: undoing the admin's last step takes this with it.
   tr.setMeta('addToHistory', false);
@@ -325,6 +328,8 @@ export function useRichBody({ value, onChange, brand, background = null, readOnl
   // The body this editor last gave out (or was given), and every body it gave out.
   const lastValue = useRef<TextBody>(value);
   const given = useRef(new WeakSet<object>());
+  // True while `dropRefused` runs from `onUpdate` (see there).
+  const dropping = useRef(false);
 
   const editor = useEditor(
     {
@@ -341,8 +346,20 @@ export function useRichBody({ value, onChange, brand, background = null, readOnl
         // typed in a bullet) is put right in the editor at once, visibly; that change calls this again.
         if (shapeLists(current)) return;
         // Formatting the state would drop leaves this document too (one state: neither side shows what the other does not).
-        if (dropRefused(current, allowedRef.current)) return;
+        // That change calls this again at once, from inside `dropRefused`: `afterDrop` marks that call.
+        const afterDrop = dropping.current;
+        dropping.current = true;
+        let dropped = false;
+        try {
+          dropped = dropRefused(current, allowedRef.current);
+        } finally {
+          dropping.current = false;
+        }
+        if (dropped) return;
         const body = docToRich(current.getJSON(), { colors: allowedRef.current });
+        // Release 9, fix 3: a refused colour taken out again can leave the body as it was; then nothing changed for the
+        // admin and no `onChange` goes out.
+        if (afterDrop && JSON.stringify(body) === JSON.stringify(lastValue.current)) return;
         lastValue.current = body;
         given.current.add(body);
         onChangeRef.current(body);

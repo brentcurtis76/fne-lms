@@ -33,7 +33,7 @@ import { LIVE_WORDS, LiveEmailPanel, LiveNotices, useLiveEmail, VersionChooser, 
 import { EmailPicture, PICTURE_WORDS, useWideScreen } from './EmailPicture';
 import { RichTextEditor } from './RichTextEditor';
 import { BlockSortList, DRAG_WORDS, DragHandle, SortableBlock, type BlockDragParts } from './BlockDrag';
-import { ABORT_AFTER_MS, EditingLock, LOCK_WORDS, OPEN_DEADLINE_MS, pageLoad, SAVE_DEADLINE_MS } from './editing-lock';
+import { ABORT_AFTER_MS, EditingLock, LOCK_WORDS, OPEN_DEADLINE_MS, pageLoad, SAVE_DEADLINE_MS, UPLOAD_DEADLINE_MS } from './editing-lock';
 
 const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
 
@@ -144,6 +144,10 @@ export function CampaignEditor({
   const [errors, setErrors] = useState<FieldErrors>(NO_ERRORS);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<string | null>(null);
+  // Release 9, fix 3: how many pictures are uploading (any block, the form or a column; version A or B). While one is,
+  // «Guardar» is off and `save` refuses: its answer would change the content after the request was made.
+  const uploadsRef = useRef(0);
+  const [uploadsPending, setUploadsPending] = useState(0);
   const [result, setResult] = useState<Result | null>(() =>
     campaign && router?.query?.guardada === '1' ? { tone: 'success', title: 'Campaña guardada.', text: 'Ya puedes agregar imágenes y ver la vista previa.', n: 0 } : null
   );
@@ -206,6 +210,11 @@ export function CampaignEditor({
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
     if (readOnly) return;
+    if (uploadsRef.current > 0) {
+      // The button is off then; this holds for any other way of sending the form too.
+      show({ tone: 'warning', title: LOCK_WORDS.uploadPendingTitle, text: LOCK_WORDS.uploadPending });
+      return;
+    }
     setErrors(NO_ERRORS);
     setResult(null);
     if (abOn && abAddLocked) {
@@ -298,6 +307,9 @@ export function CampaignEditor({
   /**
    * One picture to the campaign's upload route (today's route, limits and messages): `done` gets its address,
    * `fail` the plain message. Pictures need a saved campaign: without one nothing is sent.
+   *
+   * Release 9, fix 3: every upload counts as pending from the moment it is sent until it ends, whether it worked,
+   * failed or ran out of time (`UPLOAD_DEADLINE_MS`: the request is then cancelled and its late end changes nothing).
    */
   const uploadTo: UploadTo = async (busyKey, file, done, fail) => {
     if (!file || !campaign) return;
@@ -306,18 +318,38 @@ export function CampaignEditor({
       return;
     }
     setUploading(busyKey);
+    uploadsRef.current += 1;
+    setUploadsPending(uploadsRef.current);
     const form = new FormData();
     form.append('file', file);
-    let status = 0;
-    let answerBody: unknown = null;
-    try {
-      const response = await fetch(campaignApi(campaign.id, 'imagen'), { method: 'POST', credentials: 'same-origin', body: form });
-      status = response.status;
-      answerBody = await response.json().catch(() => null);
-    } catch {
-      status = 0;
-    }
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const sending = (async () => {
+      try {
+        const response = await fetch(campaignApi(campaign.id, 'imagen'), {
+          method: 'POST',
+          credentials: 'same-origin',
+          body: form,
+          ...(controller ? { signal: controller.signal } : {}),
+        });
+        const parsed: unknown = await response.json().catch(() => null);
+        return { status: response.status, answerBody: parsed };
+      } catch {
+        return { status: 0, answerBody: null as unknown };
+      }
+    })();
+    const ended = await waitAtMost(sending, UPLOAD_DEADLINE_MS);
+    // Left the page meanwhile: nothing more to do here.
+    if (!alive.current) return;
+    // Worked, failed or ran out of time: the upload is no longer pending.
+    uploadsRef.current = Math.max(0, uploadsRef.current - 1);
+    setUploadsPending(uploadsRef.current);
     setUploading(null);
+    if (ended === LATE) {
+      controller?.abort();
+      fail(LOCK_WORDS.uploadLate);
+      return;
+    }
+    const { status, answerBody } = ended;
     const url = answerBody && typeof answerBody === 'object' ? (answerBody as { url?: unknown }).url : undefined;
     if (status === 201 && typeof url === 'string') {
       done(url);
@@ -579,10 +611,22 @@ export function CampaignEditor({
 
         {readOnly ? null : (
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" variant="primary" loading={saving} data-testid="correos-editor-guardar">
+            <Button
+              type="submit"
+              variant="primary"
+              loading={saving}
+              disabled={uploadsPending > 0}
+              aria-describedby={uploadsPending > 0 ? 'correos-editor-guardar-por-que' : undefined}
+              data-testid="correos-editor-guardar"
+            >
               {campaign ? 'Guardar cambios' : 'Guardar campaña'}
             </Button>
             <span className="text-sm text-gray-600">Guardar no envía nada.</span>
+            {uploadsPending > 0 ? (
+              <span id="correos-editor-guardar-por-que" className="text-sm text-gray-600" data-testid="correos-editor-guardar-por-que">
+                {LOCK_WORDS.uploadPending}
+              </span>
+            ) : null}
           </div>
         )}
       </fieldset>

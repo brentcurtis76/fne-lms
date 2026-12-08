@@ -27,6 +27,9 @@ export const SAVE_DEADLINE_MS = 30_000;
 /** Release 9, fix 3: how long the move to a new campaign's page may take before that page is loaded whole (15 seconds). */
 export const OPEN_DEADLINE_MS = 15_000;
 
+/** Release 9, fix 3: how long a picture's upload may take before the editor stops waiting for it (60 seconds). */
+export const UPLOAD_DEADLINE_MS = 60_000;
+
 /** The request itself is cancelled this long after the editor stopped waiting, so its late end changes nothing. */
 export const ABORT_AFTER_MS = 1_000;
 
@@ -37,7 +40,7 @@ export const pageLoad = {
   },
 };
 
-/** What the editor says when a wait of this file ends. */
+/** What the editor says when a wait of this file ends, and why «Guardar» is off while a picture is uploading. */
 export const LOCK_WORDS = {
   firstLateTitle: 'No sabemos si la campaña se guardó.',
   firstLate:
@@ -46,4 +49,7 @@ export const LOCK_WORDS = {
   laterLate: 'El servidor tardó demasiado en responder. Tus cambios siguen aquí: vuelve a guardar.',
   openingTitle: 'Campaña guardada.',
   opening: 'Abriendo su página…',
+  uploadPendingTitle: 'Todavía no se puede guardar.',
+  uploadPending: 'Espera a que termine de subir la imagen para guardar.',
+  uploadLate: 'La imagen tardó demasiado en subir. Inténtalo de nuevo.',
 } as const;

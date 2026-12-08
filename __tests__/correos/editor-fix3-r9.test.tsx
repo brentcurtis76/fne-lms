@@ -5,6 +5,7 @@
  * 1. A refused colour that leaves the editor at once (fix 2) and leaves the body as it was gives out no change.
  * 2. The save lock cannot stay on: the wait for the save's answer and the move to a new campaign's page have deadlines
  *    (fake timers, a request and a move that never settle), and every other way out still ends cleanly.
+ * 3. A picture still uploading holds «Guardar» (the button, with its reason, and `save` itself) until the upload ends.
  */
 import React from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -16,7 +17,7 @@ vi.mock('next/router', () => ({ useRouter: () => router }));
 
 import { CampaignEditor } from '../../components/correos/CampaignEditor';
 import type { CampaignDetail } from '../../components/correos/CampaignFrame';
-import { LOCK_WORDS, OPEN_DEADLINE_MS, pageLoad, SAVE_DEADLINE_MS } from '../../components/correos/editing-lock';
+import { LOCK_WORDS, OPEN_DEADLINE_MS, pageLoad, SAVE_DEADLINE_MS, UPLOAD_DEADLINE_MS } from '../../components/correos/editing-lock';
 import { editorBrand } from '../../components/correos/editor-brand';
 import { LIVE_PREVIEW_URL } from '../../components/correos/LiveEmail';
 import { RichTextEditor } from '../../components/correos/RichTextEditor';
@@ -128,7 +129,7 @@ function campaignOf(overrides: Partial<CampaignDetail> = {}): CampaignDetail {
   } as CampaignDetail;
 }
 
-type Sent = { url: string; method: string; signal: AbortSignal | undefined; answer: (status: number, body: unknown) => void };
+type Sent = { url: string; method: string; body: unknown; signal: AbortSignal | undefined; answer: (status: number, body: unknown) => void };
 
 /** The live preview answers at once; a save waits until the test answers it (or for ever). */
 function heldSaves() {
@@ -143,6 +144,7 @@ function heldSaves() {
         sent.push({
           url: String(url),
           method: init?.method ?? 'GET',
+          body: typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body,
           signal: init?.signal ?? undefined,
           answer: (status, body) => resolve(new Response(JSON.stringify(body), { status })),
         });
@@ -332,5 +334,122 @@ describe('2 (release 9, fix 3): the save lock cannot stay on', () => {
     expect(subjectField()).toHaveValue('Asunto cambiado');
     await pass(SAVE_DEADLINE_MS * 2);
     expect(resultText()).not.toContain(LOCK_WORDS.firstLateTitle);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------
+
+describe('3 (release 9, fix 3): a picture still uploading holds «Guardar» until it ends', () => {
+  const OLD = 'https://example.test/vieja.png';
+  const NEW = 'https://example.test/nueva.png';
+  const WITH_PICTURES: Block[] = [
+    { kind: 'picture', url: OLD, description: 'Una imagen inventada', link: '' },
+    { kind: 'columns', left: { text: rich(p(text('Izquierda'))) }, right: { picture: { url: OLD, description: 'Derecha inventada' } } },
+  ];
+  const picked = () => new File(['imagen inventada'], 'nueva.png', { type: 'image/png' });
+  const saveButton = () => screen.getByTestId('correos-editor-guardar');
+  const uploadsOf = (sent: Sent[]) => sent.filter((entry) => entry.url.endsWith('/imagen'));
+  const savesOf = (sent: Sent[]) => sent.filter((entry) => entry.method === 'PATCH');
+
+  async function choose(testId: string) {
+    fireEvent.change(screen.getByTestId(testId), { target: { files: [picked()] } });
+    await settle();
+  }
+  function held(): void {
+    expect(saveButton()).toBeDisabled();
+    expect(saveButton()).toHaveAttribute('aria-describedby', 'correos-editor-guardar-por-que');
+    expect(screen.getByTestId('correos-editor-guardar-por-que')).toHaveTextContent(LOCK_WORDS.uploadPending);
+    expect(screen.getByTestId('correos-editor-guardar-por-que')).toHaveAttribute('id', 'correos-editor-guardar-por-que');
+  }
+  function free(): void {
+    expect(saveButton()).not.toBeDisabled();
+    expect(saveButton()).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByTestId('correos-editor-guardar-por-que')).toBeNull();
+  }
+
+  it('a picture block: «Guardar» off with its reason and `save` refusing while it uploads; after it, the save carries the new picture', async () => {
+    const sent = heldSaves();
+    render(<CampaignEditor campaign={campaignOf({ blocks: WITH_PICTURES })} brand={EDITOR_BRAND} />);
+    free();
+    await choose('correos-bloque-imagen-archivo');
+    expect(uploadsOf(sent)).toHaveLength(1);
+    held();
+
+    // The guard inside `save`: the form sent another way (not the button) sends nothing.
+    fireEvent.submit(screen.getByTestId('correos-editor'));
+    await settle();
+    expect(savesOf(sent)).toHaveLength(0);
+    expect(resultText()).toContain(LOCK_WORDS.uploadPendingTitle);
+    held();
+
+    uploadsOf(sent)[0].answer(201, { url: NEW });
+    await settle();
+    free();
+    fireEvent.click(saveButton());
+    await settle();
+    expect(savesOf(sent)).toHaveLength(1);
+    expect((savesOf(sent)[0].body as { blocks: Block[] }).blocks[0]).toMatchObject({ kind: 'picture', url: NEW });
+  });
+
+  it('a column picture counts too; two uploads at once hold «Guardar» until both have ended', async () => {
+    const sent = heldSaves();
+    render(<CampaignEditor campaign={campaignOf({ blocks: WITH_PICTURES })} brand={EDITOR_BRAND} />);
+    await choose('correos-columna-derecha-imagen-archivo');
+    await choose('correos-bloque-imagen-archivo');
+    expect(uploadsOf(sent)).toHaveLength(2);
+    held();
+    uploadsOf(sent)[1].answer(201, { url: NEW });
+    await settle();
+    held();
+    uploadsOf(sent)[0].answer(201, { url: NEW });
+    await settle();
+    free();
+    fireEvent.click(saveButton());
+    await settle();
+    const blocks = (savesOf(sent)[0].body as { blocks: Block[] }).blocks;
+    expect(blocks[0]).toMatchObject({ url: NEW });
+    expect(blocks[1]).toMatchObject({ kind: 'columns', right: { picture: { url: NEW } } });
+  });
+
+  it('a failed upload ends its pending state: «Guardar» on again, its refusal beside the field, the old picture kept', async () => {
+    const sent = heldSaves();
+    render(<CampaignEditor campaign={campaignOf({ blocks: WITH_PICTURES })} brand={EDITOR_BRAND} />);
+    await choose('correos-bloque-imagen-archivo');
+    held();
+    uploadsOf(sent)[0].answer(500, { error: 'No se pudo subir la imagen inventada.' });
+    await settle();
+    free();
+    expect(screen.getByTestId('correos-bloque-imagen-error')).toHaveTextContent('No se pudo subir la imagen inventada.');
+    fireEvent.click(saveButton());
+    await settle();
+    expect((savesOf(sent)[0].body as { blocks: Block[] }).blocks[0]).toMatchObject({ url: OLD });
+  });
+
+  it('an upload that never ends is given up after 60 s: «Guardar» on again, the request cancelled, a late answer changes nothing', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const sent = heldSaves();
+    render(<CampaignEditor campaign={campaignOf({ blocks: WITH_PICTURES })} brand={EDITOR_BRAND} />);
+    await choose('correos-bloque-imagen-archivo');
+    held();
+    await pass(UPLOAD_DEADLINE_MS - 1);
+    held();
+    await pass(1);
+    free();
+    expect(uploadsOf(sent)[0].signal?.aborted).toBe(true);
+    expect(screen.getByTestId('correos-bloque-imagen-error')).toHaveTextContent(LOCK_WORDS.uploadLate);
+    uploadsOf(sent)[0].answer(201, { url: NEW });
+    await settle();
+    fireEvent.click(saveButton());
+    await settle();
+    expect((savesOf(sent)[0].body as { blocks: Block[] }).blocks[0]).toMatchObject({ url: OLD });
+  });
+
+  it('a file chooser closed without a file starts nothing and holds nothing', async () => {
+    const sent = heldSaves();
+    render(<CampaignEditor campaign={campaignOf({ blocks: WITH_PICTURES })} brand={EDITOR_BRAND} />);
+    fireEvent.change(screen.getByTestId('correos-bloque-imagen-archivo'), { target: { files: [] } });
+    await settle();
+    expect(uploadsOf(sent)).toHaveLength(0);
+    free();
   });
 });

@@ -80,6 +80,7 @@ export function CampaignFrame({
   title,
   testId,
   children,
+  wide = false,
 }: {
   campaign: CampaignDetail | null;
   loadError: string | null;
@@ -87,6 +88,8 @@ export function CampaignFrame({
   title: string;
   testId: string;
   children: (campaign: CampaignDetail) => React.ReactNode;
+  /** Release 8: the content screen is wider, for the form and the live email side by side. Other screens are unchanged. */
+  wide?: boolean;
 }) {
   return (
     <AdminShell
@@ -94,7 +97,7 @@ export function CampaignFrame({
       pageTitle={title}
       breadcrumbs={[{ label: 'Administración' }, { label: 'Correos', href: '/admin/correos/campanas' }, { label: title }]}
     >
-      <div data-testid={testId} className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
+      <div data-testid={testId} className={`mx-auto w-full ${wide ? 'max-w-7xl' : 'max-w-5xl'} px-4 py-6 sm:px-6`}>
         <PageHeader
           eyebrow="Correos · Campaña"
           title={campaign ? campaign.subject || 'Campaña sin asunto' : title}

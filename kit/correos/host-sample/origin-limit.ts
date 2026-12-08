@@ -1,6 +1,7 @@
 /**
- * The public routes' best-effort limiter (`originLimit` in `public-route.ts`), keyed on the request's origin. Server
- * only. It imports nothing but types, so its unit test runs anywhere.
+ * The public routes' best-effort limiter (`originLimit` in `public-route.ts`), keyed on the request's origin, and
+ * (release 8) the admin routes' limiter (`adminLimiter`, the `{ limit }` option of `admin-route.ts`), keyed on the
+ * route and the signed-in admin. Server only. It imports nothing but types, so its unit test runs anywhere.
  *
  * WHICH ADDRESS COUNTS AS THE ORIGIN
  *   - By default the socket's own address (`req.socket.remoteAddress`). No request header is trusted: a visitor
@@ -74,6 +75,43 @@ export function originLimiter(
     if (current.count + 1 > config.limit) {
       res.setHeader('Retry-After', Math.max(1, Math.ceil((current.resetAt - at) / 1000)));
       res.status(429).json({ ok: false, error: 'too_many' });
+      return false;
+    }
+    current.count += 1;
+    return true;
+  };
+}
+
+/** The admin routes' answer over the limit (the same words and shape as the source app's limiter). */
+export const ADMIN_LIMIT_MESSAGE = 'Demasiadas solicitudes. Por favor, intente de nuevo más tarde.';
+
+/**
+ * The admin routes' limiter (release 8, the live preview's `{ limit }` in `admin-route.ts`): a fixed-window
+ * counter per KEY, in memory. The admin route calls it only after the admin check, with a key made of the route's
+ * name and the signed-in admin's id, so each admin has an allowance of their own per route, and a visitor or a
+ * non-admin, refused before, uses up nobody's. The network address is not part of the key: one admin counts once,
+ * from however many addresses. Like the public limiter it is per server instance: a brake, not a guarantee.
+ *
+ * Returns false (and has sent 429 `{ error, retryAfter }` with `Retry-After` in seconds) when over the limit.
+ */
+export function adminLimiter(config: { limit: number; windowMs: number }, now: () => number = Date.now) {
+  const windows = new Map<string, { count: number; resetAt: number }>();
+  return function allow(key: string, res: NextApiResponse): boolean {
+    const at = now();
+    const current = windows.get(key);
+    if (!current || at > current.resetAt) {
+      windows.delete(key);
+      if (windows.size >= MAX_TRACKED_ORIGINS) {
+        const oldest = windows.keys().next().value;
+        if (oldest !== undefined) windows.delete(oldest);
+      }
+      windows.set(key, { count: 1, resetAt: at + config.windowMs });
+      return true;
+    }
+    if (current.count + 1 > config.limit) {
+      const retryAfter = Math.max(1, Math.ceil((current.resetAt - at) / 1000));
+      res.setHeader('Retry-After', retryAfter);
+      res.status(429).json({ error: ADMIN_LIMIT_MESSAGE, retryAfter });
       return false;
     }
     current.count += 1;

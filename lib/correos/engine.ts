@@ -407,7 +407,7 @@ export async function runCampaignEngine(db: Rpc, host: CampaignHost, options: En
       summary.refused += Number(noted.changed) || 0;
       continue;
     }
-    if (validateContent(content).length > 0) {
+    if (validateContent(content, host.brand).length > 0) {
       // Content that cannot be drawn is never sent: the group is definitely refused here.
       const noted = await note(key, 'refused', null, 'content_invalid');
       if (!noted) {

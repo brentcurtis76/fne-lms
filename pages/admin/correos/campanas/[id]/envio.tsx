@@ -24,6 +24,7 @@ import {
   UNSCHEDULED_NOTICE,
 } from '../../../../../components/correos/campaign-screens';
 import { correosAdminPage } from '../../../../../lib/correos-host/page-guard';
+import { GMAIL_CLIP_MESSAGES } from '../../../../../lib/correos/limits';
 
 /**
  * Lists and sending (W4): choose one or more lists; then a confirmation step that asks the route, every time it
@@ -48,6 +49,10 @@ import { correosAdminPage } from '../../../../../lib/correos-host/page-guard';
  * prueba A/B», the old number is thrown away and the people are counted again before anything can be confirmed.
  * The screen stays locked until that campaign read has ended and the step has been set. A confirmation answered
  * after the lists or the number changed (since it was shown) sends nothing and asks to confirm again.
+ *
+ * Release 8 (E7): each time the confirmation opens, the screen asks the campaign's preview route for the size of
+ * version A (and of version B while the A/B test is on) and, when Gmail will clip it (`tooLarge`), shows a quiet
+ * warning. It refuses nothing; an answer that is not a 200 shows no warning.
  */
 
 export const getServerSideProps: GetServerSideProps = (context) => correosAdminPage(context);
@@ -82,6 +87,8 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
   const [serverTooSmall, setServerTooSmall] = useState(false);
   const counter = useRef(0);
   const { confirm, confirmDialog } = useConfirm('correos-envio-confirmar');
+  // E7: whether Gmail will clip version A, or version B, as the preview route measures it.
+  const [clipped, setClipped] = useState<{ A: boolean; B: boolean }>({ A: false, B: false });
 
   const setStored = (value: string[] | null) => {
     storedNow.current = value;
@@ -118,6 +125,20 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
     };
   }, [step, stored]);
 
+  const abtestOn = campaign.abtestOn === true;
+  useEffect(() => {
+    if (step !== 'confirm') return;
+    let alive = true;
+    const preview = campaignApi(campaign.id, 'vista-previa');
+    const ask = (url: string) => callApi<{ tooLarge?: unknown }>(url).then((answer) => answer.status === 200 && answer.body?.tooLarge === true);
+    Promise.all([ask(preview), abtestOn ? ask(`${preview}?version=B`) : Promise.resolve(false)]).then(([a, b]) => {
+      if (alive) setClipped({ A: a, B: b });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [step, campaign.id, abtestOn]);
+
   if (campaign.state !== 'draft') {
     return (
       <Notice tone="neutral" title="Esta campaña ya no es un borrador." data-testid="correos-envio-no-borrador">
@@ -132,6 +153,9 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
   const share = campaign.abtestShare ?? 10;
   const tooSmall = abOn && (serverTooSmall || abtestTooSmall(people));
   const groups = abOn && people !== null ? abtestGroups(people, share) : null;
+  const clippedA = clipped.A;
+  const clippedB = abOn && clipped.B;
+  const clippedWhich = !abOn ? '' : clippedA && clippedB ? 'Pasa con las versiones A y B. ' : clippedA ? 'Pasa con la versión A. ' : 'Pasa con la versión B. ';
 
   // Any change of the choice leaves the confirmation; it opens again only through «Continuar».
   const choose = (ids: string[]) => {
@@ -413,6 +437,15 @@ function SendStep({ campaign, reload }: { campaign: CampaignDetail; reload: () =
             <p className="text-sm text-gray-600">
               Es el número de ahora: personas suscritas y confirmadas en las listas elegidas, cada una una sola vez, sin las bloqueadas.
             </p>
+
+            {clippedA || clippedB ? (
+              <Notice tone="warning" title={GMAIL_CLIP_MESSAGES.title} data-testid="correos-envio-gmail-cortado">
+                <span data-testid="correos-envio-gmail-cortado-version" data-a={clippedA ? 'si' : 'no'} data-b={clippedB ? 'si' : 'no'}>
+                  {clippedWhich}
+                </span>
+                {GMAIL_CLIP_MESSAGES.help}
+              </Notice>
+            ) : null}
 
             {tooSmall ? (
               <div className="flex flex-col gap-3" data-testid="correos-envio-ab-pequena">

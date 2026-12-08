@@ -9,6 +9,7 @@ export type {
   AdminIdentity,
   Block,
   Brand,
+  BrandColor,
   ButtonBlock,
   CorreosHost,
   EmailContent,
@@ -18,6 +19,27 @@ export type {
   SingleMessage,
   SingleSendResult,
   TextBlock,
+  TextBody,
+  BlockBackground,
+  ColumnsBlock,
+  ColumnSide,
+  ColumnPicture,
+  ColumnButton,
+  DividerBlock,
+  SpacerBlock,
+  SpacerHeight,
+  HeaderPictureBlock,
+  HighlightBlock,
+  RichAlign,
+  RichBody,
+  RichBreak,
+  RichHeading,
+  RichInline,
+  RichList,
+  RichNode,
+  RichParagraph,
+  RichSize,
+  RichText,
   PublicPaths,
   SignupLimits,
   ConfirmationEmailWording,
@@ -27,11 +49,52 @@ export type {
 } from './types';
 export { parseBody, bodyToText, safeUrl } from './markup';
 export type { BodyNode, Inline } from './markup';
-export { validateBlocks, validateContent, MAX_BLOCKS } from './validate';
-export { renderEmail, renderText, validateBrand, EmailDocument, EMAIL_WIDTH, CONTENT_WIDTH } from './template';
+export { validateBlocks, validateContent, validateRichBody, validateTextBody, openTextBody, MAX_BLOCKS } from './validate';
+export type { RichCheckOptions } from './validate';
+export {
+  RICH_FORMAT,
+  RICH_VERSION,
+  RICH_SIZES,
+  RICH_ALIGNS,
+  RICH_HEADING_LEVELS,
+  MAX_RICH_NODES,
+  MAX_RICH_RUNS,
+  MAX_RICH_CHARACTERS,
+  MAX_RICH_LIST_ITEMS,
+  MAX_RICH_LINK_LENGTH,
+  isRichBody,
+  cleanRichBody,
+  cleanTextBody,
+  stringToRich,
+  richToText,
+  textBodyToText,
+} from './rich';
+export { renderEmail, renderText, validateBrand, buttonColors, EmailDocument, EMAIL_WIDTH, CONTENT_WIDTH, MIN_PALETTE, MAX_PALETTE } from './template';
+export {
+  BLOCK_KINDS,
+  BLOCK_KIND_NAMES,
+  BLOCK_KEYS,
+  COLUMN_SIDE_KEYS,
+  COLUMN_PICTURE_KEYS,
+  COLUMN_BUTTON_KEYS,
+  COLUMN_SIDES,
+  SPACER_HEIGHTS,
+  SPACER_PIXELS,
+  SPACER_HEIGHT_NAMES,
+  BACKGROUND_KINDS,
+  MIN_BUTTON_CONTRAST,
+  isBlockKind,
+  takesBackground,
+  blockReadableColors,
+} from './blocks';
+export { contrastRatio, relativeLuminance, isReadable, isReadablePaletteText, paletteColor, readableOn, MIN_CONTRAST } from './contrast';
+export type { ReadableColors } from './contrast';
 export { sendTestEmail, TEST_SUBJECT_PREFIX } from './test-send';
 export type { TestSendResult } from './test-send';
 export { sampleContent } from './sample';
+// Release 8: the starting designs of a new email.
+export { STARTING_DESIGNS, STARTING_DESIGN_KEYS, findStartingDesign } from './designs';
+export type { StartingDesign, StartingDesignKey, StartingDesignOptions, DesignPictures } from './designs';
 export { parseContactsCsv, looksLikeBinary, normalizeHeader, MAX_CSV_ROWS, MAX_CSV_BYTES, CSV_REFUSAL_MESSAGES } from './csv';
 export type { CsvContactRow, CsvColumn, CsvParseResult, CsvRefusal } from './csv';
 export { parseReason, LEGAL_BASES, LEGAL_BASIS_LABELS, REASON_MESSAGES } from './reason';
@@ -76,6 +139,17 @@ export { STATE_LABELS, JOINED_VIA_LABELS, UNSUBSCRIBED_BY_LABELS, BLOCK_REASON_L
 
 // Release 2: the public side (signup, confirmation, one-click unsubscribe, preferences, who would be mailed).
 export { SIGNUP_LIMITS, confirmationStillValid } from './limits';
+// Release 8: the size of a drawn email (Gmail clips long ones).
+export {
+  GMAIL_CLIP_BYTES,
+  GMAIL_CLIP_MESSAGES,
+  SEND_ALLOWANCE_BYTES,
+  SEND_ALLOWANCE_PER_LINK_BYTES,
+  measureEmailHtml,
+  trackedLinkCount,
+  utf8Bytes,
+} from './limits';
+export type { EmailSize } from './limits';
 export {
   PUBLIC_ANSWERS,
   ONE_CLICK_VALUE,
@@ -152,6 +226,7 @@ export {
   setDailyLimit,
   testSendCampaign,
   pickWinner,
+  cleanBlocks,
   ABTEST_SHARE,
   ABTEST_WAIT_HOURS,
 } from './campaigns';

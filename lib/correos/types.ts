@@ -6,6 +6,16 @@
  * app-specific (who is asking, how a message goes out, the brand itself) comes in through `CorreosHost`.
  */
 
+/** One named colour of a brand's palette. */
+export interface BrandColor {
+  /** A stable key: lowercase letters, digits and hyphens (stored in emails, never shown). */
+  key: string;
+  /** The name an admin sees in the editor, in the brand's language. */
+  label: string;
+  /** The colour, as `#rrggbb`. */
+  value: string;
+}
+
 /** One client's look and identity. One brand file per client, kept by the host app. */
 export interface Brand {
   /** The brand's own name (shown nowhere by default; used for the logo's fallback text). */
@@ -20,24 +30,44 @@ export interface Brand {
     /** Height drawn in the email, in pixels. */
     height: number;
   };
-  /** The one accent colour (buttons, the top rule), as `#rrggbb`. */
+  /** The one accent colour (buttons), as `#rrggbb`. */
   accentColor: string;
   /** The text colour that reads on the accent colour, as `#rrggbb`. */
   onAccentColor: string;
   /**
-   * The neutral colours, each as `#rrggbb`. An email cannot read CSS variables, so the template draws these
-   * literal values; they belong to the brand so the kit itself holds no colour of its own.
+   * The frame's colours, each as `#rrggbb`. An email cannot read CSS variables, so the template draws these
+   * literal values; they belong to the brand so the kit itself holds no colour of its own. `validateBrand`
+   * refuses a brand whose frame pairs are not readable (4.5 to 1): text, heading and link on the sheet, the
+   * text on the accent, the footer's text and links on the footer background.
    */
-  /** Body text, headings and inline links. */
+  /** The band behind the logo, full sheet width, at the top of the email. */
+  headerBackgroundColor: string;
+  /** Body text on the sheet. */
   textColor: string;
-  /** Small text: the legal footer and the list links. */
+  /** Headings (a text block's title) on the sheet. */
+  headingColor: string;
+  /** Inline links on the sheet. */
+  linkColor: string;
+  /** Secondary text, kept for blocks that need a quieter line (the frame itself does not draw it). */
   mutedTextColor: string;
   /** The background around the sheet (the whole window of the email). */
   pageBackgroundColor: string;
-  /** The background of the 600 px sheet that holds the email. */
+  /** The background of the 600 px sheet that holds the email's blocks. */
   sheetBackgroundColor: string;
-  /** The thin rule above the footer. */
+  /** The thin rule between the blocks and the footer. */
   ruleColor: string;
+  /** The footer band's background. */
+  footerBackgroundColor: string;
+  /** The footer's text (the legal lines) on the footer background. */
+  footerTextColor: string;
+  /** The footer's links (unsubscribe, preferences) on the footer background. */
+  footerLinkColor: string;
+  /**
+   * The named colours an admin may use for text and for block backgrounds: 2 to 8 entries, keys unique.
+   * Every entry used as a background must carry at least one readable text colour and a readable link colour
+   * of the palette, and every entry must be readable as text on at least one background (see `contrast.ts`).
+   */
+  palette: BrandColor[];
   /** One CSS font stack. No web font is loaded: the stack must end in fonts every reader has. */
   fontStack: string;
   /** The legal footer, one line each (legal name first). */
@@ -53,11 +83,87 @@ export interface Brand {
   language: string;
 }
 
-/** A text block. `body` is the kit's small plain-text markup, never HTML (see `markup.ts`). */
+// ---------------------------------------------------------------------------------------------------------
+// Release 8: rich text. A small tree of plain values, never HTML. Checked value by value against an allow-list
+// (`validateRichBody` in `validate.ts`), drawn by `template.tsx`, kept on save by `cleanRichBody` (`rich.ts`).
+// ---------------------------------------------------------------------------------------------------------
+
+/** Where a paragraph or a heading sits on its line. */
+export type RichAlign = 'left' | 'center';
+
+/** The text sizes an admin may choose (the template turns each into pixels). */
+export type RichSize = 'small' | 'normal' | 'large';
+
+/**
+ * A run of text with its marks. `text` holds no line break (a line break is a `RichBreak`). `color` is the KEY
+ * of one of the brand's palette colours, never a colour value. `link` is an absolute `https:`/`http:` address
+ * with a host, or `mailto:`. `size` is not allowed inside a heading (the heading has its own size).
+ */
+export interface RichText {
+  type: 'text';
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  link?: string;
+  color?: string;
+  size?: RichSize;
+}
+
+/** A hard line break inside a paragraph, a heading or a bullet. */
+export interface RichBreak {
+  type: 'break';
+}
+
+/** Inline content: runs of text and line breaks. */
+export type RichInline = RichText | RichBreak;
+
+export interface RichParagraph {
+  type: 'paragraph';
+  align?: RichAlign;
+  content: RichInline[];
+}
+
+/** A heading in two sizes: 2 is the larger, 3 the smaller (drawn as `h2` and `h3`). */
+export interface RichHeading {
+  type: 'heading';
+  level: 2 | 3;
+  align?: RichAlign;
+  content: RichInline[];
+}
+
+/** A bullet list: each item is inline content (no list inside a list, no paragraph inside an item). */
+export interface RichList {
+  type: 'list';
+  items: RichInline[][];
+}
+
+export type RichNode = RichParagraph | RichHeading | RichList;
+
+/** A text block's rich body. `format` and `version` tell it apart from anything else. */
+export interface RichBody {
+  format: 'rich';
+  version: 1;
+  nodes: RichNode[];
+}
+
+/** A text block's body: the old symbol markup (a string, valid for ever) or a rich body. */
+export type TextBody = string | RichBody;
+
+/**
+ * Release 8: a block's background colour. The KEY of one of the brand's palette colours (never a colour value);
+ * `null` or absent means the sheet. Only text, button, two-column and highlighted-box blocks take one.
+ */
+export type BlockBackground = string | null;
+
+/**
+ * A text block. `body` is either the kit's small plain-text markup (see `markup.ts`; every email written before
+ * release 8) or a rich body (release 8). Never HTML.
+ */
 export interface TextBlock {
   kind: 'text';
   title?: string;
-  body: string;
+  body: TextBody;
+  background?: BlockBackground;
 }
 
 /** A picture block. */
@@ -77,9 +183,86 @@ export interface ButtonBlock {
   label: string;
   /** `https:`, `http:` or `mailto:`. */
   link: string;
+  background?: BlockBackground;
 }
 
-export type Block = TextBlock | PictureBlock | ButtonBlock;
+// ---------------------------------------------------------------------------------------------------------
+// Release 8: the new blocks. Small, flat shapes of plain values, checked key by key by `validate.ts`.
+// ---------------------------------------------------------------------------------------------------------
+
+/** A picture inside one side of a two-column block: the fields of a picture block, without its kind. */
+export interface ColumnPicture {
+  url: string;
+  description: string;
+  link?: string;
+}
+
+/** A button inside one side of a two-column block: the fields of a button block, without its kind. */
+export interface ColumnButton {
+  label: string;
+  link: string;
+}
+
+/**
+ * One side of a two-column block: a fixed stack of at most a picture, a text and a button, drawn in that order,
+ * every part optional. Never a list of blocks, so a column can never hold another column.
+ */
+export interface ColumnSide {
+  picture?: ColumnPicture;
+  text?: TextBody;
+  button?: ColumnButton;
+}
+
+/** Two columns side by side (stacked on a phone, left first). At least one side holds something. */
+export interface ColumnsBlock {
+  kind: 'columns';
+  left: ColumnSide;
+  right: ColumnSide;
+  background?: BlockBackground;
+}
+
+/** A thin line across the sheet, in the brand's rule colour. */
+export interface DividerBlock {
+  kind: 'divider';
+}
+
+/** The three heights of a spacer (the template turns each into pixels). */
+export type SpacerHeight = 'small' | 'medium' | 'large';
+
+/** Empty room between blocks. */
+export interface SpacerBlock {
+  kind: 'spacer';
+  height: SpacerHeight;
+}
+
+/** A picture the full width of the sheet (600 px, no side margin). */
+export interface HeaderPictureBlock {
+  kind: 'header-picture';
+  /** Absolute `https:` or `http:` address. */
+  url: string;
+  /** What the picture shows, for screen readers and when pictures are blocked. */
+  description: string;
+}
+
+/**
+ * A highlighted box: a text that stands out (a tinted background and a rule on the left in the accent colour).
+ * With a `background`, the box takes that palette colour.
+ */
+export interface HighlightBlock {
+  kind: 'highlight';
+  body: TextBody;
+  background?: BlockBackground;
+}
+
+export type Block =
+  | TextBlock
+  | PictureBlock
+  | ButtonBlock
+  | ColumnsBlock
+  | DividerBlock
+  | SpacerBlock
+  | HeaderPictureBlock
+  | HighlightBlock;
 
 /** One email's own content: what changes from email to email inside the brand's template. */
 export interface EmailContent {

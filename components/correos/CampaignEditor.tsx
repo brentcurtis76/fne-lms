@@ -1,6 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
-import { Button, Card, CardBody, CardHeader, CardTitle, Field, Input, Notice, Radio, Switch, Textarea, useConfirm } from '../ui/kit';
+import { Button, Card, CardBody, CardHeader, CardTitle, Field, Input, Notice, Radio, Switch, useConfirm } from '../ui/kit';
+import { BLOCK_KINDS, BLOCK_KIND_NAMES, takesBackground } from '../../lib/correos/blocks';
 import { callApi, failureText } from './api';
 import { campaignApi, ResultNotice, type CampaignDetail } from './CampaignFrame';
 import {
@@ -24,8 +25,30 @@ import {
   type FieldErrors,
   type FieldName,
 } from './campaign-screens';
+import { BackgroundField, ColumnsFields, PictureFields, SETTINGS_WORDS, SpacerField, withBackground, type UploadTo } from './BlockSettings';
+import type { EditorBrand } from './editor-brand';
+import type { EmailContent } from '../../lib/correos/types';
+import { LiveEmailPanel, useLiveEmail, type LivePayload } from './LiveEmail';
+import { RichTextEditor } from './RichTextEditor';
 
 const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+
+/** The kinds that need an uploaded picture, so a saved campaign (the upload goes to the campaign). */
+const PICTURE_KINDS: readonly EditorBlock['kind'][] = ['picture', 'header-picture'];
+
+/** The test id of each kind's «add» button: release 3's three, then release 8's five. */
+const ADD_IDS: Record<EditorBlock['kind'], string> = {
+  text: 'correos-agregar-texto',
+  picture: 'correos-agregar-imagen',
+  button: 'correos-agregar-boton',
+  columns: 'correos-agregar-columnas',
+  divider: 'correos-agregar-linea',
+  spacer: 'correos-agregar-espacio',
+  'header-picture': 'correos-agregar-cabecera',
+  highlight: 'correos-agregar-recuadro',
+};
+
+const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 type Result = { tone: 'success' | 'error' | 'warning'; title: string; text?: string; n: number };
 type Version = 'A' | 'B';
@@ -48,19 +71,44 @@ type BlockErrors = Record<number, Partial<Record<FieldName, string>>>;
  * of the wait, with one sentence that says what will happen. A scheduled campaign whose stored A/B test is off
  * cannot have it turned on (the switch is off and says why; `save` refuses it too); one whose test is on can still
  * edit version B or turn the test off.
+ *
+ * Release 8, part 8d2: every text body is written with the toolbar editor (`RichTextEditor`), with the brand's
+ * colours that read on the block's background (`brand`, from the page; without it no colour is offered); the
+ * block menu offers the eight kinds, each with its settings (`BlockSettings`); and the real email, drawn by the
+ * server, stands beside the form (below it on a phone) and follows every change (`LiveEmail`), for version A or,
+ * with the A/B test on, version B.
+ *
+ * Release 8, part 8e: `start` is the first content of a NEW campaign, from the starting design the admin chose
+ * (`lib/correos/designs.ts`); it is read once, when the editor opens, and only when `campaign` is null. Without it,
+ * or with no block in it («En blanco»), a new campaign opens as before: one empty text block.
  */
-export function CampaignEditor({ campaign, onSaved }: { campaign: CampaignDetail | null; onSaved?: () => void }) {
+export function CampaignEditor({
+  campaign,
+  onSaved,
+  brand = null,
+  start = null,
+}: {
+  campaign: CampaignDetail | null;
+  onSaved?: () => void;
+  brand?: EditorBrand | null;
+  start?: EmailContent | null;
+}) {
   const router = useRouter();
   const readOnly = campaign !== null && !campaign.editable;
-  const [subject, setSubject] = useState(campaign?.subject ?? '');
-  const [previewLine, setPreviewLine] = useState(campaign?.previewLine ?? '');
-  const [blocks, setBlocks] = useState<EditorBlock[]>(() => (campaign ? toEditorBlocks(campaign.blocks) : [newBlock('text')]));
+  const first = campaign ? null : start;
+  const [subject, setSubject] = useState(campaign?.subject ?? first?.subject ?? '');
+  const [previewLine, setPreviewLine] = useState(campaign?.previewLine ?? first?.previewLine ?? '');
+  const [blocks, setBlocks] = useState<EditorBlock[]>(() => {
+    if (campaign) return toEditorBlocks(campaign.blocks, { openText: true });
+    if (first && first.blocks.length > 0) return toEditorBlocks(first.blocks, { openText: true });
+    return [newBlock('text')];
+  });
   // Release 4: version B.
   const [abOn, setAbOn] = useState(campaign?.abtestOn === true);
   const [subjectB, setSubjectB] = useState(campaign?.subjectB ?? '');
   const [previewLineB, setPreviewLineB] = useState(campaign?.previewLineB ?? '');
   const [ownBody, setOwnBody] = useState(Boolean(campaign?.abtestOn && campaign.blocksB));
-  const [blocksB, setBlocksB] = useState<EditorBlock[]>(() => (campaign?.abtestOn && campaign.blocksB ? toEditorBlocks(campaign.blocksB) : []));
+  const [blocksB, setBlocksB] = useState<EditorBlock[]>(() => (campaign?.abtestOn && campaign.blocksB ? toEditorBlocks(campaign.blocksB, { openText: true }) : []));
   const [shareText, setShareText] = useState(String(campaign?.abtestShare ?? AB_SHARE.default));
   const [waitText, setWaitText] = useState(String(campaign?.abtestWaitHours ?? AB_WAIT_HOURS.default));
   // Whether the server holds A/B on for this campaign: only then does switching it off need saying.
@@ -148,20 +196,17 @@ export function CampaignEditor({ campaign, onSaved }: { campaign: CampaignDetail
     if (answer.status === 409) onSaved?.();
   };
 
-  const upload = async (version: Version, index: number, block: Extract<EditorBlock, { kind: 'picture' }>, file: File | undefined) => {
+  /**
+   * One picture to the campaign's upload route (today's route, limits and messages): `done` gets its address,
+   * `fail` the plain message. Pictures need a saved campaign: without one nothing is sent.
+   */
+  const uploadTo: UploadTo = async (busyKey, file, done, fail) => {
     if (!file || !campaign) return;
-    const key = version === 'A' ? 'blocks' : 'blocksB';
-    const setRows = version === 'A' ? setBlocks : setBlocksB;
-    const setUrlError = (message: string) =>
-      setErrors((current) => {
-        const rows = current[key] ?? {};
-        return { ...current, [key]: { ...rows, [index]: { ...(rows[index] ?? {}), url: message } } };
-      });
     if (file.size > IMAGE_MAX_BYTES) {
-      setUrlError('La imagen pesa más de 2 MB. Elige una más liviana.');
+      fail('La imagen pesa más de 2 MB. Elige una más liviana.');
       return;
     }
-    setUploading(block.key);
+    setUploading(busyKey);
     const form = new FormData();
     form.append('file', file);
     let status = 0;
@@ -176,22 +221,39 @@ export function CampaignEditor({ campaign, onSaved }: { campaign: CampaignDetail
     setUploading(null);
     const url = answerBody && typeof answerBody === 'object' ? (answerBody as { url?: unknown }).url : undefined;
     if (status === 201 && typeof url === 'string') {
-      setRows((current) => current.map((item) => (item.key === block.key && item.kind === 'picture' ? { ...item, url } : item)));
+      done(url);
+      return;
+    }
+    fail(failureText({ status, body: answerBody }));
+  };
+
+  /** A picture block's or a header picture's file: its address on the block, a refusal beside its field. */
+  const upload = (version: Version, index: number, block: Extract<EditorBlock, { kind: 'picture' | 'header-picture' }>, file: File | undefined) => {
+    const key = version === 'A' ? 'blocks' : 'blocksB';
+    const setRows = version === 'A' ? setBlocks : setBlocksB;
+    const setUrlError = (message: string | null) =>
       setErrors((current) => {
         const rows = current[key] ?? {};
         const row = { ...(rows[index] ?? {}) };
-        delete row.url;
+        if (message === null) delete row.url;
+        else row.url = message;
         return { ...current, [key]: { ...rows, [index]: row } };
       });
-      return;
-    }
-    setUrlError(failureText({ status, body: answerBody }));
+    void uploadTo(
+      block.key,
+      file,
+      (url) => {
+        setRows((current) => current.map((item) => (item.key === block.key && (item.kind === 'picture' || item.kind === 'header-picture') ? { ...item, url } : item)));
+        setUrlError(null);
+      },
+      (message) => setUrlError(message)
+    );
   };
 
   // «Contenido propio» starts as a copy of A's blocks as they are now; later changes to A do not reach it.
   const chooseOwnBody = () => {
     if (ownBody) return;
-    setBlocksB(toEditorBlocks(toStoredBlocks(blocks)));
+    setBlocksB(toEditorBlocks(toStoredBlocks(blocks), { openText: true }));
     setOwnBody(true);
   };
 
@@ -210,175 +272,207 @@ export function CampaignEditor({ campaign, onSaved }: { campaign: CampaignDetail
     setErrors((current) => ({ ...current, blocksB: {} }));
   };
 
+  // The live email: version A, or version B when the A/B test is on and the admin chose to see it (B's subject
+  // and preview line, B's own blocks or A's with «the same content»).
+  const [shownVersion, setShownVersion] = useState<Version>('A');
+  const showB = abOn && shownVersion === 'B';
+  const livePayload = useMemo<LivePayload>(
+    () =>
+      showB
+        ? { subject: subjectB, previewLine: previewLineB, blocks: toStoredBlocks(ownBody ? blocksB : blocks) }
+        : { subject, previewLine, blocks: toStoredBlocks(blocks) },
+    [showB, subjectB, previewLineB, ownBody, blocksB, blocks, subject, previewLine]
+  );
+  const live = useLiveEmail(livePayload);
+
   return (
-    <form onSubmit={save} noValidate className="flex flex-col gap-6" data-testid="correos-editor" aria-label="Contenido de la campaña">
-      {readOnly && campaign ? (
-        <Notice tone="neutral" title="Solo lectura." data-testid="correos-editor-solo-lectura">
-          Esta campaña está «{stateWord(campaign.state, campaign.cancel_reason).toLowerCase()}» y su contenido ya no se puede cambiar.
-        </Notice>
-      ) : null}
+    <form
+      onSubmit={save}
+      noValidate
+      className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[minmax(24rem,1fr)_minmax(0,600px)]"
+      data-testid="correos-editor"
+      aria-label="Contenido de la campaña"
+    >
+      <div className="flex min-w-0 flex-col gap-6">
+        {readOnly && campaign ? (
+          <Notice tone="neutral" title="Solo lectura." data-testid="correos-editor-solo-lectura">
+            Esta campaña está «{stateWord(campaign.state, campaign.cancel_reason).toLowerCase()}» y su contenido ya no se puede cambiar.
+          </Notice>
+        ) : null}
 
-      {result ? (
-        <ResultNotice key={result.n} tone={result.tone} title={result.title} testId="correos-editor-resultado">
-          {result.text}
-          {errors.general.length > 0 ? (
-            <ul className="mt-2 list-disc pl-5">
-              {errors.general.map((message) => (
-                <li key={message}>{message}</li>
-              ))}
-            </ul>
-          ) : null}
-        </ResultNotice>
-      ) : null}
-
-      <Card>
-        <CardBody className="flex flex-col gap-4">
-          <Field label="Asunto" required error={errors.subject} help="Lo que la persona ve primero en su bandeja de entrada.">
-            <Input
-              value={subject}
-              maxLength={300}
-              readOnly={readOnly}
-              onChange={(event) => setSubject(event.currentTarget.value)}
-              data-testid="correos-editor-asunto"
-            />
-          </Field>
-          <Field
-            label="Línea de vista previa"
-            error={errors.previewLine}
-            help="Opcional. El texto corto que algunas bandejas muestran después del asunto."
-          >
-            <Input
-              value={previewLine}
-              maxLength={300}
-              readOnly={readOnly}
-              onChange={(event) => setPreviewLine(event.currentTarget.value)}
-              data-testid="correos-editor-vista-previa"
-            />
-          </Field>
-        </CardBody>
-      </Card>
-
-      <BlocksEditor
-        version="A"
-        blocks={blocks}
-        setBlocks={setBlocks}
-        errors={errors.blocks}
-        clearErrors={() => setErrors(NO_ERRORS)}
-        readOnly={readOnly}
-        canUpload={campaign !== null}
-        uploading={uploading}
-        onFile={(index, block, file) => upload('A', index, block, file)}
-      />
-
-      {readOnly ? (
-        campaign?.abtestOn ? (
-          <AbtestReadOnly campaign={campaign} blocksB={blocksB} />
-        ) : null
-      ) : (
-        <Card data-testid="correos-editor-ab">
-          <CardBody className="flex min-w-0 flex-col gap-4">
-            <Switch
-              label="Prueba A/B"
-              help="Envía dos versiones a una parte de las personas y, después de la espera, la que tenga más clics al resto."
-              checked={abOn}
-              disabled={abAddLocked && !abOn}
-              aria-describedby={abAddLocked ? 'correos-editor-ab-programada' : undefined}
-              onChange={(event) => setAbOn(event.currentTarget.checked)}
-              data-testid="correos-editor-ab-activar"
-            />
-            {storedOn.current && !abOn ? (
-              <Notice tone="warning" data-testid="correos-editor-ab-aviso-eliminar">
-                {AB_MESSAGES.removeB}
-              </Notice>
+        {result ? (
+          <ResultNotice key={result.n} tone={result.tone} title={result.title} testId="correos-editor-resultado">
+            {result.text}
+            {errors.general.length > 0 ? (
+              <ul className="mt-2 list-disc pl-5">
+                {errors.general.map((message) => (
+                  <li key={message}>{message}</li>
+                ))}
+              </ul>
             ) : null}
-            {abAddLocked ? (
-              <p id="correos-editor-ab-programada" className="text-sm text-gray-600" data-testid="correos-editor-ab-programada">
-                {AB_MESSAGES.scheduledNoAdd}
-              </p>
-            ) : null}
-            {abOn ? (
-              <div className="flex min-w-0 flex-col gap-4" data-testid="correos-editor-ab-campos">
-                <Field label="Asunto de la versión B" required error={errors.subjectB} help="Obligatorio con la prueba A/B. Lo que ven primero quienes reciben la versión B.">
-                  <Input value={subjectB} maxLength={300} onChange={(event) => setSubjectB(event.currentTarget.value)} data-testid="correos-editor-asunto-b" />
-                </Field>
-                <Field label="Línea de vista previa de la versión B" error={errors.previewLineB} help="Opcional.">
-                  <Input value={previewLineB} maxLength={300} onChange={(event) => setPreviewLineB(event.currentTarget.value)} data-testid="correos-editor-vista-previa-b" />
-                </Field>
-                <Field label="Contenido de la versión B" group>
-                  <Radio
-                    name="correos-editor-ab-contenido"
-                    label="El mismo contenido que la versión A"
-                    checked={!ownBody}
-                    onChange={chooseSameBody}
-                    data-testid="correos-editor-ab-mismo"
-                  />
-                  <Radio
-                    name="correos-editor-ab-contenido"
-                    label="Contenido propio para la versión B"
-                    help="Empieza como una copia de los bloques de la versión A. Los cambios posteriores a la versión A no la cambian."
-                    checked={ownBody}
-                    onChange={chooseOwnBody}
-                    data-testid="correos-editor-ab-propio"
-                  />
-                </Field>
-                <div className="flex flex-wrap gap-4">
-                  <Field label="Porcentaje de personas por versión" required error={errors.share} help={`Número entero entre ${AB_SHARE.min} y ${AB_SHARE.max}.`}>
-                    <Input
-                      inputMode="numeric"
-                      value={shareText}
-                      onChange={(event) => setShareText(event.currentTarget.value)}
-                      className="w-28"
-                      data-testid="correos-editor-ab-porcentaje"
-                    />
-                  </Field>
-                  <Field label="Horas de espera antes de decidir" required error={errors.wait} help={`Número entero entre ${AB_WAIT_HOURS.min} y ${AB_WAIT_HOURS.max}.`}>
-                    <Input
-                      inputMode="numeric"
-                      value={waitText}
-                      onChange={(event) => setWaitText(event.currentTarget.value)}
-                      className="w-28"
-                      data-testid="correos-editor-ab-espera"
-                    />
-                  </Field>
-                </div>
-                <p className="text-sm text-gray-700" data-testid="correos-editor-ab-plan" aria-live="polite">
-                  {share !== null && wait !== null ? abtestPlanSentence(share, wait) : 'Escribe el porcentaje y las horas para ver qué pasará.'}
-                </p>
-              </div>
-            ) : null}
+          </ResultNotice>
+        ) : null}
+
+        <Card>
+          <CardBody className="flex flex-col gap-4">
+            <Field label="Asunto" required error={errors.subject} help="Lo que la persona ve primero en su bandeja de entrada.">
+              <Input
+                value={subject}
+                maxLength={300}
+                readOnly={readOnly}
+                onChange={(event) => setSubject(event.currentTarget.value)}
+                data-testid="correos-editor-asunto"
+              />
+            </Field>
+            <Field
+              label="Línea de vista previa"
+              error={errors.previewLine}
+              help="Opcional. El texto corto que algunas bandejas muestran después del asunto."
+            >
+              <Input
+                value={previewLine}
+                maxLength={300}
+                readOnly={readOnly}
+                onChange={(event) => setPreviewLine(event.currentTarget.value)}
+                data-testid="correos-editor-vista-previa"
+              />
+            </Field>
           </CardBody>
         </Card>
-      )}
 
-      {!readOnly && abOn && ownBody ? (
         <BlocksEditor
-          version="B"
-          blocks={blocksB}
-          setBlocks={setBlocksB}
-          errors={errors.blocksB ?? {}}
+          version="A"
+          blocks={blocks}
+          setBlocks={setBlocks}
+          errors={errors.blocks}
           clearErrors={() => setErrors(NO_ERRORS)}
-          readOnly={false}
+          readOnly={readOnly}
           canUpload={campaign !== null}
           uploading={uploading}
-          onFile={(index, block, file) => upload('B', index, block, file)}
+          onFile={(index, block, file) => upload('A', index, block, file)}
+          uploadTo={uploadTo}
+          brand={brand}
         />
-      ) : null}
 
-      {readOnly ? null : (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" variant="primary" loading={saving} data-testid="correos-editor-guardar">
-            {campaign ? 'Guardar cambios' : 'Guardar campaña'}
-          </Button>
-          <span className="text-sm text-gray-600">Guardar no envía nada.</span>
-        </div>
-      )}
+        {readOnly ? (
+          campaign?.abtestOn ? (
+            <AbtestReadOnly campaign={campaign} blocksB={blocksB} brand={brand} />
+          ) : null
+        ) : (
+          <Card data-testid="correos-editor-ab">
+            <CardBody className="flex min-w-0 flex-col gap-4">
+              <Switch
+                label="Prueba A/B"
+                help="Envía dos versiones a una parte de las personas y, después de la espera, la que tenga más clics al resto."
+                checked={abOn}
+                disabled={abAddLocked && !abOn}
+                aria-describedby={abAddLocked ? 'correos-editor-ab-programada' : undefined}
+                onChange={(event) => setAbOn(event.currentTarget.checked)}
+                data-testid="correos-editor-ab-activar"
+              />
+              {storedOn.current && !abOn ? (
+                <Notice tone="warning" data-testid="correos-editor-ab-aviso-eliminar">
+                  {AB_MESSAGES.removeB}
+                </Notice>
+              ) : null}
+              {abAddLocked ? (
+                <p id="correos-editor-ab-programada" className="text-sm text-gray-600" data-testid="correos-editor-ab-programada">
+                  {AB_MESSAGES.scheduledNoAdd}
+                </p>
+              ) : null}
+              {abOn ? (
+                <div className="flex min-w-0 flex-col gap-4" data-testid="correos-editor-ab-campos">
+                  <Field label="Asunto de la versión B" required error={errors.subjectB} help="Obligatorio con la prueba A/B. Lo que ven primero quienes reciben la versión B.">
+                    <Input value={subjectB} maxLength={300} onChange={(event) => setSubjectB(event.currentTarget.value)} data-testid="correos-editor-asunto-b" />
+                  </Field>
+                  <Field label="Línea de vista previa de la versión B" error={errors.previewLineB} help="Opcional.">
+                    <Input value={previewLineB} maxLength={300} onChange={(event) => setPreviewLineB(event.currentTarget.value)} data-testid="correos-editor-vista-previa-b" />
+                  </Field>
+                  <Field label="Contenido de la versión B" group>
+                    <Radio
+                      name="correos-editor-ab-contenido"
+                      label="El mismo contenido que la versión A"
+                      checked={!ownBody}
+                      onChange={chooseSameBody}
+                      data-testid="correos-editor-ab-mismo"
+                    />
+                    <Radio
+                      name="correos-editor-ab-contenido"
+                      label="Contenido propio para la versión B"
+                      help="Empieza como una copia de los bloques de la versión A. Los cambios posteriores a la versión A no la cambian."
+                      checked={ownBody}
+                      onChange={chooseOwnBody}
+                      data-testid="correos-editor-ab-propio"
+                    />
+                  </Field>
+                  <div className="flex flex-wrap gap-4">
+                    <Field label="Porcentaje de personas por versión" required error={errors.share} help={`Número entero entre ${AB_SHARE.min} y ${AB_SHARE.max}.`}>
+                      <Input
+                        inputMode="numeric"
+                        value={shareText}
+                        onChange={(event) => setShareText(event.currentTarget.value)}
+                        className="w-28"
+                        data-testid="correos-editor-ab-porcentaje"
+                      />
+                    </Field>
+                    <Field label="Horas de espera antes de decidir" required error={errors.wait} help={`Número entero entre ${AB_WAIT_HOURS.min} y ${AB_WAIT_HOURS.max}.`}>
+                      <Input
+                        inputMode="numeric"
+                        value={waitText}
+                        onChange={(event) => setWaitText(event.currentTarget.value)}
+                        className="w-28"
+                        data-testid="correos-editor-ab-espera"
+                      />
+                    </Field>
+                  </div>
+                  <p className="text-sm text-gray-700" data-testid="correos-editor-ab-plan" aria-live="polite">
+                    {share !== null && wait !== null ? abtestPlanSentence(share, wait) : 'Escribe el porcentaje y las horas para ver qué pasará.'}
+                  </p>
+                </div>
+              ) : null}
+            </CardBody>
+          </Card>
+        )}
+
+        {!readOnly && abOn && ownBody ? (
+          <BlocksEditor
+            version="B"
+            blocks={blocksB}
+            setBlocks={setBlocksB}
+            errors={errors.blocksB ?? {}}
+            clearErrors={() => setErrors(NO_ERRORS)}
+            readOnly={false}
+            canUpload={campaign !== null}
+            uploading={uploading}
+            onFile={(index, block, file) => upload('B', index, block, file)}
+            uploadTo={uploadTo}
+            brand={brand}
+          />
+        ) : null}
+
+        {readOnly ? null : (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" variant="primary" loading={saving} data-testid="correos-editor-guardar">
+              {campaign ? 'Guardar cambios' : 'Guardar campaña'}
+            </Button>
+            <span className="text-sm text-gray-600">Guardar no envía nada.</span>
+          </div>
+        )}
+      </div>
+      <aside className="min-w-0 xl:sticky xl:top-24 xl:self-start" aria-label="El correo como lo verán las personas">
+        <LiveEmailPanel
+          state={live}
+          subject={showB ? subjectB : subject}
+          version={abOn ? { shown: shownVersion, choose: setShownVersion } : null}
+        />
+      </aside>
       {confirmDialog}
     </form>
   );
 }
 
 /** The A/B settings of a campaign that can no longer change: words only, no control. */
-function AbtestReadOnly({ campaign, blocksB }: { campaign: CampaignDetail; blocksB: EditorBlock[] }) {
+function AbtestReadOnly({ campaign, blocksB, brand }: { campaign: CampaignDetail; blocksB: EditorBlock[]; brand: EditorBrand | null }) {
   const share = campaign.abtestShare ?? AB_SHARE.default;
   const wait = campaign.abtestWaitHours ?? AB_WAIT_HOURS.default;
   return (
@@ -414,6 +508,8 @@ function AbtestReadOnly({ campaign, blocksB }: { campaign: CampaignDetail; block
           canUpload={false}
           uploading={null}
           onFile={() => undefined}
+          uploadTo={() => undefined}
+          brand={brand}
         />
       ) : null}
     </>
@@ -434,6 +530,8 @@ function BlocksEditor({
   canUpload,
   uploading,
   onFile,
+  uploadTo,
+  brand,
 }: {
   version: Version;
   blocks: EditorBlock[];
@@ -443,7 +541,9 @@ function BlocksEditor({
   readOnly: boolean;
   canUpload: boolean;
   uploading: string | null;
-  onFile: (index: number, block: Extract<EditorBlock, { kind: 'picture' }>, file: File | undefined) => void;
+  onFile: (index: number, block: Extract<EditorBlock, { kind: 'picture' | 'header-picture' }>, file: File | undefined) => void;
+  uploadTo: UploadTo;
+  brand: EditorBrand | null;
 }) {
   const isB = version === 'B';
   // Test ids: version A keeps release 3's; version B's start with «correos-b-».
@@ -451,11 +551,34 @@ function BlocksEditor({
   const of = isB ? ' de la versión B' : '';
   const headingId = isB ? 'correos-editor-bloques-b' : 'correos-editor-bloques';
   const update = (index: number, block: EditorBlock) => setBlocks((current) => replaceBlock(current, index, block));
+  /** A change to the block with this key as it is at that moment (it may have moved). */
+  const updateByKey = (key: string, change: (block: EditorBlock) => EditorBlock) => setBlocks((current) => current.map((item) => (item.key === key ? change(item) : item)));
   const add = (kind: EditorBlock['kind']) => setBlocks((current) => [...current, newBlock(kind)]);
   const whyId = isB ? 'correos-b-agregar-imagen-por-que' : 'correos-agregar-imagen-por-que';
+  // Per block (by its key): the quiet line after a background change removed a colour; a column picture's upload refusal.
+  const [colorNotices, setColorNotices] = useState<Record<string, string>>({});
+  const [partErrors, setPartErrors] = useState<Record<string, string>>({});
+  const setPartError = (key: string, message: string | null) =>
+    setPartErrors((current) => {
+      const next = { ...current };
+      if (message === null) delete next[key];
+      else next[key] = message;
+      return next;
+    });
+
+  const chooseBackground = (block: EditorBlock, key: string | null) => {
+    const { block: next, removed } = withBackground(block, key, brand);
+    updateByKey(block.key, () => next);
+    setColorNotices((current) => {
+      const copy = { ...current };
+      if (removed > 0) copy[block.key] = SETTINGS_WORDS.colorRemoved;
+      else delete copy[block.key];
+      return copy;
+    });
+  };
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4" data-testid={isB ? 'correos-editor-bloques-b' : undefined}>
+    <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-4" data-testid={isB ? 'correos-editor-bloques-b' : undefined}>
       <h2 id={headingId} className="text-lg font-semibold text-brand_primary">
         {isB ? 'Bloques de la versión B' : 'Bloques del correo'}
       </h2>
@@ -466,8 +589,24 @@ function BlocksEditor({
       ) : null}
       {blocks.map((block, index) => {
         const place = index + 1;
-        const kindWord = BLOCK_KIND_WORDS[block.kind];
+        const kindWord = BLOCK_KIND_WORDS[block.kind] ?? block.kind;
         const err = errors[index] ?? {};
+        const suffix = ` del bloque ${place}${of}`;
+        const background = takesBackground(block.kind) ? ((block as { background?: string | null }).background ?? null) : null;
+        // Messages the block's own fields do not show (everything for a kind without fields of its own).
+        const shownBeside: FieldName[] =
+          block.kind === 'text'
+            ? ['title', 'body']
+            : block.kind === 'picture'
+              ? ['url', 'description', 'link']
+              : block.kind === 'header-picture'
+                ? ['url', 'description']
+                : block.kind === 'button'
+                  ? ['label', 'link']
+                  : block.kind === 'highlight'
+                    ? ['body']
+                    : [];
+        const otherMessages = (Object.entries(err) as [FieldName, string | undefined][]).filter(([field, message]) => message && !shownBeside.includes(field));
         return (
           <Card key={block.key} data-testid={t('correos-bloque')} data-kind={block.kind}>
             <CardHeader className="flex flex-wrap items-center justify-between gap-2">
@@ -520,8 +659,20 @@ function BlocksEditor({
                 </span>
               )}
             </CardHeader>
-            <CardBody className="flex flex-col gap-4">
-              {err.general ? <Notice tone="error">{err.general}</Notice> : null}
+            <CardBody className="flex min-w-0 flex-col gap-4">
+              {otherMessages.length > 0 ? (
+                <Notice tone="error" data-testid={t('correos-bloque-errores')}>
+                  {otherMessages.length === 1 ? (
+                    otherMessages[0][1]
+                  ) : (
+                    <ul className="list-disc pl-5">
+                      {otherMessages.map(([field, message]) => (
+                        <li key={field}>{message}</li>
+                      ))}
+                    </ul>
+                  )}
+                </Notice>
+              ) : null}
               {block.kind === 'text' ? (
                 <>
                   <Field label="Título" help="Opcional." error={err.title}>
@@ -532,34 +683,79 @@ function BlocksEditor({
                       data-testid={t('correos-bloque-titulo')}
                     />
                   </Field>
-                  <Field
+                  <RichTextEditor
+                    value={block.body}
+                    onChange={(body) => updateByKey(block.key, (current) => (current.kind === 'text' ? { ...current, body } : current))}
+                    brand={brand}
+                    background={background}
                     label="Texto"
                     required
                     error={err.body}
-                    help="**así** queda en negrita; [palabras](https://…) es un enlace; una línea que empieza con «- » es una viñeta; una línea en blanco separa párrafos."
-                  >
-                    <Textarea
-                      rows={6}
-                      value={block.body}
-                      readOnly={readOnly}
-                      onChange={(event) => update(index, { ...block, body: event.currentTarget.value })}
-                      data-testid={t('correos-bloque-texto')}
-                    />
-                  </Field>
+                    help="Usa los botones para dar formato: negrita, títulos, tamaño, viñetas, enlaces y colores de la marca."
+                    readOnly={readOnly}
+                    testId={t('correos-bloque-texto')}
+                    t={t}
+                    nameSuffix={suffix}
+                  />
                 </>
+              ) : null}
+              {block.kind === 'highlight' ? (
+                <RichTextEditor
+                  value={block.body}
+                  onChange={(body) => updateByKey(block.key, (current) => (current.kind === 'highlight' ? { ...current, body } : current))}
+                  brand={brand}
+                  background={background}
+                  label="Texto del recuadro"
+                  required
+                  error={err.body}
+                  help="El recuadro destaca este texto del resto del correo."
+                  readOnly={readOnly}
+                  testId={t('correos-bloque-recuadro-texto')}
+                  t={t}
+                  nameSuffix={suffix}
+                />
               ) : null}
               {block.kind === 'picture' ? (
                 <PictureFields
-                  block={block}
+                  value={block}
+                  withLink
                   inputId={`${isB ? 'correos-b-bloque' : 'correos-bloque'}-${index}-archivo`}
-                  testId={t}
+                  ids={{
+                    file: t('correos-bloque-imagen-archivo'),
+                    description: t('correos-bloque-imagen-descripcion'),
+                    link: t('correos-bloque-imagen-enlace'),
+                    error: t('correos-bloque-imagen-error'),
+                  }}
                   readOnly={readOnly}
                   canUpload={canUpload}
                   uploading={uploading === block.key}
                   errors={err}
-                  onChange={(next) => update(index, next)}
+                  onChange={(next) => update(index, { ...block, url: next.url, description: next.description, link: next.link ?? '' })}
                   onFile={(file) => onFile(index, block, file)}
                 />
+              ) : null}
+              {block.kind === 'header-picture' ? (
+                <>
+                  <p className="text-sm text-gray-600">La imagen ocupa todo el ancho del correo, de borde a borde.</p>
+                  <PictureFields
+                    value={block}
+                    withLink={false}
+                    inputId={`${isB ? 'correos-b-cabecera' : 'correos-cabecera'}-${index}-archivo`}
+                    ids={{
+                      file: t('correos-bloque-cabecera-archivo'),
+                      description: t('correos-bloque-cabecera-descripcion'),
+                      link: t('correos-bloque-cabecera-enlace'),
+                      error: t('correos-bloque-cabecera-error'),
+                    }}
+                    readOnly={readOnly}
+                    canUpload={canUpload}
+                    uploading={uploading === block.key}
+                    errors={err}
+                    nameSuffix={suffix}
+                    onChange={(next) => update(index, { ...block, url: next.url, description: next.description })}
+                    onFile={(file) => onFile(index, block, file)}
+                  />
+                </>
               ) : null}
               {block.kind === 'button' ? (
                 <>
@@ -582,129 +778,82 @@ function BlocksEditor({
                   </Field>
                 </>
               ) : null}
+              {block.kind === 'columns' ? (
+                <ColumnsFields
+                  block={block}
+                  brand={brand}
+                  readOnly={readOnly}
+                  canUpload={canUpload}
+                  uploading={uploading}
+                  uploadTo={uploadTo}
+                  partErrors={partErrors}
+                  setPartError={setPartError}
+                  onChange={(change) => updateByKey(block.key, (current) => (current.kind === 'columns' ? change(current) : current))}
+                  t={t}
+                  nameSuffix={suffix}
+                />
+              ) : null}
+              {block.kind === 'divider' ? <p className="text-sm text-gray-600">{SETTINGS_WORDS.divider}</p> : null}
+              {block.kind === 'spacer' ? (
+                <SpacerField
+                  value={block.height}
+                  name={`${t('correos-bloque-espacio')}-${block.key}`}
+                  readOnly={readOnly}
+                  onChoose={(height) => update(index, { ...block, height })}
+                  t={t}
+                />
+              ) : null}
+              {takesBackground(block.kind) ? (
+                <BackgroundField
+                  value={background}
+                  brand={brand}
+                  readOnly={readOnly}
+                  onChoose={(key) => chooseBackground(block, key)}
+                  t={t}
+                  nameSuffix={suffix}
+                  notice={colorNotices[block.key] ?? null}
+                />
+              ) : null}
             </CardBody>
           </Card>
         );
       })}
 
       {readOnly ? null : (
-        <div className="flex flex-wrap gap-2" role="group" aria-label={`Agregar un bloque${of}`}>
-          <Button type="button" variant="outline" onClick={() => add('text')} data-testid={t('correos-agregar-texto')}>
-            Agregar texto
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!canUpload}
-            aria-describedby={!canUpload ? whyId : undefined}
-            onClick={() => {
-              if (canUpload) add('picture');
-            }}
-            data-testid={t('correos-agregar-imagen')}
-          >
-            Agregar imagen
-          </Button>
-          <Button type="button" variant="outline" onClick={() => add('button')} data-testid={t('correos-agregar-boton')}>
-            Agregar botón
-          </Button>
+        <div className="flex min-w-0 flex-col gap-2" role="group" aria-labelledby={`${headingId}-agregar`}>
+          <span id={`${headingId}-agregar`} className="text-sm font-semibold text-brand_primary">
+            Agregar bloque{of}
+          </span>
+          <div className="flex min-w-0 flex-wrap gap-2">
+            {BLOCK_KINDS.map((kind) => {
+              const needsSave = PICTURE_KINDS.includes(kind) && !canUpload;
+              const name = BLOCK_KIND_NAMES[kind];
+              return (
+                <Button
+                  key={kind}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={needsSave}
+                  aria-label={`Agregar ${name}${of}`}
+                  aria-describedby={needsSave ? whyId : undefined}
+                  onClick={() => {
+                    if (!needsSave) add(kind);
+                  }}
+                  data-testid={t(ADD_IDS[kind])}
+                >
+                  {capital(name)}
+                </Button>
+              );
+            })}
+          </div>
           {!canUpload ? (
-            <span id={whyId} className="self-center text-sm text-gray-600" data-testid={t('correos-agregar-imagen-por-que')}>
+            <span id={whyId} className="text-sm text-gray-600" data-testid={t('correos-agregar-imagen-por-que')}>
               Guarda la campaña una vez para agregar imágenes.
             </span>
           ) : null}
         </div>
       )}
     </section>
-  );
-}
-
-function PictureFields({
-  block,
-  inputId,
-  testId,
-  readOnly,
-  canUpload,
-  uploading,
-  errors,
-  onChange,
-  onFile,
-}: {
-  block: Extract<EditorBlock, { kind: 'picture' }>;
-  inputId: string;
-  testId: (name: string) => string;
-  readOnly: boolean;
-  canUpload: boolean;
-  uploading: boolean;
-  errors: Partial<Record<string, string>>;
-  onChange: (block: Extract<EditorBlock, { kind: 'picture' }>) => void;
-  onFile: (file: File | undefined) => void;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const errorId = `${inputId}-error`;
-  return (
-    <>
-      <div className="flex flex-col gap-2">
-        <label htmlFor={inputId} className="text-sm font-medium text-gray-700 nuevo:text-[0.8125rem] nuevo:font-semibold nuevo:text-brand_primary">
-          Imagen
-        </label>
-        {block.url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={block.url} alt={block.description || 'Imagen del bloque, todavía sin descripción'} className="max-h-40 max-w-full self-start border border-gray-200" />
-        ) : null}
-        {readOnly ? null : (
-          <>
-            <input
-              ref={inputRef}
-              id={inputId}
-              type="file"
-              accept="image/png,image/jpeg,image/gif,image/webp"
-              className="sr-only"
-              disabled={!canUpload || uploading}
-              aria-describedby={errors.url ? errorId : undefined}
-              onChange={(event) => {
-                onFile(event.currentTarget.files?.[0]);
-                event.currentTarget.value = '';
-              }}
-              data-testid={testId('correos-bloque-imagen-archivo')}
-            />
-            <div className="flex flex-wrap items-center gap-3">
-              <Button type="button" variant="outline" loading={uploading} disabled={!canUpload} onClick={() => inputRef.current?.click()}>
-                {block.url ? 'Cambiar imagen' : 'Subir imagen'}
-              </Button>
-              <span className="text-sm text-gray-600">
-                {canUpload ? 'PNG, JPG, GIF o WEBP, de hasta 2 MB.' : 'Guarda la campaña una vez para poder subir imágenes.'}
-              </span>
-            </div>
-          </>
-        )}
-        {errors.url ? (
-          <span id={errorId} className="text-sm text-red-600 nuevo:text-xs" data-testid={testId('correos-bloque-imagen-error')}>
-            {errors.url}
-          </span>
-        ) : null}
-      </div>
-      <Field
-        label="Descripción de la imagen"
-        required
-        error={errors.description}
-        help="Obligatoria. La leen los lectores de pantalla y se muestra cuando las imágenes están bloqueadas."
-      >
-        <Input
-          value={block.description}
-          readOnly={readOnly}
-          onChange={(event) => onChange({ ...block, description: event.currentTarget.value })}
-          data-testid={testId('correos-bloque-imagen-descripcion')}
-        />
-      </Field>
-      <Field label="Enlace de la imagen" help="Opcional. Adónde lleva la imagen al hacer clic." error={errors.link}>
-        <Input
-          type="url"
-          value={block.link ?? ''}
-          readOnly={readOnly}
-          onChange={(event) => onChange({ ...block, link: event.currentTarget.value })}
-          data-testid={testId('correos-bloque-imagen-enlace')}
-        />
-      </Field>
-    </>
   );
 }

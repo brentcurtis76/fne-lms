@@ -45,6 +45,7 @@ import CorreosCampanaInforme from '../../pages/admin/correos/campanas/[id]/infor
 import CorreosCampanas from '../../pages/admin/correos/campanas/index';
 import CorreosCampanaVistaPrevia from '../../pages/admin/correos/campanas/[id]/vista-previa';
 import { CAMPAIGN_MESSAGES } from '../../lib/correos/campaigns';
+import { stringToRich } from '../../lib/correos/rich';
 
 const ID = '33333333-3333-4333-8333-333333333333';
 const LIST_A = '44444444-4444-4444-8444-444444444441';
@@ -176,14 +177,23 @@ describe('W1: the blocks round trip and move up and down', () => {
     await screen.findByText('Cambios guardados.');
     const patch = calls.find((call) => call.method === 'PATCH');
     const saved = patch?.body as { subject: string; previewLine: string; blocks: Block[]; listIds: string[] };
-    expect(saved).toEqual({ subject: 'Campaña inventada', previewLine: 'Una línea', blocks: [BLOCKS[1], BLOCKS[2], BLOCKS[0]], listIds: [] });
+    // Release 8 (T7, changed on purpose): the text written before release 8 opens formatted in the rich editor, so
+    // the save from the editor stores its rich form (`stringToRich`); the picture and the button are unchanged.
+    const openedText = { ...BLOCKS[0], body: stringToRich(BLOCKS[0].kind === 'text' && typeof BLOCKS[0].body === 'string' ? BLOCKS[0].body : '') };
+    expect(saved).toEqual({ subject: 'Campaña inventada', previewLine: 'Una línea', blocks: [BLOCKS[1], BLOCKS[2], openedText], listIds: [] });
 
     cleanup();
     render(<CampaignEditor campaign={campaignOf({ blocks: saved.blocks })} />);
     expect(screen.getAllByTestId('correos-bloque').map((card) => card.getAttribute('data-kind'))).toEqual(['picture', 'button', 'text']);
     expect(screen.getByTestId('correos-bloque-imagen-descripcion')).toHaveValue('Un dibujo inventado');
     expect(screen.getByTestId('correos-bloque-boton-enlace')).toHaveValue('https://example.test/mas');
-    expect(screen.getByTestId('correos-bloque-texto')).toHaveValue(BLOCKS[0].kind === 'text' ? BLOCKS[0].body : '');
+    // Release 8 (changed on purpose): the text is the rich editor's surface, showing the words formatted, no symbols.
+    const text = screen.getByTestId('correos-bloque-texto');
+    expect(text).toHaveTextContent('Un texto con enlace');
+    expect(text).not.toHaveTextContent('**');
+    expect(text.querySelector('strong')).toHaveTextContent('texto');
+    expect(text.querySelector('a')).toHaveAttribute('href', 'https://example.test/a');
+    expect(text.querySelectorAll('li')).toHaveLength(2);
   });
 
   it('a block is removed with «Quitar»', () => {

@@ -9,7 +9,7 @@
  *     wording file, which are placeholders too.
  *   - `replyTo`: where replies to the newsletter go; the sending address is usually not read.
  */
-import type { Brand } from '../correos';
+import type { Brand, DesignPictures } from '../correos';
 import { BOLETIN_PRIVACY_LEGAL_NAME, BOLETIN_PRIVACY_POSTAL_ADDRESS, BOLETIN_PRIVACY_REPLY_MAILBOX } from './boletin-wording';
 
 /** REPLACE: a logo under `public/` (PNG or JPG: many mail programs do not show SVG). The sample's is a grey box. */
@@ -17,6 +17,12 @@ export const LOGO_PATH = '/correos/logo.png';
 
 /** The picture the preview's sample email shows; it exists under `public/`. */
 export const SAMPLE_PICTURE_PATH = '/correos/sample.png';
+
+/** The placeholder pictures of the starting designs (grey shapes, no words); they exist under `public/`. Keep or replace. */
+export const DESIGN_PICTURE_PATHS = {
+  header: '/correos/disenos/cabecera.png',
+  items: ['/correos/disenos/noticia-1.png', '/correos/disenos/noticia-2.png', '/correos/disenos/noticia-3.png'],
+} as const;
 
 /** «legal name · postal address». */
 export const FOOTER_LEGAL_LINE = `${BOLETIN_PRIVACY_LEGAL_NAME} · ${BOLETIN_PRIVACY_POSTAL_ADDRESS}`;
@@ -38,14 +44,32 @@ export function sampleBrand(baseUrl: string): Brand {
       width: 180,
       height: 64,
     },
-    // REPLACE: the accent (buttons, the top rule) and the text colour that reads on it.
+    // REPLACE: the accent (buttons) and the text colour that reads on it.
     accentColor: '#38bdf8',
     onAccentColor: '#111827',
+    // REPLACE: the frame. Each text colour must read on its background at 4.5 to 1 or better (validateBrand
+    // refuses the brand otherwise): text, headings and links on the sheet, the footer's text and links on it.
+    headerBackgroundColor: '#374151', // the band behind the logo (the sample's grey logo shows on it)
     textColor: '#1f2937',
+    headingColor: '#111827',
+    linkColor: '#0369a1',
     mutedTextColor: '#6b7280',
     pageBackgroundColor: '#f9fafb',
     sheetBackgroundColor: '#ffffff',
     ruleColor: '#e5e7eb',
+    footerBackgroundColor: '#f3f4f6',
+    footerTextColor: '#374151',
+    footerLinkColor: '#1f2937',
+    // REPLACE: the named colours an admin may use for text and block backgrounds (2 to 8; keys of lowercase
+    // letters, digits and hyphens; labels in the brand's language). Every one used as a background must carry a
+    // readable text colour of the list.
+    palette: [
+      { key: 'tinta', label: 'Tinta', value: '#111827' },
+      { key: 'gris', label: 'Gris', value: '#4b5563' },
+      { key: 'celeste', label: 'Celeste', value: '#38bdf8' },
+      { key: 'claro', label: 'Gris claro', value: '#f3f4f6' },
+      { key: 'blanco', label: 'Blanco', value: '#ffffff' },
+    ],
     fontStack:
       'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif',
     footerLines: ['[Su organización]', FOOTER_LEGAL_LINE], // REPLACE
@@ -60,3 +84,11 @@ export function samplePictureUrl(baseUrl: string): string {
   return absolute(baseUrl, SAMPLE_PICTURE_PATH);
 }
 
+
+/** The starting designs' placeholder pictures as absolute addresses. */
+export function designPictureUrls(baseUrl: string): DesignPictures {
+  return {
+    header: absolute(baseUrl, DESIGN_PICTURE_PATHS.header),
+    items: DESIGN_PICTURE_PATHS.items.map((path) => absolute(baseUrl, path)),
+  };
+}

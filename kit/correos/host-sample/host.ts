@@ -35,6 +35,7 @@ import type {
 } from '../correos';
 import { isCorreosAdmin, signedInUser } from './auth';
 import { sampleBrand } from './brand';
+import { siteBaseUrl } from './page-brand';
 import { boletinPublicWording } from './boletin-wording';
 import { captureOutboundEmail, linksIn, mailDelivery } from './outbox';
 
@@ -49,19 +50,9 @@ export interface SampleHostOptions {
 // The site's address and who is asking
 // ---------------------------------------------------------------------------------------------------------
 
-/** The site's base address from `CORREOS_SITE_URL`, without a trailing slash. Throws when unset or invalid. */
-export function siteBaseUrl(): string {
-  const configured = process.env.CORREOS_SITE_URL;
-  if (configured) {
-    try {
-      const parsed = new URL(configured);
-      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.origin;
-    } catch {
-      // falls through to the refusal below
-    }
-  }
-  throw new Error('Correos: CORREOS_SITE_URL must be set to the site address (http or https)');
-}
+// The site's base address (`siteBaseUrl`, from `CORREOS_SITE_URL`) lives in `page-brand.ts` since release 8's fix
+// round 1, so the editor pages can read the brand without importing this file; it is re-exported here unchanged.
+export { siteBaseUrl };
 
 /** Who is asking: an admin (with id and address) or a refusal. Every Correos admin route calls this first. */
 export async function identify(req: NextApiRequest, res: NextApiResponse): Promise<AdminIdentity> {

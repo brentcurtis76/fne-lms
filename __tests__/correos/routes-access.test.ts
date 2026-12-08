@@ -43,6 +43,8 @@ import prueba from '../../pages/api/admin/correos/campanas/[id]/prueba';
 import vistaPrevia from '../../pages/api/admin/correos/campanas/[id]/vista-previa';
 import informe from '../../pages/api/admin/correos/campanas/[id]/informe';
 import ganador from '../../pages/api/admin/correos/campanas/[id]/ganador';
+// Release 8 (E8): the live email of the editor.
+import vistaPreviaViva from '../../pages/api/admin/correos/campanas/vista-previa-viva';
 
 const LIST_ID = '11111111-1111-4111-8111-111111111111';
 const CONTACT_ID = '22222222-2222-4222-8222-222222222222';
@@ -119,6 +121,13 @@ const ROUTES: RouteCase[] = [
   },
   { name: 'campanas/[id]/informe', handler: informe, query: { id: CAMPAIGN_ID }, accepts: { GET: undefined }, refuses: ['POST', 'PUT', 'PATCH', 'DELETE'] },
   { name: 'campanas/[id]/ganador', handler: ganador, query: { id: CAMPAIGN_ID }, accepts: { POST: { version: 'B' } }, refuses: ['GET', 'PUT', 'PATCH', 'DELETE'] },
+  // Release 8 (E8): the live email, for an email not saved yet.
+  {
+    name: 'campanas/vista-previa-viva',
+    handler: vistaPreviaViva,
+    accepts: { POST: { subject: 'Asunto inventado', previewLine: '', blocks: [{ kind: 'text', body: 'Hola' }] } },
+    refuses: ['GET', 'PUT', 'PATCH', 'DELETE'],
+  },
 ];
 
 async function call(route: RouteCase, method: string, body?: unknown) {

@@ -108,7 +108,9 @@ with. Install the exact versions:
 At the time of writing these are: `@radix-ui/react-dialog`, `@react-email/components`, `@react-email/render`,
 `@supabase/auth-helpers-nextjs`, `@supabase/supabase-js`, `file-type` (version 16: the kit uses its CommonJS
 `fromBuffer`; do not upgrade to 17 or later), `formidable` (version 2), `lucide-react`, `next`, `react`,
-`react-dom`, `svix`; and for development `@playwright/test`, `@types/formidable`, `@types/node`, `@types/react`,
+`react-dom`, `svix`; the campaign editor's `@tiptap/core`, `@tiptap/extension-link`, `@tiptap/extension-text-align`,
+`@tiptap/react` and `@tiptap/starter-kit` (TipTap version 2, all five at the one version the manifest names; do not
+mix in TipTap 3); and for development `@playwright/test`, `@types/formidable`, `@types/node`, `@types/react`,
 `autoprefixer`, `postcss`, `tailwindcss`, `typescript`, `vitest`. If your app already uses another version of
 `next`, `react` or Tailwind, keep yours only if it is the same major version.
 
@@ -416,10 +418,25 @@ Every value marked `REPLACE` is a placeholder. The fields of `sampleBrand(baseUr
   logo at `public/correos/logo.png` or change `LOGO_PATH`. `logo.description`: what the logo shows (read aloud,
   shown when pictures are blocked). `logo.width`, `logo.height`: the size drawn in the email, in pixels; keep your
   logo's proportions;
-- `accentColor`, `onAccentColor`: the buttons and the top rule, and the text colour that reads on them (`#rrggbb`);
-- `textColor`, `mutedTextColor`, `pageBackgroundColor`, `sheetBackgroundColor`, `ruleColor`: body text, small text
-  (footer, list links), the background around the 600 px sheet, the sheet, and the rule above the footer. Keep
-  them equal to `correos-tokens.css` (step 3), one to one:
+- `accentColor`, `onAccentColor`: the buttons (and the edge of a highlighted box), and the text colour that reads
+  on them (`#rrggbb`);
+- `headerBackgroundColor`: the band behind the logo at the top of the email (your logo must show on it);
+- `textColor`, `headingColor`, `linkColor`: body text, headings and links on the sheet;
+- `footerBackgroundColor`, `footerTextColor`, `footerLinkColor`: the footer band, its legal lines, and its
+  unsubscribe and preferences links;
+- `mutedTextColor`, `pageBackgroundColor`, `sheetBackgroundColor`, `ruleColor`: a quieter text colour (the frame
+  itself does not draw it), the background around the 600 px sheet, the sheet, and the rule above the footer;
+- `palette`: the named colours an admin may pick in the editor for text and for a block's background, 2 to 8
+  entries `{ key, label, value }` (keys of lowercase letters, digits and hyphens; labels in Spanish, as the admin
+  sees them). No free colour picker exists: only these;
+- every text colour must read on its background at 4.5 to 1 or better (text, headings and links on the sheet, the
+  footer's text and links on the footer, `onAccentColor` on the accent), every palette colour used as a background
+  must carry a readable text and link colour of the palette, and every palette colour must read as text on at least
+  one background. `validateBrand` (from `lib/correos`) refuses a brand that breaks any of this, and no email is
+  drawn with it (it answers the list of what is wrong, in Spanish; an empty list is a valid brand). The kit's unit
+  tests do not check your brand: after changing it, open the preview page (step 11), which draws with it.
+
+Keep these equal to `correos-tokens.css` (step 3), one to one, which colours the admin screens:
   - `accentColor` = `--color-brand-accent`;
   - `onAccentColor` = `--color-brand-primary`;
   - `textColor` = `--color-brand-gray-dark`;
@@ -437,6 +454,11 @@ Every value marked `REPLACE` is a placeholder. The fields of `sampleBrand(baseUr
 
 `SAMPLE_PICTURE_PATH` is the picture of the preview's sample email (`public/correos/sample.png`); keep it or replace
 it.
+
+`DESIGN_PICTURE_PATHS` names the grey placeholder pictures of the starting designs a new email offers («Boletín»
+uses them): `public/correos/disenos/cabecera.png` (1200 x 400) and `public/correos/disenos/noticia-1.png`,
+`public/correos/disenos/noticia-2.png` and `public/correos/disenos/noticia-3.png` (600 x 400). Keep them or replace them with pictures of the same sizes; `designPictureUrls` turns
+them into absolute addresses for the new-email page.
 
 `TEST_ACCOUNT_NOT_SENT_TEXT` is the sentence the preview page shows (under «No se envió.») when **Enviarme una
 prueba** is held back by your own sending rule: when the host's `sendSingle` in `lib/correos-host/host.ts` answers
@@ -497,7 +519,16 @@ on its own: no default text may.** Until they are written, the public form shows
   browser test `tests/correos-e2e/usuarios.spec.ts` imports it.
 - **Mail**: `host.ts` sends through Resend's HTTP API; `outbox.ts` is the test-only outbox (step 6). When the
   outbox is asked for in a production setting, nothing is sent at all.
+- **The brand for the editor pages**: `page-brand.ts` (`pageBrand`, and `siteBaseUrl`, which `host.ts` uses too)
+  gives the editor pages the brand and the site address for their palette. It imports only `brand.ts`; keep it
+  free of anything server-only (mail, database, secrets), because the pages import it.
 - **The public form's limiter**: `origin-limit.ts` (step 6, «Behind a proxy»).
+- **The live email's limiter**: the campaign editor draws the email beside the form through the admin route
+  `/api/admin/correos/campanas/vista-previa-viva`, which `admin-route.ts` limits to `LIVE_PREVIEW_LIMIT`, 120
+  requests a minute for each signed-in admin (`adminLimiter` in `origin-limit.ts`, counted after the admin check,
+  per admin and not per address; over it: 429 with `Retry-After`, and the editor keeps the last email and tries
+  again). In memory, per server instance, like the public one. If your app has its own limiter, `admin-route.ts`
+  is the one place to plug it in; keep the numbers.
 - **The cron guard and uploads**: `server.ts` (the `CRON_SECRET` check; the picture upload of the campaign editor).
 
 ### 5.4 The optional sign-in page `pages/correos-login.tsx`

@@ -251,6 +251,99 @@ test.describe('Correos r9 — typing inside the email (admin)', () => {
     const live = (await page.getByTestId('correos-editor-vista-viva').boundingBox())!;
     expect(live.y, 'the email is below the form').toBeGreaterThan(save.y);
   });
+
+  test('I2, I3 (fix 2): the toolbar inside the email follows a background changed in the form at once', async ({ page }) => {
+    await newEmail(page, 'correos-diseno-comunicado', `Fondo cambiado ${STAMP}`);
+    const frame = await pictureFrame(page);
+    // The first text block, in the form and in the picture (the same order on both sides).
+    const card = page.locator('[data-testid="correos-bloque"][data-kind="text"]').first();
+    const formText = card.getByTestId('correos-bloque-texto');
+    const pictureText = frame.locator('[data-testid="correos-editor-en-correo-bloque"][data-kind="text"]').first().getByTestId('correos-editor-en-correo-texto');
+    const colours = page.getByTestId('correos-editor-en-correo-texto-colores');
+    const colourButton = page.getByTestId('correos-editor-en-correo-texto-color');
+
+    await card.getByTestId('correos-bloque-fondo-azul').click();
+    await pictureText.click();
+    await page.keyboard.press('ControlOrMeta+A');
+    await colourButton.click();
+    // On «Azul» white reads, so the toolbar offers it.
+    await expect(colours.getByTestId('correos-editor-en-correo-texto-color-blanco')).toBeVisible();
+    await colourButton.click();
+
+    // The block turns white in the form; the text in the email keeps the toolbar (no new click inside the email).
+    await card.getByTestId('correos-bloque-fondo-blanco').click();
+    await colourButton.click();
+    await expect(colours.getByTestId('correos-editor-en-correo-texto-color-azul')).toBeVisible();
+    await expect(colours.getByTestId('correos-editor-en-correo-texto-color-blanco')).toHaveCount(0);
+    // A colour chosen now is kept on both sides.
+    await colours.getByTestId('correos-editor-en-correo-texto-color-azul').click();
+    await expect(pictureText.locator('[data-correos-color="azul"]').first()).toBeVisible();
+    await expect(formText.locator('[data-correos-color="azul"]').first()).toBeVisible();
+    await expect(pictureText.locator('[data-correos-color="blanco"]')).toHaveCount(0);
+    await expect(formText.locator('[data-correos-color="blanco"]')).toHaveCount(0);
+  });
+
+  test('I7 (fix 2): while a first save is on its way nothing can be typed or dragged; a failed save gives everything back', async ({ page }) => {
+    const subject = `Guardado lento ${STAMP}`;
+    await newEmail(page, 'correos-diseno-invitacion', subject);
+    await page.setViewportSize({ width: 1280, height: 1600 });
+    const frame = await pictureFrame(page);
+    const pictureText = frame.getByTestId('correos-editor-en-correo-texto').first();
+    const formText = page.getByTestId('correos-bloque').first().getByTestId('correos-bloque-texto');
+    const save = page.getByTestId('correos-editor-guardar');
+    const startKinds = await formKinds(page);
+
+    // The create request is held until the test lets it go: the first one then fails, the second goes through.
+    let release: () => void = () => undefined;
+    let creates = 0;
+    await page.route('**/api/admin/correos/campanas', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      creates += 1;
+      const failing = creates === 1;
+      await new Promise<void>((resolve) => (release = resolve));
+      if (failing) return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Fallo inventado.' }) });
+      return route.continue();
+    });
+    const locked = async () => {
+      await expect(save).toHaveAttribute('aria-busy', 'true');
+      await expect(page.getByTestId('correos-editor-asunto')).toBeDisabled();
+      await expect(formText).toHaveAttribute('contenteditable', 'false');
+      await expect(pictureText).toHaveAttribute('contenteditable', 'false');
+      await expect(page.getByTestId('correos-bloque-arrastrar').first()).toBeDisabled();
+    };
+
+    // A save that fails: locked while it is on its way, everything back after it, nothing lost.
+    await save.click();
+    await expect.poll(() => creates).toBe(1);
+    await locked();
+    release();
+    await expect(page.getByTestId('correos-editor-resultado')).toContainText('No se guardó.');
+    await expect(pictureText).toHaveAttribute('contenteditable', 'true');
+    await expect(page.getByTestId('correos-editor-asunto')).toHaveValue(subject);
+    await pictureText.click();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.type(' Conservado');
+    await expect(formText).toContainText('Conservado');
+
+    // A save that goes through, slowly: words typed and a block dragged meanwhile go nowhere.
+    await save.click();
+    await expect.poll(() => creates).toBe(2);
+    await locked();
+    await pictureText.click();
+    await page.keyboard.type(' Perdido');
+    await dragCard(page, 0, 1);
+    await expect(pictureText).not.toContainText('Perdido');
+    await expect(formText).not.toContainText('Perdido');
+    expect(await formKinds(page)).toEqual(startKinds);
+    release();
+    await expect(page).toHaveURL(/\/admin\/correos\/campanas\/[0-9a-f-]{36}\?guardada=1$/, { timeout: 30_000 });
+    await page.unroute('**/api/admin/correos/campanas');
+    await page.reload();
+    const again = await pictureFrame(page);
+    await expect(page.getByTestId('correos-bloque').first().getByTestId('correos-bloque-texto')).toContainText('Conservado', { timeout: 30_000 });
+    await expect(again.getByTestId('correos-editor-en-correo-texto').first()).not.toContainText('Perdido');
+    expect(await formKinds(page)).toEqual(startKinds);
+  });
 });
 
 /**
@@ -288,17 +381,40 @@ async function dragCard(page: Page, from: number, to: number) {
   await mouseDrag(page, handle, handle.y + handle.height / 2 + shift);
 }
 
-/** A keyboard drag on a handle: Space picks up, the arrows move, then Space drops or Escape puts back. */
-async function keyboardDrag(page: Page, handle: ReturnType<Page['getByTestId']>, arrows: string[], finish: 'Space' | 'Escape') {
+/**
+ * How many of dnd-kit's live regions say `words` (the words a screen reader hears during a drag). Each sortable list
+ * has its own: the form's on the page, the picture's inside the picture's frame.
+ */
+async function heard(page: Page, words: string): Promise<number> {
+  const regions = '[id^="DndLiveRegion-"]';
+  const onPage = await page.locator(regions).filter({ hasText: words }).count();
+  const inPicture = await page.frameLocator('[data-testid="correos-editor-en-correo-marco"]').locator(regions).filter({ hasText: words }).count();
+  return onPage + inPicture;
+}
+
+/**
+ * A keyboard drag on a handle: Space picks up, the arrows move, then Space drops or Escape puts back. No fixed wait:
+ * - ready: the live region names the block over its own place (the drag has measured the blocks, which the arrows
+ *   need), and one turn of the page's timers has passed (dnd-kit's keyboard sensor starts listening in a timer it
+ *   queues at the pick-up, and the page's timers run in the order they were queued); an arrow pressed earlier would
+ *   be ignored;
+ * - after each arrow: the live region names the new place, so the arrow was taken before the next key.
+ */
+async function keyboardDrag(page: Page, handle: ReturnType<Page['getByTestId']>, arrows: ('ArrowDown' | 'ArrowUp')[], finish: 'Space' | 'Escape') {
+  const name = (await handle.getAttribute('aria-label')) ?? '';
+  const named = /bloque (\d+) de (\d+)/.exec(name);
+  expect(named, `the handle names its place: ${name}`).not.toBeNull();
+  let place = Number(named![1]);
+  const count = Number(named![2]);
   await handle.focus();
   await page.keyboard.press('Space');
   await expect(handle).toHaveAttribute('aria-pressed', 'true');
-  // dnd-kit measures the blocks and listens for the arrows from the next turn on: a moment before the first one.
-  await page.waitForTimeout(300);
+  await expect.poll(() => heard(page, `movido a la posición ${place} de ${count}.`)).toBe(1);
+  await page.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
   for (const arrow of arrows) {
+    place += arrow === 'ArrowDown' ? 1 : -1;
     await page.keyboard.press(arrow);
-    // The sorting animates; the next key waits for it.
-    await page.waitForTimeout(300);
+    await expect.poll(() => heard(page, `movido a la posición ${place} de ${count}.`)).toBe(1);
   }
   await page.keyboard.press(finish);
   // Dropped or put back: the handle is no longer held (dnd-kit marks only the held one).
@@ -374,7 +490,8 @@ test.describe('Correos r9 — dragging blocks (admin)', () => {
     await page.mouse.move(1250, lastMiddle, { steps: 20 });
     await page.mouse.up();
     await expect(handleLocator).not.toHaveAttribute('aria-pressed', 'true');
-    await page.waitForTimeout(400);
+    // The drop is over when the live region says the block went back to its place.
+    await expect.poll(() => heard(page, 'soltado fuera de la lista. Volvió a la posición 1 de 3.')).toBe(1);
     expect(await formKinds(page)).toEqual(['text', 'highlight', 'button']);
     expect(await pictureKinds(page)).toEqual(['text', 'highlight', 'button']);
 

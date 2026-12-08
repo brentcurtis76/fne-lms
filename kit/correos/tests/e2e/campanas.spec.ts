@@ -590,15 +590,19 @@ test.describe('Correos campaigns — admin', () => {
     await page.keyboard.type(' Palabra inventada');
     await expect(page.getByTestId('correos-bloque').first().getByTestId('correos-bloque-texto')).toContainText('Palabra inventada');
 
-    // Moving the first block one place down with the keyboard, by its handle in the form.
+    // Moving the first block one place down with the keyboard, by its handle in the form. No fixed wait: the arrow
+    // goes once the drag is ready (the live region, which a screen reader hears, names the block over its own place,
+    // so the blocks are measured; and one turn of the page's timers has passed, since the keyboard sensor starts
+    // listening in a timer it queues at the pick-up), and the drop once the live region names the new place.
+    const heard = (words: string) => page.locator('[id^="DndLiveRegion-"]').filter({ hasText: words });
     const handle = page.getByTestId('correos-bloque-arrastrar').first();
     await handle.focus();
     await page.keyboard.press('Space');
     await expect(handle).toHaveAttribute('aria-pressed', 'true');
-    // The drag measures the blocks first and the sorting animates: a moment before and after the arrow.
-    await page.waitForTimeout(300);
+    await expect(heard('movido a la posición 1 de 3.')).toHaveCount(1);
+    await page.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
     await page.keyboard.press('ArrowDown');
-    await page.waitForTimeout(300);
+    await expect(heard('movido a la posición 2 de 3.')).toHaveCount(1);
     await page.keyboard.press('Space');
     await expect.poll(formKinds).toEqual(['highlight', 'text', 'button']);
     await expect.poll(pictureKinds).toEqual(['highlight', 'text', 'button']);

@@ -1,0 +1,16 @@
+{
+  "completion: done, its tooltip by pointer and by keyboard": "36032e26444097b72a23e8a4e968b66313eaf4801c1a6d724a2248b60f82aabb",
+  "completion: done, nobody named (no tooltip)": "61e790f4fa75f6eaf2d5a368101111f331d118aa20881ed2dc861148b55de7fd",
+  "completion: done, only the last change named": "7f03e01e566ece6f5efb9d5c1922774813cc458392175ab789edb5cdfb8bfbb8",
+  "completion: pending": "d90544c4b44684a5ef9065033bd7b40e103db155b657a2763105e8c804d10351",
+  "history: closed, opened while loading, its rows, more, closed": "dbb532c4ecf40e7184bb8807a3cbd2102ecb958b81e1d0bd7d8bc7a5e25b2fc1",
+  "history: its read fails": "c929be3e12bf8aac0ff1629b932ebb71eaeb76010aa8152ab90dadd0eb4352fc",
+  "history: nothing recorded (and a refused read)": "9debded93f0389b4052507a81c1825f8b9f9362954bd9a9ffd212740141ed66b",
+  "history: «Cargando...» while more load": "13e2ce1c700cc515954ffa6959c7b270ce9880dc5420f3da64903289e22f0228",
+  "vías: a refusal inside the dialog, then outside it": "c99d324acdc35bb96e4645e83a90838b70b6fcaed7f7c0d6eedf58e7f720dd4d",
+  "vías: assign through the dialog, saving, done": "939d7aa2e46a0a4a5c3cb23a0af4fbc5b4c65f1a49f01289da0b4223d09b7449",
+  "vías: loading, then its rows": "37ea51d35d8fcce4c85193468ebee1ffd2b139ec14ae24532f49b670b7072d4b",
+  "vías: no vía (nothing drawn)": "06619f542d1e26714a119e5b15a369d4ce074d27f116e66153c4ba5c5aea0f38",
+  "vías: read-only rows": "66fe3ed95d56f4819700b7cc26e2d7ffd2502d661e3226e8621225c674442ce9",
+  "vías: the read fails": "674d5b93c4af6caa0b7337a11c28e5826dff0638cb737ceef5593ef82c967435"
+}

@@ -1,0 +1,12 @@
+{
+  "R1. no session: sent to /login": "527cf6323529f4f31ed348f709db012cdb755e97be0da2a9c5ffad374509505b",
+  "R10. the page component’s hooks, in order": "76055da19e6a35fb1fc305bca74e6cc5aa46a4d9bcabbee6fb6aa314f7bcb441",
+  "R2. getSession pending: the spinner only (RR-1)": "ab3ff8b95f82e35551fa92e59e96d752d6b7e1fd3ab481d52a42a35725bf3992",
+  "R3. not an admin: sent to /dashboard, nothing drawn (RR-2)": "2baa7c62fbec4742954578865134cadbc7c59ff8251e9f7ceca67a4e1f4451c7",
+  "R4. admin by the role table: tiles and the table with every answer kind (RR-3, RR-6)": "abcf9c923edc02e6b292ba3d5e95aaa0d7e14a22275b64bbfe17fe17c0e4b72e",
+  "R5. admin by metadata: the same page": "abcf9c923edc02e6b292ba3d5e95aaa0d7e14a22275b64bbfe17fe17c0e4b72e",
+  "R6. the overview pending: «Cargando datos...» (RR-4)": "2f65e5287e13276c1d18f076bcf35f66bb1416b380d62d568b7491573a779c2a",
+  "R7. no schools: «No hay escuelas registradas.» (RR-5)": "c96486a4ea6e89ee0e63b6ee444ab372f7742754200cc7ec78d6a4b42926e5f7",
+  "R8. the overview fails: toast «Error al cargar la vista general»": "a6fcb8076f0d262b5605f8af0c47933d8db250c0492793e3c93e1ead660cb641",
+  "R9. a session without a token: toast «Error de autenticacion»": "a3768f304dc6e282443c06affc73bb98b8425debec87a480e0232e6b27735538"
+}

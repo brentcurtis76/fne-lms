@@ -63,6 +63,12 @@ const VACIO = 'text-gray-600';
 // gave a long answer no room and pushed it out of the card. Here the name gives way and breaks between words
 // beside the answer; at the kit's phone width only (at desktop width the name is not drawn).
 const CELDA = 'max-[760px]:[&>[data-kit=cell-label]]:shrink';
+// A question's column head at desktop width: the kit keeps every head on one line, so a long question ran past
+// its 200 px column and was drawn over the next head. Here the head breaks onto further lines inside a column
+// held at today's 200 px (the important mark is needed to win over the kit's one-line rule). From 761 px up
+// only: under it the head row is not drawn and the phone card stays as it was.
+const CABECERA_PREGUNTA =
+  'max-w-[200px] min-[761px]:min-w-[200px] min-[761px]:!whitespace-normal min-[761px]:break-words';
 
 /** The short head of a question's column, as today: its first 30 characters. */
 function cabecera(text: string): string {
@@ -146,7 +152,7 @@ export function ResumenRespuestasNuevo({
               <TableHeaderCell>Ano Impl.</TableHeaderCell>
               <TableHeaderCell>Sist. Periodos</TableHeaderCell>
               {data.questions.map((q) => (
-                <TableHeaderCell key={q.id} className="max-w-[200px]" title={q.question_text}>
+                <TableHeaderCell key={q.id} className={CABECERA_PREGUNTA} title={q.question_text}>
                   {cabecera(q.question_text)}
                 </TableHeaderCell>
               ))}

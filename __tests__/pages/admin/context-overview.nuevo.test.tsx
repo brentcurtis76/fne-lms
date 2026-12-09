@@ -154,6 +154,21 @@ describe('«Resumen Respuestas» in the new look', () => {
     expect(view.container.querySelectorAll('[aria-label]')).toHaveLength(0);
   });
 
+  it('GC3 B send-back 2: from 761 px up a question’s head wraps inside its 200 px column; the five fixed heads stay as the kit draws them', async () => {
+    await nuevo(overviewScenario());
+    const heads = within(screen.getByRole('table')).getAllByRole('columnheader');
+    const wrap = ['max-w-[200px]', 'min-[761px]:min-w-[200px]', 'min-[761px]:!whitespace-normal', 'min-[761px]:break-words'];
+    expect(heads).toHaveLength(12);
+    for (const th of heads.slice(0, 5)) {
+      for (const c of wrap) expect(th).not.toHaveClass(c);
+    }
+    for (const th of heads.slice(5)) {
+      expect(th).toHaveClass(...wrap);
+      // No phone-width class on the head: under 761 px the head row is not drawn.
+      expect([...th.classList].some((c) => c.startsWith('max-[760px]:'))).toBe(false);
+    }
+  });
+
   it('a session without a token: today’s toast, and no request for the overview', async () => {
     await nuevo(overviewScenario({ session: session({ token: false }) }));
     expect(fx.log).toContainEqual({ 'toast.error': 'Error de autenticacion' });

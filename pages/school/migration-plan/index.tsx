@@ -1,5 +1,6 @@
 import { useSupabaseClient } from '@supabase/auth-helpers-react';
 import React, { useEffect, useState, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { toast } from 'react-hot-toast';
@@ -20,6 +21,10 @@ import CompletionStatusBadge from '@/components/school/CompletionStatusBadge';
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 import type { Grade, MigrationPlanEntry, GenerationType } from '@/types/assessment-builder';
 import { effectiveGenerationType } from '@/lib/services/assessment-builder/migrationPlanRule';
+import { useLook } from '@/contexts/LookContext';
+import { useKeptNode, useSlotRef } from '@/components/sessions/admin-nuevo/keptNode';
+import { PlanMigracionNuevo } from '@/components/gestor-nuevo/plan/PlanMigracionNuevo';
+import { CRUMBS_PLAN, type EstadoPlan } from '@/components/gestor-nuevo/plan/planNuevo';
 
 // Default GI transformation percentages at the end of each year
 const DEFAULT_GI_PERCENTAGES: Record<number, number> = {
@@ -238,6 +243,15 @@ const MigrationPlanPage: React.FC = () => {
     }
   }, [schoolId, fetchMigrationPlan]);
 
+  // Redesign, release GC3: the new look (an account that chose it) draws its own view of this page's state;
+  // while the look is unknown it counts as today's. The change history reads when it is opened, so it is
+  // rendered ONCE, into an element the page keeps (`useKeptNode`), and each view only lends it a place: a
+  // change of look moves it, it is not mounted again (as the session detail's hours panel).
+  const isNuevo = useLook().look === 'nuevo';
+  const historyHost = useKeptNode();
+  const clasicoHistoryPlace = useSlotRef(historyHost);
+  const nuevoHistoryPlace = useSlotRef(historyHost);
+
   // Initialize plan grid from existing entries or defaults
   const initializePlanGrid = (gradeList: Grade[], entryList: MigrationPlanEntry[]) => {
     setPlanGrid(buildInitialPlanGrid(gradeList, entryList));
@@ -366,6 +380,101 @@ const MigrationPlanPage: React.FC = () => {
     router.push(`/school/migration-plan?school_id=${selectedSchoolId}`);
   };
 
+  // «Volver a Selección de Escuelas» (admin, consultor): moved here unchanged from the button, used by both views.
+  const handleBackToSchoolSelection = async () => {
+    setSchoolId(null);
+    setSchoolName('');
+    setGrades([]);
+    setEntries([]);
+    setPlanGrid({});
+    setHasChanges(false);
+    setLoadingSchools(true);
+    try {
+      const response = await fetch('/api/school/transversal-context/schools?scope=assigned');
+      const data = await response.json();
+      if (response.ok && data.schools) {
+        setSchools(data.schools);
+      }
+    } catch (err) {
+      console.error('Error fetching schools:', err);
+    } finally {
+      setLoadingSchools(false);
+    }
+    router.push('/school/migration-plan', undefined, { shallow: true });
+  };
+
+  // The change history, one instance for both views (today's props and condition), shown only on the plan.
+  const historyPanel =
+    historyHost && schoolId && grades.length > 0
+      ? createPortal(
+          <ChangeHistorySection
+            schoolId={schoolId}
+            feature="migration_plan"
+            fieldLabels={Object.fromEntries(
+              grades.flatMap(grade =>
+                [1, 2, 3, 4, 5].map(year => [
+                  `${year}-${grade.id}`,
+                  `Año ${year}, ${grade.name}`,
+                ])
+              )
+            )}
+          />,
+          historyHost
+        )
+      : null;
+
+  // The new look: today's states, on today's conditions and in today's order, inside the frame.
+  if (isNuevo) {
+    const estado: EstadoPlan =
+      loading && hasPermission !== false
+        ? 'cargando'
+        : hasPermission === false || planLoadFailed
+          ? 'denegado'
+          : isAdmin && !schoolId && schools.length > 0
+            ? 'escuelas'
+            : !schoolId
+              ? 'sin-escuela'
+              : 'plan';
+    return (
+      <MainLayout
+        user={user}
+        currentPage="migration-plan"
+        pageTitle=""
+        breadcrumbs={CRUMBS_PLAN}
+        isAdmin={estado === 'denegado' ? false : isAdmin}
+        onLogout={handleLogout}
+        avatarUrl={avatarUrl}
+      >
+        {estado === 'plan' ? historyPanel : null}
+        <PlanMigracionNuevo
+          estado={estado}
+          isAdmin={isAdmin}
+          canWritePlan={canWritePlan}
+          schoolId={schoolId}
+          schoolName={schoolName}
+          schools={schools}
+          handleSchoolSelect={handleSchoolSelect}
+          handleBackToSchoolSelection={handleBackToSchoolSelection}
+          completionStatus={completionStatus}
+          grades={grades}
+          entries={entries}
+          transformationYear={transformationYear}
+          planGrid={planGrid}
+          giPercentages={giPercentages}
+          hasChanges={hasChanges}
+          saving={saving}
+          saveEnabled={saveEnabled}
+          toggleCell={toggleCell}
+          handleSave={handleSave}
+          handleGiPercentageChange={handleGiPercentageChange}
+          calculateTransformationPercentage={calculateTransformationPercentage}
+          hasYear5GI={hasYear5GI}
+          historyPlace={nuevoHistoryPlace}
+        />
+      </MainLayout>
+    );
+  }
+
   // Loading state
   if (loading && hasPermission !== false) {
     return (
@@ -480,6 +589,7 @@ const MigrationPlanPage: React.FC = () => {
       onLogout={handleLogout}
       avatarUrl={avatarUrl}
     >
+      {historyPanel}
       <ResponsiveFunctionalPageHeader
         icon={<CheckCircle />}
         title="Plan de Migración"
@@ -503,27 +613,7 @@ const MigrationPlanPage: React.FC = () => {
         {/* Back button - different behavior for admin/consultor vs directivo */}
         {isAdmin ? (
           <button
-            onClick={async () => {
-              setSchoolId(null);
-              setSchoolName('');
-              setGrades([]);
-              setEntries([]);
-              setPlanGrid({});
-              setHasChanges(false);
-              setLoadingSchools(true);
-              try {
-                const response = await fetch('/api/school/transversal-context/schools?scope=assigned');
-                const data = await response.json();
-                if (response.ok && data.schools) {
-                  setSchools(data.schools);
-                }
-              } catch (err) {
-                console.error('Error fetching schools:', err);
-              } finally {
-                setLoadingSchools(false);
-              }
-              router.push('/school/migration-plan', undefined, { shallow: true });
-            }}
+            onClick={handleBackToSchoolSelection}
             className="inline-flex items-center text-sm text-brand_primary/70 hover:text-brand_accent mb-6 transition-colors"
           >
             <ArrowLeft className="w-4 h-4 mr-1" />
@@ -814,20 +904,7 @@ const MigrationPlanPage: React.FC = () => {
           </div>
         </div>
         {/* Change History */}
-        {grades.length > 0 && (
-          <ChangeHistorySection
-            schoolId={schoolId}
-            feature="migration_plan"
-            fieldLabels={Object.fromEntries(
-              grades.flatMap(grade =>
-                [1, 2, 3, 4, 5].map(year => [
-                  `${year}-${grade.id}`,
-                  `Año ${year}, ${grade.name}`,
-                ])
-              )
-            )}
-          />
-        )}
+        {grades.length > 0 && <div ref={clasicoHistoryPlace} style={{ display: 'contents' }} />}
       </div>
     </MainLayout>
   );

@@ -21,6 +21,8 @@ import {
   Shield,
 } from 'lucide-react';
 import type { ContextGeneralQuestion, ContextQuestionType } from '@/types/assessment-builder';
+import { useLook } from '@/contexts/LookContext';
+import PreguntasContextoNuevo, { CRUMBS_PREGUNTAS, PreguntasCargandoNuevo } from '@/components/gestor-nuevo/preguntas/PreguntasContextoNuevo';
 
 // ============================================================
 // Types
@@ -304,6 +306,26 @@ const ContextQuestionsPage: React.FC = () => {
   const showOptionsField =
     formData.question_type === 'select' || formData.question_type === 'multiselect';
 
+  // Redesign GC3 (part C): an account on the new look gets its own view of this page's state; while the look is
+  // unknown it counts as today's. State, effects, data calls and handlers stay above, used by both views.
+  const isNuevo = useLook().look === 'nuevo';
+
+  if (loading && isNuevo) {
+    return (
+      <MainLayout
+        user={user}
+        currentPage="context-questions"
+        pageTitle=""
+        breadcrumbs={CRUMBS_PREGUNTAS}
+        isAdmin={true}
+        onLogout={handleLogout}
+        avatarUrl=""
+      >
+        <PreguntasCargandoNuevo />
+      </MainLayout>
+    );
+  }
+
   // ----------------------------------------------------------
   // Loading / auth guard
   // ----------------------------------------------------------
@@ -312,6 +334,41 @@ const ContextQuestionsPage: React.FC = () => {
       <div className="min-h-screen bg-brand_beige flex justify-center items-center">
         <Loader2 className="w-8 h-8 animate-spin text-brand_primary" />
       </div>
+    );
+  }
+
+  if (isNuevo) {
+    return (
+      <MainLayout
+        user={user}
+        currentPage="context-questions"
+        pageTitle=""
+        breadcrumbs={CRUMBS_PREGUNTAS}
+        isAdmin={true}
+        onLogout={handleLogout}
+        avatarUrl=""
+      >
+        <PreguntasContextoNuevo
+          questions={questions}
+          fetchLoading={fetchLoading}
+          showForm={showForm}
+          editingId={editingId}
+          formData={formData}
+          saving={saving}
+          editingIsStructural={editingIsStructural}
+          togglingId={togglingId}
+          showOptionsField={showOptionsField}
+          typeLabels={QUESTION_TYPE_LABELS}
+          isStructuralQuestion={isStructuralQuestion}
+          onBack={() => router.push('/admin/configuration')}
+          openAddForm={openAddForm}
+          openEditForm={openEditForm}
+          closeForm={closeForm}
+          handleFormChange={handleFormChange}
+          handleSave={handleSave}
+          handleToggleActive={handleToggleActive}
+        />
+      </MainLayout>
     );
   }
 

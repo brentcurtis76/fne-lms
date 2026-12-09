@@ -162,11 +162,15 @@ describe('the docente results, new look', () => {
     expect(rows.map((r) => r.textContent)).toEqual(['Práctica Invent...88%', 'Práctica Invent...62%', 'Práctica Invent...13%']);
     expect(screen.getByText('Perfil de Competencias')).toBeInTheDocument();
     expect(screen.getByTestId('radar-nuevo')).toBeInTheDocument();
+    const radarBlock = screen.getByText('Perfil de Competencias').parentElement as HTMLElement;
+    expect(within(radarBlock).getByText('Puntuación')).toBeInTheDocument();
     expect(document.querySelector('[data-marker^="recharts"]')).toBeNull();
     cleanup();
     await draw(showing(resultados({ modules: [modulo('a', 10), modulo('b', 20)], objectives: false })));
     expect(screen.queryByText('Perfil de Competencias')).toBeNull();
     expect(screen.queryByTestId('radar-nuevo')).toBeNull();
+    const chartsRow = screen.getByText('Puntuación por Práctica Generativa').parentElement!.parentElement as HTMLElement;
+    expect(within(chartsRow).queryByText('Puntuación')).toBeNull();
   });
 
   it('DR-8: «Detalle por Proceso Generativo»: objectives with their mark; the first module open; the table with score tones and gap labels', async () => {

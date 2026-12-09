@@ -14,6 +14,7 @@ import RegistroNuevo from '@/components/assessment-form/nuevo/RegistroNuevo';
 import { RegistroCargandoNuevo, RegistroErrorNuevo } from '@/components/assessment-form/nuevo/RegistroEstadosNuevo';
 import { modeloDemo, modeloDesdeFormulario, type RegistroNuevoModelo } from '@/components/assessment-form/nuevo/registroNuevoModelo';
 import { progresoDePractica, progresoTotal } from '@/components/assessment-form/nuevo/practicaProgreso';
+import { idDePractica } from '@/components/assessment-form/nuevo/PracticaNuevo';
 import type { ModuleData, ObjectiveData, ResponseData } from '@/components/assessment';
 
 vi.mock('next/router', () => ({ useRouter: () => ({ push: vi.fn(), pathname: '/x', query: {}, asPath: '/x' }) }));
@@ -598,10 +599,21 @@ describe('C1 the strip and the index', () => {
     expect(screen.getByTestId('registro-indice-mod-gate')).toHaveTextContent('No impl.');
   });
   it('a click expands only a collapsed práctica and scrolls to it', () => {
+    // With `threads: false` every jsdom test file of a run shares one window, and another file may leave its
+    // own `scrollIntoView` on `HTMLElement.prototype`, which would hide a fake set on `Element.prototype`
+    // alone. So the fake goes on every prototype from the práctica's card up to `Element`, and each one's own
+    // property is put back as it was afterwards (also when an expectation throws).
     const scroll = vi.fn();
-    (Element.prototype as any).scrollIntoView = scroll;
+    const { form } = dibuja({ expandedModules: new Set(['mod-gate']) });
+    const card = screen.getByTestId('registro-nuevo-practica-mod-open');
+    expect(document.getElementById(idDePractica('mod-open'))).toBe(card);
+    expect(document.getElementById(idDePractica('mod-gate'))).toBe(screen.getByTestId('registro-nuevo-practica-mod-gate'));
+    const protos: object[] = [];
+    for (let p = Object.getPrototypeOf(card); p && p !== Node.prototype; p = Object.getPrototypeOf(p)) protos.push(p);
+    expect(protos.includes(Element.prototype)).toBe(true);
+    const saved = protos.map((p) => Object.getOwnPropertyDescriptor(p, 'scrollIntoView'));
     try {
-      const { form } = dibuja({ expandedModules: new Set(['mod-gate']) });
+      for (const p of protos) Object.defineProperty(p, 'scrollIntoView', { configurable: true, writable: true, value: scroll });
       fireEvent.click(screen.getByTestId('registro-indice-mod-gate'));
       expect(form.toggleModule).not.toHaveBeenCalled();
       fireEvent.click(screen.getByTestId('registro-indice-mod-open'));
@@ -610,7 +622,11 @@ describe('C1 the strip and the index', () => {
       expect(scroll).toHaveBeenCalledTimes(2);
       expect(scroll.mock.instances[1]).toBe(screen.getByTestId('registro-nuevo-practica-mod-open'));
     } finally {
-      delete (Element.prototype as any).scrollIntoView;
+      protos.forEach((p, i) => {
+        const before = saved[i];
+        if (before) Object.defineProperty(p, 'scrollIntoView', before);
+        else Reflect.deleteProperty(p, 'scrollIntoView');
+      });
     }
   });
 });

@@ -59,6 +59,10 @@ const ETIQUETA = 'font-mont text-[0.6875rem] font-bold uppercase tracking-[0.14e
 const CIFRA = 'text-[2rem] font-bold leading-[1.05] text-brand_primary';
 const DE_TOTAL = 'ml-1 text-[0.8125rem] font-normal text-gray-600';
 const VACIO = 'text-gray-600';
+// A named cell in a phone card: the kit keeps the column's name at its full one-line width, so a long name
+// gave a long answer no room and pushed it out of the card. Here the name gives way and breaks between words
+// beside the answer; at the kit's phone width only (at desktop width the name is not drawn).
+const CELDA = 'max-[760px]:[&>[data-kit=cell-label]]:shrink';
 
 /** The short head of a question's column, as today: its first 30 characters. */
 function cabecera(text: string): string {
@@ -170,24 +174,24 @@ export function ResumenRespuestasNuevo({
                       <ExternalLink className="h-3.5 w-3.5 opacity-50" />
                     </Link>
                   </TableCell>
-                  <TableCell label="Total Estudiantes">
+                  <TableCell label="Total Estudiantes" className={CELDA}>
                     {structural?.total_students != null ? (
                       structural.total_students.toLocaleString('es-CL')
                     ) : (
                       <span className={VACIO}>&mdash;</span>
                     )}
                   </TableCell>
-                  <TableCell label="Niveles">
+                  <TableCell label="Niveles" className={CELDA}>
                     {renderGradeLevels(structural?.grade_levels as GradeLevel[] | undefined)}
                   </TableCell>
-                  <TableCell label="Ano Impl.">
+                  <TableCell label="Ano Impl." className={CELDA}>
                     {structural?.implementation_year_2026 != null ? (
                       `Ano ${structural.implementation_year_2026}`
                     ) : (
                       <span className={VACIO}>&mdash;</span>
                     )}
                   </TableCell>
-                  <TableCell label="Sist. Periodos">
+                  <TableCell label="Sist. Periodos" className={CELDA}>
                     {structural?.period_system ? (
                       <span className="capitalize">{structural.period_system}</span>
                     ) : (
@@ -197,7 +201,7 @@ export function ResumenRespuestasNuevo({
                   {data.questions.map((q) => {
                     const responseRow = responseMap.get(q.id);
                     return (
-                      <TableCell key={q.id} label={cabecera(q.question_text)}>
+                      <TableCell key={q.id} label={cabecera(q.question_text)} className={CELDA}>
                         {renderCustomCell(responseRow?.response, q.question_type as ContextQuestionType)}
                       </TableCell>
                     );

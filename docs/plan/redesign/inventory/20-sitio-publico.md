@@ -1,7 +1,7 @@
 # Sitio público (nuevaeducacion.org pages; not part of the platform redesign)
 
 Area `20-sitio-publico`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `e3face77e` (2026-12-08).
+Read from commit `497ca7921` (2026-12-09).
 
 Redesigned separately and live since 12 Nov 2026. Listed so that every file under pages/ has a place.
 
@@ -390,7 +390,7 @@ File `pages/index.tsx` · 511 lines · frame: none
 - Menu: no entry.
 - Middleware: not covered. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: no.
 - In the page: no access check found by the script.
-- Linked from: `components/Footer.tsx:96`, `components/layout/Header.tsx:62`, `components/site/SiteLayout.tsx:47`, `hooks/useDirectivoResults.ts:54`, `pages/403.tsx:21`, `pages/admin/course-builder/new.tsx:49`, `pages/admin/news.tsx:312`, `pages/admin/transformation.tsx:60`, `pages/admin/transformation/assessments.tsx:118`, `pages/login.tsx:371`, `pages/login.tsx:390`, `pages/login.tsx:612` and 11 more
+- Linked from: `components/Footer.tsx:96`, `components/layout/Header.tsx:62`, `components/site/SiteLayout.tsx:47`, `hooks/useDirectivoResults.ts:200`, `hooks/useDirectivoResults.ts:64`, `pages/403.tsx:21`, `pages/admin/course-builder/new.tsx:49`, `pages/admin/news.tsx:312`, `pages/admin/transformation.tsx:60`, `pages/admin/transformation/assessments.tsx:118`, `pages/login.tsx:371`, `pages/login.tsx:390` and 12 more
 - Tests: no browser test that CI runs; unit tests of the page: `__tests__/pages/home-contact-form.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |

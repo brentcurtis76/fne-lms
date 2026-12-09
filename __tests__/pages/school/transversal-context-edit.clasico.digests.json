@@ -1,0 +1,19 @@
+{
+  "E1. no session: sent to /login": "fb28996ab4a39c640d3322af09bffa755a1d0ca12f6ef2f3af0e7bb25904d385",
+  "E10. the save blocked by courses: «No se guardó el contexto» with the counts": "b018deaff2a9b91f7671d30eec734e5eaff294e234eafa8a2c23150b36658d37",
+  "E11. the context already exists: the save error": "15d489dec1108a5febc50579bdf7ba93c51a85d411e3aeba09f37e059738a91a",
+  "E12. the save fails: today’s toast": "5368a03e70e82dbe318df2d0f383245e40eb4623f6a1523c0bce26d50f5d7b23",
+  "E13. the answers fail to save: no redirect": "10a331390d1ce27e4b3c2d827be1e4383276508c663f0e8a9c1dc0514451b267",
+  "E14. saving: «Guardando...» with today’s spinner": "52b0f3ffd01d5fc67e15921a69366043011fd332b32a72252aed909470214f4c",
+  "E15. the questions fail: today’s toast; earlier answers are shown": "18b6efa6a2ab5551cb4309a9dc0db45822298884953c8d20b4298f5fb7c15670",
+  "E16. saved answers are shown; Programa Inicia «No» clears hours and year": "84e3312703ec4084d96f24849e28efe042690b58228db786ff054ae341aff785",
+  "E17. the page component’s hooks, in order": "dd67b172bc4f9bce390efa1254bfd4e00d17e8cfdb4dcda558b6ff025a140a25",
+  "E2. getSession pending: «Cargando...» (CE-1)": "e72d2b8cf2794bb2a5f3cf79a649539adb5633e99260fe1f5c1cef0e20d00c7b",
+  "E3. no roles: «Acceso Denegado» (CE-2)": "70c65f7cfbdab3ed502b93b5176c9859571c0f648f5c30ff88cb2c6462f42827",
+  "E4. a consultor: «Acceso Denegado» (CE-2)": "70c65f7cfbdab3ed502b93b5176c9859571c0f648f5c30ff88cb2c6462f42827",
+  "E5. an admin without a school: still loading (CE-1)": "ee5f2cca9100968f381ed8813d3396d88501d39b14d0eabc3b6d9eefeb717b8b",
+  "E6. a directivo, no context yet: every question kind (CE-3)": "ebb0353c21a7a19ed4b72a2b150d95a6008dd8e7017535980ebdf52c54f75037",
+  "E7. an admin with ?school_id and a saved context; the year changed: the warning (CE-3)": "f37f35537ae152b52c40bc055b8a1b8db2d2086e3991a38d4393ae0be4631fe4",
+  "E8. submitted empty: today’s required-field errors": "7bd1f459fdb75eb9d43238a749664b7ad398b18410235ce5dd16be1d7eb8b1a9",
+  "E9. everything answered, then saved: both posts, the toasts, back to the dashboard": "7582a21b6d5f8025769b413134603dda219e41b5ab6d67782173dee41c1c7dcd"
+}

@@ -4,8 +4,8 @@
  "note": "Redesigned separately and live since 12 Nov 2026. Listed so that every file under pages/ has a place.",
  "routesOnly": false,
  "readFrom": {
-  "commit": "e3face77ed87d9b6decfc369452c9aaadad6ad54",
-  "date": "2026-12-08T16:29:21-03:00"
+  "commit": "497ca7921fd5a8a2d9b76846864706121529af7b",
+  "date": "2026-12-09T06:47:30-03:00"
  },
  "screens": [
   {
@@ -1052,7 +1052,8 @@
      "components/Footer.tsx:96",
      "components/layout/Header.tsx:62",
      "components/site/SiteLayout.tsx:47",
-     "hooks/useDirectivoResults.ts:54",
+     "hooks/useDirectivoResults.ts:200",
+     "hooks/useDirectivoResults.ts:64",
      "pages/403.tsx:21",
      "pages/admin/course-builder/new.tsx:49",
      "pages/admin/news.tsx:312",

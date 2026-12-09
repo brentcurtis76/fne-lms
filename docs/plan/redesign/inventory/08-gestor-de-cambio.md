@@ -1,9 +1,9 @@
 # Gestor de Cambio (registros, context, migration plan, results)
 
 Area `08-gestor-de-cambio`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `e3face77e` (2026-12-08).
+Read from commit `497ca7921` (2026-12-09).
 
-16 screen files, 41 API files, 35 pieces.
+16 screen files, 41 API files, 66 pieces.
 
 ## Screens
 
@@ -15,11 +15,11 @@ Read from commit `e3face77e` (2026-12-08).
 | `/admin/assessment-builder` | `pages/admin/assessment-builder/index.tsx` | 804 | Gestor de Cambio › Constructor de Registros |  |
 | `/admin/context-questions` | `pages/admin/context-questions/index.tsx` | 741 | Gestor de Cambio › Preguntas de Contexto |  |
 | `/admin/context-questions/overview` | `pages/admin/context-questions/overview.tsx` | 489 | Gestor de Cambio › Resumen Respuestas |  |
-| `/demo/assessments/[templateId]` | `pages/demo/assessments/[templateId]/index.tsx` | 425 | — | Looks like a leftover but is in use |
+| `/demo/assessments/[templateId]` | `pages/demo/assessments/[templateId]/index.tsx` | 480 | — | Looks like a leftover but is in use |
 | `/demo/assessments/[templateId]/results` | `pages/demo/assessments/[templateId]/results.tsx` | 395 | — | Looks like a leftover but is in use |
 | `/demo/assessments` | `pages/demo/assessments/index.tsx` | 204 | — | Looks like a leftover but is in use |
-| `/directivo/assessments/dashboard` | `pages/directivo/assessments/dashboard.tsx` | 58 | Reportes › Panel de Resultados |  |
-| `/docente/assessments/[instanceId]` | `pages/docente/assessments/[instanceId]/index.tsx` | 60 | — |  |
+| `/directivo/assessments/dashboard` | `pages/directivo/assessments/dashboard.tsx` | 92 | Reportes › Panel de Resultados |  |
+| `/docente/assessments/[instanceId]` | `pages/docente/assessments/[instanceId]/index.tsx` | 122 | — |  |
 | `/docente/assessments/[instanceId]/results` | `pages/docente/assessments/[instanceId]/results.tsx` | 207 | — |  |
 | `/docente/assessments` | `pages/docente/assessments/index.tsx` | 407 | Mi Aprendizaje › Feedback; Gestor de Cambio › Mis Registros |  |
 | `/school/migration-plan` | `pages/school/migration-plan/index.tsx` | 837 | Gestor de Cambio › Plan de Migración |  |
@@ -1536,7 +1536,7 @@ File `pages/admin/context-questions/overview.tsx` · 489 lines · frame: MainLay
 
 ## /demo/assessments/[templateId]
 
-File `pages/demo/assessments/[templateId]/index.tsx` · 425 lines · frame: MainLayout
+File `pages/demo/assessments/[templateId]/index.tsx` · 480 lines · frame: MainLayout
 
 **Looks like a leftover but is in use**
 
@@ -1545,10 +1545,10 @@ File `pages/demo/assessments/[templateId]/index.tsx` · 425 lines · frame: Main
 - Menu: no entry.
 - Middleware: not covered. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: no.
 - In the page:
-  - l.57 `router.push → /login  (when !session?.user)`
-  - l.232 `router.push → /login`
+  - l.64 `router.push → /login  (when !session?.user)`
+  - l.239 `router.push → /login`
 - Linked from: `pages/admin/assessment-builder/[templateId]/index.tsx:1751`, `pages/demo/assessments/[templateId]/results.tsx:181`, `pages/demo/assessments/[templateId]/results.tsx:192`, `pages/demo/assessments/[templateId]/results.tsx:240`, `pages/demo/assessments/[templateId]/results.tsx:248`, `pages/demo/assessments/[templateId]/results.tsx:252`, `pages/demo/assessments/index.tsx:192`
-- Tests: no browser test that CI runs.
+- Tests: no browser test that CI runs; unit tests of the page: `__tests__/pages/demo/demo-registro.clasico.test.tsx`, `__tests__/pages/demo/demo-registro.nuevo.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -1568,94 +1568,110 @@ File `pages/demo/assessments/[templateId]/index.tsx` · 425 lines · frame: Main
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
-| «{ENTITY_LABELS.objective} : {objective.name}» | h3 | `objectives.length > 0 && each objectives` | DemoAssessmentForm · l.374 |
+| «{ENTITY_LABELS.objective} : {objective.name}» | h3 | `objectives.length > 0 && each objectives` | DemoAssessmentForm · l.429 |
 
 **Buttons** (4)
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «GT» | `{() => setGenerationType('GT')}` |  |  |  | DemoAssessmentForm · l.299 |
-| «GI» | `{() => setGenerationType('GI')}` |  |  |  | DemoAssessmentForm · l.310 |
-| «Reiniciar» | `{handleReset}` |  |  |  | DemoAssessmentForm · l.325 |
-| «Ver Resultados» | `{handleViewResults}` |  | `{progress.percentage < 100}` |  | DemoAssessmentForm · l.332 |
+| «GT» | `{() => setGenerationType('GT')}` |  |  |  | DemoAssessmentForm · l.354 |
+| «GI» | `{() => setGenerationType('GI')}` |  |  |  | DemoAssessmentForm · l.365 |
+| «Reiniciar» | `{handleReset}` |  |  |  | DemoAssessmentForm · l.380 |
+| «Ver Resultados» | `{handleViewResults}` |  | `{progress.percentage < 100}` |  | DemoAssessmentForm · l.387 |
 
 **Links** (2)
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
-| «Volver a Demos» | `/demo/assessments` |  |  | DemoAssessmentForm · l.273 |
-| «Volver a Demos» |  |  |  | DemoAssessmentForm · l.274 |
+| «Volver a Demos» | `/demo/assessments` |  |  | DemoAssessmentForm · l.328 |
+| «Volver a Demos» |  |  |  | DemoAssessmentForm · l.329 |
 
 **Fields** (1)
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
-| «Año:» | select |  | «(lista) Año {y}» |  | `id=demo-year (id used by code)` | DemoAssessmentForm · l.286 |
+| «Año:» | select |  | «(lista) Año {y}» |  | `id=demo-year (id used by code)` | DemoAssessmentForm · l.341 |
 
 **Toasts** (3)
 
 | Kind | Text | When | Where |
 |---|---|---|---|
-| error | «Error al cargar la evaluación demo» |  | DemoAssessmentForm · l.118 |
-| success | «Respuestas reiniciadas» |  | handleReset · l.210 |
-| error | «Error al guardar datos para resultados» |  | handleViewResults · l.226 |
+| error | «Error al cargar la evaluación demo» |  | DemoAssessmentForm · l.125 |
+| success | «Respuestas reiniciadas» |  | handleReset · l.217 |
+| error | «Error al guardar datos para resultados» |  | handleViewResults · l.233 |
 
 **Messages set on the page** (1)
 
 | Text | Set by | When | Where |
 |---|---|---|---|
-| «Error al cargar la evaluación demo» | `throw (shown by whoever catches it)` | `!response.ok` | DemoAssessmentForm · l.101 |
+| «Error al cargar la evaluación demo» | `throw (shown by whoever catches it)` | `!response.ok` | DemoAssessmentForm · l.108 |
 
 **Moves to another page from code** (3)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/login` | `router.push` | `!session?.user` | checkAuth · l.57 |
-| `/demo/assessments/[*]/results` | `router.push` |  | handleViewResults · l.224 |
-| `/login` | `router.push` |  | handleLogout · l.232 |
+| `/login` | `router.push` | `!session?.user` | checkAuth · l.64 |
+| `/demo/assessments/[*]/results` | `router.push` |  | handleViewResults · l.231 |
+| `/login` | `router.push` |  | handleLogout · l.239 |
 
 **Draws nothing when** (2)
 
 | Condition | Where |
 |---|---|
-| `!templateId \|\| typeof templateId !== 'string'` | DemoAssessmentForm · l.78 |
-| `!user \|\| !templateId` | DemoAssessmentForm · l.92 |
+| `!templateId \|\| typeof templateId !== 'string'` | DemoAssessmentForm · l.85 |
+| `!user \|\| !templateId` | DemoAssessmentForm · l.99 |
 
-**Pieces placed here, with the texts and settings handed to them** (4)
+**Pieces placed here, with the texts and settings handed to them** (8)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` |  |  |  | DemoAssessmentForm · l.245 |
-| `ResponsiveFunctionalPageHeader` | title: Evaluación Demo · subtitle: Evaluación |  |  | DemoAssessmentForm · l.254 |
-| `ModuleCard` |  | `objectives.length > 0 && each objectives && each objective.modules` |  | DemoAssessmentForm · l.385 |
-| `ModuleCard` |  | `!(objectives.length > 0) && each modules` |  | DemoAssessmentForm · l.407 |
+| `MainLayout` |  | `(loading \|\| !user) && isNuevo` |  | DemoAssessmentForm · l.246 |
+| `RegistroCargandoNuevo` |  | `(loading \|\| !user) && isNuevo` |  | DemoAssessmentForm · l.255 |
+| `MainLayout` |  | `isNuevo` |  | DemoAssessmentForm · l.268 |
+| `RegistroNuevo` |  | `isNuevo` |  | DemoAssessmentForm · l.277 |
+| `MainLayout` |  |  |  | DemoAssessmentForm · l.300 |
+| `ResponsiveFunctionalPageHeader` | title: Evaluación Demo · subtitle: Evaluación |  |  | DemoAssessmentForm · l.309 |
+| `ModuleCard` |  | `objectives.length > 0 && each objectives && each objective.modules` |  | DemoAssessmentForm · l.440 |
+| `ModuleCard` |  | `!(objectives.length > 0) && each modules` |  | DemoAssessmentForm · l.462 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
 
 | Kind | What | Where |
 |---|---|---|
-| storage | `sessionStorage: demo_responses_{templateId}` | DemoAssessmentForm · l.80 |
-| storage | `sessionStorage: demo_template_{templateId}` | handleViewResults · l.220 |
+| storage | `sessionStorage: demo_responses_{templateId}` | DemoAssessmentForm · l.87 |
+| storage | `sessionStorage: demo_template_{templateId}` | handleViewResults · l.227 |
 | address value | `[templateId] (part of the address)` | l.1 |
 
 **Values shown from data** (1)
 
-- `{objective.description}` — DemoAssessmentForm · l.380, when `objectives.length > 0 && each objectives && objective.description`
+- `{objective.description}` — DemoAssessmentForm · l.435, when `objectives.length > 0 && each objectives && objective.description`
 
 **Other texts on screen** (7)
 
-- «Cargando...» — DemoAssessmentForm · l.239, when `loading \|\| !user`
-- «MODO DEMO — Las respuestas no se guardan. Este es un entorno de práctica.» — DemoAssessmentForm · l.265
-- «Año:» (label) — DemoAssessmentForm · l.283
-- «Progreso» — DemoAssessmentForm · l.346
-- «{progress.answered} de {progress.total} indicadores ( {progress.percentage} %)» — DemoAssessmentForm · l.347
-- «Todos los indicadores respondidos» — DemoAssessmentForm · l.362, when `progress.percentage === 100`
-- «Sin {ENTITY_LABELS.modules.toLowerCase()} en este {ENTITY_LABELS.objective.toLowerCase…}» — DemoAssessmentForm · l.396, when `objectives.length > 0 && each objectives && objective.modules.length === 0`
+- «Cargando...» — DemoAssessmentForm · l.261, when `loading \|\| !user`
+- «MODO DEMO — Las respuestas no se guardan. Este es un entorno de práctica.» — DemoAssessmentForm · l.320
+- «Año:» (label) — DemoAssessmentForm · l.338
+- «Progreso» — DemoAssessmentForm · l.401
+- «{progress.answered} de {progress.total} indicadores ( {progress.percentage} %)» — DemoAssessmentForm · l.402
+- «Todos los indicadores respondidos» — DemoAssessmentForm · l.417, when `progress.percentage === 100`
+- «Sin {ENTITY_LABELS.modules.toLowerCase()} en este {ENTITY_LABELS.objective.toLowerCase…}» — DemoAssessmentForm · l.451, when `objectives.length > 0 && each objectives && objective.modules.length === 0`
 
 **Reads and writes the database directly:** `table:profiles` (select)
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
+- `components/assessment-form/nuevo/IndicadorNuevo.tsx`
+- `components/assessment-form/nuevo/PracticaNuevo.tsx`
+- `components/assessment-form/nuevo/RegistroEstadosNuevo.tsx`
+- `components/assessment-form/nuevo/RegistroIndiceNuevo.tsx`
+- `components/assessment-form/nuevo/RegistroNuevo.tsx`
+- `components/assessment-form/nuevo/RegistroTiraNuevo.tsx`
+- `components/assessment-form/nuevo/entradas/CoberturaNuevo.tsx`
+- `components/assessment-form/nuevo/entradas/DetalleNuevo.tsx`
+- `components/assessment-form/nuevo/entradas/FrecuenciaNuevo.tsx`
+- `components/assessment-form/nuevo/entradas/ProfundidadNuevo.tsx`
+- `components/assessment-form/nuevo/entradas/TraspasoNuevo.tsx`
+- `components/assessment-form/nuevo/registroNuevoModelo.ts`
 - `components/assessment/IndicatorInput.tsx`
 - `components/assessment/ModuleCard.tsx`
 - `components/assessment/inputs/CoberturaInput.tsx`
@@ -1663,14 +1679,27 @@ File `pages/demo/assessments/[templateId]/index.tsx` · 425 lines · frame: Main
 - `components/assessment/inputs/FrecuenciaInput.tsx`
 - `components/assessment/inputs/ProfundidadInput.tsx`
 - `components/assessment/inputs/TraspasoInput.tsx`
+- `components/gestor-nuevo/NivelMarca.tsx`
 - `components/layout/FunctionalPageHeader.tsx`
+- `components/tutorials/HelpButton.tsx`
+- `components/tutorials/HelpDrawer.tsx`
+- `components/tutorials/VimeoEmbed.tsx`
+- `components/ui/dialog.tsx`
+- `components/ui/kit/Button.tsx`
+- `components/ui/kit/ConfirmDialog.tsx`
+- `components/ui/kit/Dialog.tsx`
+- `components/ui/kit/Field.tsx`
+- `components/ui/kit/Loading.tsx`
+- `components/ui/kit/Notice.tsx`
+- `components/ui/kit/PageHeader.tsx`
+- `lib/tutorials/content.ts`
 - `types/assessment-builder.ts`
 
 ### API addresses it calls
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/demo/assessments/[templateId]` | GET | `pages/demo/assessments/[templateId]/index.tsx:97` |
+| `/api/demo/assessments/[templateId]` | GET | `pages/demo/assessments/[templateId]/index.tsx:104` |
 
 ## /demo/assessments/[templateId]/results
 
@@ -1685,7 +1714,7 @@ File `pages/demo/assessments/[templateId]/results.tsx` · 395 lines · frame: Ma
 - In the page:
   - l.152 `router.push → /login  (when !session?.user)`
   - l.224 `router.push → /login`
-- Linked from: `pages/demo/assessments/[templateId]/index.tsx:224`
+- Linked from: `pages/demo/assessments/[templateId]/index.tsx:231`
 - Tests: no browser test that CI runs; unit tests of the page: `__tests__/pages/demo/results-adapter.test.ts`.
 
 | Role | Sees it in the menu | Middleware |
@@ -1789,7 +1818,7 @@ File `pages/demo/assessments/index.tsx` · 204 lines · frame: MainLayout
 - In the page:
   - l.48 `router.push → /login  (when !session?.user)`
   - l.97 `router.push → /login`
-- Linked from: `pages/demo/assessments/[templateId]/index.tsx:273`
+- Linked from: `components/assessment-form/nuevo/RegistroNuevo.tsx:82`, `components/assessment-form/nuevo/RegistroNuevo.tsx:83`, `pages/demo/assessments/[templateId]/index.tsx:328`
 - Tests: no browser test that CI runs.
 
 | Role | Sees it in the menu | Middleware |
@@ -1880,15 +1909,15 @@ File `pages/demo/assessments/index.tsx` · 204 lines · frame: MainLayout
 
 ## /directivo/assessments/dashboard
 
-File `pages/directivo/assessments/dashboard.tsx` · 58 lines · frame: MainLayout
+File `pages/directivo/assessments/dashboard.tsx` · 92 lines · frame: MainLayout
 
 ### Who reaches it
 
 - Menu: Reportes › «Panel de Resultados» → `/directivo/assessments/dashboard` — roles: admin, equipo_directivo; the group: everyone signed in (`Sidebar.tsx` l.658)
 - Middleware: no role rule. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
-- Linked from: `components/layout/Sidebar.tsx:660`, `hooks/useDirectivoResults.ts:174`, `hooks/useDirectivoResults.ts:178`
-- Tests: no browser test that CI runs; browser tests CI skips: `tests/e2e/proc-pilot-journey.spec.ts`; unit tests of the page: `__tests__/pages/directivo-dashboard-school-choice.test.tsx`, `__tests__/pages/directivo-dashboard-unavailable.test.tsx`, `__tests__/pages/directivo-dashboard.clasico.test.tsx`.
+- Linked from: `components/layout/Sidebar.tsx:660`, `hooks/useDirectivoResults.ts:184`, `hooks/useDirectivoResults.ts:188`
+- Tests: no browser test that CI runs; browser tests CI skips: `tests/e2e/proc-pilot-journey.spec.ts`; unit tests of the page: `__tests__/pages/directivo-dashboard-school-choice.test.tsx`, `__tests__/pages/directivo-dashboard-unavailable.test.tsx`, `__tests__/pages/directivo-dashboard.clasico.test.tsx`, `__tests__/pages/directivo-dashboard.look.test.tsx`, `__tests__/pages/directivo-dashboard.nuevo.test.tsx`.
 - QA scenarios that name this address: admin 1.
 
 | Role | Sees it in the menu | Middleware |
@@ -1924,23 +1953,55 @@ File `pages/directivo/assessments/dashboard.tsx` · 58 lines · frame: MainLayou
 
 ### What the page file itself draws
 
-**Pieces placed here, with the texts and settings handed to them** (4)
+**Pieces placed here, with the texts and settings handed to them** (9)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` |  | `choosesSchool && !selectedSchoolId` |  | DirectivoDashboard · l.26 |
-| `DirectivoResultsChooserClasico` |  | `choosesSchool && !selectedSchoolId` |  | DirectivoDashboard · l.35 |
-| `MainLayout` |  |  |  | DirectivoDashboard · l.43 |
-| `DirectivoResultsClasico` |  |  |  | DirectivoDashboard · l.52 |
+| `MainLayout` |  |  |  | frame · l.30 |
+| `ResultadosSinPermisoNuevo` |  | `isNuevo && deniedInPlace` |  | DirectivoDashboard · l.42 |
+| `ResultadosCargandoNuevo` |  | `isNuevo && ((loading \|\| !user) && !(refreshing && user))` |  | DirectivoDashboard · l.43 |
+| `DirectivoResultsChooserNuevo` |  | `isNuevo && choosesSchool && !selectedSchoolId` |  | DirectivoDashboard · l.44 |
+| `DirectivoResultsNuevo` |  | `isNuevo` |  | DirectivoDashboard · l.45 |
+| `MainLayout` |  | `choosesSchool && !selectedSchoolId` |  | DirectivoDashboard · l.60 |
+| `DirectivoResultsChooserClasico` |  | `choosesSchool && !selectedSchoolId` |  | DirectivoDashboard · l.69 |
+| `MainLayout` |  |  |  | DirectivoDashboard · l.77 |
+| `DirectivoResultsClasico` |  |  |  | DirectivoDashboard · l.86 |
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `BREADCRUMBS_NUEVO` | «Gestor de Cambio», «Panel de Resultados» | l.15 |
+
+**Values shown from data** (1)
+
+- `{children}` — frame · l.30
 
 **Other texts on screen** (1)
 
-- «Cargando...» — DirectivoDashboard · l.18, when `loading \|\| !user`
+- «Cargando...» — DirectivoDashboard · l.52, when `loading \|\| !user`
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
 - `components/directivo-results/DirectivoResultsClasico.tsx`
+- `components/directivo-results/nuevo/CursosTablaNuevo.tsx`
+- `components/directivo-results/nuevo/DirectivoResultsChooserNuevo.tsx`
+- `components/directivo-results/nuevo/DirectivoResultsNuevo.tsx`
+- `components/directivo-results/nuevo/ResultadosEstadosNuevo.tsx`
+- `components/gestor-nuevo/BarraDividida.tsx`
+- `components/gestor-nuevo/BarrasNuevo.tsx`
+- `components/gestor-nuevo/CifraNuevo.tsx`
+- `components/gestor-nuevo/NivelMarca.tsx`
+- `components/gestor-nuevo/RadarNuevo.tsx`
 - `components/layout/FunctionalPageHeader.tsx`
+- `components/ui/kit/Button.tsx`
+- `components/ui/kit/Card.tsx`
+- `components/ui/kit/EmptyState.tsx`
+- `components/ui/kit/Field.tsx`
+- `components/ui/kit/Loading.tsx`
+- `components/ui/kit/Notice.tsx`
+- `components/ui/kit/PageHeader.tsx`
+- `components/ui/kit/Table.tsx`
 - `hooks/useDirectivoResults.ts`
 - `types/assessment-builder.ts`
 
@@ -1948,13 +2009,13 @@ File `pages/directivo/assessments/dashboard.tsx` · 58 lines · frame: MainLayou
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/directivo/assessments/course-results` | GET | `hooks/useDirectivoResults.ts:128` |
-| `/api/directivo/assessments/school-results` | GET | `hooks/useDirectivoResults.ts:108` |
-| `/api/school/transversal-context/schools` | GET | `hooks/useDirectivoResults.ts:62` |
+| `/api/directivo/assessments/course-results` | GET | `hooks/useDirectivoResults.ts:138` |
+| `/api/directivo/assessments/school-results` | GET | `hooks/useDirectivoResults.ts:118` |
+| `/api/school/transversal-context/schools` | GET | `hooks/useDirectivoResults.ts:72` |
 
 ## /docente/assessments/[instanceId]
 
-File `pages/docente/assessments/[instanceId]/index.tsx` · 60 lines · frame: MainLayout
+File `pages/docente/assessments/[instanceId]/index.tsx` · 122 lines · frame: MainLayout
 
 ### Who reaches it
 
@@ -1962,7 +2023,7 @@ File `pages/docente/assessments/[instanceId]/index.tsx` · 60 lines · frame: Ma
 - Middleware: no role rule. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
 - Linked from: `pages/docente/assessments/index.tsx:386`, `pages/docente/assessments/index.tsx:393`
-- Tests: browser tests that CI runs: `tests/e2e/assessment-draft.spec.ts`; browser tests CI skips: `tests/e2e/assessment-frequency-validation.spec.ts`, `tests/e2e/proc-pilot-journey.spec.ts`; unit tests of the page: `__tests__/pages/docente/assessment-archived-readonly.test.tsx`, `__tests__/pages/docente/assessment-completion.test.tsx`, `__tests__/pages/docente/assessment-form-autosave.test.tsx`, `__tests__/pages/docente/assessment-form.clasico.test.tsx`, `__tests__/pages/docente/assessment-frequency.test.tsx`.
+- Tests: browser tests that CI runs: `tests/e2e/assessment-draft.spec.ts`; browser tests CI skips: `tests/e2e/assessment-frequency-validation.spec.ts`, `tests/e2e/proc-pilot-journey.spec.ts`; unit tests of the page: `__tests__/pages/docente/assessment-archived-readonly.test.tsx`, `__tests__/pages/docente/assessment-completion.test.tsx`, `__tests__/pages/docente/assessment-form-autosave.test.tsx`, `__tests__/pages/docente/assessment-form.clasico.test.tsx`, `__tests__/pages/docente/assessment-form.nuevo.test.tsx`, `__tests__/pages/docente/assessment-frequency.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -1995,39 +2056,65 @@ File `pages/docente/assessments/[instanceId]/index.tsx` · 60 lines · frame: Ma
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
-| «No pudimos cargar el registro» | h1 | `loadError` | AssessmentResponseForm · l.23 |
+| «No pudimos cargar el registro» | h1 | `loadError` | AssessmentResponseForm · l.54 |
 
 **Buttons** (1)
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «Reintentar carga» | `{() => void fetchAssessment()}` | `loadError` |  | `testid=retry-assessment-load` | AssessmentResponseForm · l.26 |
+| «Reintentar carga» | `{() => void fetchAssessment()}` | `loadError` |  | `testid=retry-assessment-load` | AssessmentResponseForm · l.57 |
 
-**Pieces placed here, with the texts and settings handed to them** (2)
+**Pieces placed here, with the texts and settings handed to them** (8)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` |  |  |  | AssessmentResponseForm · l.45 |
-| `AssessmentResponseFormClasico` |  |  |  | AssessmentResponseForm · l.54 |
+| `MainLayout` |  | `loadError && isNuevo` |  | AssessmentResponseForm · l.39 |
+| `RegistroErrorNuevo` |  | `loadError && isNuevo` |  | AssessmentResponseForm · l.48 |
+| `MainLayout` |  | `(loading \|\| !user \|\| loadedScope !== scope \|\| !draftSession) && isNuevo` |  | AssessmentResponseForm · l.68 |
+| `RegistroCargandoNuevo` |  | `(loading \|\| !user \|\| loadedScope !== scope \|\| !draftSession) && isNuevo` |  | AssessmentResponseForm · l.77 |
+| `MainLayout` |  | `isNuevo` |  | AssessmentResponseForm · l.92 |
+| `RegistroNuevo` |  | `isNuevo` |  | AssessmentResponseForm · l.101 |
+| `MainLayout` |  |  |  | AssessmentResponseForm · l.107 |
+| `AssessmentResponseFormClasico` |  |  |  | AssessmentResponseForm · l.116 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (3)
+
+| Text | Where |
+|---|---|
+| «Gestor de Cambio» | breadcrumbsNuevo · l.12 |
+| «Mis Registros» | breadcrumbsNuevo · l.13 |
+| «Registro» | breadcrumbsNuevo · l.14 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
 
 | Kind | What | Where |
 |---|---|---|
-| role | `role=alert` | AssessmentResponseForm · l.22 |
+| role | `role=alert` | AssessmentResponseForm · l.53 |
 
 **Values shown from data** (1)
 
-- `{loadError}` — AssessmentResponseForm · l.24, when `loadError`
+- `{loadError}` — AssessmentResponseForm · l.55, when `loadError`
 
 **Other texts on screen** (2)
 
-- «Para proteger tus respuestas, el formulario estará disponible cuando podamos recuperarlas.» — AssessmentResponseForm · l.25, when `loadError`
-- «Cargando...» — AssessmentResponseForm · l.37, when `loading \|\| !user \|\| loadedScope !== scope \|\| !draftSession`
+- «Para proteger tus respuestas, el formulario estará disponible cuando podamos recuperarlas.» — AssessmentResponseForm · l.56, when `loadError`
+- «Cargando...» — AssessmentResponseForm · l.83, when `loading \|\| !user \|\| loadedScope !== scope \|\| !draftSession`
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
 - `components/assessment-form/AssessmentResponseFormClasico.tsx`
+- `components/assessment-form/nuevo/IndicadorNuevo.tsx`
+- `components/assessment-form/nuevo/PracticaNuevo.tsx`
+- `components/assessment-form/nuevo/RegistroEstadosNuevo.tsx`
+- `components/assessment-form/nuevo/RegistroIndiceNuevo.tsx`
+- `components/assessment-form/nuevo/RegistroNuevo.tsx`
+- `components/assessment-form/nuevo/RegistroTiraNuevo.tsx`
+- `components/assessment-form/nuevo/entradas/CoberturaNuevo.tsx`
+- `components/assessment-form/nuevo/entradas/DetalleNuevo.tsx`
+- `components/assessment-form/nuevo/entradas/FrecuenciaNuevo.tsx`
+- `components/assessment-form/nuevo/entradas/ProfundidadNuevo.tsx`
+- `components/assessment-form/nuevo/entradas/TraspasoNuevo.tsx`
+- `components/assessment-form/nuevo/registroNuevoModelo.ts`
 - `components/assessment/IndicatorInput.tsx`
 - `components/assessment/ModuleCard.tsx`
 - `components/assessment/inputs/CoberturaInput.tsx`
@@ -2035,11 +2122,20 @@ File `pages/docente/assessments/[instanceId]/index.tsx` · 60 lines · frame: Ma
 - `components/assessment/inputs/FrecuenciaInput.tsx`
 - `components/assessment/inputs/ProfundidadInput.tsx`
 - `components/assessment/inputs/TraspasoInput.tsx`
+- `components/gestor-nuevo/NivelMarca.tsx`
 - `components/layout/FunctionalPageHeader.tsx`
 - `components/tutorials/HelpButton.tsx`
 - `components/tutorials/HelpDrawer.tsx`
 - `components/tutorials/VimeoEmbed.tsx`
 - `components/ui/dialog.tsx`
+- `components/ui/kit/Button.tsx`
+- `components/ui/kit/Card.tsx`
+- `components/ui/kit/ConfirmDialog.tsx`
+- `components/ui/kit/Dialog.tsx`
+- `components/ui/kit/Field.tsx`
+- `components/ui/kit/Loading.tsx`
+- `components/ui/kit/Notice.tsx`
+- `components/ui/kit/PageHeader.tsx`
 - `hooks/useAssessmentResponseForm.ts`
 - `lib/services/assessment-builder/responseDraft.ts`
 - `lib/tutorials/content.ts`
@@ -2049,9 +2145,9 @@ File `pages/docente/assessments/[instanceId]/index.tsx` · 60 lines · frame: Ma
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/docente/assessments/[instanceId]` | GET | `hooks/useAssessmentResponseForm.ts:175` |
+| `/api/docente/assessments/[instanceId]` | GET | `hooks/useAssessmentResponseForm.ts:191` |
 | `/api/docente/assessments/[instanceId]/responses` | PUT | `lib/services/assessment-builder/responseDraft.ts:180` |
-| `/api/docente/assessments/[instanceId]/submit` | POST | `hooks/useAssessmentResponseForm.ts:374` |
+| `/api/docente/assessments/[instanceId]/submit` | POST | `hooks/useAssessmentResponseForm.ts:405` |
 
 ## /docente/assessments/[instanceId]/results
 
@@ -2177,7 +2273,7 @@ File `pages/docente/assessments/index.tsx` · 407 lines · frame: MainLayout
 - In the page:
   - l.91 `router.push → /login  (when !session?.user)`
   - l.143 `router.push → /login`
-- Linked from: `components/layout/Sidebar.tsx:164`, `components/layout/Sidebar.tsx:319`, `hooks/useAssessmentResponseForm.ts:28`, `pages/docente/assessments/[instanceId]/results.tsx:146`, `pages/docente/assessments/[instanceId]/results.tsx:78`
+- Linked from: `components/layout/Sidebar.tsx:164`, `components/layout/Sidebar.tsx:319`, `hooks/useAssessmentResponseForm.ts:29`, `pages/docente/assessments/[instanceId]/index.tsx:13`, `pages/docente/assessments/[instanceId]/results.tsx:146`, `pages/docente/assessments/[instanceId]/results.tsx:78`
 - Tests: browser tests that CI runs: `tests/e2e/assessment-delivery.spec.ts`; browser tests CI skips: `tests/e2e/proc-pilot-journey.spec.ts`; unit tests of the page: `__tests__/pages/docente/assessments-list-cards.test.tsx`.
 - QA scenarios that name this address: admin 1, consultor 1, lider_generacion 1.
 
@@ -3106,6 +3202,387 @@ Used by: `/docente/assessments/[instanceId]`
 - «Los informes individuales y del colegio se generarán una vez que todas las personas responsables hayan completado sus registros y los asesores correspondientes hayan aportado su retroalimentación al proceso.» — AssessmentResponseFormClasico · l.275, when `isCompleted`
 - «Sin {ENTITY_LABELS.modules.toLowerCase()} en este {ENTITY_LABELS.objective.toLowerCase…}» — AssessmentResponseFormClasico · l.312, when `objectives.length > 0 && each objectives && objective.modules.length === 0`
 
+### components/assessment-form/nuevo/IndicadorNuevo.tsx
+
+Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`
+
+**Titles** (1)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «{indicator.name}» | h4 |  | IndicadorNuevo · l.51 |
+
+**Pieces placed here, with the texts and settings handed to them** (5)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `CoberturaNuevo` |  | `indicator.category === 'cobertura'` |  | IndicadorNuevo · l.56 |
+| `FrecuenciaNuevo` |  | `indicator.category === 'frecuencia'` |  | IndicadorNuevo · l.65 |
+| `ProfundidadNuevo` |  | `indicator.category === 'profundidad'` |  | IndicadorNuevo · l.81 |
+| `TraspasoNuevo` |  | `indicator.category === 'traspaso'` |  | IndicadorNuevo · l.96 |
+| `DetalleNuevo` |  | `indicator.category === 'detalle'` |  | IndicadorNuevo · l.105 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (2)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=registro-nuevo-indicador-{indicator.id}` | IndicadorNuevo · l.34 |
+| mark | `testid=registro-nuevo-respondido` | IndicadorNuevo · l.39 |
+
+**Values shown from data** (3)
+
+- `{indicator.code}` — IndicadorNuevo · l.45, when `indicator.code`
+- `{CATEGORY_LABELS[indicator.category]}` — IndicadorNuevo · l.47
+- `{indicator.description}` — IndicadorNuevo · l.52, when `indicator.description`
+
+### components/assessment-form/nuevo/PracticaNuevo.tsx
+
+Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`
+
+**Buttons** (1)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «{module.name} [No implementada] [{module.description}] {activeIndicators.length} indicador es · {cuenta.answered} de {cuenta.total} respondidos» · aria «{`${expanded ? 'Contraer' : 'Expandir'} ${module.name}`}» | `{onToggle}` |  |  |  | PracticaNuevo · l.41 |
+
+**Pieces placed here, with the texts and settings handed to them** (3)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Badge` |  | `hasCoberturaGate && coberturaValue === false` |  | PracticaNuevo · l.51 |
+| `ChevronDown` | aria-hidden: true |  |  | PracticaNuevo · l.58 |
+| `IndicadorNuevo` |  | `expanded && each visibleIndicators` |  | PracticaNuevo · l.71 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (2)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=registro-nuevo-practica-{module.id}` | PracticaNuevo · l.36 |
+| mark | `testid=registro-nuevo-practica-cuenta-{module.id}` | PracticaNuevo · l.54 |
+
+**Values shown from data** (1)
+
+- `{module.instructions}` — PracticaNuevo · l.67, when `expanded && module.instructions`
+
+**Other texts on screen** (1)
+
+- «Esta práctica no se implementa en este establecimiento» — PracticaNuevo · l.81, when `expanded && showGateMessage`
+
+### components/assessment-form/nuevo/RegistroEstadosNuevo.tsx
+
+Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`
+
+**Titles** (1)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «No pudimos cargar el registro» | h1 |  | RegistroErrorNuevo · l.21 |
+
+**Buttons** (1)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Reintentar carga» | `{onRetry}` |  |  | `testid=retry-assessment-load` | RegistroErrorNuevo · l.25 |
+
+**Pieces placed here, with the texts and settings handed to them** (2)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `LoadingBlock` | label: Cargando... |  |  | RegistroCargandoNuevo · l.12 |
+| `Card` |  |  |  | RegistroErrorNuevo · l.20 |
+
+**Values shown from data** (1)
+
+- `{loadError}` — RegistroErrorNuevo · l.22
+
+**Other texts on screen** (1)
+
+- «Para proteger tus respuestas, el formulario estará disponible cuando podamos recuperarlas.» — RegistroErrorNuevo · l.23
+
+### components/assessment-form/nuevo/RegistroIndiceNuevo.tsx
+
+Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`
+
+**Buttons** (1)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «{module.name} No impl. / {answered}/{total}» | `{onGo}` |  |  | `testid=registro-indice-{module.id}` | Fila · l.30 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (2)
+
+| Kind | What | Where |
+|---|---|---|
+| scroll | `document.getElementById(idDePractica(moduleId)).scrollIntoView()` | go · l.51 |
+| mark | `testid=registro-indice` | RegistroIndiceNuevo · l.56 |
+
+**Values shown from data** (2)
+
+- `{objective.name}` — RegistroIndiceNuevo · l.64, when `objectives.length > 0 && each objectives`, screen size: `hidden lg:grid`
+- `{modules.map(fila)}` — RegistroIndiceNuevo · l.69, when `!(objectives.length > 0)`, screen size: `hidden lg:grid`
+
+**Other texts on screen** (2)
+
+- «Índice del registro» (aria-label) — RegistroIndiceNuevo · l.56, screen size: `hidden lg:grid`
+- «Sin prácticas» — RegistroIndiceNuevo · l.66, when `objectives.length > 0 && each objectives && objective.modules.length === 0`, screen size: `hidden lg:grid`
+
+### components/assessment-form/nuevo/RegistroNuevo.tsx
+
+Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`
+
+**Titles** (1)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «{ENTITY_LABELS.objective} : {objective.name}» | h2 | `objectives.length > 0 && each objectives` | RegistroNuevo · l.211 |
+
+**Buttons** (6)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Guardando y volviendo... / Volver a registros» | `{salida.onBack}` | `salida` | `{salida.leaving}` | `testid=assessment-back-button` | RegistroNuevo · l.74 |
+| «{generation}» | `{() => demo.onGenerationChange(generation)}` | `demo && each (['GT', 'GI'] as GenerationType[])` |  |  | RegistroNuevo · l.121 |
+| «Recuperar borrador ( {new Date(draft.savedAt).toLocaleStr…} )» | `{() => borrador.onRecover(draft.key)}` | `borrador?.show && each borrador.recovery` |  | `testid=recover-assessment-draft` | RegistroNuevo · l.175 |
+| «Descartar borradores y usar las respuestas del servidor» | `{borrador.onDiscard}` | `borrador?.show` |  | `testid=discard-assessment-drafts` | RegistroNuevo · l.179 |
+| «Cancelar» | `{envio.onCancelConfirm}` | `envio` |  | `testid=assessment-submit-cancel` | RegistroNuevo · l.240 |
+| «Sí, enviar» | `{envio.onConfirm}` | `envio` |  | `testid=assessment-submit-confirm-button` | RegistroNuevo · l.243 |
+
+**Links** (1)
+
+| Text | Goes to | Shown when | Hook | Where |
+|---|---|---|---|---|
+| «Volver a Demos» | `/demo/assessments` | `demo` |  | RegistroNuevo · l.82 |
+
+**Fields** (1)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+| «Año:» | select |  | «(lista) Año {y}» | `demo` | `id=demo-year (id used by code)` | RegistroNuevo · l.108 |
+
+**Pop-ups** (2)
+
+| Name or title | How | Opens when | Texts passed to it | Where |
+|---|---|---|---|---|
+| `Dialog` | component | `{envio.confirmOpen}` |  | RegistroNuevo · l.233 |
+| `ConfirmDialog` | component | `{salida.pregunta.url != null}` | confirmLabel: Aceptar · cancelLabel: Cancelar | RegistroNuevo · l.257 |
+
+**Pieces placed here, with the texts and settings handed to them** (14)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `PracticaNuevo` |  |  |  | practica · l.32 |
+| `RegistroTiraNuevo` |  |  |  | RegistroNuevo · l.45 |
+| `RegistroIndiceNuevo` |  |  |  | RegistroNuevo · l.48 |
+| `Notice` | tone: error | `guardado?.showSaveStatus && guardado.saveError` | `testid=registro-nuevo-guardado-fallo` | RegistroNuevo · l.58 |
+| `ArrowLeft` | aria-hidden: true | `salida` |  | RegistroNuevo · l.75 |
+| `ArrowLeft` | aria-hidden: true | `demo` |  | RegistroNuevo · l.86 |
+| `PageHeader` |  |  |  | RegistroNuevo · l.91 |
+| `HelpButton` | sectionId: proceso-de-cambio | `encabezado.conAyuda` |  | RegistroNuevo · l.94 |
+| `Notice` | tone: warning | `demo` |  | RegistroNuevo · l.100 |
+| `Badge` |  | `contexto` |  | RegistroNuevo · l.156 |
+| `Notice` | tone: success · title: Registro completado | `envio?.isCompleted` | `testid=registro-nuevo-completado` | RegistroNuevo · l.163 |
+| `Notice` | tone: warning · title: Encontramos un borrador pendiente en este navegador | `borrador?.show` | `testid=registro-nuevo-borrador` | RegistroNuevo · l.171 |
+| `Notice` | tone: warning | `guardado?.storageError` | `testid=registro-nuevo-respaldo` | RegistroNuevo · l.192 |
+| `Notice` | tone: neutral | `envio?.soloLectura` | `testid=registro-nuevo-solo-lectura` | RegistroNuevo · l.198 |
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `LEAVE_WITH_UNSAVED_MESSAGE` | «Tienes respuestas sin guardar en el servidor. Salir puede requerir recuperar el borrador de este navegador. ¿Deseas salir de todos modos?» | l.19 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (4)
+
+| Text | Where |
+|---|---|
+| «Curso» | RegistroNuevo · l.143 |
+| «Nivel» | RegistroNuevo · l.144 |
+| «Año de transformación» | RegistroNuevo · l.145 |
+| «Generación» | RegistroNuevo · l.146 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (6)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=registro-nuevo` | RegistroNuevo · l.44 |
+| mark | `testid=assessment-save-refusal` | RegistroNuevo · l.61 |
+| mark | `testid=assessment-context-summary` | RegistroNuevo · l.138 |
+| mark | `testid={testId}` | RegistroNuevo · l.150 |
+| mark | `testid=assessment-context-status` | RegistroNuevo · l.155 |
+| mark | `id=assessment-submit-confirm-title` | RegistroNuevo · l.236 |
+
+**Values shown from data** (7)
+
+- `{guardado.saveError}` — RegistroNuevo · l.59, when `guardado?.showSaveStatus && guardado.saveError`
+- `{reason}` — RegistroNuevo · l.62, when `guardado?.showSaveStatus && guardado.saveError && guardado.saveRefusal && each guardado.describeRefusal(guardado.saveRefusal)`
+- `{term}` — RegistroNuevo · l.149, when `contexto && each ([ ['Curso', contexto.curso, 'assessment-context-…`
+- `{value}` — RegistroNuevo · l.150, when `contexto && each ([ ['Curso', contexto.curso, 'assessment-context-…`
+- `{contexto.estado}` — RegistroNuevo · l.156, when `contexto`
+- `{objective.description}` — RegistroNuevo · l.216, when `objectives.length > 0 && each objectives && objective.description`
+- `{modules.map(practica)}` — RegistroNuevo · l.227, when `!(objectives.length > 0)`
+
+**Other texts on screen** (11)
+
+- «Hay un borrador de tus cambios en este navegador para recuperarlos al volver.» — RegistroNuevo · l.66, when `guardado?.showSaveStatus && guardado.saveError && guardado.hasUnsavedChanges && !guardado.storageError`
+- «MODO DEMO — Las respuestas no se guardan. Este es un entorno de práctica.» — RegistroNuevo · l.101, when `demo`
+- «Año:» (label) — RegistroNuevo · l.105, when `demo`
+- «Estado» — RegistroNuevo · l.154, when `contexto`
+- «Los informes individuales y del colegio se generarán una vez que todas las personas responsables hayan completado sus registros y los asesores correspondientes hayan aportado su retroalimentación al proceso.» — RegistroNuevo · l.165, when `envio?.isCompleted`
+- «Puedes recuperarlo para continuar. Sus respuestas reemplazarán las correspondientes del formulario; las demás se conservarán. Si otra persona o pestaña actualizó el registro, revisa antes de recuperar.» — RegistroNuevo · l.172, when `borrador?.show`
+- «No pudimos asegurar el respaldo en este navegador. No cierres la página con cambios pendientes; espera la confirmación del guardado en el servidor.» — RegistroNuevo · l.193, when `guardado?.storageError`
+- «Este registro está archivado: puedes ver las respuestas, pero no modificarlas. / Solo lectura: puedes ver las respuestas, pero no modificarlas.» — RegistroNuevo · l.198, when `envio?.soloLectura`
+- «Sin {ENTITY_LABELS.modules.toLowerCase()} en este {ENTITY_LABELS.objective.toLowerCase…}» — RegistroNuevo · l.219, when `objectives.length > 0 && each objectives && objective.modules.length === 0`
+- «¿Enviar el registro?» — RegistroNuevo · l.236, when `envio`
+- «Al enviar, el registro queda completado y no podrás modificar tus respuestas. Tus respuestas pendientes se guardarán antes de enviar.» — RegistroNuevo · l.250, when `envio`
+
+### components/assessment-form/nuevo/RegistroTiraNuevo.tsx
+
+Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`
+
+**Buttons** (4)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Guardar» | `{envio.onSave}` | `envio?.showSaveButton` | `{envio.saveDisabled}` | `testid=assessment-save-button` | RegistroTiraNuevo · l.70 |
+| «Enviando... / Enviar» | `{envio.onSubmit}` | `envio?.showSubmitButton` | `{envio.submitDisabled}` | `testid=assessment-submit-button` | RegistroTiraNuevo · l.76 |
+| «Reiniciar» | `{demo.onReset}` | `demo` |  |  | RegistroTiraNuevo · l.101 |
+| «Ver Resultados» | `{demo.onViewResults}` | `demo` | `{progreso.percentage < 100}` |  | RegistroTiraNuevo · l.105 |
+
+**Pieces placed here, with the texts and settings handed to them** (8)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `CheckCircle2` | aria-hidden: true | `demo && full` |  | RegistroTiraNuevo · l.40 |
+| `SpinnerMark` |  | `guardado?.showSaveStatus && guardado.saving` |  | RegistroTiraNuevo · l.49 |
+| `SpinnerMark` |  | `envio?.saving` |  | RegistroTiraNuevo · l.65 |
+| `Save` | aria-hidden: true | `envio?.showSaveButton` |  | RegistroTiraNuevo · l.71 |
+| `SpinnerMark` |  | `envio?.showSubmitButton && envio.submitting` |  | RegistroTiraNuevo · l.79 |
+| `Send` | aria-hidden: true | `envio?.showSubmitButton && !(envio.submitting)` |  | RegistroTiraNuevo · l.84 |
+| `RotateCcw` | aria-hidden: true | `demo` |  | RegistroTiraNuevo · l.102 |
+| `BarChart3` | aria-hidden: true | `demo` |  | RegistroTiraNuevo · l.106 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (5)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=registro-tira` | RegistroTiraNuevo · l.20 |
+| mark | `testid=registro-tira-progreso` | RegistroTiraNuevo · l.27 |
+| mark | `testid=assessment-save-status` | RegistroTiraNuevo · l.47 |
+| mark | `testid=assessment-submit-unavailable` | RegistroTiraNuevo · l.91 |
+| mark | `testid=registro-tira-faltan` | RegistroTiraNuevo · l.114 |
+
+**Other texts on screen** (10)
+
+- «Progreso» — RegistroTiraNuevo · l.26
+- «{progreso.answered} de {progreso.total} indicadores ( {progreso.percentage} %)» — RegistroTiraNuevo · l.27
+- «Todos los indicadores respondidos» — RegistroTiraNuevo · l.41, when `demo && full`
+- «Guardando respuestas… / Cambios pendientes de guardar en el servidor. / Respuestas guardadas en el servidor.» — RegistroTiraNuevo · l.52, when `guardado?.showSaveStatus`
+- «Hay un borrador de tus cambios en este navegador para recuperarlos al volver.» — RegistroTiraNuevo · l.56, when `guardado?.showSaveStatus && draftLine`
+- «Último guardado: {new Date(guardado.lastSavedAt).toLo…}» — RegistroTiraNuevo · l.57, when `guardado?.showSaveStatus && guardado.lastSavedAt`
+- «Guardando...» — RegistroTiraNuevo · l.66, when `envio?.saving`
+- «Solo el docente responsable puede enviar este registro» (title) — RegistroTiraNuevo · l.91, when `envio?.showSubmitUnavailable`
+- «Sin autorización para enviar» — RegistroTiraNuevo · l.96, when `envio?.showSubmitUnavailable`
+- «Para enviar falta 1 indicador por responder. / Para enviar faltan {envio.faltan} indicadores por responder.» — RegistroTiraNuevo · l.114, when `envio?.faltan != null`
+
+### components/assessment-form/nuevo/entradas/CoberturaNuevo.tsx
+
+Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`
+
+**Buttons** (2)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Sí» · aria «{indicatorName ? `Sí: ${indicatorName}` : 'Sí'}» | `{() => onChange(true)}` |  | `{disabled}` |  | CoberturaNuevo · l.21 |
+| «No» · aria «{indicatorName ? `No: ${indicatorName}` : 'No'}» | `{() => onChange(false)}` |  | `{disabled}` |  | CoberturaNuevo · l.31 |
+
+**Pieces placed here, with the texts and settings handed to them** (2)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Check` | aria-hidden: true | `value === true` |  | CoberturaNuevo · l.28 |
+| `Check` | aria-hidden: true | `value === false` |  | CoberturaNuevo · l.38 |
+
+### components/assessment-form/nuevo/entradas/DetalleNuevo.tsx
+
+Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`
+
+**Fields** (1)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+| «{opt}» | checkbox | disabled: `{disabled}` |  | `each options` | `id=detalle-{indicatorId}-{idx}` | DetalleNuevo · l.42 |
+
+**Other texts on screen** (3)
+
+- «Sin opciones definidas para este indicador.» — DetalleNuevo · l.28, when `options.length === 0`
+- «Selecciona todas las que aplican» — DetalleNuevo · l.34
+- «{opt}» (label) — DetalleNuevo · l.36, when `each options`
+
+### components/assessment-form/nuevo/entradas/FrecuenciaNuevo.tsx
+
+Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`
+
+**Fields** (2)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+| «Cantidad de frecuencia» | number | «0» · disabled: `{disabled}` · `min={config?.min ?? 0} max={config?.max} step={config?.step ?? 1}` |  |  | `testid=frecuencia-value-input` | FrecuenciaNuevo · l.58 |
+| «Unidad de frecuencia» | select | disabled: `{disabled}` | «(lista) {FREQUENCY_UNIT_LABELS[u]}» |  | `testid=frecuencia-unit-select` | FrecuenciaNuevo · l.80 |
+
+**Other texts on screen** (1)
+
+- «veces por» — FrecuenciaNuevo · l.79
+
+### components/assessment-form/nuevo/entradas/ProfundidadNuevo.tsx
+
+Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`
+
+**Buttons** (1)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «{level.value} . {level.label} [{descriptor}]» | `{() => onChange(level.value)}` | `each MATURITY_LEVELS` | `{disabled}` |  | ProfundidadNuevo · l.26 |
+
+**Pieces placed here, with the texts and settings handed to them** (2)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `NivelMarca` |  | `each MATURITY_LEVELS` |  | ProfundidadNuevo · l.37 |
+| `CheckCircle2` | aria-hidden: true | `each MATURITY_LEVELS && isSelected` |  | ProfundidadNuevo · l.45 |
+
+### components/assessment-form/nuevo/entradas/TraspasoNuevo.tsx
+
+Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`
+
+**Fields** (2)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+| «Link a carpeta con evidencia» | url | «https://...» · disabled: `{disabled}` |  |  | `id=evidence-link-{indicatorId}` | TraspasoNuevo · l.25 |
+| «Mejoras sugeridas» | textarea | «¿Con la experiencia adquirida, qué mejoras sugieres para la implementación de esta práctica?» · disabled: `{disabled}` |  |  | `id=improvement-{indicatorId}` | TraspasoNuevo · l.42 |
+
+**Other texts on screen** (3)
+
+- «Link a carpeta con evidencia» (label) — TraspasoNuevo · l.22
+- «El archivo o carpeta enlazada debe ser accesible para cualquier persona con el link» — TraspasoNuevo · l.35
+- «Mejoras sugeridas» (label) — TraspasoNuevo · l.39
+
+### components/assessment-form/nuevo/registroNuevoModelo.ts
+
+Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (7)
+
+| Text | Where |
+|---|---|
+| «Registro» | modeloDesdeFormulario · l.118 |
+| «Sin curso asignado» | modeloDesdeFormulario · l.158 |
+| «Sin nivel» | modeloDesdeFormulario · l.159 |
+| «Año {f.instance.transformationYe…}» | modeloDesdeFormulario · l.160 |
+| «Sin año» | modeloDesdeFormulario · l.160 |
+| «Evaluación» | modeloDemo · l.197 |
+| «Evaluación Demo» | modeloDemo · l.198 |
+
 ### components/assessment/IndicatorInput.tsx
 
 Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`
@@ -3521,6 +3998,315 @@ Used by: `/directivo/assessments/dashboard`
 - «{course.summary.unavailableR…} registro{course.summary.unavailableR…} completado{course.summary.unavailableR…} sin resultado disponible / Sin registros completados» — DirectivoResultsClasico · l.527, when `!(!hasResults) && showsCourses && each courses && hasNoAreaBreakdown(course)`
 - «Configure los cursos en el cuestionario transversal para ver resultados por curso.» — DirectivoResultsClasico · l.545, when `!(!hasResults) && showsCourses && showsNoCourses`
 
+### components/directivo-results/nuevo/CursosTablaNuevo.tsx
+
+Used by: `/directivo/assessments/dashboard`
+
+**Pieces placed here, with the texts and settings handed to them** (23)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Table` |  |  | `testid=results-courses-table` | CursosTablaNuevo · l.44 |
+| `TableHead` |  |  |  | CursosTablaNuevo · l.45 |
+| `TableRow` |  |  |  | CursosTablaNuevo · l.46 |
+| `TableHeaderCell` |  |  |  | CursosTablaNuevo · l.47 |
+| `TableHeaderCell` |  |  |  | CursosTablaNuevo · l.48 |
+| `TableHeaderCell` |  | `each columnas` |  | CursosTablaNuevo · l.50 |
+| `TableHeaderCell` |  |  |  | CursosTablaNuevo · l.54 |
+| `TableHeaderCell` |  |  |  | CursosTablaNuevo · l.55 |
+| `TableHeaderCell` |  |  |  | CursosTablaNuevo · l.56 |
+| `TableBody` |  |  |  | CursosTablaNuevo · l.59 |
+| `TableRow` |  | `each k.courses` | `testid=results-course-row-{course.courseId}` | CursosTablaNuevo · l.63 |
+| `TableCell` |  | `each k.courses` |  | CursosTablaNuevo · l.64 |
+| `TableCell` | label: Generación | `each k.courses` |  | CursosTablaNuevo · l.75 |
+| `Badge` | tone: neutral · title: Generación Tractor / Generación Innova | `each k.courses` |  | CursosTablaNuevo · l.76 |
+| `TableCell` |  | `each k.courses && k.isUnavailableOnly(course)` |  | CursosTablaNuevo · l.81 |
+| `TableCell` |  | `each k.courses && !(k.isUnavailableOnly(course)) && sinRegistros(k, course)` |  | CursosTablaNuevo · l.90 |
+| `TableCell` |  | `each k.courses && !(k.isUnavailableOnly(course)) && !(sinRegistros(k, course)) && each columnas` |  | CursosTablaNuevo · l.98 |
+| `TableCell` | label: Promedio | `each k.courses && !(k.isUnavailableOnly(course)) && !(sinRegistros(k, course))` |  | CursosTablaNuevo · l.103 |
+| `TableCell` | label: Nivel | `each k.courses && !(k.isUnavailableOnly(course)) && !(sinRegistros(k, course))` |  | CursosTablaNuevo · l.106 |
+| `NivelMarca` |  | `each k.courses && !(k.isUnavailableOnly(course)) && !(sinRegistros(k, course))` |  | CursosTablaNuevo · l.107 |
+| `TableCell` | label: Expectativa | `each k.courses && !(k.isUnavailableOnly(course)) && !(sinRegistros(k, course))` |  | CursosTablaNuevo · l.109 |
+| `CheckCircle2` | aria-hidden: true | `each k.courses && !(k.isUnavailableOnly(course)) && !(sinRegistros(k, course)) && course.summary.meetsExpectations` |  | CursosTablaNuevo · l.112 |
+| `AlertTriangle` | aria-hidden: true | `each k.courses && !(k.isUnavailableOnly(course)) && !(sinRegistros(k, course)) && !(course.summary.meetsExpectations)` |  | CursosTablaNuevo · l.117 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=course-unavailable-{course.courseId}` | CursosTablaNuevo · l.83 |
+
+**Values shown from data** (7)
+
+- `{col.label}` — CursosTablaNuevo · l.50, when `each columnas`
+- `{course.courseName}` — CursosTablaNuevo · l.65, when `each k.courses`
+- `{course.gradeLevelLabel}` — CursosTablaNuevo · l.67, when `each k.courses`
+- `{sinResultadoTexto(unavailable)}` — CursosTablaNuevo · l.71, when `each k.courses && !k.isUnavailableOnly(course) && !sinRegistros(k, course) && k.hasNoAreaBreakdown(course)`
+- `{course.generationType}` — CursosTablaNuevo · l.76, when `each k.courses`
+- `{sinResultadoTexto(unavailable)}` — CursosTablaNuevo · l.86, when `each k.courses && k.isUnavailableOnly(course)`
+- `{Math.round(course.summary.a…}%` — CursosTablaNuevo · l.103, when `each k.courses && !(k.isUnavailableOnly(course)) && !(sinRegistros(k, course))`
+
+**Other texts on screen** (10)
+
+- «Curso» — CursosTablaNuevo · l.47
+- «Generación» — CursosTablaNuevo · l.48
+- «Promedio» — CursosTablaNuevo · l.54
+- «Nivel» — CursosTablaNuevo · l.55
+- «Expectativa» — CursosTablaNuevo · l.56
+- «Resultado no disponible» — CursosTablaNuevo · l.84, when `each k.courses && k.isUnavailableOnly(course)`
+- «Sin registros completados» — CursosTablaNuevo · l.91, when `each k.courses && !(k.isUnavailableOnly(course)) && sinRegistros(k, course)`
+- «{Math.round(r.totalScore)}%» — CursosTablaNuevo · l.99, when `each k.courses && !(k.isUnavailableOnly(course)) && !(sinRegistros(k, course)) && each columnas`
+- «Cumple» — CursosTablaNuevo · l.113, when `each k.courses && !(k.isUnavailableOnly(course)) && !(sinRegistros(k, course)) && course.summary.meetsExpectations`
+- «En desarrollo» — CursosTablaNuevo · l.118, when `each k.courses && !(k.isUnavailableOnly(course)) && !(sinRegistros(k, course)) && !(course.summary.meetsExpectations)`
+
+### components/directivo-results/nuevo/DirectivoResultsChooserNuevo.tsx
+
+Used by: `/directivo/assessments/dashboard`
+
+**Titles** (1)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «Selecciona una Escuela» | h2 |  | DirectivoResultsChooserNuevo · l.17 |
+
+**Buttons** (1)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «{school.name}» | `{() => handleSchoolSelect(school.id)}` | `each schools` |  |  | DirectivoResultsChooserNuevo · l.25 |
+
+**Pieces placed here, with the texts and settings handed to them** (2)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `PageHeader` | eyebrow: Gestor de Cambio · title: Panel de Resultados · description: Selecciona una escuela |  |  | DirectivoResultsChooserNuevo · l.15 |
+| `Card` |  |  |  | DirectivoResultsChooserNuevo · l.16 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=results-choose-school` | DirectivoResultsChooserNuevo · l.20 |
+
+**Other texts on screen** (1)
+
+- «Elige un colegio para ver sus resultados» — DirectivoResultsChooserNuevo · l.21
+
+### components/directivo-results/nuevo/DirectivoResultsNuevo.tsx
+
+Used by: `/directivo/assessments/dashboard`
+
+**Titles** (6)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «Promedio por Vía de Transformación» | h3 | `!(!hasResults) && showsOverview` | DirectivoResultsNuevo · l.189 |
+| «Perfil de Transformación» | h3 | `!(!hasResults) && showsOverview && showsRadar` | DirectivoResultsNuevo · l.203 |
+| «Detalle por Área» | h3 | `!(!hasResults) && showsOverview` | DirectivoResultsNuevo · l.213 |
+| «Cumplimiento de Expectativas» | h3 | `!(!hasResults) && showsCourses && showsCourseSummary` | DirectivoResultsNuevo · l.238 |
+| «Resumen por Curso» | h3 | `!(!hasResults) && showsCourses && showsCourseSummary` | DirectivoResultsNuevo · l.245 |
+| «Detalle por Curso» | h3 | `!(!hasResults) && showsCourses` | DirectivoResultsNuevo · l.271 |
+
+**Buttons** (3)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Actualizar» | `{handleRefresh}` |  | `{refreshDisabled}` |  | DirectivoResultsNuevo · l.91 |
+| «Vista General» | `{showOverviewTab}` | `!(!hasResults)` |  |  | DirectivoResultsNuevo · l.138 |
+| «Por Curso» | `{showCoursesTab}` | `!(!hasResults)` |  |  | DirectivoResultsNuevo · l.141 |
+
+**Fields** (1)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+|  | select |  |  |  | `testid=results-school-select` | ColegioSelect · l.33 |
+
+**Pieces placed here, with the texts and settings handed to them** (32)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Field` | label: Colegio |  |  | ColegioSelect · l.32 |
+| `PageHeader` | eyebrow: Gestor de Cambio · title: Panel de Resultados · description: Escuela |  |  | DirectivoResultsNuevo · l.84 |
+| `RefreshCw` | aria-hidden: true |  |  | DirectivoResultsNuevo · l.92 |
+| `Notice` | tone: warning | `hasUnavailableResults` | `testid=results-unavailable-note` | DirectivoResultsNuevo · l.112 |
+| `Card` |  | `!hasResults` |  | DirectivoResultsNuevo · l.120 |
+| `EmptyState` | description: Hay registros completados, pero sus resultados todavía no están disponibles. | `!hasResults && hasUnavailableResults` |  | DirectivoResultsNuevo · l.122 |
+| `EmptyState` | title: No hay registros completados · description: Cuando los docentes completen sus registros, los resultados aparecerán aquí. | `!hasResults && !(hasUnavailableResults)` |  | DirectivoResultsNuevo · l.128 |
+| `CifraNuevo` | etiqueta: Promedio General | `!(!hasResults) && showsOverview` |  | DirectivoResultsNuevo · l.149 |
+| `NivelMarca` | nombre: Por Comenzar | `!(!hasResults) && showsOverview` |  | DirectivoResultsNuevo · l.156 |
+| `CheckCircle2` | aria-hidden: true | `!(!hasResults) && showsOverview && overall?.meetsExpectations` |  | DirectivoResultsNuevo · l.160 |
+| `AlertTriangle` | aria-hidden: true | `!(!hasResults) && showsOverview && !(overall?.meetsExpectations)` |  | DirectivoResultsNuevo · l.165 |
+| `CifraNuevo` | etiqueta: Registros | `!(!hasResults) && showsOverview` |  | DirectivoResultsNuevo · l.171 |
+| `CifraNuevo` | etiqueta: Áreas | `!(!hasResults) && showsOverview` |  | DirectivoResultsNuevo · l.174 |
+| `CifraNuevo` | etiqueta: Cumplen Expectativa | `!(!hasResults) && showsOverview` |  | DirectivoResultsNuevo · l.177 |
+| `Card` |  | `!(!hasResults) && showsOverview` |  | DirectivoResultsNuevo · l.188 |
+| `BarrasNuevo` |  | `!(!hasResults) && showsOverview` |  | DirectivoResultsNuevo · l.190 |
+| `ClaveNuevo` |  | `!(!hasResults) && showsOverview` |  | DirectivoResultsNuevo · l.199 |
+| `Card` |  | `!(!hasResults) && showsOverview && showsRadar` |  | DirectivoResultsNuevo · l.202 |
+| `RadarNuevo` |  | `!(!hasResults) && showsOverview && showsRadar` |  | DirectivoResultsNuevo · l.204 |
+| `ClaveNuevo` | muestra: area | `!(!hasResults) && showsOverview && showsRadar` |  | DirectivoResultsNuevo · l.206 |
+| `Card` |  | `!(!hasResults) && showsOverview && each Object.values(areas)` | `testid=results-area-{area.area}` | DirectivoResultsNuevo · l.218 |
+| `NivelMarca` |  | `!(!hasResults) && showsOverview && each Object.values(areas)` |  | DirectivoResultsNuevo · l.224 |
+| `Card` |  | `!(!hasResults) && showsCourses && showsCourseSummary` | `testid=results-expectations-summary` | DirectivoResultsNuevo · l.237 |
+| `BarraDividida` |  | `!(!hasResults) && showsCourses && showsCourseSummary` |  | DirectivoResultsNuevo · l.239 |
+| `Card` |  | `!(!hasResults) && showsCourses && showsCourseSummary` |  | DirectivoResultsNuevo · l.244 |
+| `BarrasNuevo` |  | `!(!hasResults) && showsCourses && showsCourseSummary` |  | DirectivoResultsNuevo · l.246 |
+| `CheckCircle2` | aria-hidden: true | `showsCourses && showsCourseSummary && each cuentas.conResultado && c.summary.meetsExpectations` |  | DirectivoResultsNuevo · l.258 |
+| `AlertTriangle` | aria-hidden: true | `showsCourses && showsCourseSummary && each cuentas.conResultado && !(c.summary.meetsExpectations)` |  | DirectivoResultsNuevo · l.260 |
+| `ClaveNuevo` |  | `!(!hasResults) && showsCourses && showsCourseSummary` |  | DirectivoResultsNuevo · l.265 |
+| `Card` |  | `!(!hasResults) && showsCourses && showsNoCourses` |  | DirectivoResultsNuevo · l.273 |
+| `EmptyState` | title: No hay cursos configurados · description: Configure los cursos en el cuestionario transversal para ver resultados por curso. | `!(!hasResults) && showsCourses && showsNoCourses` |  | DirectivoResultsNuevo · l.274 |
+| `CursosTablaNuevo` |  | `!(!hasResults) && showsCourses && !(showsNoCourses)` |  | DirectivoResultsNuevo · l.281 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (3)
+
+| Text | Where |
+|---|---|
+| «{row.score}% · Puntuación ({row.count} registros)» | DirectivoResultsNuevo · l.196 |
+| «Generación Tractor» | DirectivoResultsNuevo · l.255 |
+| «Generación Innova» | DirectivoResultsNuevo · l.255 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (2)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=results-nuevo-body` | DirectivoResultsNuevo · l.99 |
+| mark | `testid=results-all-unavailable` | DirectivoResultsNuevo · l.124 |
+
+**Values shown from data** (3)
+
+- `{schoolResults?.transformationYear}` — DirectivoResultsNuevo · l.106
+- `{area.label}` — DirectivoResultsNuevo · l.220, when `!(!hasResults) && showsOverview && each Object.values(areas)`
+- `{Math.round(area.avgScore)} %` — DirectivoResultsNuevo · l.223, when `!(!hasResults) && showsOverview && each Object.values(areas)`
+
+**Other texts on screen** (14)
+
+- «Año de transformación:» — DirectivoResultsNuevo · l.106
+- «(Nivel esperado: {schoolResults.expectedLevel.label} )» — DirectivoResultsNuevo · l.108, when `showsExpectedLevel`
+- «Un registro completado aún no tiene resultado disponible y no se incluye en los promedios. / {schoolResults!.unavailableR…} registros completados aún no tienen resultado disponible y no se incluyen en los promedios.» — DirectivoResultsNuevo · l.112, when `hasUnavailableResults`
+- «Resultados aún no disponibles» — DirectivoResultsNuevo · l.124, when `!hasResults && hasUnavailableResults`
+- «Cumple el nivel esperado» — DirectivoResultsNuevo · l.161, when `!(!hasResults) && showsOverview && overall?.meetsExpectations`
+- «Bajo el nivel esperado» — DirectivoResultsNuevo · l.166, when `!(!hasResults) && showsOverview && !(overall?.meetsExpectations)`
+- «completados» — DirectivoResultsNuevo · l.172, when `!(!hasResults) && showsOverview`
+- «evaluadas» — DirectivoResultsNuevo · l.175, when `!(!hasResults) && showsOverview`
+- «cursos» — DirectivoResultsNuevo · l.183, when `!(!hasResults) && showsOverview`
+- «Puntuación, de 0 a 100» — DirectivoResultsNuevo · l.199, when `!(!hasResults) && showsOverview`
+- «Promedio» — DirectivoResultsNuevo · l.206, when `!(!hasResults) && showsOverview && showsRadar`
+- «{area.count} eval.» — DirectivoResultsNuevo · l.221, when `!(!hasResults) && showsOverview && each Object.values(areas)`
+- «De {cuentas.conResultado.length} cursos con resultado. Nivel esperado: {schoolResults?.expectedLevel?.label} .» — DirectivoResultsNuevo · l.240, when `!(!hasResults) && showsCourses && showsCourseSummary`
+- «Promedio del curso, de 0 a 100» — DirectivoResultsNuevo · l.265, when `!(!hasResults) && showsCourses && showsCourseSummary`
+
+### components/directivo-results/nuevo/ResultadosEstadosNuevo.tsx
+
+Used by: `/directivo/assessments/dashboard`
+
+**Pieces placed here, with the texts and settings handed to them** (3)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `LoadingBlock` | label: Cargando... |  |  | ResultadosCargandoNuevo · l.15 |
+| `Card` |  |  |  | ResultadosSinPermisoNuevo · l.27 |
+| `EmptyState` | title: No tienes permiso para acceder a esta página |  |  | ResultadosSinPermisoNuevo · l.28 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (2)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=results-nuevo-loading` | ResultadosCargandoNuevo · l.14 |
+| mark | `testid=results-nuevo-denied` | ResultadosSinPermisoNuevo · l.26 |
+
+### components/gestor-nuevo/BarraDividida.tsx
+
+Used by: `/directivo/assessments/dashboard`
+
+**Pieces placed here, with the texts and settings handed to them** (2)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `CheckCircle2` | aria-hidden: true |  |  | BarraDividida · l.35 |
+| `AlertTriangle` | aria-hidden: true |  |  | BarraDividida · l.41 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=barra-dividida` | BarraDividida · l.12 |
+
+**Values shown from data** (4)
+
+- `{cumplen}` — BarraDividida · l.15, when `cumplen > 0`
+- `{enDesarrollo}` — BarraDividida · l.24, when `enDesarrollo > 0`
+- `{cumplen}` — BarraDividida · l.37
+- `{enDesarrollo}` — BarraDividida · l.43
+
+**Other texts on screen** (2)
+
+- «Cumplen:» — BarraDividida · l.37
+- «En desarrollo:» — BarraDividida · l.43
+
+### components/gestor-nuevo/BarrasNuevo.tsx
+
+Used by: `/directivo/assessments/dashboard`
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid={testId}` | BarrasNuevo · l.25 |
+| mark | `testid=barra-fila` | BarrasNuevo · l.32 |
+| mark | `testid=barra-largo` | BarrasNuevo · l.40 |
+
+**Values shown from data** (3)
+
+- `{f.nombre}` — BarrasNuevo · l.38, when `each filas`
+- `{f.valor}% {f.extra}` — BarrasNuevo · l.47, when `each filas`
+- `{x}` — BarrasNuevo · l.57, when `each MARCAS`
+
+### components/gestor-nuevo/CifraNuevo.tsx
+
+Used by: `/directivo/assessments/dashboard`
+
+**Pieces placed here, with the texts and settings handed to them** (1)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Card` |  |  | `testid={testId}` | CifraNuevo · l.25 |
+
+**Values shown from data** (3)
+
+- `{etiqueta}` — CifraNuevo · l.27
+- `{icono}` — CifraNuevo · l.28
+- `{valor}` — CifraNuevo · l.32
+
+### components/gestor-nuevo/NivelMarca.tsx
+
+Used by: `/demo/assessments/[templateId]`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=nivel-marca` | NivelMarca · l.11 |
+
+**Values shown from data** (1)
+
+- `{nombre}` — NivelMarca · l.24, when `nombre !== undefined`
+
+### components/gestor-nuevo/RadarNuevo.tsx
+
+Used by: `/directivo/assessments/dashboard`
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=radar-nuevo` | RadarNuevo · l.27 |
+
+**Values shown from data** (2)
+
+- `{p.nombre}` — RadarNuevo · l.47, when `each puntos`
+- `{Math.round(p.valor)}%` — RadarNuevo · l.50, when `each puntos`
+
 ### components/layout/FunctionalPageHeader.tsx
 
 Used by: `/admin/assessment-builder/[templateId]/expectations`, `/admin/assessment-builder/[templateId]`, `/admin/assessment-builder/create`, `/admin/assessment-builder`, `/admin/context-questions`, `/admin/context-questions/overview`, `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/demo/assessments`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`, `/school/migration-plan`, `/school/transversal-context/edit`, `/school/transversal-context`
@@ -3719,7 +4505,7 @@ Used by: `/school/transversal-context`
 
 ### components/tutorials/HelpButton.tsx
 
-Used by: `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`
+Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`
 
 **Buttons** (1)
 
@@ -3735,7 +4521,7 @@ Used by: `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]
 
 ### components/tutorials/HelpDrawer.tsx
 
-Used by: `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`
+Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`
 
 **Titles** (2)
 
@@ -3773,7 +4559,7 @@ Used by: `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]
 
 ### components/tutorials/VimeoEmbed.tsx
 
-Used by: `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`
+Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`
 
 **Embedded media** (1)
 
@@ -3787,11 +4573,269 @@ Used by: `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]
 
 ### components/ui/dialog.tsx
 
-Used by: `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`
+Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`
 
 **Other texts on screen** (1)
 
 - «Close» — l.47, hidden by its class (`sr-only`); another control opens it or it is for screen readers
+
+### components/ui/kit/Button.tsx
+
+Used by: `/demo/assessments/[templateId]`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`
+
+**Buttons** (1)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «{content}» | `{(event) => { if (loading) { // Not clickable while it works; also keeps a submi…}` |  |  |  | l.159 |
+
+**Links** (3)
+
+| Text | Goes to | Shown when | Hook | Where |
+|---|---|---|---|---|
+| «{content}» |  | `typeof rest.href === 'string' && inert` |  | l.131 |
+| «{content}» | `{href}` | `typeof rest.href === 'string' && href.startsWith('/')` |  | l.145 |
+| «{content}» | `{href}` | `typeof rest.href === 'string'` |  | l.151 |
+
+**Pieces placed here, with the texts and settings handed to them** (1)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `SpinnerMark` |  | `loading` |  | l.120 |
+
+### components/ui/kit/Card.tsx
+
+Used by: `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`
+
+**Buttons** (1)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «{children}» |  |  |  |  | l.68 |
+
+**Links** (1)
+
+| Text | Goes to | Shown when | Hook | Where |
+|---|---|---|---|---|
+| «{children}» | `{href}` | `typeof rest.href === 'string'` |  | l.60 |
+
+**Values shown from data** (1)
+
+- `{children}` — l.50, when `!rest.interactive`
+
+### components/ui/kit/ConfirmDialog.tsx
+
+Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`
+
+**Buttons** (2)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «{cancelLabel}» | `{onCancel}` |  | `{loading}` | `testid={testId ? '${testId}-cancel' : undefined}` | ConfirmDialog · l.80 |
+| «{confirmLabel}» | `{onConfirm}` |  |  | `testid={testId ? '${testId}-confirm' : undefined}` | ConfirmDialog · l.89 |
+
+**Pop-ups** (1)
+
+| Name or title | How | Opens when | Texts passed to it | Where |
+|---|---|---|---|---|
+| `Dialog` | component | `{open}` |  | ConfirmDialog · l.68 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (1)
+
+| Text | Where |
+|---|---|
+| «Cancelar» | ConfirmDialog · l.49 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
+
+| Kind | What | Where |
+|---|---|---|
+| focus | `cancelRef.current.focus()` | ConfirmDialog · l.65 |
+
+**Values shown from data** (1)
+
+- `{message}` — ConfirmDialog · l.100, when `message && typeof message === 'string'`
+
+### components/ui/kit/Dialog.tsx
+
+Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`
+
+**Pieces placed here, with the texts and settings handed to them** (2)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `RadixDialog.Close` | aria-label: Cerrar | `dismissable` | `testid={testId ? '${testId}-close' : undefined}` | Dialog · l.193 |
+| `X` | aria-hidden: true | `dismissable` |  | Dialog · l.204 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (5)
+
+| Kind | What | Where |
+|---|---|---|
+| lookup | `querySelectorAll({FOCUSABLE})` | firstFocusable · l.75 |
+| mark | `testid={testId}` | Dialog · l.130 |
+| focus | `candidate.focus()` | Dialog · l.151 |
+| focus | `box.focus()` | Dialog · l.154 |
+| focus | `target.focus()` | Dialog · l.160 |
+
+**Values shown from data** (5)
+
+- `{eyebrow}` — Dialog · l.179, when `eyebrow`
+- `{title}` — Dialog · l.180
+- `{description}` — Dialog · l.189, when `description`
+- `{children}` — Dialog · l.208
+- `{footer}` — Dialog · l.218, when `footer`
+
+### components/ui/kit/EmptyState.tsx
+
+Used by: `/directivo/assessments/dashboard`
+
+**Values shown from data** (3)
+
+- `{title}` — l.43
+- `{description}` — l.52, when `description`
+- `{action}` — l.54, when `action`
+
+### components/ui/kit/Field.tsx
+
+Used by: `/demo/assessments/[templateId]`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`
+
+**Fields** (4)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+|  | {type} |  |  |  |  | l.229 |
+|  | textarea |  |  |  |  | l.237 |
+|  | select |  |  |  |  | l.248 |
+|  | {type} |  |  |  |  | l.268 |
+
+**Pieces placed here, with the texts and settings handed to them** (3)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `AlertCircle` | aria-hidden: true | `error` |  | Field · l.133 |
+| `ChevronDown` | aria-hidden: true | hidden by its class (`hidden`); another control opens it or it is for screen readers |  | l.251 |
+| `Search` | aria-hidden: true |  |  | l.264 |
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `AT_LEAST_ONE` | «Marca al menos una opción.» | l.181 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
+
+| Kind | What | Where |
+|---|---|---|
+| lookup | `querySelectorAll(input[type="checkbox"])` | boxes · l.194 |
+| listener | `group.addEventListener('change')` | useAtLeastOneTicked · l.203 |
+| listener | `form.addEventListener('reset')` | useAtLeastOneTicked · l.204 |
+
+**Values shown from data** (3)
+
+- `{help}` — Field · l.127, when `help`
+- `{children}` — Field · l.157, when `group`
+- `{children}` — Field · l.170
+
+**Other texts on screen** (2)
+
+- «{label} {mark}» (label) — Field · l.152, when `group`
+- «{label} {mark}» (label) — Field · l.166
+
+### components/ui/kit/Loading.tsx
+
+Used by: `/demo/assessments/[templateId]`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
+
+| Kind | What | Where |
+|---|---|---|
+| role | `role=status` | l.94 |
+
+**Values shown from data** (1)
+
+- `{label}` — l.105
+
+### components/ui/kit/Notice.tsx
+
+Used by: `/demo/assessments/[templateId]`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`
+
+**Values shown from data** (1)
+
+- `{title}` — l.68, when `title`
+
+### components/ui/kit/PageHeader.tsx
+
+Used by: `/demo/assessments/[templateId]`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`
+
+**Titles** (1)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «{title}» | h1 |  | l.93 |
+
+**Buttons** (2)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «{secondaryAction.icon} {secondaryAction.label}» | `{secondaryAction.onClick}` | `hasActions && secondaryAction` |  | `testid={secondaryAction['data-testid']}` | l.110 |
+| «{primaryAction.icon} {primaryAction.label}» | `{primaryAction.onClick}` | `hasActions && primaryAction` |  | `testid={primaryAction['data-testid']}` | l.116 |
+
+**Pieces placed here, with the texts and settings handed to them** (1)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `SearchInput` |  | `hasActions && onSearchChange` |  | l.100 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (2)
+
+| Text | Where |
+|---|---|
+| «Buscar...» | PageHeader · l.59 |
+| «Buscar» | PageHeader · l.60 |
+
+**Values shown from data** (4)
+
+- `{eyebrow}` — l.78, when `eyebrow`
+- `{icon}` — l.88, when `icon`
+- `{description}` — l.94, when `description`
+- `{children}` — l.124, when `children`
+
+### components/ui/kit/Table.tsx
+
+Used by: `/directivo/assessments/dashboard`
+
+**Buttons** (1)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «{children}» | `{onSort}` | `sortable` |  |  | l.148 |
+
+**Table columns** (1)
+
+| Text | Shown when | Where |
+|---|---|---|
+| «{children} / {children}» |  | l.139 |
+
+**Pieces placed here, with the texts and settings handed to them** (1)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Icon` | aria-hidden: true | `sortable` |  | l.158 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (5)
+
+| Kind | What | Where |
+|---|---|---|
+| role | `role=table` | l.47 |
+| role | `role=rowgroup` | l.72 |
+| role | `role=rowgroup` | l.81 |
+| role | `role=row` | l.98 |
+| role | `role=cell` | l.189 |
+
+**Values shown from data** (2)
+
+- `{children}` — l.47
+- `{label}` — l.213, when `named`
 
 ### hooks/useAssessmentResponseForm.ts
 
@@ -3801,65 +4845,67 @@ Used by: `/docente/assessments/[instanceId]`
 
 | Question | When | Where |
 |---|---|---|
-| «{LEAVE_WITH_UNSAVED_MESSAGE}» |  | onRouteChangeStart · l.136 |
+| «{LEAVE_WITH_UNSAVED_MESSAGE}» |  | onRouteChangeStart · l.147 |
 
 **Toasts** (6)
 
 | Kind | Text | When | Where |
 |---|---|---|---|
-| error | «{saveFailureMessage(SAVE_FAILED_MESSAGE)}» | `!(await saveResponses())` | handleManualSave · l.322 |
-| error | «{saveFailureMessage(BACK_SAVE_FAILED_MESSAGE)}» | `draftSession?.state.pendingCount && !(await saveResponses())` | handleBack · l.330 |
-| error | «Hay respuestas pendientes de guardar. Intenta nuevamente antes de enviar.» | `!saved` | confirmSubmit · l.371 |
-| error | «Faltan {data.missingCount} respuestas por completar» | `!response.ok && data.missingCount` | confirmSubmit · l.382 |
-| success | «Registro completado» |  | confirmSubmit · l.390 |
-| error | «Error al enviar el registro» |  | confirmSubmit · l.393 |
+| error | «{saveFailureMessage(SAVE_FAILED_MESSAGE)}» | `!(await saveResponses())` | handleManualSave · l.338 |
+| error | «{saveFailureMessage(BACK_SAVE_FAILED_MESSAGE)}» | `draftSession?.state.pendingCount && !(await saveResponses())` | handleBack · l.346 |
+| error | «Hay respuestas pendientes de guardar. Intenta nuevamente antes de enviar.» | `!saved` | confirmSubmit · l.402 |
+| error | «Faltan {data.missingCount} respuestas por completar» | `!response.ok && data.missingCount` | confirmSubmit · l.413 |
+| success | «Registro completado» |  | confirmSubmit · l.421 |
+| error | «Error al enviar el registro» |  | confirmSubmit · l.424 |
 
-**Messages set on the page** (4)
+**Messages set on the page** (5)
 
 | Text | Set by | When | Where |
 |---|---|---|---|
-| «Navegación cancelada: hay respuestas sin guardar» | `throw (shown by whoever catches it)` |  | onRouteChangeStart · l.138 |
-| «Error al cargar el registro» | `throw (shown by whoever catches it)` | `!response.ok` | useAssessmentResponseForm · l.178 |
-| «No se pudieron recuperar las respuestas guardadas.» | `setLoadError` | `sequence === loadSequence.current` | useAssessmentResponseForm · l.204 |
-| «Error al enviar» | `throw (shown by whoever catches it)` | `!response.ok && !(data.missingCount)` | confirmSubmit · l.384 |
+| «Navegación cancelada: hay respuestas sin guardar» | `throw (shown by whoever catches it)` | `lookRef.current === 'nuevo'` | onRouteChangeStart · l.145 |
+| «Navegación cancelada: hay respuestas sin guardar» | `throw (shown by whoever catches it)` |  | onRouteChangeStart · l.149 |
+| «Error al cargar el registro» | `throw (shown by whoever catches it)` | `!response.ok` | useAssessmentResponseForm · l.194 |
+| «No se pudieron recuperar las respuestas guardadas.» | `setLoadError` | `sequence === loadSequence.current` | useAssessmentResponseForm · l.220 |
+| «Error al enviar» | `throw (shown by whoever catches it)` | `!response.ok && !(data.missingCount)` | confirmSubmit · l.415 |
 
-**Moves to another page from code** (3)
+**Moves to another page from code** (4)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/login` | `router.push` | `!session?.user` | checkAuth · l.149 |
-| `{ASSESSMENTS_LIST_PATH}` | `router.push` |  | handleBack · l.334 |
-| `/login` | `router.push` |  | handleLogout · l.402 |
+| `/login` | `router.push` | `!session?.user` | checkAuth · l.165 |
+| `{ASSESSMENTS_LIST_PATH}` | `router.push` |  | handleBack · l.350 |
+| `{url}` | `router.push` |  | leaveAfterLeaveQuestion · l.366 |
+| `/login` | `router.push` |  | handleLogout · l.433 |
 
 **Access checks in the code** (1)
 
 | Line of code | Where |
 |---|---|
-| `canEdit = assignee?.canEdit && !isCompleted && instance?.status !== 'archived' && !submitting && !leaving && draftState.ready && !draftState.recovery…` | decide · l.421 |
+| `canEdit = assignee?.canEdit && !isCompleted && instance?.status !== 'archived' && !submitting && !leaving && draftState.ready && !draftState.recovery…` | decide · l.452 |
 
 **Texts kept in lists and helpers in the code (labels, options, status names)** (4)
 
 | Name | Texts | Where |
 |---|---|---|
-| `INSTANCE_STATUS_LABELS` | «Pendiente», «En progreso», «Completado», «Archivado» | l.16 |
-| `SAVE_FAILED_MESSAGE` | «No se pudieron guardar tus respuestas. Revisa tu conexión e intenta nuevamente.» | l.23 |
-| `LEAVE_WITH_UNSAVED_MESSAGE` | «Tienes respuestas sin guardar en el servidor. Salir puede requerir recuperar el borrador de este navegador. ¿Deseas salir de todos modos?» | l.24 |
-| `BACK_SAVE_FAILED_MESSAGE` | «No se pudieron guardar tus respuestas antes de salir. Revisa tu conexión e intenta nuevamente.» | l.26 |
+| `INSTANCE_STATUS_LABELS` | «Pendiente», «En progreso», «Completado», «Archivado» | l.17 |
+| `SAVE_FAILED_MESSAGE` | «No se pudieron guardar tus respuestas. Revisa tu conexión e intenta nuevamente.» | l.24 |
+| `LEAVE_WITH_UNSAVED_MESSAGE` | «Tienes respuestas sin guardar en el servidor. Salir puede requerir recuperar el borrador de este navegador. ¿Deseas salir de todos modos?» | l.25 |
+| `BACK_SAVE_FAILED_MESSAGE` | «No se pudieron guardar tus respuestas antes de salir. Revisa tu conexión e intenta nuevamente.» | l.27 |
 
 **Other texts written in the code (safety net: not tied to an element by the script)** (3)
 
 | Text | Where |
 |---|---|
-| «El servidor rechazó el guardado.» | saveRefusalReasons · l.36 |
-| «Sin generación» | useAssessmentResponseForm · l.419 |
-| «Sin estado» | useAssessmentResponseForm · l.420 |
+| «El servidor rechazó el guardado.» | saveRefusalReasons · l.37 |
+| «Sin generación» | useAssessmentResponseForm · l.450 |
+| «Sin estado» | useAssessmentResponseForm · l.451 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
 
 | Kind | What | Where |
 |---|---|---|
-| listener | `window.addEventListener('beforeunload')` | useAssessmentResponseForm · l.117 |
-| listener | `window.addEventListener('online')` | useAssessmentResponseForm · l.118 |
+| listener | `window.addEventListener('beforeunload')` | useAssessmentResponseForm · l.118 |
+| listener | `window.addEventListener('online')` | useAssessmentResponseForm · l.119 |
 | address value | `?instanceId` | l.1 |
 
 **Reads and writes the database directly:** `table:profiles` (select)
@@ -3868,36 +4914,38 @@ Used by: `/docente/assessments/[instanceId]`
 
 Used by: `/directivo/assessments/dashboard`
 
-**Toasts** (3)
+**Toasts** (4)
 
 | Kind | Text | When | Where |
 |---|---|---|---|
-| error | «No tienes permiso para acceder a esta página» | `!hasPermission` | checkAuth · l.53 |
-| error | «Error al cargar resultados de la escuela» |  | useDirectivoResults · l.119 |
-| success | «Datos actualizados» |  | handleRefresh · l.164 |
+| error | «No tienes permiso para acceder a esta página» | `!hasPermission` | checkAuth · l.63 |
+| error | «Error al cargar resultados de la escuela» |  | useDirectivoResults · l.129 |
+| success | «Datos actualizados» |  | handleRefresh · l.174 |
+| error | «No tienes permiso para acceder a esta página» |  | useDirectivoResults · l.199 |
 
 **Messages set on the page** (2)
 
 | Text | Set by | When | Where |
 |---|---|---|---|
-| «Error al cargar resultados» | `throw (shown by whoever catches it)` | `!response.ok` | useDirectivoResults · l.111 |
-| «Error al cargar resultados por curso» | `throw (shown by whoever catches it)` | `!response.ok` | useDirectivoResults · l.131 |
+| «Error al cargar resultados» | `throw (shown by whoever catches it)` | `!response.ok` | useDirectivoResults · l.121 |
+| «Error al cargar resultados por curso» | `throw (shown by whoever catches it)` | `!response.ok` | useDirectivoResults · l.141 |
 
-**Moves to another page from code** (5)
+**Moves to another page from code** (6)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/login` | `router.push` | `!session?.user` | checkAuth · l.36 |
-| `/` | `router.push` | `!hasPermission` | checkAuth · l.54 |
-| `/login` | `router.push` |  | handleLogout · l.169 |
-| `/directivo/assessments/dashboard?school_id=[*]` | `router.push` |  | handleSchoolSelect · l.174 |
-| `/directivo/assessments/dashboard` | `router.push` |  | handleChangeSchool · l.178 |
+| `/login` | `router.push` | `!session?.user` | checkAuth · l.42 |
+| `/` | `router.push` | `!hasPermission` | checkAuth · l.64 |
+| `/login` | `router.push` |  | handleLogout · l.179 |
+| `/directivo/assessments/dashboard?school_id=[*]` | `router.push` |  | handleSchoolSelect · l.184 |
+| `/directivo/assessments/dashboard` | `router.push` |  | handleChangeSchool · l.188 |
+| `/` | `router.push` |  | useDirectivoResults · l.200 |
 
 **Texts kept in lists and helpers in the code (labels, options, status names)** (1)
 
 | Name | Texts | Where |
 |---|---|---|
-| `pieData` | «Cumplen», «En desarrollo» | decide · l.214 |
+| `pieData` | «Cumplen», «En desarrollo» | decide · l.232 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
 
@@ -4009,7 +5057,7 @@ Used by: `/admin/assessment-builder/create`, `/admin/assessment-builder`
 
 ### lib/tutorials/content.ts
 
-Used by: `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`
+Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`
 
 **Texts kept in lists and helpers in the code (labels, options, status names)** (1)
 
@@ -4096,12 +5144,12 @@ Used by: `/admin/context-questions`, `/admin/context-questions/overview`
 | `/api/admin/context-questions/[id]` | `pages/api/admin/context-questions/[id].ts` | DELETE, PUT | `/admin/context-questions` | `pages/admin/context-questions/index.tsx`, `tests/e2e/context-questions/admin-crud.spec.ts`, `tests/e2e/context-questions/api-security.spec.ts` |
 | `/api/admin/context-questions` | `pages/api/admin/context-questions/index.ts` | GET, POST | `/admin/context-questions` | `pages/admin/context-questions/index.tsx`, `tests/e2e/context-questions/admin-crud.spec.ts`, `tests/e2e/context-questions/api-security.spec.ts` |
 | `/api/admin/context-questions/overview` | `pages/api/admin/context-questions/overview.ts` | GET | `/admin/context-questions/overview` | `pages/admin/context-questions/overview.tsx`, `tests/e2e/context-questions/api-security.spec.ts` |
-| `/api/demo/assessments/[templateId]` | `pages/api/demo/assessments/[templateId].ts` | GET | `/demo/assessments/[templateId]` | `__tests__/api/demo/demo-assessments-read-access.test.ts`, `pages/demo/assessments/[templateId]/index.tsx` |
+| `/api/demo/assessments/[templateId]` | `pages/api/demo/assessments/[templateId].ts` | GET | `/demo/assessments/[templateId]` | `__tests__/api/demo/demo-assessments-read-access.test.ts`, `__tests__/pages/demo/demo-registro.clasico.test.tsx`, `__tests__/pages/demo/demo-registro.nuevo.test.tsx`, `pages/demo/assessments/[templateId]/index.tsx` |
 | `/api/demo/assessments` | `pages/api/demo/assessments/index.ts` | GET | `/demo/assessments` | `__tests__/api/demo/demo-assessments-read-access.test.ts`, `pages/demo/assessments/index.tsx` |
-| `/api/directivo/assessments/course-results` | `pages/api/directivo/assessments/course-results.ts` | GET | `/directivo/assessments/dashboard` | `__tests__/api/assessment-builder/dashboard.test.ts`, `__tests__/api/assessment-builder/results-school-choice.test.ts`, `__tests__/pages/directivo-dashboard-school-choice.test.tsx`, `__tests__/pages/directivo-dashboard.clasico.test.tsx`, `hooks/useDirectivoResults.ts` |
-| `/api/directivo/assessments/school-results` | `pages/api/directivo/assessments/school-results.ts` | GET | `/directivo/assessments/dashboard` | `__tests__/api/assessment-builder/dashboard.test.ts`, `__tests__/api/assessment-builder/results-school-choice.test.ts`, `__tests__/api/assessment-builder/school-results-same-summary.test.ts`, `__tests__/pages/directivo-dashboard-school-choice.test.tsx`, `__tests__/pages/directivo-dashboard.clasico.test.tsx` +1 |
-| `/api/docente/assessments/[instanceId]` | `pages/api/docente/assessments/[instanceId]/index.ts` | GET | `/docente/assessments/[instanceId]` | `__tests__/api/assessment-builder/docente-assessments.test.ts`, `__tests__/api/assessment-builder/response-load-failure.test.ts`, `__tests__/api/docente/assessments/get-progress.test.ts`, `__tests__/api/docente/assessments/instrument-read-access.test.ts`, `__tests__/pages/docente/assessment-form-autosave.test.tsx` +5 |
-| `/api/docente/assessments/[instanceId]/responses` | `pages/api/docente/assessments/[instanceId]/responses.ts` | PUT | `/docente/assessments/[instanceId]` | `__tests__/api/assessment-builder/traspaso.test.ts`, `__tests__/api/docente/assessments/responses.test.ts`, `__tests__/api/docente/assessments/save-send-read-access.test.ts`, `__tests__/pages/docente/assessment-form-autosave.test.tsx`, `__tests__/pages/docente/assessment-form.clasico.test.tsx` +3 |
+| `/api/directivo/assessments/course-results` | `pages/api/directivo/assessments/course-results.ts` | GET | `/directivo/assessments/dashboard` | `__tests__/api/assessment-builder/dashboard.test.ts`, `__tests__/api/assessment-builder/results-school-choice.test.ts`, `__tests__/helpers/directivoResultsFakes.tsx`, `__tests__/pages/directivo-dashboard-school-choice.test.tsx`, `__tests__/pages/directivo-dashboard.clasico.test.tsx` +2 |
+| `/api/directivo/assessments/school-results` | `pages/api/directivo/assessments/school-results.ts` | GET | `/directivo/assessments/dashboard` | `__tests__/api/assessment-builder/dashboard.test.ts`, `__tests__/api/assessment-builder/results-school-choice.test.ts`, `__tests__/api/assessment-builder/school-results-same-summary.test.ts`, `__tests__/helpers/directivoResultsFakes.tsx`, `__tests__/pages/directivo-dashboard-school-choice.test.tsx` +3 |
+| `/api/docente/assessments/[instanceId]` | `pages/api/docente/assessments/[instanceId]/index.ts` | GET | `/docente/assessments/[instanceId]` | `__tests__/api/assessment-builder/docente-assessments.test.ts`, `__tests__/api/assessment-builder/response-load-failure.test.ts`, `__tests__/api/docente/assessments/get-progress.test.ts`, `__tests__/api/docente/assessments/instrument-read-access.test.ts`, `__tests__/pages/docente/assessment-form-autosave.test.tsx` +6 |
+| `/api/docente/assessments/[instanceId]/responses` | `pages/api/docente/assessments/[instanceId]/responses.ts` | PUT | `/docente/assessments/[instanceId]` | `__tests__/api/assessment-builder/traspaso.test.ts`, `__tests__/api/docente/assessments/responses.test.ts`, `__tests__/api/docente/assessments/save-send-read-access.test.ts`, `__tests__/pages/docente/assessment-form-autosave.test.tsx`, `__tests__/pages/docente/assessment-form.clasico.test.tsx` +4 |
 | `/api/docente/assessments/[instanceId]/results` | `pages/api/docente/assessments/[instanceId]/results.ts` | GET | `/docente/assessments/[instanceId]/results` | `__tests__/api/docente/assessments/results-read-access.test.ts`, `pages/docente/assessments/[instanceId]/results.tsx`, `tests/e2e/assessment-results.spec.ts` |
 | `/api/docente/assessments/[instanceId]/submit` | `pages/api/docente/assessments/[instanceId]/submit.ts` | POST | `/docente/assessments/[instanceId]` | `__tests__/api/docente/assessments/save-send-read-access.test.ts`, `__tests__/api/docente/assessments/submit.test.ts`, `__tests__/pages/docente/assessment-form-autosave.test.tsx`, `__tests__/pages/docente/assessment-form.clasico.test.tsx`, `hooks/useAssessmentResponseForm.ts` +1 |
 | `/api/docente/assessments` | `pages/api/docente/assessments/index.ts` | GET | `/docente/assessments` | `__tests__/api/assessment-builder/docente-assessments.test.ts`, `__tests__/api/docente/assessments/instrument-read-access.test.ts`, `__tests__/pages/docente/assessments-list-cards.test.tsx`, `pages/docente/assessments/index.tsx`, `tests/e2e/assessment-delivery.spec.ts` |
@@ -4114,6 +5162,6 @@ Used by: `/admin/context-questions`, `/admin/context-questions/overview`
 | `/api/school/transversal-context` | `pages/api/school/transversal-context/index.ts` | GET, POST | `/school/transversal-context`, `/school/transversal-context/edit` | `__tests__/api/school/custom-responses.test.ts`, `__tests__/api/school/transversal-context-index.test.ts`, `__tests__/pages/school/transversal-context-assign.test.tsx`, `__tests__/pages/school/transversal-context-edit.test.tsx`, `__tests__/pages/school/transversal-context-late-answer.test.tsx` +4 |
 | `/api/school/transversal-context/questions` | `pages/api/school/transversal-context/questions.ts` | GET | `/school/transversal-context`, `/school/transversal-context/edit` | `__tests__/pages/school/transversal-context-assign.test.tsx`, `__tests__/pages/school/transversal-context-edit.test.tsx`, `__tests__/pages/school/transversal-context-late-answer.test.tsx`, `__tests__/pages/school/transversal-context-replace.test.tsx`, `__tests__/pages/school/transversal-context-resend.test.tsx` +3 |
 | `/api/school/transversal-context/replace-docente` | `pages/api/school/transversal-context/replace-docente.ts` | POST | `/school/transversal-context` | `__tests__/api/school/replace-docente.test.ts`, `__tests__/pages/school/transversal-context-assign.test.tsx`, `__tests__/pages/school/transversal-context-replace.test.tsx`, `pages/school/transversal-context/index.tsx` |
-| `/api/school/transversal-context/schools` | `pages/api/school/transversal-context/schools.ts` | GET | `/directivo/assessments/dashboard`, `/school/migration-plan`, `/school/transversal-context` | `__tests__/api/school/transversal-context-schools.test.ts`, `__tests__/pages/directivo-dashboard-school-choice.test.tsx`, `__tests__/pages/directivo-dashboard.clasico.test.tsx`, `__tests__/pages/school/migration-plan-denied-state.test.tsx`, `__tests__/pages/school/transversal-context-assign.test.tsx` +3 |
+| `/api/school/transversal-context/schools` | `pages/api/school/transversal-context/schools.ts` | GET | `/directivo/assessments/dashboard`, `/school/migration-plan`, `/school/transversal-context` | `__tests__/api/school/transversal-context-schools.test.ts`, `__tests__/helpers/directivoResultsFakes.tsx`, `__tests__/pages/directivo-dashboard-school-choice.test.tsx`, `__tests__/pages/directivo-dashboard.clasico.test.tsx`, `__tests__/pages/school/migration-plan-denied-state.test.tsx` +4 |
 | `/api/school/transversal-context/via-responsibles` | `pages/api/school/transversal-context/via-responsibles.ts` | GET, POST | `/school/transversal-context` | `__tests__/api/school/via-responsibles-consultor-reads-by-rule.test.ts`, `__tests__/api/school/via-responsibles-sanitize.test.ts`, `__tests__/api/school/via-responsibles.test.ts`, `components/school/ViaResponsiblesSection.tsx` |
 

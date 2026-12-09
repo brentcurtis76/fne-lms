@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "e3face77ed87d9b6decfc369452c9aaadad6ad54",
-  "date": "2026-12-08T16:29:21-03:00"
+  "commit": "497ca7921fd5a8a2d9b76846864706121529af7b",
+  "date": "2026-12-09T06:47:30-03:00"
  },
  "screens": [
   {
@@ -7340,7 +7340,7 @@
   {
    "file": "pages/demo/assessments/[templateId]/index.tsx",
    "route": "/demo/assessments/[templateId]",
-   "lines": 425,
+   "lines": 480,
    "marks": {
     "keep": "Practice mode of Gestor de Cambio: a live feature."
    },
@@ -7393,11 +7393,11 @@
     },
     "inPage": [
      {
-      "line": 57,
+      "line": 64,
       "text": "router.push → /login  (when !session?.user)"
      },
      {
-      "line": 232,
+      "line": 239,
       "text": "router.push → /login"
      }
     ],
@@ -7414,13 +7414,16 @@
     "tests": {
      "e2eCi": [],
      "e2e": [],
-     "unit": []
+     "unit": [
+      "__tests__/pages/demo/demo-registro.clasico.test.tsx",
+      "__tests__/pages/demo/demo-registro.nuevo.test.tsx"
+     ]
     }
    },
    "rows": [
     {
      "kind": "nav",
-     "line": 57,
+     "line": 64,
      "in": "checkAuth",
      "when": "!session?.user",
      "text": "/login",
@@ -7428,26 +7431,26 @@
     },
     {
      "kind": "gate",
-     "line": 78,
+     "line": 85,
      "in": "DemoAssessmentForm",
      "text": "!templateId || typeof templateId !== 'string'"
     },
     {
      "kind": "hook",
-     "line": 80,
+     "line": 87,
      "in": "DemoAssessmentForm",
      "text": "sessionStorage: demo_responses_{templateId}",
      "type": "storage"
     },
     {
      "kind": "gate",
-     "line": 92,
+     "line": 99,
      "in": "DemoAssessmentForm",
      "text": "!user || !templateId"
     },
     {
      "kind": "message",
-     "line": 101,
+     "line": 108,
      "in": "DemoAssessmentForm",
      "when": "!response.ok",
      "text": "Error al cargar la evaluación demo",
@@ -7455,97 +7458,129 @@
     },
     {
      "kind": "toast",
-     "line": 118,
+     "line": 125,
      "in": "DemoAssessmentForm",
      "text": "Error al cargar la evaluación demo",
      "variant": "error"
     },
     {
      "kind": "toast",
-     "line": 210,
+     "line": 217,
      "in": "handleReset",
      "text": "Respuestas reiniciadas",
      "variant": "success"
     },
     {
      "kind": "hook",
-     "line": 220,
+     "line": 227,
      "in": "handleViewResults",
      "text": "sessionStorage: demo_template_{templateId}",
      "type": "storage"
     },
     {
      "kind": "nav",
-     "line": 224,
+     "line": 231,
      "in": "handleViewResults",
      "text": "/demo/assessments/[*]/results",
      "via": "router.push"
     },
     {
      "kind": "toast",
-     "line": 226,
+     "line": 233,
      "in": "handleViewResults",
      "text": "Error al guardar datos para resultados",
      "variant": "error"
     },
     {
      "kind": "nav",
-     "line": 232,
+     "line": 239,
      "in": "handleLogout",
      "text": "/login",
      "via": "router.push"
     },
     {
+     "kind": "piece",
+     "line": 246,
+     "in": "DemoAssessmentForm",
+     "when": "(loading || !user) && isNuevo",
+     "text": "",
+     "tag": "MainLayout"
+    },
+    {
+     "kind": "piece",
+     "line": 255,
+     "in": "DemoAssessmentForm",
+     "when": "(loading || !user) && isNuevo",
+     "text": "",
+     "tag": "RegistroCargandoNuevo"
+    },
+    {
      "kind": "text",
-     "line": 239,
+     "line": 261,
      "in": "DemoAssessmentForm",
      "when": "loading || !user",
      "text": "Cargando..."
     },
     {
      "kind": "piece",
-     "line": 245,
+     "line": 268,
+     "in": "DemoAssessmentForm",
+     "when": "isNuevo",
+     "text": "",
+     "tag": "MainLayout"
+    },
+    {
+     "kind": "piece",
+     "line": 277,
+     "in": "DemoAssessmentForm",
+     "when": "isNuevo",
+     "text": "",
+     "tag": "RegistroNuevo"
+    },
+    {
+     "kind": "piece",
+     "line": 300,
      "in": "DemoAssessmentForm",
      "text": "",
      "tag": "MainLayout"
     },
     {
      "kind": "piece",
-     "line": 254,
+     "line": 309,
      "in": "DemoAssessmentForm",
      "text": "title: Evaluación Demo · subtitle: Evaluación",
      "tag": "ResponsiveFunctionalPageHeader"
     },
     {
      "kind": "text",
-     "line": 265,
+     "line": 320,
      "in": "DemoAssessmentForm",
      "text": "MODO DEMO — Las respuestas no se guardan. Este es un entorno de práctica."
     },
     {
      "kind": "link",
-     "line": 273,
+     "line": 328,
      "in": "DemoAssessmentForm",
      "text": "Volver a Demos",
      "target": "/demo/assessments"
     },
     {
      "kind": "link",
-     "line": 274,
+     "line": 329,
      "in": "DemoAssessmentForm",
      "text": "Volver a Demos",
      "target": ""
     },
     {
      "kind": "label",
-     "line": 283,
+     "line": 338,
      "in": "DemoAssessmentForm",
      "text": "Año:",
      "for": "demo-year"
     },
     {
      "kind": "field",
-     "line": 286,
+     "line": 341,
      "in": "DemoAssessmentForm",
      "text": "Año:",
      "type": "select",
@@ -7560,28 +7595,28 @@
     },
     {
      "kind": "button",
-     "line": 299,
+     "line": 354,
      "in": "DemoAssessmentForm",
      "text": "GT",
      "action": "{() => setGenerationType('GT')}"
     },
     {
      "kind": "button",
-     "line": 310,
+     "line": 365,
      "in": "DemoAssessmentForm",
      "text": "GI",
      "action": "{() => setGenerationType('GI')}"
     },
     {
      "kind": "button",
-     "line": 325,
+     "line": 380,
      "in": "DemoAssessmentForm",
      "text": "Reiniciar",
      "action": "{handleReset}"
     },
     {
      "kind": "button",
-     "line": 332,
+     "line": 387,
      "in": "DemoAssessmentForm",
      "text": "Ver Resultados",
      "action": "{handleViewResults}",
@@ -7589,26 +7624,26 @@
     },
     {
      "kind": "text",
-     "line": 346,
+     "line": 401,
      "in": "DemoAssessmentForm",
      "text": "Progreso"
     },
     {
      "kind": "text",
-     "line": 347,
+     "line": 402,
      "in": "DemoAssessmentForm",
      "text": "{progress.answered} de {progress.total} indicadores ( {progress.percentage} %)"
     },
     {
      "kind": "text",
-     "line": 362,
+     "line": 417,
      "in": "DemoAssessmentForm",
      "when": "progress.percentage === 100",
      "text": "Todos los indicadores respondidos"
     },
     {
      "kind": "heading",
-     "line": 374,
+     "line": 429,
      "in": "DemoAssessmentForm",
      "when": "objectives.length > 0 && each objectives",
      "text": "{ENTITY_LABELS.objective} : {objective.name}",
@@ -7616,14 +7651,14 @@
     },
     {
      "kind": "value",
-     "line": 380,
+     "line": 435,
      "in": "DemoAssessmentForm",
      "when": "objectives.length > 0 && each objectives && objective.description",
      "text": "{objective.description}"
     },
     {
      "kind": "piece",
-     "line": 385,
+     "line": 440,
      "in": "DemoAssessmentForm",
      "when": "objectives.length > 0 && each objectives && each objective.modules",
      "text": "",
@@ -7631,14 +7666,14 @@
     },
     {
      "kind": "text",
-     "line": 396,
+     "line": 451,
      "in": "DemoAssessmentForm",
      "when": "objectives.length > 0 && each objectives && objective.modules.length === 0",
      "text": "Sin {ENTITY_LABELS.modules.toLowerCase()} en este {ENTITY_LABELS.objective.toLowerCase…}"
     },
     {
      "kind": "piece",
-     "line": 407,
+     "line": 462,
      "in": "DemoAssessmentForm",
      "when": "!(objectives.length > 0) && each modules",
      "text": "",
@@ -7660,6 +7695,18 @@
     }
    ],
    "pieces": [
+    "components/assessment-form/nuevo/IndicadorNuevo.tsx",
+    "components/assessment-form/nuevo/PracticaNuevo.tsx",
+    "components/assessment-form/nuevo/RegistroEstadosNuevo.tsx",
+    "components/assessment-form/nuevo/RegistroIndiceNuevo.tsx",
+    "components/assessment-form/nuevo/RegistroNuevo.tsx",
+    "components/assessment-form/nuevo/RegistroTiraNuevo.tsx",
+    "components/assessment-form/nuevo/entradas/CoberturaNuevo.tsx",
+    "components/assessment-form/nuevo/entradas/DetalleNuevo.tsx",
+    "components/assessment-form/nuevo/entradas/FrecuenciaNuevo.tsx",
+    "components/assessment-form/nuevo/entradas/ProfundidadNuevo.tsx",
+    "components/assessment-form/nuevo/entradas/TraspasoNuevo.tsx",
+    "components/assessment-form/nuevo/registroNuevoModelo.ts",
     "components/assessment/IndicatorInput.tsx",
     "components/assessment/ModuleCard.tsx",
     "components/assessment/inputs/CoberturaInput.tsx",
@@ -7667,7 +7714,20 @@
     "components/assessment/inputs/FrecuenciaInput.tsx",
     "components/assessment/inputs/ProfundidadInput.tsx",
     "components/assessment/inputs/TraspasoInput.tsx",
+    "components/gestor-nuevo/NivelMarca.tsx",
     "components/layout/FunctionalPageHeader.tsx",
+    "components/tutorials/HelpButton.tsx",
+    "components/tutorials/HelpDrawer.tsx",
+    "components/tutorials/VimeoEmbed.tsx",
+    "components/ui/dialog.tsx",
+    "components/ui/kit/Button.tsx",
+    "components/ui/kit/ConfirmDialog.tsx",
+    "components/ui/kit/Dialog.tsx",
+    "components/ui/kit/Field.tsx",
+    "components/ui/kit/Loading.tsx",
+    "components/ui/kit/Notice.tsx",
+    "components/ui/kit/PageHeader.tsx",
+    "lib/tutorials/content.ts",
     "types/assessment-builder.ts"
    ],
    "api": [
@@ -7678,7 +7738,7 @@
       "GET"
      ],
      "from": [
-      "pages/demo/assessments/[templateId]/index.tsx:97"
+      "pages/demo/assessments/[templateId]/index.tsx:104"
      ]
     }
    ]
@@ -7748,7 +7808,7 @@
      }
     ],
     "linkedFrom": [
-     "pages/demo/assessments/[templateId]/index.tsx:224"
+     "pages/demo/assessments/[templateId]/index.tsx:231"
     ],
     "qaScenarios": {},
     "tests": {
@@ -8036,7 +8096,9 @@
      }
     ],
     "linkedFrom": [
-     "pages/demo/assessments/[templateId]/index.tsx:273"
+     "components/assessment-form/nuevo/RegistroNuevo.tsx:82",
+     "components/assessment-form/nuevo/RegistroNuevo.tsx:83",
+     "pages/demo/assessments/[templateId]/index.tsx:328"
     ],
     "qaScenarios": {},
     "tests": {
@@ -8200,7 +8262,7 @@
   {
    "file": "pages/directivo/assessments/dashboard.tsx",
    "route": "/directivo/assessments/dashboard",
-   "lines": 58,
+   "lines": 92,
    "marks": {},
    "frame": "MainLayout",
    "server": "none",
@@ -8262,8 +8324,8 @@
     "inPage": [],
     "linkedFrom": [
      "components/layout/Sidebar.tsx:660",
-     "hooks/useDirectivoResults.ts:174",
-     "hooks/useDirectivoResults.ts:178"
+     "hooks/useDirectivoResults.ts:184",
+     "hooks/useDirectivoResults.ts:188"
     ],
     "qaScenarios": {
      "admin": [
@@ -8278,21 +8340,77 @@
      "unit": [
       "__tests__/pages/directivo-dashboard-school-choice.test.tsx",
       "__tests__/pages/directivo-dashboard-unavailable.test.tsx",
-      "__tests__/pages/directivo-dashboard.clasico.test.tsx"
+      "__tests__/pages/directivo-dashboard.clasico.test.tsx",
+      "__tests__/pages/directivo-dashboard.look.test.tsx",
+      "__tests__/pages/directivo-dashboard.nuevo.test.tsx"
      ]
     }
    },
    "rows": [
     {
+     "kind": "list",
+     "line": 15,
+     "text": "BREADCRUMBS_NUEVO",
+     "items": [
+      "Gestor de Cambio",
+      "Panel de Resultados"
+     ]
+    },
+    {
+     "kind": "piece",
+     "line": 30,
+     "in": "frame",
+     "text": "",
+     "tag": "MainLayout"
+    },
+    {
+     "kind": "value",
+     "line": 30,
+     "in": "frame",
+     "text": "{children}"
+    },
+    {
+     "kind": "piece",
+     "line": 42,
+     "in": "DirectivoDashboard",
+     "when": "isNuevo && deniedInPlace",
+     "text": "",
+     "tag": "ResultadosSinPermisoNuevo"
+    },
+    {
+     "kind": "piece",
+     "line": 43,
+     "in": "DirectivoDashboard",
+     "when": "isNuevo && ((loading || !user) && !(refreshing && user))",
+     "text": "",
+     "tag": "ResultadosCargandoNuevo"
+    },
+    {
+     "kind": "piece",
+     "line": 44,
+     "in": "DirectivoDashboard",
+     "when": "isNuevo && choosesSchool && !selectedSchoolId",
+     "text": "",
+     "tag": "DirectivoResultsChooserNuevo"
+    },
+    {
+     "kind": "piece",
+     "line": 45,
+     "in": "DirectivoDashboard",
+     "when": "isNuevo",
+     "text": "",
+     "tag": "DirectivoResultsNuevo"
+    },
+    {
      "kind": "text",
-     "line": 18,
+     "line": 52,
      "in": "DirectivoDashboard",
      "when": "loading || !user",
      "text": "Cargando..."
     },
     {
      "kind": "piece",
-     "line": 26,
+     "line": 60,
      "in": "DirectivoDashboard",
      "when": "choosesSchool && !selectedSchoolId",
      "text": "",
@@ -8300,7 +8418,7 @@
     },
     {
      "kind": "piece",
-     "line": 35,
+     "line": 69,
      "in": "DirectivoDashboard",
      "when": "choosesSchool && !selectedSchoolId",
      "text": "",
@@ -8308,14 +8426,14 @@
     },
     {
      "kind": "piece",
-     "line": 43,
+     "line": 77,
      "in": "DirectivoDashboard",
      "text": "",
      "tag": "MainLayout"
     },
     {
      "kind": "piece",
-     "line": 52,
+     "line": 86,
      "in": "DirectivoDashboard",
      "text": "",
      "tag": "DirectivoResultsClasico"
@@ -8324,7 +8442,24 @@
    "db": [],
    "pieces": [
     "components/directivo-results/DirectivoResultsClasico.tsx",
+    "components/directivo-results/nuevo/CursosTablaNuevo.tsx",
+    "components/directivo-results/nuevo/DirectivoResultsChooserNuevo.tsx",
+    "components/directivo-results/nuevo/DirectivoResultsNuevo.tsx",
+    "components/directivo-results/nuevo/ResultadosEstadosNuevo.tsx",
+    "components/gestor-nuevo/BarraDividida.tsx",
+    "components/gestor-nuevo/BarrasNuevo.tsx",
+    "components/gestor-nuevo/CifraNuevo.tsx",
+    "components/gestor-nuevo/NivelMarca.tsx",
+    "components/gestor-nuevo/RadarNuevo.tsx",
     "components/layout/FunctionalPageHeader.tsx",
+    "components/ui/kit/Button.tsx",
+    "components/ui/kit/Card.tsx",
+    "components/ui/kit/EmptyState.tsx",
+    "components/ui/kit/Field.tsx",
+    "components/ui/kit/Loading.tsx",
+    "components/ui/kit/Notice.tsx",
+    "components/ui/kit/PageHeader.tsx",
+    "components/ui/kit/Table.tsx",
     "hooks/useDirectivoResults.ts",
     "types/assessment-builder.ts"
    ],
@@ -8336,7 +8471,7 @@
       "GET"
      ],
      "from": [
-      "hooks/useDirectivoResults.ts:128"
+      "hooks/useDirectivoResults.ts:138"
      ]
     },
     {
@@ -8346,7 +8481,7 @@
       "GET"
      ],
      "from": [
-      "hooks/useDirectivoResults.ts:108"
+      "hooks/useDirectivoResults.ts:118"
      ]
     },
     {
@@ -8356,7 +8491,7 @@
       "GET"
      ],
      "from": [
-      "hooks/useDirectivoResults.ts:62"
+      "hooks/useDirectivoResults.ts:72"
      ]
     }
    ]
@@ -8364,7 +8499,7 @@
   {
    "file": "pages/docente/assessments/[instanceId]/index.tsx",
    "route": "/docente/assessments/[instanceId]",
-   "lines": 60,
+   "lines": 122,
    "marks": {},
    "frame": "MainLayout",
    "server": "none",
@@ -8432,14 +8567,31 @@
       "__tests__/pages/docente/assessment-completion.test.tsx",
       "__tests__/pages/docente/assessment-form-autosave.test.tsx",
       "__tests__/pages/docente/assessment-form.clasico.test.tsx",
+      "__tests__/pages/docente/assessment-form.nuevo.test.tsx",
       "__tests__/pages/docente/assessment-frequency.test.tsx"
      ]
     }
    },
    "rows": [
     {
+     "kind": "piece",
+     "line": 39,
+     "in": "AssessmentResponseForm",
+     "when": "loadError && isNuevo",
+     "text": "",
+     "tag": "MainLayout"
+    },
+    {
+     "kind": "piece",
+     "line": 48,
+     "in": "AssessmentResponseForm",
+     "when": "loadError && isNuevo",
+     "text": "",
+     "tag": "RegistroErrorNuevo"
+    },
+    {
      "kind": "hook",
-     "line": 22,
+     "line": 53,
      "in": "AssessmentResponseForm",
      "when": "loadError",
      "text": "role=alert",
@@ -8448,7 +8600,7 @@
     },
     {
      "kind": "heading",
-     "line": 23,
+     "line": 54,
      "in": "AssessmentResponseForm",
      "when": "loadError",
      "text": "No pudimos cargar el registro",
@@ -8456,21 +8608,21 @@
     },
     {
      "kind": "value",
-     "line": 24,
+     "line": 55,
      "in": "AssessmentResponseForm",
      "when": "loadError",
      "text": "{loadError}"
     },
     {
      "kind": "text",
-     "line": 25,
+     "line": 56,
      "in": "AssessmentResponseForm",
      "when": "loadError",
      "text": "Para proteger tus respuestas, el formulario estará disponible cuando podamos recuperarlas."
     },
     {
      "kind": "button",
-     "line": 26,
+     "line": 57,
      "in": "AssessmentResponseForm",
      "when": "loadError",
      "text": "Reintentar carga",
@@ -8480,30 +8632,92 @@
      }
     },
     {
+     "kind": "piece",
+     "line": 68,
+     "in": "AssessmentResponseForm",
+     "when": "(loading || !user || loadedScope !== scope || !draftSession) && isNuevo",
+     "text": "",
+     "tag": "MainLayout"
+    },
+    {
+     "kind": "piece",
+     "line": 77,
+     "in": "AssessmentResponseForm",
+     "when": "(loading || !user || loadedScope !== scope || !draftSession) && isNuevo",
+     "text": "",
+     "tag": "RegistroCargandoNuevo"
+    },
+    {
      "kind": "text",
-     "line": 37,
+     "line": 83,
      "in": "AssessmentResponseForm",
      "when": "loading || !user || loadedScope !== scope || !draftSession",
      "text": "Cargando..."
     },
     {
      "kind": "piece",
-     "line": 45,
+     "line": 92,
+     "in": "AssessmentResponseForm",
+     "when": "isNuevo",
+     "text": "",
+     "tag": "MainLayout"
+    },
+    {
+     "kind": "piece",
+     "line": 101,
+     "in": "AssessmentResponseForm",
+     "when": "isNuevo",
+     "text": "",
+     "tag": "RegistroNuevo"
+    },
+    {
+     "kind": "piece",
+     "line": 107,
      "in": "AssessmentResponseForm",
      "text": "",
      "tag": "MainLayout"
     },
     {
      "kind": "piece",
-     "line": 54,
+     "line": 116,
      "in": "AssessmentResponseForm",
      "text": "",
      "tag": "AssessmentResponseFormClasico"
+    },
+    {
+     "kind": "string",
+     "line": 12,
+     "in": "breadcrumbsNuevo",
+     "text": "Gestor de Cambio"
+    },
+    {
+     "kind": "string",
+     "line": 13,
+     "in": "breadcrumbsNuevo",
+     "text": "Mis Registros"
+    },
+    {
+     "kind": "string",
+     "line": 14,
+     "in": "breadcrumbsNuevo",
+     "text": "Registro"
     }
    ],
    "db": [],
    "pieces": [
     "components/assessment-form/AssessmentResponseFormClasico.tsx",
+    "components/assessment-form/nuevo/IndicadorNuevo.tsx",
+    "components/assessment-form/nuevo/PracticaNuevo.tsx",
+    "components/assessment-form/nuevo/RegistroEstadosNuevo.tsx",
+    "components/assessment-form/nuevo/RegistroIndiceNuevo.tsx",
+    "components/assessment-form/nuevo/RegistroNuevo.tsx",
+    "components/assessment-form/nuevo/RegistroTiraNuevo.tsx",
+    "components/assessment-form/nuevo/entradas/CoberturaNuevo.tsx",
+    "components/assessment-form/nuevo/entradas/DetalleNuevo.tsx",
+    "components/assessment-form/nuevo/entradas/FrecuenciaNuevo.tsx",
+    "components/assessment-form/nuevo/entradas/ProfundidadNuevo.tsx",
+    "components/assessment-form/nuevo/entradas/TraspasoNuevo.tsx",
+    "components/assessment-form/nuevo/registroNuevoModelo.ts",
     "components/assessment/IndicatorInput.tsx",
     "components/assessment/ModuleCard.tsx",
     "components/assessment/inputs/CoberturaInput.tsx",
@@ -8511,11 +8725,20 @@
     "components/assessment/inputs/FrecuenciaInput.tsx",
     "components/assessment/inputs/ProfundidadInput.tsx",
     "components/assessment/inputs/TraspasoInput.tsx",
+    "components/gestor-nuevo/NivelMarca.tsx",
     "components/layout/FunctionalPageHeader.tsx",
     "components/tutorials/HelpButton.tsx",
     "components/tutorials/HelpDrawer.tsx",
     "components/tutorials/VimeoEmbed.tsx",
     "components/ui/dialog.tsx",
+    "components/ui/kit/Button.tsx",
+    "components/ui/kit/Card.tsx",
+    "components/ui/kit/ConfirmDialog.tsx",
+    "components/ui/kit/Dialog.tsx",
+    "components/ui/kit/Field.tsx",
+    "components/ui/kit/Loading.tsx",
+    "components/ui/kit/Notice.tsx",
+    "components/ui/kit/PageHeader.tsx",
     "hooks/useAssessmentResponseForm.ts",
     "lib/services/assessment-builder/responseDraft.ts",
     "lib/tutorials/content.ts",
@@ -8529,7 +8752,7 @@
       "GET"
      ],
      "from": [
-      "hooks/useAssessmentResponseForm.ts:175"
+      "hooks/useAssessmentResponseForm.ts:191"
      ]
     },
     {
@@ -8549,7 +8772,7 @@
       "POST"
      ],
      "from": [
-      "hooks/useAssessmentResponseForm.ts:374"
+      "hooks/useAssessmentResponseForm.ts:405"
      ]
     }
    ]
@@ -8898,7 +9121,8 @@
     "linkedFrom": [
      "components/layout/Sidebar.tsx:164",
      "components/layout/Sidebar.tsx:319",
-     "hooks/useAssessmentResponseForm.ts:28",
+     "hooks/useAssessmentResponseForm.ts:29",
+     "pages/docente/assessments/[instanceId]/index.tsx:13",
      "pages/docente/assessments/[instanceId]/results.tsx:146",
      "pages/docente/assessments/[instanceId]/results.tsx:78"
     ],
@@ -12888,6 +13112,1266 @@
    ],
    "db": []
   },
+  "components/assessment-form/nuevo/IndicadorNuevo.tsx": {
+   "usedBy": [
+    "/demo/assessments/[templateId]",
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 119,
+   "rows": [
+    {
+     "kind": "hook",
+     "line": 34,
+     "in": "IndicadorNuevo",
+     "text": "testid=registro-nuevo-indicador-{indicator.id}",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "hook",
+     "line": 39,
+     "in": "IndicadorNuevo",
+     "when": "hasResponse",
+     "text": "testid=registro-nuevo-respondido",
+     "type": "mark",
+     "tag": "CheckCircle2"
+    },
+    {
+     "kind": "value",
+     "line": 45,
+     "in": "IndicadorNuevo",
+     "when": "indicator.code",
+     "text": "{indicator.code}"
+    },
+    {
+     "kind": "value",
+     "line": 47,
+     "in": "IndicadorNuevo",
+     "text": "{CATEGORY_LABELS[indicator.category]}"
+    },
+    {
+     "kind": "heading",
+     "line": 51,
+     "in": "IndicadorNuevo",
+     "text": "{indicator.name}",
+     "level": 4
+    },
+    {
+     "kind": "value",
+     "line": 52,
+     "in": "IndicadorNuevo",
+     "when": "indicator.description",
+     "text": "{indicator.description}"
+    },
+    {
+     "kind": "piece",
+     "line": 56,
+     "in": "IndicadorNuevo",
+     "when": "indicator.category === 'cobertura'",
+     "text": "",
+     "tag": "CoberturaNuevo"
+    },
+    {
+     "kind": "piece",
+     "line": 65,
+     "in": "IndicadorNuevo",
+     "when": "indicator.category === 'frecuencia'",
+     "text": "",
+     "tag": "FrecuenciaNuevo"
+    },
+    {
+     "kind": "piece",
+     "line": 81,
+     "in": "IndicadorNuevo",
+     "when": "indicator.category === 'profundidad'",
+     "text": "",
+     "tag": "ProfundidadNuevo"
+    },
+    {
+     "kind": "piece",
+     "line": 96,
+     "in": "IndicadorNuevo",
+     "when": "indicator.category === 'traspaso'",
+     "text": "",
+     "tag": "TraspasoNuevo"
+    },
+    {
+     "kind": "piece",
+     "line": 105,
+     "in": "IndicadorNuevo",
+     "when": "indicator.category === 'detalle'",
+     "text": "",
+     "tag": "DetalleNuevo"
+    }
+   ],
+   "db": []
+  },
+  "components/assessment-form/nuevo/PracticaNuevo.tsx": {
+   "usedBy": [
+    "/demo/assessments/[templateId]",
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 90,
+   "rows": [
+    {
+     "kind": "hook",
+     "line": 36,
+     "in": "PracticaNuevo",
+     "text": "testid=registro-nuevo-practica-{module.id}",
+     "type": "mark",
+     "tag": "article"
+    },
+    {
+     "kind": "button",
+     "line": 41,
+     "in": "PracticaNuevo",
+     "text": "{module.name} [No implementada] [{module.description}] {activeIndicators.length} indicador es · {cuenta.answered} de {cuenta.total} respondidos",
+     "action": "{onToggle}",
+     "aria": "{`${expanded ? 'Contraer' : 'Expandir'} ${module.name}`}"
+    },
+    {
+     "kind": "piece",
+     "line": 51,
+     "in": "PracticaNuevo",
+     "when": "hasCoberturaGate && coberturaValue === false",
+     "text": "",
+     "tag": "Badge"
+    },
+    {
+     "kind": "hook",
+     "line": 54,
+     "in": "PracticaNuevo",
+     "text": "testid=registro-nuevo-practica-cuenta-{module.id}",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
+     "kind": "piece",
+     "line": 58,
+     "in": "PracticaNuevo",
+     "text": "aria-hidden: true",
+     "tag": "ChevronDown"
+    },
+    {
+     "kind": "value",
+     "line": 67,
+     "in": "PracticaNuevo",
+     "when": "expanded && module.instructions",
+     "text": "{module.instructions}"
+    },
+    {
+     "kind": "piece",
+     "line": 71,
+     "in": "PracticaNuevo",
+     "when": "expanded && each visibleIndicators",
+     "text": "",
+     "tag": "IndicadorNuevo"
+    },
+    {
+     "kind": "text",
+     "line": 81,
+     "in": "PracticaNuevo",
+     "when": "expanded && showGateMessage",
+     "text": "Esta práctica no se implementa en este establecimiento"
+    }
+   ],
+   "db": []
+  },
+  "components/assessment-form/nuevo/RegistroEstadosNuevo.tsx": {
+   "usedBy": [
+    "/demo/assessments/[templateId]",
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 33,
+   "rows": [
+    {
+     "kind": "piece",
+     "line": 12,
+     "in": "RegistroCargandoNuevo",
+     "text": "label: Cargando...",
+     "tag": "LoadingBlock"
+    },
+    {
+     "kind": "piece",
+     "line": 20,
+     "in": "RegistroErrorNuevo",
+     "text": "",
+     "tag": "Card"
+    },
+    {
+     "kind": "heading",
+     "line": 21,
+     "in": "RegistroErrorNuevo",
+     "text": "No pudimos cargar el registro",
+     "level": 1
+    },
+    {
+     "kind": "value",
+     "line": 22,
+     "in": "RegistroErrorNuevo",
+     "text": "{loadError}"
+    },
+    {
+     "kind": "text",
+     "line": 23,
+     "in": "RegistroErrorNuevo",
+     "text": "Para proteger tus respuestas, el formulario estará disponible cuando podamos recuperarlas."
+    },
+    {
+     "kind": "button",
+     "line": 25,
+     "in": "RegistroErrorNuevo",
+     "text": "Reintentar carga",
+     "action": "{onRetry}",
+     "hook": {
+      "testid": "retry-assessment-load"
+     }
+    }
+   ],
+   "db": []
+  },
+  "components/assessment-form/nuevo/RegistroIndiceNuevo.tsx": {
+   "usedBy": [
+    "/demo/assessments/[templateId]",
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 75,
+   "rows": [
+    {
+     "kind": "button",
+     "line": 30,
+     "in": "Fila",
+     "text": "{module.name} No impl. / {answered}/{total}",
+     "action": "{onGo}",
+     "hook": {
+      "testid": "registro-indice-{module.id}"
+     }
+    },
+    {
+     "kind": "hook",
+     "line": 51,
+     "in": "go",
+     "text": "document.getElementById(idDePractica(moduleId)).scrollIntoView()",
+     "type": "scroll"
+    },
+    {
+     "kind": "text",
+     "line": 56,
+     "in": "RegistroIndiceNuevo",
+     "screen": "hidden lg:grid",
+     "text": "Índice del registro",
+     "attr": "aria-label"
+    },
+    {
+     "kind": "hook",
+     "line": 56,
+     "in": "RegistroIndiceNuevo",
+     "screen": "hidden lg:grid",
+     "text": "testid=registro-indice",
+     "type": "mark",
+     "tag": "nav",
+     "aria": "Índice del registro"
+    },
+    {
+     "kind": "value",
+     "line": 64,
+     "in": "RegistroIndiceNuevo",
+     "when": "objectives.length > 0 && each objectives",
+     "screen": "hidden lg:grid",
+     "text": "{objective.name}"
+    },
+    {
+     "kind": "text",
+     "line": 66,
+     "in": "RegistroIndiceNuevo",
+     "when": "objectives.length > 0 && each objectives && objective.modules.length === 0",
+     "screen": "hidden lg:grid",
+     "text": "Sin prácticas"
+    },
+    {
+     "kind": "value",
+     "line": 69,
+     "in": "RegistroIndiceNuevo",
+     "when": "!(objectives.length > 0)",
+     "screen": "hidden lg:grid",
+     "text": "{modules.map(fila)}"
+    }
+   ],
+   "db": []
+  },
+  "components/assessment-form/nuevo/RegistroNuevo.tsx": {
+   "usedBy": [
+    "/demo/assessments/[templateId]",
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 272,
+   "rows": [
+    {
+     "kind": "list",
+     "line": 19,
+     "text": "LEAVE_WITH_UNSAVED_MESSAGE",
+     "items": [
+      "Tienes respuestas sin guardar en el servidor. Salir puede requerir recuperar el borrador de este navegador. ¿Deseas salir de todos modos?"
+     ]
+    },
+    {
+     "kind": "piece",
+     "line": 32,
+     "in": "practica",
+     "text": "",
+     "tag": "PracticaNuevo"
+    },
+    {
+     "kind": "hook",
+     "line": 44,
+     "in": "RegistroNuevo",
+     "text": "testid=registro-nuevo",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "piece",
+     "line": 45,
+     "in": "RegistroNuevo",
+     "text": "",
+     "tag": "RegistroTiraNuevo"
+    },
+    {
+     "kind": "piece",
+     "line": 48,
+     "in": "RegistroNuevo",
+     "text": "",
+     "tag": "RegistroIndiceNuevo"
+    },
+    {
+     "kind": "piece",
+     "line": 58,
+     "in": "RegistroNuevo",
+     "when": "guardado?.showSaveStatus && guardado.saveError",
+     "text": "tone: error",
+     "tag": "Notice",
+     "hook": {
+      "testid": "registro-nuevo-guardado-fallo"
+     }
+    },
+    {
+     "kind": "value",
+     "line": 59,
+     "in": "RegistroNuevo",
+     "when": "guardado?.showSaveStatus && guardado.saveError",
+     "text": "{guardado.saveError}"
+    },
+    {
+     "kind": "hook",
+     "line": 61,
+     "in": "RegistroNuevo",
+     "when": "guardado?.showSaveStatus && guardado.saveError && guardado.saveRefusal",
+     "text": "testid=assessment-save-refusal",
+     "type": "mark",
+     "tag": "ul"
+    },
+    {
+     "kind": "value",
+     "line": 62,
+     "in": "RegistroNuevo",
+     "when": "guardado?.showSaveStatus && guardado.saveError && guardado.saveRefusal && each guardado.describeRefusal(guardado.saveRefusal)",
+     "text": "{reason}"
+    },
+    {
+     "kind": "text",
+     "line": 66,
+     "in": "RegistroNuevo",
+     "when": "guardado?.showSaveStatus && guardado.saveError && guardado.hasUnsavedChanges && !guardado.storageError",
+     "text": "Hay un borrador de tus cambios en este navegador para recuperarlos al volver."
+    },
+    {
+     "kind": "button",
+     "line": 74,
+     "in": "RegistroNuevo",
+     "when": "salida",
+     "text": "Guardando y volviendo... / Volver a registros",
+     "action": "{salida.onBack}",
+     "disabled": "{salida.leaving}",
+     "hook": {
+      "testid": "assessment-back-button"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 75,
+     "in": "RegistroNuevo",
+     "when": "salida",
+     "text": "aria-hidden: true",
+     "tag": "ArrowLeft"
+    },
+    {
+     "kind": "link",
+     "line": 82,
+     "in": "RegistroNuevo",
+     "when": "demo",
+     "text": "Volver a Demos",
+     "target": "/demo/assessments"
+    },
+    {
+     "kind": "piece",
+     "line": 86,
+     "in": "RegistroNuevo",
+     "when": "demo",
+     "text": "aria-hidden: true",
+     "tag": "ArrowLeft"
+    },
+    {
+     "kind": "piece",
+     "line": 91,
+     "in": "RegistroNuevo",
+     "text": "",
+     "tag": "PageHeader"
+    },
+    {
+     "kind": "piece",
+     "line": 94,
+     "in": "RegistroNuevo",
+     "when": "encabezado.conAyuda",
+     "text": "sectionId: proceso-de-cambio",
+     "tag": "HelpButton"
+    },
+    {
+     "kind": "piece",
+     "line": 100,
+     "in": "RegistroNuevo",
+     "when": "demo",
+     "text": "tone: warning",
+     "tag": "Notice"
+    },
+    {
+     "kind": "text",
+     "line": 101,
+     "in": "RegistroNuevo",
+     "when": "demo",
+     "text": "MODO DEMO — Las respuestas no se guardan. Este es un entorno de práctica."
+    },
+    {
+     "kind": "label",
+     "line": 105,
+     "in": "RegistroNuevo",
+     "when": "demo",
+     "text": "Año:",
+     "for": "demo-year"
+    },
+    {
+     "kind": "field",
+     "line": 108,
+     "in": "RegistroNuevo",
+     "when": "demo",
+     "text": "Año:",
+     "type": "select",
+     "action": "{(e) => demo.onYearChange(parseInt(e.target.value, 10))}",
+     "options": [
+      "(lista) Año {y}"
+     ],
+     "hook": {
+      "id": "demo-year",
+      "idUsed": true
+     }
+    },
+    {
+     "kind": "button",
+     "line": 121,
+     "in": "RegistroNuevo",
+     "when": "demo && each (['GT', 'GI'] as GenerationType[])",
+     "text": "{generation}",
+     "action": "{() => demo.onGenerationChange(generation)}"
+    },
+    {
+     "kind": "hook",
+     "line": 138,
+     "in": "RegistroNuevo",
+     "when": "contexto",
+     "text": "testid=assessment-context-summary",
+     "type": "mark",
+     "tag": "dl"
+    },
+    {
+     "kind": "value",
+     "line": 149,
+     "in": "RegistroNuevo",
+     "when": "contexto && each ([ ['Curso', contexto.curso, 'assessment-context-…",
+     "text": "{term}"
+    },
+    {
+     "kind": "hook",
+     "line": 150,
+     "in": "RegistroNuevo",
+     "when": "contexto && each ([ ['Curso', contexto.curso, 'assessment-context-…",
+     "text": "testid={testId}",
+     "type": "mark",
+     "tag": "dd"
+    },
+    {
+     "kind": "value",
+     "line": 150,
+     "in": "RegistroNuevo",
+     "when": "contexto && each ([ ['Curso', contexto.curso, 'assessment-context-…",
+     "text": "{value}"
+    },
+    {
+     "kind": "text",
+     "line": 154,
+     "in": "RegistroNuevo",
+     "when": "contexto",
+     "text": "Estado"
+    },
+    {
+     "kind": "hook",
+     "line": 155,
+     "in": "RegistroNuevo",
+     "when": "contexto",
+     "text": "testid=assessment-context-status",
+     "type": "mark",
+     "tag": "dd"
+    },
+    {
+     "kind": "piece",
+     "line": 156,
+     "in": "RegistroNuevo",
+     "when": "contexto",
+     "text": "",
+     "tag": "Badge"
+    },
+    {
+     "kind": "value",
+     "line": 156,
+     "in": "RegistroNuevo",
+     "when": "contexto",
+     "text": "{contexto.estado}"
+    },
+    {
+     "kind": "piece",
+     "line": 163,
+     "in": "RegistroNuevo",
+     "when": "envio?.isCompleted",
+     "text": "tone: success · title: Registro completado",
+     "tag": "Notice",
+     "hook": {
+      "testid": "registro-nuevo-completado"
+     }
+    },
+    {
+     "kind": "text",
+     "line": 165,
+     "in": "RegistroNuevo",
+     "when": "envio?.isCompleted",
+     "text": "Los informes individuales y del colegio se generarán una vez que todas las personas responsables hayan completado sus registros y los asesores correspondientes hayan aportado su retroalimentación al proceso."
+    },
+    {
+     "kind": "piece",
+     "line": 171,
+     "in": "RegistroNuevo",
+     "when": "borrador?.show",
+     "text": "tone: warning · title: Encontramos un borrador pendiente en este navegador",
+     "tag": "Notice",
+     "hook": {
+      "testid": "registro-nuevo-borrador"
+     }
+    },
+    {
+     "kind": "text",
+     "line": 172,
+     "in": "RegistroNuevo",
+     "when": "borrador?.show",
+     "text": "Puedes recuperarlo para continuar. Sus respuestas reemplazarán las correspondientes del formulario; las demás se conservarán. Si otra persona o pestaña actualizó el registro, revisa antes de recuperar."
+    },
+    {
+     "kind": "button",
+     "line": 175,
+     "in": "RegistroNuevo",
+     "when": "borrador?.show && each borrador.recovery",
+     "text": "Recuperar borrador ( {new Date(draft.savedAt).toLocaleStr…} )",
+     "action": "{() => borrador.onRecover(draft.key)}",
+     "hook": {
+      "testid": "recover-assessment-draft"
+     }
+    },
+    {
+     "kind": "button",
+     "line": 179,
+     "in": "RegistroNuevo",
+     "when": "borrador?.show",
+     "text": "Descartar borradores y usar las respuestas del servidor",
+     "action": "{borrador.onDiscard}",
+     "hook": {
+      "testid": "discard-assessment-drafts"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 192,
+     "in": "RegistroNuevo",
+     "when": "guardado?.storageError",
+     "text": "tone: warning",
+     "tag": "Notice",
+     "hook": {
+      "testid": "registro-nuevo-respaldo"
+     }
+    },
+    {
+     "kind": "text",
+     "line": 193,
+     "in": "RegistroNuevo",
+     "when": "guardado?.storageError",
+     "text": "No pudimos asegurar el respaldo en este navegador. No cierres la página con cambios pendientes; espera la confirmación del guardado en el servidor."
+    },
+    {
+     "kind": "piece",
+     "line": 198,
+     "in": "RegistroNuevo",
+     "when": "envio?.soloLectura",
+     "text": "tone: neutral",
+     "tag": "Notice",
+     "hook": {
+      "testid": "registro-nuevo-solo-lectura"
+     }
+    },
+    {
+     "kind": "text",
+     "line": 198,
+     "in": "RegistroNuevo",
+     "when": "envio?.soloLectura",
+     "text": "Este registro está archivado: puedes ver las respuestas, pero no modificarlas. / Solo lectura: puedes ver las respuestas, pero no modificarlas."
+    },
+    {
+     "kind": "heading",
+     "line": 211,
+     "in": "RegistroNuevo",
+     "when": "objectives.length > 0 && each objectives",
+     "text": "{ENTITY_LABELS.objective} : {objective.name}",
+     "level": 2
+    },
+    {
+     "kind": "value",
+     "line": 216,
+     "in": "RegistroNuevo",
+     "when": "objectives.length > 0 && each objectives && objective.description",
+     "text": "{objective.description}"
+    },
+    {
+     "kind": "text",
+     "line": 219,
+     "in": "RegistroNuevo",
+     "when": "objectives.length > 0 && each objectives && objective.modules.length === 0",
+     "text": "Sin {ENTITY_LABELS.modules.toLowerCase()} en este {ENTITY_LABELS.objective.toLowerCase…}"
+    },
+    {
+     "kind": "value",
+     "line": 227,
+     "in": "RegistroNuevo",
+     "when": "!(objectives.length > 0)",
+     "text": "{modules.map(practica)}"
+    },
+    {
+     "kind": "popup",
+     "line": 233,
+     "in": "RegistroNuevo",
+     "when": "envio",
+     "text": "Dialog",
+     "how": "component",
+     "open": "{envio.confirmOpen}",
+     "hook": {
+      "testid": "assessment-submit-confirm"
+     }
+    },
+    {
+     "kind": "hook",
+     "line": 236,
+     "in": "RegistroNuevo",
+     "when": "envio",
+     "text": "id=assessment-submit-confirm-title",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
+     "kind": "text",
+     "line": 236,
+     "in": "RegistroNuevo",
+     "when": "envio",
+     "text": "¿Enviar el registro?"
+    },
+    {
+     "kind": "button",
+     "line": 240,
+     "in": "RegistroNuevo",
+     "when": "envio",
+     "text": "Cancelar",
+     "action": "{envio.onCancelConfirm}",
+     "hook": {
+      "testid": "assessment-submit-cancel"
+     }
+    },
+    {
+     "kind": "button",
+     "line": 243,
+     "in": "RegistroNuevo",
+     "when": "envio",
+     "text": "Sí, enviar",
+     "action": "{envio.onConfirm}",
+     "hook": {
+      "testid": "assessment-submit-confirm-button"
+     }
+    },
+    {
+     "kind": "text",
+     "line": 250,
+     "in": "RegistroNuevo",
+     "when": "envio",
+     "text": "Al enviar, el registro queda completado y no podrás modificar tus respuestas. Tus respuestas pendientes se guardarán antes de enviar."
+    },
+    {
+     "kind": "popup",
+     "line": 257,
+     "in": "RegistroNuevo",
+     "when": "salida?.pregunta",
+     "text": "ConfirmDialog",
+     "how": "component",
+     "open": "{salida.pregunta.url != null}",
+     "props": "confirmLabel: Aceptar · cancelLabel: Cancelar",
+     "hook": {
+      "testid": "assessment-leave-confirm"
+     }
+    },
+    {
+     "kind": "string",
+     "line": 143,
+     "in": "RegistroNuevo",
+     "text": "Curso"
+    },
+    {
+     "kind": "string",
+     "line": 144,
+     "in": "RegistroNuevo",
+     "text": "Nivel"
+    },
+    {
+     "kind": "string",
+     "line": 145,
+     "in": "RegistroNuevo",
+     "text": "Año de transformación"
+    },
+    {
+     "kind": "string",
+     "line": 146,
+     "in": "RegistroNuevo",
+     "text": "Generación"
+    }
+   ],
+   "db": []
+  },
+  "components/assessment-form/nuevo/RegistroTiraNuevo.tsx": {
+   "usedBy": [
+    "/demo/assessments/[templateId]",
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 123,
+   "rows": [
+    {
+     "kind": "hook",
+     "line": 20,
+     "in": "RegistroTiraNuevo",
+     "text": "testid=registro-tira",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "text",
+     "line": 26,
+     "in": "RegistroTiraNuevo",
+     "text": "Progreso"
+    },
+    {
+     "kind": "hook",
+     "line": 27,
+     "in": "RegistroTiraNuevo",
+     "text": "testid=registro-tira-progreso",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
+     "kind": "text",
+     "line": 27,
+     "in": "RegistroTiraNuevo",
+     "text": "{progreso.answered} de {progreso.total} indicadores ( {progreso.percentage} %)"
+    },
+    {
+     "kind": "piece",
+     "line": 40,
+     "in": "RegistroTiraNuevo",
+     "when": "demo && full",
+     "text": "aria-hidden: true",
+     "tag": "CheckCircle2"
+    },
+    {
+     "kind": "text",
+     "line": 41,
+     "in": "RegistroTiraNuevo",
+     "when": "demo && full",
+     "text": "Todos los indicadores respondidos"
+    },
+    {
+     "kind": "hook",
+     "line": 47,
+     "in": "RegistroTiraNuevo",
+     "when": "guardado?.showSaveStatus",
+     "text": "testid=assessment-save-status",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "piece",
+     "line": 49,
+     "in": "RegistroTiraNuevo",
+     "when": "guardado?.showSaveStatus && guardado.saving",
+     "text": "",
+     "tag": "SpinnerMark"
+    },
+    {
+     "kind": "text",
+     "line": 52,
+     "in": "RegistroTiraNuevo",
+     "when": "guardado?.showSaveStatus",
+     "text": "Guardando respuestas… / Cambios pendientes de guardar en el servidor. / Respuestas guardadas en el servidor."
+    },
+    {
+     "kind": "text",
+     "line": 56,
+     "in": "RegistroTiraNuevo",
+     "when": "guardado?.showSaveStatus && draftLine",
+     "text": "Hay un borrador de tus cambios en este navegador para recuperarlos al volver."
+    },
+    {
+     "kind": "text",
+     "line": 57,
+     "in": "RegistroTiraNuevo",
+     "when": "guardado?.showSaveStatus && guardado.lastSavedAt",
+     "text": "Último guardado: {new Date(guardado.lastSavedAt).toLo…}"
+    },
+    {
+     "kind": "piece",
+     "line": 65,
+     "in": "RegistroTiraNuevo",
+     "when": "envio?.saving",
+     "text": "",
+     "tag": "SpinnerMark"
+    },
+    {
+     "kind": "text",
+     "line": 66,
+     "in": "RegistroTiraNuevo",
+     "when": "envio?.saving",
+     "text": "Guardando..."
+    },
+    {
+     "kind": "button",
+     "line": 70,
+     "in": "RegistroTiraNuevo",
+     "when": "envio?.showSaveButton",
+     "text": "Guardar",
+     "action": "{envio.onSave}",
+     "disabled": "{envio.saveDisabled}",
+     "hook": {
+      "testid": "assessment-save-button"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 71,
+     "in": "RegistroTiraNuevo",
+     "when": "envio?.showSaveButton",
+     "text": "aria-hidden: true",
+     "tag": "Save"
+    },
+    {
+     "kind": "button",
+     "line": 76,
+     "in": "RegistroTiraNuevo",
+     "when": "envio?.showSubmitButton",
+     "text": "Enviando... / Enviar",
+     "action": "{envio.onSubmit}",
+     "disabled": "{envio.submitDisabled}",
+     "hook": {
+      "testid": "assessment-submit-button"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 79,
+     "in": "RegistroTiraNuevo",
+     "when": "envio?.showSubmitButton && envio.submitting",
+     "text": "",
+     "tag": "SpinnerMark"
+    },
+    {
+     "kind": "piece",
+     "line": 84,
+     "in": "RegistroTiraNuevo",
+     "when": "envio?.showSubmitButton && !(envio.submitting)",
+     "text": "aria-hidden: true",
+     "tag": "Send"
+    },
+    {
+     "kind": "text",
+     "line": 91,
+     "in": "RegistroTiraNuevo",
+     "when": "envio?.showSubmitUnavailable",
+     "text": "Solo el docente responsable puede enviar este registro",
+     "attr": "title"
+    },
+    {
+     "kind": "hook",
+     "line": 91,
+     "in": "RegistroTiraNuevo",
+     "when": "envio?.showSubmitUnavailable",
+     "text": "testid=assessment-submit-unavailable",
+     "type": "mark",
+     "tag": "span",
+     "title": "Solo el docente responsable puede enviar este registro"
+    },
+    {
+     "kind": "text",
+     "line": 96,
+     "in": "RegistroTiraNuevo",
+     "when": "envio?.showSubmitUnavailable",
+     "text": "Sin autorización para enviar",
+     "access": true
+    },
+    {
+     "kind": "button",
+     "line": 101,
+     "in": "RegistroTiraNuevo",
+     "when": "demo",
+     "text": "Reiniciar",
+     "action": "{demo.onReset}"
+    },
+    {
+     "kind": "piece",
+     "line": 102,
+     "in": "RegistroTiraNuevo",
+     "when": "demo",
+     "text": "aria-hidden: true",
+     "tag": "RotateCcw"
+    },
+    {
+     "kind": "button",
+     "line": 105,
+     "in": "RegistroTiraNuevo",
+     "when": "demo",
+     "text": "Ver Resultados",
+     "action": "{demo.onViewResults}",
+     "disabled": "{progreso.percentage < 100}"
+    },
+    {
+     "kind": "piece",
+     "line": 106,
+     "in": "RegistroTiraNuevo",
+     "when": "demo",
+     "text": "aria-hidden: true",
+     "tag": "BarChart3"
+    },
+    {
+     "kind": "hook",
+     "line": 114,
+     "in": "RegistroTiraNuevo",
+     "when": "envio?.faltan != null",
+     "text": "testid=registro-tira-faltan",
+     "type": "mark",
+     "tag": "p"
+    },
+    {
+     "kind": "text",
+     "line": 114,
+     "in": "RegistroTiraNuevo",
+     "when": "envio?.faltan != null",
+     "text": "Para enviar falta 1 indicador por responder. / Para enviar faltan {envio.faltan} indicadores por responder."
+    }
+   ],
+   "db": []
+  },
+  "components/assessment-form/nuevo/entradas/CoberturaNuevo.tsx": {
+   "usedBy": [
+    "/demo/assessments/[templateId]",
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 45,
+   "rows": [
+    {
+     "kind": "button",
+     "line": 21,
+     "in": "CoberturaNuevo",
+     "text": "Sí",
+     "action": "{() => onChange(true)}",
+     "disabled": "{disabled}",
+     "aria": "{indicatorName ? `Sí: ${indicatorName}` : 'Sí'}"
+    },
+    {
+     "kind": "piece",
+     "line": 28,
+     "in": "CoberturaNuevo",
+     "when": "value === true",
+     "text": "aria-hidden: true",
+     "tag": "Check"
+    },
+    {
+     "kind": "button",
+     "line": 31,
+     "in": "CoberturaNuevo",
+     "text": "No",
+     "action": "{() => onChange(false)}",
+     "disabled": "{disabled}",
+     "aria": "{indicatorName ? `No: ${indicatorName}` : 'No'}"
+    },
+    {
+     "kind": "piece",
+     "line": 38,
+     "in": "CoberturaNuevo",
+     "when": "value === false",
+     "text": "aria-hidden: true",
+     "tag": "Check"
+    }
+   ],
+   "db": []
+  },
+  "components/assessment-form/nuevo/entradas/DetalleNuevo.tsx": {
+   "usedBy": [
+    "/demo/assessments/[templateId]",
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 58,
+   "rows": [
+    {
+     "kind": "text",
+     "line": 28,
+     "in": "DetalleNuevo",
+     "when": "options.length === 0",
+     "text": "Sin opciones definidas para este indicador."
+    },
+    {
+     "kind": "text",
+     "line": 34,
+     "in": "DetalleNuevo",
+     "text": "Selecciona todas las que aplican"
+    },
+    {
+     "kind": "label",
+     "line": 36,
+     "in": "DetalleNuevo",
+     "when": "each options",
+     "text": "{opt}"
+    },
+    {
+     "kind": "field",
+     "line": 42,
+     "in": "DetalleNuevo",
+     "when": "each options",
+     "text": "{opt}",
+     "type": "checkbox",
+     "disabled": "{disabled}",
+     "action": "{() => !disabled && toggleOption(opt)}",
+     "hook": {
+      "id": "detalle-{indicatorId}-{idx}"
+     }
+    }
+   ],
+   "db": []
+  },
+  "components/assessment-form/nuevo/entradas/FrecuenciaNuevo.tsx": {
+   "usedBy": [
+    "/demo/assessments/[templateId]",
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 99,
+   "rows": [
+    {
+     "kind": "field",
+     "line": 58,
+     "in": "FrecuenciaNuevo",
+     "text": "Cantidad de frecuencia",
+     "type": "number",
+     "placeholder": "0",
+     "aria": "Cantidad de frecuencia",
+     "disabled": "{disabled}",
+     "limits": "min={config?.min ?? 0} max={config?.max} step={config?.step ?? 1}",
+     "action": "{(e) => { const raw = e.target.value; if (raw === '') { onValueChange(null); ret…}",
+     "hook": {
+      "testid": "frecuencia-value-input"
+     }
+    },
+    {
+     "kind": "text",
+     "line": 79,
+     "in": "FrecuenciaNuevo",
+     "text": "veces por"
+    },
+    {
+     "kind": "field",
+     "line": 80,
+     "in": "FrecuenciaNuevo",
+     "text": "Unidad de frecuencia",
+     "type": "select",
+     "aria": "Unidad de frecuencia",
+     "disabled": "{disabled}",
+     "action": "{(e) => onUnitChange(e.target.value as FrequencyUnit)}",
+     "options": [
+      "(lista) {FREQUENCY_UNIT_LABELS[u]}"
+     ],
+     "hook": {
+      "testid": "frecuencia-unit-select"
+     }
+    }
+   ],
+   "db": []
+  },
+  "components/assessment-form/nuevo/entradas/ProfundidadNuevo.tsx": {
+   "usedBy": [
+    "/demo/assessments/[templateId]",
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 53,
+   "rows": [
+    {
+     "kind": "button",
+     "line": 26,
+     "in": "ProfundidadNuevo",
+     "when": "each MATURITY_LEVELS",
+     "text": "{level.value} . {level.label} [{descriptor}]",
+     "action": "{() => onChange(level.value)}",
+     "disabled": "{disabled}"
+    },
+    {
+     "kind": "piece",
+     "line": 37,
+     "in": "ProfundidadNuevo",
+     "when": "each MATURITY_LEVELS",
+     "text": "",
+     "tag": "NivelMarca"
+    },
+    {
+     "kind": "piece",
+     "line": 45,
+     "in": "ProfundidadNuevo",
+     "when": "each MATURITY_LEVELS && isSelected",
+     "text": "aria-hidden: true",
+     "tag": "CheckCircle2"
+    }
+   ],
+   "db": []
+  },
+  "components/assessment-form/nuevo/entradas/TraspasoNuevo.tsx": {
+   "usedBy": [
+    "/demo/assessments/[templateId]",
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 56,
+   "rows": [
+    {
+     "kind": "label",
+     "line": 22,
+     "in": "TraspasoNuevo",
+     "text": "Link a carpeta con evidencia",
+     "for": "{`evidence-link-${indicatorId}`}"
+    },
+    {
+     "kind": "field",
+     "line": 25,
+     "in": "TraspasoNuevo",
+     "text": "Link a carpeta con evidencia",
+     "type": "url",
+     "placeholder": "https://...",
+     "disabled": "{disabled}",
+     "action": "{(e) => onChange({ ...(value || {}), evidence_link: e.target.value })}",
+     "hook": {
+      "id": "evidence-link-{indicatorId}"
+     }
+    },
+    {
+     "kind": "text",
+     "line": 35,
+     "in": "TraspasoNuevo",
+     "text": "El archivo o carpeta enlazada debe ser accesible para cualquier persona con el link"
+    },
+    {
+     "kind": "label",
+     "line": 39,
+     "in": "TraspasoNuevo",
+     "text": "Mejoras sugeridas",
+     "for": "{`improvement-${indicatorId}`}"
+    },
+    {
+     "kind": "field",
+     "line": 42,
+     "in": "TraspasoNuevo",
+     "text": "Mejoras sugeridas",
+     "type": "textarea",
+     "placeholder": "¿Con la experiencia adquirida, qué mejoras sugieres para la implementación de esta práctica?",
+     "disabled": "{disabled}",
+     "limits": "",
+     "action": "{(e) => onChange({ ...(value || {}), improvement_suggestions: e.target.value })}",
+     "hook": {
+      "id": "improvement-{indicatorId}"
+     }
+    }
+   ],
+   "db": []
+  },
+  "components/assessment-form/nuevo/registroNuevoModelo.ts": {
+   "usedBy": [
+    "/demo/assessments/[templateId]",
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 219,
+   "rows": [
+    {
+     "kind": "string",
+     "line": 118,
+     "in": "modeloDesdeFormulario",
+     "text": "Registro"
+    },
+    {
+     "kind": "string",
+     "line": 158,
+     "in": "modeloDesdeFormulario",
+     "text": "Sin curso asignado"
+    },
+    {
+     "kind": "string",
+     "line": 159,
+     "in": "modeloDesdeFormulario",
+     "text": "Sin nivel"
+    },
+    {
+     "kind": "string",
+     "line": 160,
+     "in": "modeloDesdeFormulario",
+     "text": "Año {f.instance.transformationYe…}"
+    },
+    {
+     "kind": "string",
+     "line": 160,
+     "in": "modeloDesdeFormulario",
+     "text": "Sin año"
+    },
+    {
+     "kind": "string",
+     "line": 197,
+     "in": "modeloDemo",
+     "text": "Evaluación"
+    },
+    {
+     "kind": "string",
+     "line": 198,
+     "in": "modeloDemo",
+     "text": "Evaluación Demo"
+    }
+   ],
+   "db": []
+  },
   "components/assessment/IndicatorInput.tsx": {
    "usedBy": [
     "/demo/assessments/[templateId]",
@@ -14244,6 +15728,1143 @@
    ],
    "db": []
   },
+  "components/directivo-results/nuevo/CursosTablaNuevo.tsx": {
+   "usedBy": [
+    "/directivo/assessments/dashboard"
+   ],
+   "lines": 131,
+   "rows": [
+    {
+     "kind": "piece",
+     "line": 44,
+     "in": "CursosTablaNuevo",
+     "text": "",
+     "tag": "Table",
+     "hook": {
+      "testid": "results-courses-table"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 45,
+     "in": "CursosTablaNuevo",
+     "text": "",
+     "tag": "TableHead"
+    },
+    {
+     "kind": "piece",
+     "line": 46,
+     "in": "CursosTablaNuevo",
+     "text": "",
+     "tag": "TableRow"
+    },
+    {
+     "kind": "piece",
+     "line": 47,
+     "in": "CursosTablaNuevo",
+     "text": "",
+     "tag": "TableHeaderCell"
+    },
+    {
+     "kind": "text",
+     "line": 47,
+     "in": "CursosTablaNuevo",
+     "text": "Curso"
+    },
+    {
+     "kind": "piece",
+     "line": 48,
+     "in": "CursosTablaNuevo",
+     "text": "",
+     "tag": "TableHeaderCell"
+    },
+    {
+     "kind": "text",
+     "line": 48,
+     "in": "CursosTablaNuevo",
+     "text": "Generación"
+    },
+    {
+     "kind": "piece",
+     "line": 50,
+     "in": "CursosTablaNuevo",
+     "when": "each columnas",
+     "text": "",
+     "tag": "TableHeaderCell"
+    },
+    {
+     "kind": "value",
+     "line": 50,
+     "in": "CursosTablaNuevo",
+     "when": "each columnas",
+     "text": "{col.label}"
+    },
+    {
+     "kind": "piece",
+     "line": 54,
+     "in": "CursosTablaNuevo",
+     "text": "",
+     "tag": "TableHeaderCell"
+    },
+    {
+     "kind": "text",
+     "line": 54,
+     "in": "CursosTablaNuevo",
+     "text": "Promedio"
+    },
+    {
+     "kind": "piece",
+     "line": 55,
+     "in": "CursosTablaNuevo",
+     "text": "",
+     "tag": "TableHeaderCell"
+    },
+    {
+     "kind": "text",
+     "line": 55,
+     "in": "CursosTablaNuevo",
+     "text": "Nivel"
+    },
+    {
+     "kind": "piece",
+     "line": 56,
+     "in": "CursosTablaNuevo",
+     "text": "",
+     "tag": "TableHeaderCell"
+    },
+    {
+     "kind": "text",
+     "line": 56,
+     "in": "CursosTablaNuevo",
+     "text": "Expectativa"
+    },
+    {
+     "kind": "piece",
+     "line": 59,
+     "in": "CursosTablaNuevo",
+     "text": "",
+     "tag": "TableBody"
+    },
+    {
+     "kind": "piece",
+     "line": 63,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses",
+     "text": "",
+     "tag": "TableRow",
+     "hook": {
+      "testid": "results-course-row-{course.courseId}"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 64,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses",
+     "text": "",
+     "tag": "TableCell"
+    },
+    {
+     "kind": "value",
+     "line": 65,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses",
+     "text": "{course.courseName}"
+    },
+    {
+     "kind": "value",
+     "line": 67,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses",
+     "text": "{course.gradeLevelLabel}"
+    },
+    {
+     "kind": "value",
+     "line": 71,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses && !k.isUnavailableOnly(course) && !sinRegistros(k, course) && k.hasNoAreaBreakdown(course)",
+     "text": "{sinResultadoTexto(unavailable)}"
+    },
+    {
+     "kind": "piece",
+     "line": 75,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses",
+     "text": "label: Generación",
+     "tag": "TableCell"
+    },
+    {
+     "kind": "piece",
+     "line": 76,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses",
+     "text": "tone: neutral · title: Generación Tractor / Generación Innova",
+     "tag": "Badge"
+    },
+    {
+     "kind": "value",
+     "line": 76,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses",
+     "text": "{course.generationType}"
+    },
+    {
+     "kind": "piece",
+     "line": 81,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses && k.isUnavailableOnly(course)",
+     "text": "",
+     "tag": "TableCell"
+    },
+    {
+     "kind": "hook",
+     "line": 83,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses && k.isUnavailableOnly(course)",
+     "text": "testid=course-unavailable-{course.courseId}",
+     "type": "mark",
+     "tag": "b"
+    },
+    {
+     "kind": "text",
+     "line": 84,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses && k.isUnavailableOnly(course)",
+     "text": "Resultado no disponible"
+    },
+    {
+     "kind": "value",
+     "line": 86,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses && k.isUnavailableOnly(course)",
+     "text": "{sinResultadoTexto(unavailable)}"
+    },
+    {
+     "kind": "piece",
+     "line": 90,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses && !(k.isUnavailableOnly(course)) && sinRegistros(k, course)",
+     "text": "",
+     "tag": "TableCell"
+    },
+    {
+     "kind": "text",
+     "line": 91,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses && !(k.isUnavailableOnly(course)) && sinRegistros(k, course)",
+     "text": "Sin registros completados"
+    },
+    {
+     "kind": "piece",
+     "line": 98,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses && !(k.isUnavailableOnly(course)) && !(sinRegistros(k, course)) && each columnas",
+     "text": "",
+     "tag": "TableCell"
+    },
+    {
+     "kind": "text",
+     "line": 99,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses && !(k.isUnavailableOnly(course)) && !(sinRegistros(k, course)) && each columnas",
+     "text": "{Math.round(r.totalScore)}%"
+    },
+    {
+     "kind": "piece",
+     "line": 103,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses && !(k.isUnavailableOnly(course)) && !(sinRegistros(k, course))",
+     "text": "label: Promedio",
+     "tag": "TableCell"
+    },
+    {
+     "kind": "value",
+     "line": 103,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses && !(k.isUnavailableOnly(course)) && !(sinRegistros(k, course))",
+     "text": "{Math.round(course.summary.a…}%"
+    },
+    {
+     "kind": "piece",
+     "line": 106,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses && !(k.isUnavailableOnly(course)) && !(sinRegistros(k, course))",
+     "text": "label: Nivel",
+     "tag": "TableCell"
+    },
+    {
+     "kind": "piece",
+     "line": 107,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses && !(k.isUnavailableOnly(course)) && !(sinRegistros(k, course))",
+     "text": "",
+     "tag": "NivelMarca"
+    },
+    {
+     "kind": "piece",
+     "line": 109,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses && !(k.isUnavailableOnly(course)) && !(sinRegistros(k, course))",
+     "text": "label: Expectativa",
+     "tag": "TableCell"
+    },
+    {
+     "kind": "piece",
+     "line": 112,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses && !(k.isUnavailableOnly(course)) && !(sinRegistros(k, course)) && course.summary.meetsExpectations",
+     "text": "aria-hidden: true",
+     "tag": "CheckCircle2"
+    },
+    {
+     "kind": "text",
+     "line": 113,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses && !(k.isUnavailableOnly(course)) && !(sinRegistros(k, course)) && course.summary.meetsExpectations",
+     "text": "Cumple"
+    },
+    {
+     "kind": "piece",
+     "line": 117,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses && !(k.isUnavailableOnly(course)) && !(sinRegistros(k, course)) && !(course.summary.meetsExpectations)",
+     "text": "aria-hidden: true",
+     "tag": "AlertTriangle"
+    },
+    {
+     "kind": "text",
+     "line": 118,
+     "in": "CursosTablaNuevo",
+     "when": "each k.courses && !(k.isUnavailableOnly(course)) && !(sinRegistros(k, course)) && !(course.summary.meetsExpectations)",
+     "text": "En desarrollo"
+    }
+   ],
+   "db": []
+  },
+  "components/directivo-results/nuevo/DirectivoResultsChooserNuevo.tsx": {
+   "usedBy": [
+    "/directivo/assessments/dashboard"
+   ],
+   "lines": 38,
+   "rows": [
+    {
+     "kind": "piece",
+     "line": 15,
+     "in": "DirectivoResultsChooserNuevo",
+     "text": "eyebrow: Gestor de Cambio · title: Panel de Resultados · description: Selecciona una escuela",
+     "tag": "PageHeader"
+    },
+    {
+     "kind": "piece",
+     "line": 16,
+     "in": "DirectivoResultsChooserNuevo",
+     "text": "",
+     "tag": "Card"
+    },
+    {
+     "kind": "heading",
+     "line": 17,
+     "in": "DirectivoResultsChooserNuevo",
+     "text": "Selecciona una Escuela",
+     "level": 2
+    },
+    {
+     "kind": "hook",
+     "line": 20,
+     "in": "DirectivoResultsChooserNuevo",
+     "text": "testid=results-choose-school",
+     "type": "mark",
+     "tag": "p"
+    },
+    {
+     "kind": "text",
+     "line": 21,
+     "in": "DirectivoResultsChooserNuevo",
+     "text": "Elige un colegio para ver sus resultados"
+    },
+    {
+     "kind": "button",
+     "line": 25,
+     "in": "DirectivoResultsChooserNuevo",
+     "when": "each schools",
+     "text": "{school.name}",
+     "action": "{() => handleSchoolSelect(school.id)}"
+    }
+   ],
+   "db": []
+  },
+  "components/directivo-results/nuevo/DirectivoResultsNuevo.tsx": {
+   "usedBy": [
+    "/directivo/assessments/dashboard"
+   ],
+   "lines": 292,
+   "rows": [
+    {
+     "kind": "piece",
+     "line": 32,
+     "in": "ColegioSelect",
+     "text": "label: Colegio",
+     "tag": "Field"
+    },
+    {
+     "kind": "field",
+     "line": 33,
+     "in": "ColegioSelect",
+     "text": "",
+     "type": "select",
+     "action": "{(event) => handleSchoolSelect(Number(event.target.value))}",
+     "hook": {
+      "testid": "results-school-select"
+     }
+    },
+    {
+     "kind": "piece",
+     "line": 84,
+     "in": "DirectivoResultsNuevo",
+     "text": "eyebrow: Gestor de Cambio · title: Panel de Resultados · description: Escuela",
+     "tag": "PageHeader"
+    },
+    {
+     "kind": "button",
+     "line": 91,
+     "in": "DirectivoResultsNuevo",
+     "text": "Actualizar",
+     "action": "{handleRefresh}",
+     "disabled": "{refreshDisabled}"
+    },
+    {
+     "kind": "piece",
+     "line": 92,
+     "in": "DirectivoResultsNuevo",
+     "text": "aria-hidden: true",
+     "tag": "RefreshCw"
+    },
+    {
+     "kind": "hook",
+     "line": 99,
+     "in": "DirectivoResultsNuevo",
+     "text": "testid=results-nuevo-body",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "text",
+     "line": 106,
+     "in": "DirectivoResultsNuevo",
+     "text": "Año de transformación:"
+    },
+    {
+     "kind": "value",
+     "line": 106,
+     "in": "DirectivoResultsNuevo",
+     "text": "{schoolResults?.transformationYear}"
+    },
+    {
+     "kind": "text",
+     "line": 108,
+     "in": "DirectivoResultsNuevo",
+     "when": "showsExpectedLevel",
+     "text": "(Nivel esperado: {schoolResults.expectedLevel.label} )"
+    },
+    {
+     "kind": "piece",
+     "line": 112,
+     "in": "DirectivoResultsNuevo",
+     "when": "hasUnavailableResults",
+     "text": "tone: warning",
+     "tag": "Notice",
+     "hook": {
+      "testid": "results-unavailable-note"
+     }
+    },
+    {
+     "kind": "text",
+     "line": 112,
+     "in": "DirectivoResultsNuevo",
+     "when": "hasUnavailableResults",
+     "text": "Un registro completado aún no tiene resultado disponible y no se incluye en los promedios. / {schoolResults!.unavailableR…} registros completados aún no tienen resultado disponible y no se incluyen en los promedios."
+    },
+    {
+     "kind": "piece",
+     "line": 120,
+     "in": "DirectivoResultsNuevo",
+     "when": "!hasResults",
+     "text": "",
+     "tag": "Card"
+    },
+    {
+     "kind": "piece",
+     "line": 122,
+     "in": "DirectivoResultsNuevo",
+     "when": "!hasResults && hasUnavailableResults",
+     "text": "description: Hay registros completados, pero sus resultados todavía no están disponibles.",
+     "tag": "EmptyState"
+    },
+    {
+     "kind": "hook",
+     "line": 124,
+     "in": "DirectivoResultsNuevo",
+     "when": "!hasResults && hasUnavailableResults",
+     "text": "testid=results-all-unavailable",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
+     "kind": "text",
+     "line": 124,
+     "in": "DirectivoResultsNuevo",
+     "when": "!hasResults && hasUnavailableResults",
+     "text": "Resultados aún no disponibles"
+    },
+    {
+     "kind": "piece",
+     "line": 128,
+     "in": "DirectivoResultsNuevo",
+     "when": "!hasResults && !(hasUnavailableResults)",
+     "text": "title: No hay registros completados · description: Cuando los docentes completen sus registros, los resultados aparecerán aquí.",
+     "tag": "EmptyState"
+    },
+    {
+     "kind": "button",
+     "line": 138,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults)",
+     "text": "Vista General",
+     "action": "{showOverviewTab}"
+    },
+    {
+     "kind": "button",
+     "line": 141,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults)",
+     "text": "Por Curso",
+     "action": "{showCoursesTab}"
+    },
+    {
+     "kind": "piece",
+     "line": 149,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "etiqueta: Promedio General",
+     "tag": "CifraNuevo"
+    },
+    {
+     "kind": "piece",
+     "line": 156,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "nombre: Por Comenzar",
+     "tag": "NivelMarca"
+    },
+    {
+     "kind": "piece",
+     "line": 160,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview && overall?.meetsExpectations",
+     "text": "aria-hidden: true",
+     "tag": "CheckCircle2"
+    },
+    {
+     "kind": "text",
+     "line": 161,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview && overall?.meetsExpectations",
+     "text": "Cumple el nivel esperado"
+    },
+    {
+     "kind": "piece",
+     "line": 165,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview && !(overall?.meetsExpectations)",
+     "text": "aria-hidden: true",
+     "tag": "AlertTriangle"
+    },
+    {
+     "kind": "text",
+     "line": 166,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview && !(overall?.meetsExpectations)",
+     "text": "Bajo el nivel esperado"
+    },
+    {
+     "kind": "piece",
+     "line": 171,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "etiqueta: Registros",
+     "tag": "CifraNuevo"
+    },
+    {
+     "kind": "text",
+     "line": 172,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "completados"
+    },
+    {
+     "kind": "piece",
+     "line": 174,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "etiqueta: Áreas",
+     "tag": "CifraNuevo"
+    },
+    {
+     "kind": "text",
+     "line": 175,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "evaluadas"
+    },
+    {
+     "kind": "piece",
+     "line": 177,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "etiqueta: Cumplen Expectativa",
+     "tag": "CifraNuevo"
+    },
+    {
+     "kind": "text",
+     "line": 183,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "cursos"
+    },
+    {
+     "kind": "piece",
+     "line": 188,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "",
+     "tag": "Card"
+    },
+    {
+     "kind": "heading",
+     "line": 189,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "Promedio por Vía de Transformación",
+     "level": 3
+    },
+    {
+     "kind": "piece",
+     "line": 190,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "",
+     "tag": "BarrasNuevo"
+    },
+    {
+     "kind": "piece",
+     "line": 199,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "",
+     "tag": "ClaveNuevo"
+    },
+    {
+     "kind": "text",
+     "line": 199,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "Puntuación, de 0 a 100"
+    },
+    {
+     "kind": "piece",
+     "line": 202,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview && showsRadar",
+     "text": "",
+     "tag": "Card"
+    },
+    {
+     "kind": "heading",
+     "line": 203,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview && showsRadar",
+     "text": "Perfil de Transformación",
+     "level": 3
+    },
+    {
+     "kind": "piece",
+     "line": 204,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview && showsRadar",
+     "text": "",
+     "tag": "RadarNuevo"
+    },
+    {
+     "kind": "piece",
+     "line": 206,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview && showsRadar",
+     "text": "muestra: area",
+     "tag": "ClaveNuevo"
+    },
+    {
+     "kind": "text",
+     "line": 206,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview && showsRadar",
+     "text": "Promedio"
+    },
+    {
+     "kind": "heading",
+     "line": 213,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview",
+     "text": "Detalle por Área",
+     "level": 3
+    },
+    {
+     "kind": "piece",
+     "line": 218,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview && each Object.values(areas)",
+     "text": "",
+     "tag": "Card",
+     "hook": {
+      "testid": "results-area-{area.area}"
+     }
+    },
+    {
+     "kind": "value",
+     "line": 220,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview && each Object.values(areas)",
+     "text": "{area.label}"
+    },
+    {
+     "kind": "text",
+     "line": 221,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview && each Object.values(areas)",
+     "text": "{area.count} eval."
+    },
+    {
+     "kind": "value",
+     "line": 223,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview && each Object.values(areas)",
+     "text": "{Math.round(area.avgScore)} %"
+    },
+    {
+     "kind": "piece",
+     "line": 224,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsOverview && each Object.values(areas)",
+     "text": "",
+     "tag": "NivelMarca"
+    },
+    {
+     "kind": "piece",
+     "line": 237,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsCourses && showsCourseSummary",
+     "text": "",
+     "tag": "Card",
+     "hook": {
+      "testid": "results-expectations-summary"
+     }
+    },
+    {
+     "kind": "heading",
+     "line": 238,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsCourses && showsCourseSummary",
+     "text": "Cumplimiento de Expectativas",
+     "level": 3
+    },
+    {
+     "kind": "piece",
+     "line": 239,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsCourses && showsCourseSummary",
+     "text": "",
+     "tag": "BarraDividida"
+    },
+    {
+     "kind": "text",
+     "line": 240,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsCourses && showsCourseSummary",
+     "text": "De {cuentas.conResultado.length} cursos con resultado. Nivel esperado: {schoolResults?.expectedLevel?.label} ."
+    },
+    {
+     "kind": "piece",
+     "line": 244,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsCourses && showsCourseSummary",
+     "text": "",
+     "tag": "Card"
+    },
+    {
+     "kind": "heading",
+     "line": 245,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsCourses && showsCourseSummary",
+     "text": "Resumen por Curso",
+     "level": 3
+    },
+    {
+     "kind": "piece",
+     "line": 246,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsCourses && showsCourseSummary",
+     "text": "",
+     "tag": "BarrasNuevo"
+    },
+    {
+     "kind": "piece",
+     "line": 258,
+     "in": "DirectivoResultsNuevo",
+     "when": "showsCourses && showsCourseSummary && each cuentas.conResultado && c.summary.meetsExpectations",
+     "text": "aria-hidden: true",
+     "tag": "CheckCircle2"
+    },
+    {
+     "kind": "piece",
+     "line": 260,
+     "in": "DirectivoResultsNuevo",
+     "when": "showsCourses && showsCourseSummary && each cuentas.conResultado && !(c.summary.meetsExpectations)",
+     "text": "aria-hidden: true",
+     "tag": "AlertTriangle"
+    },
+    {
+     "kind": "piece",
+     "line": 265,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsCourses && showsCourseSummary",
+     "text": "",
+     "tag": "ClaveNuevo"
+    },
+    {
+     "kind": "text",
+     "line": 265,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsCourses && showsCourseSummary",
+     "text": "Promedio del curso, de 0 a 100"
+    },
+    {
+     "kind": "heading",
+     "line": 271,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsCourses",
+     "text": "Detalle por Curso",
+     "level": 3
+    },
+    {
+     "kind": "piece",
+     "line": 273,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsCourses && showsNoCourses",
+     "text": "",
+     "tag": "Card"
+    },
+    {
+     "kind": "piece",
+     "line": 274,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsCourses && showsNoCourses",
+     "text": "title: No hay cursos configurados · description: Configure los cursos en el cuestionario transversal para ver resultados por curso.",
+     "tag": "EmptyState"
+    },
+    {
+     "kind": "piece",
+     "line": 281,
+     "in": "DirectivoResultsNuevo",
+     "when": "!(!hasResults) && showsCourses && !(showsNoCourses)",
+     "text": "",
+     "tag": "CursosTablaNuevo"
+    },
+    {
+     "kind": "string",
+     "line": 196,
+     "in": "DirectivoResultsNuevo",
+     "text": "{row.score}% · Puntuación ({row.count} registros)"
+    },
+    {
+     "kind": "string",
+     "line": 255,
+     "in": "DirectivoResultsNuevo",
+     "text": "Generación Tractor"
+    },
+    {
+     "kind": "string",
+     "line": 255,
+     "in": "DirectivoResultsNuevo",
+     "text": "Generación Innova"
+    }
+   ],
+   "db": []
+  },
+  "components/directivo-results/nuevo/ResultadosEstadosNuevo.tsx": {
+   "usedBy": [
+    "/directivo/assessments/dashboard"
+   ],
+   "lines": 33,
+   "rows": [
+    {
+     "kind": "hook",
+     "line": 14,
+     "in": "ResultadosCargandoNuevo",
+     "text": "testid=results-nuevo-loading",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "piece",
+     "line": 15,
+     "in": "ResultadosCargandoNuevo",
+     "text": "label: Cargando...",
+     "tag": "LoadingBlock"
+    },
+    {
+     "kind": "hook",
+     "line": 26,
+     "in": "ResultadosSinPermisoNuevo",
+     "text": "testid=results-nuevo-denied",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "piece",
+     "line": 27,
+     "in": "ResultadosSinPermisoNuevo",
+     "text": "",
+     "tag": "Card"
+    },
+    {
+     "kind": "piece",
+     "line": 28,
+     "in": "ResultadosSinPermisoNuevo",
+     "text": "title: No tienes permiso para acceder a esta página",
+     "tag": "EmptyState"
+    }
+   ],
+   "db": []
+  },
+  "components/gestor-nuevo/BarraDividida.tsx": {
+   "usedBy": [
+    "/directivo/assessments/dashboard"
+   ],
+   "lines": 50,
+   "rows": [
+    {
+     "kind": "hook",
+     "line": 12,
+     "in": "BarraDividida",
+     "text": "testid=barra-dividida",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "value",
+     "line": 15,
+     "in": "BarraDividida",
+     "when": "cumplen > 0",
+     "text": "{cumplen}"
+    },
+    {
+     "kind": "value",
+     "line": 24,
+     "in": "BarraDividida",
+     "when": "enDesarrollo > 0",
+     "text": "{enDesarrollo}"
+    },
+    {
+     "kind": "piece",
+     "line": 35,
+     "in": "BarraDividida",
+     "text": "aria-hidden: true",
+     "tag": "CheckCircle2"
+    },
+    {
+     "kind": "text",
+     "line": 37,
+     "in": "BarraDividida",
+     "text": "Cumplen:"
+    },
+    {
+     "kind": "value",
+     "line": 37,
+     "in": "BarraDividida",
+     "text": "{cumplen}"
+    },
+    {
+     "kind": "piece",
+     "line": 41,
+     "in": "BarraDividida",
+     "text": "aria-hidden: true",
+     "tag": "AlertTriangle"
+    },
+    {
+     "kind": "text",
+     "line": 43,
+     "in": "BarraDividida",
+     "text": "En desarrollo:"
+    },
+    {
+     "kind": "value",
+     "line": 43,
+     "in": "BarraDividida",
+     "text": "{enDesarrollo}"
+    }
+   ],
+   "db": []
+  },
+  "components/gestor-nuevo/BarrasNuevo.tsx": {
+   "usedBy": [
+    "/directivo/assessments/dashboard"
+   ],
+   "lines": 86,
+   "rows": [
+    {
+     "kind": "hook",
+     "line": 25,
+     "in": "BarrasNuevo",
+     "text": "testid={testId}",
+     "type": "mark",
+     "tag": "div"
+    },
+    {
+     "kind": "hook",
+     "line": 32,
+     "in": "BarrasNuevo",
+     "when": "each filas",
+     "text": "testid=barra-fila",
+     "type": "mark",
+     "tag": "div",
+     "title": "{f.pista}"
+    },
+    {
+     "kind": "value",
+     "line": 38,
+     "in": "BarrasNuevo",
+     "when": "each filas",
+     "text": "{f.nombre}"
+    },
+    {
+     "kind": "hook",
+     "line": 40,
+     "in": "BarrasNuevo",
+     "when": "each filas",
+     "text": "testid=barra-largo",
+     "type": "mark",
+     "tag": "i"
+    },
+    {
+     "kind": "value",
+     "line": 47,
+     "in": "BarrasNuevo",
+     "when": "each filas",
+     "text": "{f.valor}% {f.extra}"
+    },
+    {
+     "kind": "value",
+     "line": 57,
+     "in": "BarrasNuevo",
+     "when": "each MARCAS",
+     "text": "{x}"
+    }
+   ],
+   "db": []
+  },
+  "components/gestor-nuevo/CifraNuevo.tsx": {
+   "usedBy": [
+    "/directivo/assessments/dashboard"
+   ],
+   "lines": 37,
+   "rows": [
+    {
+     "kind": "piece",
+     "line": 25,
+     "in": "CifraNuevo",
+     "text": "",
+     "tag": "Card",
+     "hook": {
+      "testid": "{testId}"
+     }
+    },
+    {
+     "kind": "value",
+     "line": 27,
+     "in": "CifraNuevo",
+     "text": "{etiqueta}"
+    },
+    {
+     "kind": "value",
+     "line": 28,
+     "in": "CifraNuevo",
+     "text": "{icono}"
+    },
+    {
+     "kind": "value",
+     "line": 32,
+     "in": "CifraNuevo",
+     "text": "{valor}"
+    }
+   ],
+   "db": []
+  },
+  "components/gestor-nuevo/NivelMarca.tsx": {
+   "usedBy": [
+    "/demo/assessments/[templateId]",
+    "/directivo/assessments/dashboard",
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 28,
+   "rows": [
+    {
+     "kind": "hook",
+     "line": 11,
+     "in": "NivelMarca",
+     "text": "testid=nivel-marca",
+     "type": "mark",
+     "tag": "span"
+    },
+    {
+     "kind": "value",
+     "line": 24,
+     "in": "NivelMarca",
+     "when": "nombre !== undefined",
+     "text": "{nombre}"
+    }
+   ],
+   "db": []
+  },
+  "components/gestor-nuevo/RadarNuevo.tsx": {
+   "usedBy": [
+    "/directivo/assessments/dashboard"
+   ],
+   "lines": 59,
+   "rows": [
+    {
+     "kind": "hook",
+     "line": 27,
+     "in": "RadarNuevo",
+     "text": "testid=radar-nuevo",
+     "type": "mark",
+     "tag": "svg"
+    },
+    {
+     "kind": "value",
+     "line": 47,
+     "in": "RadarNuevo",
+     "when": "each puntos",
+     "text": "{p.nombre}"
+    },
+    {
+     "kind": "value",
+     "line": 50,
+     "in": "RadarNuevo",
+     "when": "each puntos",
+     "text": "{Math.round(p.valor)}%"
+    }
+   ],
+   "db": []
+  },
   "components/layout/FunctionalPageHeader.tsx": {
    "usedBy": [
     "/admin/assessment-builder/[templateId]/expectations",
@@ -14920,6 +17541,7 @@
   },
   "components/tutorials/HelpButton.tsx": {
    "usedBy": [
+    "/demo/assessments/[templateId]",
     "/docente/assessments/[instanceId]",
     "/docente/assessments/[instanceId]/results",
     "/docente/assessments"
@@ -14947,6 +17569,7 @@
   },
   "components/tutorials/HelpDrawer.tsx": {
    "usedBy": [
+    "/demo/assessments/[templateId]",
     "/docente/assessments/[instanceId]",
     "/docente/assessments/[instanceId]/results",
     "/docente/assessments"
@@ -15050,6 +17673,7 @@
   },
   "components/tutorials/VimeoEmbed.tsx": {
    "usedBy": [
+    "/demo/assessments/[templateId]",
     "/docente/assessments/[instanceId]",
     "/docente/assessments/[instanceId]/results",
     "/docente/assessments"
@@ -15075,6 +17699,7 @@
   },
   "components/ui/dialog.tsx": {
    "usedBy": [
+    "/demo/assessments/[templateId]",
     "/docente/assessments/[instanceId]",
     "/docente/assessments/[instanceId]/results",
     "/docente/assessments"
@@ -15090,15 +17715,595 @@
    ],
    "db": []
   },
+  "components/ui/kit/Button.tsx": {
+   "usedBy": [
+    "/demo/assessments/[templateId]",
+    "/directivo/assessments/dashboard",
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 178,
+   "rows": [
+    {
+     "kind": "piece",
+     "line": 120,
+     "when": "loading",
+     "text": "",
+     "tag": "SpinnerMark"
+    },
+    {
+     "kind": "link",
+     "line": 131,
+     "when": "typeof rest.href === 'string' && inert",
+     "text": "{content}",
+     "target": ""
+    },
+    {
+     "kind": "link",
+     "line": 145,
+     "when": "typeof rest.href === 'string' && href.startsWith('/')",
+     "text": "{content}",
+     "target": "{href}",
+     "action": "{onClick}"
+    },
+    {
+     "kind": "link",
+     "line": 151,
+     "when": "typeof rest.href === 'string'",
+     "text": "{content}",
+     "target": "{href}",
+     "action": "{onClick}"
+    },
+    {
+     "kind": "button",
+     "line": 159,
+     "text": "{content}",
+     "action": "{(event) => { if (loading) { // Not clickable while it works; also keeps a submi…}"
+    }
+   ],
+   "db": []
+  },
+  "components/ui/kit/Card.tsx": {
+   "usedBy": [
+    "/directivo/assessments/dashboard",
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 123,
+   "rows": [
+    {
+     "kind": "value",
+     "line": 50,
+     "when": "!rest.interactive",
+     "text": "{children}"
+    },
+    {
+     "kind": "link",
+     "line": 60,
+     "when": "typeof rest.href === 'string'",
+     "text": "{children}",
+     "target": "{href}"
+    },
+    {
+     "kind": "button",
+     "line": 68,
+     "text": "{children}"
+    }
+   ],
+   "db": []
+  },
+  "components/ui/kit/ConfirmDialog.tsx": {
+   "usedBy": [
+    "/demo/assessments/[templateId]",
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 184,
+   "rows": [
+    {
+     "kind": "hook",
+     "line": 65,
+     "in": "ConfirmDialog",
+     "when": "open && before.open && before.key !== questionKey",
+     "text": "cancelRef.current.focus()",
+     "type": "focus"
+    },
+    {
+     "kind": "popup",
+     "line": 68,
+     "in": "ConfirmDialog",
+     "text": "Dialog",
+     "how": "component",
+     "open": "{open}",
+     "hook": {
+      "testid": "{testId}"
+     }
+    },
+    {
+     "kind": "button",
+     "line": 80,
+     "in": "ConfirmDialog",
+     "text": "{cancelLabel}",
+     "action": "{onCancel}",
+     "disabled": "{loading}",
+     "hook": {
+      "testid": "{testId ? `${testId}-cancel` : undefined}"
+     }
+    },
+    {
+     "kind": "button",
+     "line": 89,
+     "in": "ConfirmDialog",
+     "text": "{confirmLabel}",
+     "action": "{onConfirm}",
+     "hook": {
+      "testid": "{testId ? `${testId}-confirm` : undefined}"
+     }
+    },
+    {
+     "kind": "value",
+     "line": 100,
+     "in": "ConfirmDialog",
+     "when": "message && typeof message === 'string'",
+     "text": "{message}"
+    },
+    {
+     "kind": "string",
+     "line": 49,
+     "in": "ConfirmDialog",
+     "text": "Cancelar"
+    }
+   ],
+   "db": []
+  },
+  "components/ui/kit/Dialog.tsx": {
+   "usedBy": [
+    "/demo/assessments/[templateId]",
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 235,
+   "rows": [
+    {
+     "kind": "hook",
+     "line": 75,
+     "in": "firstFocusable",
+     "text": "querySelectorAll({FOCUSABLE})",
+     "type": "lookup"
+    },
+    {
+     "kind": "hook",
+     "line": 130,
+     "in": "Dialog",
+     "text": "testid={testId}",
+     "type": "mark",
+     "tag": "RadixDialog.Content"
+    },
+    {
+     "kind": "hook",
+     "line": 151,
+     "in": "Dialog",
+     "text": "candidate.focus()",
+     "type": "focus"
+    },
+    {
+     "kind": "hook",
+     "line": 154,
+     "in": "Dialog",
+     "when": "!landed",
+     "text": "box.focus()",
+     "type": "focus"
+    },
+    {
+     "kind": "hook",
+     "line": 160,
+     "in": "Dialog",
+     "when": "target?.isConnected",
+     "text": "target.focus()",
+     "type": "focus"
+    },
+    {
+     "kind": "value",
+     "line": 179,
+     "in": "Dialog",
+     "when": "eyebrow",
+     "text": "{eyebrow}"
+    },
+    {
+     "kind": "value",
+     "line": 180,
+     "in": "Dialog",
+     "text": "{title}"
+    },
+    {
+     "kind": "value",
+     "line": 189,
+     "in": "Dialog",
+     "when": "description",
+     "text": "{description}"
+    },
+    {
+     "kind": "piece",
+     "line": 193,
+     "in": "Dialog",
+     "when": "dismissable",
+     "text": "aria-label: Cerrar",
+     "tag": "RadixDialog.Close",
+     "hook": {
+      "testid": "{testId ? `${testId}-close` : undefined}"
+     },
+     "aria": "Cerrar"
+    },
+    {
+     "kind": "piece",
+     "line": 204,
+     "in": "Dialog",
+     "when": "dismissable",
+     "text": "aria-hidden: true",
+     "tag": "X"
+    },
+    {
+     "kind": "value",
+     "line": 208,
+     "in": "Dialog",
+     "text": "{children}"
+    },
+    {
+     "kind": "value",
+     "line": 218,
+     "in": "Dialog",
+     "when": "footer",
+     "text": "{footer}"
+    }
+   ],
+   "db": []
+  },
+  "components/ui/kit/EmptyState.tsx": {
+   "usedBy": [
+    "/directivo/assessments/dashboard"
+   ],
+   "lines": 58,
+   "rows": [
+    {
+     "kind": "value",
+     "line": 43,
+     "text": "{title}"
+    },
+    {
+     "kind": "value",
+     "line": 52,
+     "when": "description",
+     "text": "{description}"
+    },
+    {
+     "kind": "value",
+     "line": 54,
+     "when": "action",
+     "text": "{action}"
+    }
+   ],
+   "db": []
+  },
+  "components/ui/kit/Field.tsx": {
+   "usedBy": [
+    "/demo/assessments/[templateId]",
+    "/directivo/assessments/dashboard",
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 396,
+   "rows": [
+    {
+     "kind": "value",
+     "line": 127,
+     "in": "Field",
+     "when": "help",
+     "text": "{help}"
+    },
+    {
+     "kind": "piece",
+     "line": 133,
+     "in": "Field",
+     "when": "error",
+     "text": "aria-hidden: true",
+     "tag": "AlertCircle"
+    },
+    {
+     "kind": "label",
+     "line": 152,
+     "in": "Field",
+     "when": "group",
+     "text": "{label} {mark}"
+    },
+    {
+     "kind": "value",
+     "line": 157,
+     "in": "Field",
+     "when": "group",
+     "text": "{children}"
+    },
+    {
+     "kind": "label",
+     "line": 166,
+     "in": "Field",
+     "text": "{label} {mark}",
+     "for": "{id}"
+    },
+    {
+     "kind": "value",
+     "line": 170,
+     "in": "Field",
+     "text": "{children}"
+    },
+    {
+     "kind": "list",
+     "line": 181,
+     "text": "AT_LEAST_ONE",
+     "items": [
+      "Marca al menos una opción."
+     ]
+    },
+    {
+     "kind": "hook",
+     "line": 194,
+     "in": "boxes",
+     "text": "querySelectorAll(input[type=\"checkbox\"])",
+     "type": "lookup"
+    },
+    {
+     "kind": "hook",
+     "line": 203,
+     "in": "useAtLeastOneTicked",
+     "text": "group.addEventListener('change')",
+     "type": "listener"
+    },
+    {
+     "kind": "hook",
+     "line": 204,
+     "in": "useAtLeastOneTicked",
+     "text": "form.addEventListener('reset')",
+     "type": "listener"
+    },
+    {
+     "kind": "field",
+     "line": 229,
+     "text": "",
+     "type": "{type}"
+    },
+    {
+     "kind": "field",
+     "line": 237,
+     "text": "",
+     "type": "textarea",
+     "limits": ""
+    },
+    {
+     "kind": "field",
+     "line": 248,
+     "text": "",
+     "type": "select"
+    },
+    {
+     "kind": "piece",
+     "line": 251,
+     "screen": "hidden",
+     "text": "aria-hidden: true",
+     "tag": "ChevronDown"
+    },
+    {
+     "kind": "piece",
+     "line": 264,
+     "text": "aria-hidden: true",
+     "tag": "Search"
+    },
+    {
+     "kind": "field",
+     "line": 268,
+     "text": "",
+     "type": "{type}"
+    }
+   ],
+   "db": []
+  },
+  "components/ui/kit/Loading.tsx": {
+   "usedBy": [
+    "/demo/assessments/[templateId]",
+    "/directivo/assessments/dashboard",
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 109,
+   "rows": [
+    {
+     "kind": "hook",
+     "line": 94,
+     "text": "role=status",
+     "type": "role",
+     "tag": "div"
+    },
+    {
+     "kind": "value",
+     "line": 105,
+     "text": "{label}"
+    }
+   ],
+   "db": []
+  },
+  "components/ui/kit/Notice.tsx": {
+   "usedBy": [
+    "/demo/assessments/[templateId]",
+    "/directivo/assessments/dashboard",
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 76,
+   "rows": [
+    {
+     "kind": "value",
+     "line": 68,
+     "when": "title",
+     "text": "{title}"
+    }
+   ],
+   "db": []
+  },
+  "components/ui/kit/PageHeader.tsx": {
+   "usedBy": [
+    "/demo/assessments/[templateId]",
+    "/directivo/assessments/dashboard",
+    "/docente/assessments/[instanceId]"
+   ],
+   "lines": 128,
+   "rows": [
+    {
+     "kind": "value",
+     "line": 78,
+     "when": "eyebrow",
+     "text": "{eyebrow}"
+    },
+    {
+     "kind": "value",
+     "line": 88,
+     "when": "icon",
+     "text": "{icon}"
+    },
+    {
+     "kind": "heading",
+     "line": 93,
+     "text": "{title}",
+     "level": 1
+    },
+    {
+     "kind": "value",
+     "line": 94,
+     "when": "description",
+     "text": "{description}"
+    },
+    {
+     "kind": "piece",
+     "line": 100,
+     "when": "hasActions && onSearchChange",
+     "text": "",
+     "tag": "SearchInput",
+     "aria": "{searchLabel}"
+    },
+    {
+     "kind": "button",
+     "line": 110,
+     "when": "hasActions && secondaryAction",
+     "text": "{secondaryAction.icon} {secondaryAction.label}",
+     "action": "{secondaryAction.onClick}",
+     "hook": {
+      "testid": "{secondaryAction['data-testid']}"
+     }
+    },
+    {
+     "kind": "button",
+     "line": 116,
+     "when": "hasActions && primaryAction",
+     "text": "{primaryAction.icon} {primaryAction.label}",
+     "action": "{primaryAction.onClick}",
+     "hook": {
+      "testid": "{primaryAction['data-testid']}"
+     }
+    },
+    {
+     "kind": "value",
+     "line": 124,
+     "when": "children",
+     "text": "{children}"
+    },
+    {
+     "kind": "string",
+     "line": 59,
+     "in": "PageHeader",
+     "text": "Buscar..."
+    },
+    {
+     "kind": "string",
+     "line": 60,
+     "in": "PageHeader",
+     "text": "Buscar"
+    }
+   ],
+   "db": []
+  },
+  "components/ui/kit/Table.tsx": {
+   "usedBy": [
+    "/directivo/assessments/dashboard"
+   ],
+   "lines": 276,
+   "rows": [
+    {
+     "kind": "hook",
+     "line": 47,
+     "text": "role=table",
+     "type": "role",
+     "tag": "table"
+    },
+    {
+     "kind": "value",
+     "line": 47,
+     "text": "{children}"
+    },
+    {
+     "kind": "hook",
+     "line": 72,
+     "text": "role=rowgroup",
+     "type": "role",
+     "tag": "thead"
+    },
+    {
+     "kind": "hook",
+     "line": 81,
+     "text": "role=rowgroup",
+     "type": "role",
+     "tag": "tbody"
+    },
+    {
+     "kind": "hook",
+     "line": 98,
+     "text": "role=row",
+     "type": "role",
+     "tag": "tr"
+    },
+    {
+     "kind": "column",
+     "line": 139,
+     "text": "{children} / {children}"
+    },
+    {
+     "kind": "button",
+     "line": 148,
+     "when": "sortable",
+     "text": "{children}",
+     "action": "{onSort}"
+    },
+    {
+     "kind": "piece",
+     "line": 158,
+     "when": "sortable",
+     "text": "aria-hidden: true",
+     "tag": "Icon"
+    },
+    {
+     "kind": "hook",
+     "line": 189,
+     "text": "role=cell",
+     "type": "role",
+     "tag": "td"
+    },
+    {
+     "kind": "value",
+     "line": 213,
+     "when": "named",
+     "text": "{label}"
+    }
+   ],
+   "db": []
+  },
   "hooks/useAssessmentResponseForm.ts": {
    "usedBy": [
     "/docente/assessments/[instanceId]"
    ],
-   "lines": 487,
+   "lines": 523,
    "rows": [
     {
      "kind": "list",
-     "line": 16,
+     "line": 17,
      "text": "INSTANCE_STATUS_LABELS",
      "items": [
       "Pendiente",
@@ -15109,7 +18314,7 @@
     },
     {
      "kind": "list",
-     "line": 23,
+     "line": 24,
      "text": "SAVE_FAILED_MESSAGE",
      "items": [
       "No se pudieron guardar tus respuestas. Revisa tu conexión e intenta nuevamente."
@@ -15117,7 +18322,7 @@
     },
     {
      "kind": "list",
-     "line": 24,
+     "line": 25,
      "text": "LEAVE_WITH_UNSAVED_MESSAGE",
      "items": [
       "Tienes respuestas sin guardar en el servidor. Salir puede requerir recuperar el borrador de este navegador. ¿Deseas salir de todos modos?"
@@ -15125,7 +18330,7 @@
     },
     {
      "kind": "list",
-     "line": 26,
+     "line": 27,
      "text": "BACK_SAVE_FAILED_MESSAGE",
      "items": [
       "No se pudieron guardar tus respuestas antes de salir. Revisa tu conexión e intenta nuevamente."
@@ -15133,34 +18338,42 @@
     },
     {
      "kind": "hook",
-     "line": 117,
+     "line": 118,
      "in": "useAssessmentResponseForm",
      "text": "window.addEventListener('beforeunload')",
      "type": "listener"
     },
     {
      "kind": "hook",
-     "line": 118,
+     "line": 119,
      "in": "useAssessmentResponseForm",
      "text": "window.addEventListener('online')",
      "type": "listener"
     },
     {
+     "kind": "message",
+     "line": 145,
+     "in": "onRouteChangeStart",
+     "when": "lookRef.current === 'nuevo'",
+     "text": "Navegación cancelada: hay respuestas sin guardar",
+     "via": "throw (shown by whoever catches it)"
+    },
+    {
      "kind": "confirm",
-     "line": 136,
+     "line": 147,
      "in": "onRouteChangeStart",
      "text": "{LEAVE_WITH_UNSAVED_MESSAGE}"
     },
     {
      "kind": "message",
-     "line": 138,
+     "line": 149,
      "in": "onRouteChangeStart",
      "text": "Navegación cancelada: hay respuestas sin guardar",
      "via": "throw (shown by whoever catches it)"
     },
     {
      "kind": "nav",
-     "line": 149,
+     "line": 165,
      "in": "checkAuth",
      "when": "!session?.user",
      "text": "/login",
@@ -15168,7 +18381,7 @@
     },
     {
      "kind": "message",
-     "line": 178,
+     "line": 194,
      "in": "useAssessmentResponseForm",
      "when": "!response.ok",
      "text": "Error al cargar el registro",
@@ -15176,7 +18389,7 @@
     },
     {
      "kind": "message",
-     "line": 204,
+     "line": 220,
      "in": "useAssessmentResponseForm",
      "when": "sequence === loadSequence.current",
      "text": "No se pudieron recuperar las respuestas guardadas.",
@@ -15184,7 +18397,7 @@
     },
     {
      "kind": "toast",
-     "line": 322,
+     "line": 338,
      "in": "handleManualSave",
      "when": "!(await saveResponses())",
      "text": "{saveFailureMessage(SAVE_FAILED_MESSAGE)}",
@@ -15192,7 +18405,7 @@
     },
     {
      "kind": "toast",
-     "line": 330,
+     "line": 346,
      "in": "handleBack",
      "when": "draftSession?.state.pendingCount && !(await saveResponses())",
      "text": "{saveFailureMessage(BACK_SAVE_FAILED_MESSAGE)}",
@@ -15200,14 +18413,21 @@
     },
     {
      "kind": "nav",
-     "line": 334,
+     "line": 350,
      "in": "handleBack",
      "text": "{ASSESSMENTS_LIST_PATH}",
      "via": "router.push"
     },
     {
+     "kind": "nav",
+     "line": 366,
+     "in": "leaveAfterLeaveQuestion",
+     "text": "{url}",
+     "via": "router.push"
+    },
+    {
      "kind": "toast",
-     "line": 371,
+     "line": 402,
      "in": "confirmSubmit",
      "when": "!saved",
      "text": "Hay respuestas pendientes de guardar. Intenta nuevamente antes de enviar.",
@@ -15215,7 +18435,7 @@
     },
     {
      "kind": "toast",
-     "line": 382,
+     "line": 413,
      "in": "confirmSubmit",
      "when": "!response.ok && data.missingCount",
      "text": "Faltan {data.missingCount} respuestas por completar",
@@ -15223,7 +18443,7 @@
     },
     {
      "kind": "message",
-     "line": 384,
+     "line": 415,
      "in": "confirmSubmit",
      "when": "!response.ok && !(data.missingCount)",
      "text": "Error al enviar",
@@ -15231,47 +18451,47 @@
     },
     {
      "kind": "toast",
-     "line": 390,
+     "line": 421,
      "in": "confirmSubmit",
      "text": "Registro completado",
      "variant": "success"
     },
     {
      "kind": "toast",
-     "line": 393,
+     "line": 424,
      "in": "confirmSubmit",
      "text": "Error al enviar el registro",
      "variant": "error"
     },
     {
      "kind": "nav",
-     "line": 402,
+     "line": 433,
      "in": "handleLogout",
      "text": "/login",
      "via": "router.push"
     },
     {
      "kind": "access",
-     "line": 421,
+     "line": 452,
      "in": "decide",
      "text": "canEdit = assignee?.canEdit && !isCompleted && instance?.status !== 'archived' && !submitting && !leaving && draftState.ready && !draftState.recovery…",
      "via": "declaration"
     },
     {
      "kind": "string",
-     "line": 36,
+     "line": 37,
      "in": "saveRefusalReasons",
      "text": "El servidor rechazó el guardado."
     },
     {
      "kind": "string",
-     "line": 419,
+     "line": 450,
      "in": "useAssessmentResponseForm",
      "text": "Sin generación"
     },
     {
      "kind": "string",
-     "line": 420,
+     "line": 451,
      "in": "useAssessmentResponseForm",
      "text": "Sin estado"
     },
@@ -15295,11 +18515,11 @@
    "usedBy": [
     "/directivo/assessments/dashboard"
    ],
-   "lines": 285,
+   "lines": 304,
    "rows": [
     {
      "kind": "nav",
-     "line": 36,
+     "line": 42,
      "in": "checkAuth",
      "when": "!session?.user",
      "text": "/login",
@@ -15307,7 +18527,7 @@
     },
     {
      "kind": "toast",
-     "line": 53,
+     "line": 63,
      "in": "checkAuth",
      "when": "!hasPermission",
      "text": "No tienes permiso para acceder a esta página",
@@ -15315,7 +18535,7 @@
     },
     {
      "kind": "nav",
-     "line": 54,
+     "line": 64,
      "in": "checkAuth",
      "when": "!hasPermission",
      "text": "/",
@@ -15323,7 +18543,7 @@
     },
     {
      "kind": "message",
-     "line": 111,
+     "line": 121,
      "in": "useDirectivoResults",
      "when": "!response.ok",
      "text": "Error al cargar resultados",
@@ -15331,14 +18551,14 @@
     },
     {
      "kind": "toast",
-     "line": 119,
+     "line": 129,
      "in": "useDirectivoResults",
      "text": "Error al cargar resultados de la escuela",
      "variant": "error"
     },
     {
      "kind": "message",
-     "line": 131,
+     "line": 141,
      "in": "useDirectivoResults",
      "when": "!response.ok",
      "text": "Error al cargar resultados por curso",
@@ -15346,35 +18566,49 @@
     },
     {
      "kind": "toast",
-     "line": 164,
+     "line": 174,
      "in": "handleRefresh",
      "text": "Datos actualizados",
      "variant": "success"
     },
     {
      "kind": "nav",
-     "line": 169,
+     "line": 179,
      "in": "handleLogout",
      "text": "/login",
      "via": "router.push"
     },
     {
      "kind": "nav",
-     "line": 174,
+     "line": 184,
      "in": "handleSchoolSelect",
      "text": "/directivo/assessments/dashboard?school_id=[*]",
      "via": "router.push"
     },
     {
      "kind": "nav",
-     "line": 178,
+     "line": 188,
      "in": "handleChangeSchool",
      "text": "/directivo/assessments/dashboard",
      "via": "router.push"
     },
     {
+     "kind": "toast",
+     "line": 199,
+     "in": "useDirectivoResults",
+     "text": "No tienes permiso para acceder a esta página",
+     "variant": "error"
+    },
+    {
+     "kind": "nav",
+     "line": 200,
+     "in": "useDirectivoResults",
+     "text": "/",
+     "via": "router.push"
+    },
+    {
      "kind": "list",
-     "line": 214,
+     "line": 232,
      "in": "decide",
      "text": "pieData",
      "items": [
@@ -15685,6 +18919,7 @@
   },
   "lib/tutorials/content.ts": {
    "usedBy": [
+    "/demo/assessments/[templateId]",
     "/docente/assessments/[instanceId]",
     "/docente/assessments/[instanceId]/results",
     "/docente/assessments"
@@ -16386,6 +19621,8 @@
    ],
    "referencedIn": [
     "__tests__/api/demo/demo-assessments-read-access.test.ts",
+    "__tests__/pages/demo/demo-registro.clasico.test.tsx",
+    "__tests__/pages/demo/demo-registro.nuevo.test.tsx",
     "pages/demo/assessments/[templateId]/index.tsx"
    ]
   },
@@ -16422,8 +19659,10 @@
    "referencedIn": [
     "__tests__/api/assessment-builder/dashboard.test.ts",
     "__tests__/api/assessment-builder/results-school-choice.test.ts",
+    "__tests__/helpers/directivoResultsFakes.tsx",
     "__tests__/pages/directivo-dashboard-school-choice.test.tsx",
     "__tests__/pages/directivo-dashboard.clasico.test.tsx",
+    "__tests__/pages/directivo-dashboard.nuevo.test.tsx",
     "hooks/useDirectivoResults.ts"
    ]
   },
@@ -16443,8 +19682,10 @@
     "__tests__/api/assessment-builder/dashboard.test.ts",
     "__tests__/api/assessment-builder/results-school-choice.test.ts",
     "__tests__/api/assessment-builder/school-results-same-summary.test.ts",
+    "__tests__/helpers/directivoResultsFakes.tsx",
     "__tests__/pages/directivo-dashboard-school-choice.test.tsx",
     "__tests__/pages/directivo-dashboard.clasico.test.tsx",
+    "__tests__/pages/directivo-dashboard.nuevo.test.tsx",
     "hooks/useDirectivoResults.ts"
    ]
   },
@@ -16468,6 +19709,7 @@
     "__tests__/api/docente/assessments/instrument-read-access.test.ts",
     "__tests__/pages/docente/assessment-form-autosave.test.tsx",
     "__tests__/pages/docente/assessment-form.clasico.test.tsx",
+    "__tests__/pages/docente/assessment-form.nuevo.test.tsx",
     "__tests__/pages/docente/assessment-frequency.test.tsx",
     "hooks/useAssessmentResponseForm.ts",
     "tests/e2e/assessment-draft.spec.ts",
@@ -16493,6 +19735,7 @@
     "__tests__/api/docente/assessments/save-send-read-access.test.ts",
     "__tests__/pages/docente/assessment-form-autosave.test.tsx",
     "__tests__/pages/docente/assessment-form.clasico.test.tsx",
+    "__tests__/pages/docente/assessment-form.nuevo.test.tsx",
     "__tests__/pages/docente/assessment-frequency.test.tsx",
     "lib/services/assessment-builder/responseDraft.ts",
     "tests/e2e/assessment-frequency-validation.spec.ts"
@@ -16790,6 +20033,7 @@
    ],
    "referencedIn": [
     "__tests__/api/school/transversal-context-schools.test.ts",
+    "__tests__/helpers/directivoResultsFakes.tsx",
     "__tests__/pages/directivo-dashboard-school-choice.test.tsx",
     "__tests__/pages/directivo-dashboard.clasico.test.tsx",
     "__tests__/pages/school/migration-plan-denied-state.test.tsx",

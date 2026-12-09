@@ -1,7 +1,7 @@
 # Sesiones y consultorías (sessions, approvals, video meetings)
 
 Area `06-sesiones`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `e3face77e` (2026-12-08).
+Read from commit `497ca7921` (2026-12-09).
 
 11 screen files, 34 API files, 75 pieces.
 

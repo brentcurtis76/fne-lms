@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "e3face77ed87d9b6decfc369452c9aaadad6ad54",
-  "date": "2026-12-08T16:29:21-03:00"
+  "commit": "497ca7921fd5a8a2d9b76846864706121529af7b",
+  "date": "2026-12-09T06:47:30-03:00"
  },
  "screens": [
   {
@@ -579,11 +579,11 @@
      "components/site/SiteLayout.tsx:134",
      "components/site/SiteLayout.tsx:187",
      "contexts/AuthContext.tsx:241",
-     "hooks/useAssessmentResponseForm.ts:149",
-     "hooks/useAssessmentResponseForm.ts:402",
+     "hooks/useAssessmentResponseForm.ts:165",
+     "hooks/useAssessmentResponseForm.ts:433",
      "hooks/useAuthEnhanced.ts:408",
-     "hooks/useDirectivoResults.ts:169",
-     "hooks/useDirectivoResults.ts:36",
+     "hooks/useDirectivoResults.ts:179",
+     "hooks/useDirectivoResults.ts:42",
      "hooks/usePanel.ts:204",
      "hooks/usePanel.ts:374",
      "hooks/usePanel.ts:385",
@@ -766,8 +766,8 @@
      "pages/contracts.tsx:162",
      "pages/contracts.tsx:252",
      "pages/contracts.tsx:327",
-     "pages/demo/assessments/[templateId]/index.tsx:232",
-     "pages/demo/assessments/[templateId]/index.tsx:57",
+     "pages/demo/assessments/[templateId]/index.tsx:239",
+     "pages/demo/assessments/[templateId]/index.tsx:64",
      "pages/demo/assessments/[templateId]/results.tsx:152",
      "pages/demo/assessments/[templateId]/results.tsx:224",
      "pages/demo/assessments/index.tsx:48",

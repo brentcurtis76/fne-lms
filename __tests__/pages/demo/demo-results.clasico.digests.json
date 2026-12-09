@@ -1,0 +1,11 @@
+{
+  "MR-P1. no session: /login; a session never answered": "f056d0eda3b38138f29f04041b6ae9e8324f0ede1b3dfa99df7c993ac0196c70",
+  "MR-P2. nothing stored, half stored, unreadable, storage refusing: back to the form (replace)": "3cfa5b16b2f8cff29fa0f83fd1e39722a624dea604131d4c4c23ca66691f0460",
+  "MR-P3. a router without templateId: «Cargando...», no storage read": "80e2ef8ee6da61f88ac4ed05ee89a47e283f8fb334aa5e0ac31be9138fe2ec8f",
+  "MR-P4. scored: objectives, three modules (radar), GT year 2, the banner and buttons": "df91bf948b26e7633df1b5891cb363f9a0173def987a6b04e275ecefaa5eddd7",
+  "MR-P5. modules only, two modules, GI": "b3b9ee95ce32518428d0910c5064563ac1c5fb8b4c25dea8a7bbcc8a1c252728",
+  "MR-P6. module cards opened and closed": "759f8da758a9d4ab061213e48f3422605d29afb770484e8c368f2a11b79b3cfa",
+  "MR-P7. «Volver al instrumento», «Cambiar Año/Generación», «Reiniciar Demo» (no question)": "91080d1424a6e2b27c697d3d3c6b366a76c165669c169c5e0748268f857c4d3e",
+  "MR-P8. no avatar; the frame’s sign-out": "c9aedc878f5e926e350c67f73c23058a4ee5fdd571c7fcba6ebabba471b3d87a",
+  "MR-P9. the page component’s hooks, in order": "b6c3e6ae0c8d71653d89a0e5093f900427e8aed838dc9dcb8ce41b23030a9fe1"
+}

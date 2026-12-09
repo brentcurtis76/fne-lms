@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Loader2, UserCheck, X } from 'lucide-react';
+import { useLook } from '@/contexts/LookContext';
+import { Button, Card, CardHeader, CardTitle, Dialog, Field, Select, Spinner } from '@/components/ui/kit';
 
 /**
  * Registros del equipo directivo (migration 20261008120000).
@@ -103,6 +105,9 @@ export default function ViaResponsiblesSection({ schoolId }: { schoolId: number 
     setNotice(null);
     load();
   }, [load]);
+  // Redesign, Gestor de Cambio, release GC3: the new look (an account that chose it) draws the kit's pieces
+  // and the kit's dialog; the state, the reads, the writes, the words and the focus return are today's.
+  const isNuevo = useLook().look === 'nuevo';
 
   const submit = async (via: ViaRow, mode: 'assign' | 'replace', userId: string) => {
     setSaving(via.area);
@@ -142,6 +147,196 @@ export default function ViaResponsiblesSection({ schoolId }: { schoolId: number 
     const ok = await submit(modal.via, modal.mode, selected);
     if (ok) setModal(null);
   };
+
+  if (isNuevo) {
+    if (loading) {
+      return (
+        <Card className="mt-6 flex justify-center p-6">
+          <Spinner size="sm" />
+        </Card>
+      );
+    }
+
+    if (loadError) {
+      return (
+        <Card className="mt-6 p-4 text-sm text-red-600" data-testid="via-responsibles-error">
+          {loadError}
+        </Card>
+      );
+    }
+
+    if (vias.length === 0) return null;
+
+    const candidatesInModal = modal
+      ? candidates.filter((c) => c.id !== modal.via.responsible?.id)
+      : [];
+    const closeModal = () => {
+      if (saving === null) setModal(null);
+    };
+
+    return (
+      <Card className="mt-6 overflow-hidden" data-testid="via-responsibles-section">
+        <CardHeader className="block">
+          <CardTitle>Registros del equipo directivo</CardTitle>
+          <p className="mt-1 text-sm text-gray-600 nuevo:text-[0.8125rem]">
+            Estas vías las responde una persona del equipo directivo de la escuela, no el docente de cada curso.
+          </p>
+        </CardHeader>
+
+        {notice && (
+          <div
+            className="mx-[18px] mt-4 rounded border border-green-600/25 border-l-4 border-l-green-600 bg-green-100 px-3 py-2 text-sm text-brand_primary"
+            data-testid="via-responsibles-notice"
+          >
+            <strong>{notice.label}:</strong> {notice.message}
+            <button className="ml-2 underline" onClick={() => setNotice(null)}>Cerrar</button>
+          </div>
+        )}
+        {actionError && !modal && (
+          <div
+            className="mx-[18px] mt-4 rounded border border-red-600/25 border-l-4 border-l-red-600 bg-red-100 px-3 py-2 text-sm text-brand_primary"
+            data-testid="via-responsibles-action-error"
+          >
+            {actionError.message}
+            {actionError.templates && actionError.templates.length > 0 && <> ({actionError.templates.join(', ')})</>}
+          </div>
+        )}
+
+        <ul className="divide-y divide-brand_primary/[0.08]">
+          {vias.map((via) => (
+            <li
+              key={via.area}
+              className="flex flex-col gap-2 px-[18px] py-[14px] sm:flex-row sm:items-center sm:justify-between"
+              data-testid={`via-row-${via.area}`}
+            >
+              <div className="min-w-0">
+                <p className="font-semibold text-brand_primary">{via.label}</p>
+                <p className="text-sm text-gray-700">
+                  {via.responsible ? (
+                    <>
+                      <UserCheck className="mr-1 inline h-4 w-4 text-green-600" />
+                      {via.responsible.name}
+                      {via.responsible.email ? <span className="text-gray-600"> · {via.responsible.email}</span> : null}
+                    </>
+                  ) : (
+                    'Sin responsable asignado'
+                  )}
+                </p>
+                <p className="text-xs text-gray-600">
+                  {via.templates.length === 0
+                    ? 'Aún no hay templates publicados en esta vía.'
+                    : `${via.templates.length} template${via.templates.length === 1 ? '' : 's'} publicado${via.templates.length === 1 ? '' : 's'}`}
+                  {via.responsible && via.pendingTemplates.length > 0 && (
+                    <span className="font-semibold text-amber-700" data-testid={`via-pending-${via.area}`}>
+                      {' '}· {via.pendingTemplates.length} pendiente{via.pendingTemplates.length === 1 ? '' : 's'} de entregar
+                    </span>
+                  )}
+                </p>
+              </div>
+
+              {canWrite && (
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  {!via.responsible ? (
+                    <Button
+                      variant="default"
+                      size="sm"
+                      data-testid={`via-assign-${via.area}`}
+                      onClick={(e: React.MouseEvent<HTMLElement>) => openModal(via, 'assign', e.currentTarget)}
+                      disabled={saving !== null}
+                    >
+                      Asignar
+                    </Button>
+                  ) : (
+                    <>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        data-testid={`via-resend-${via.area}`}
+                        onClick={() => submit(via, 'assign', via.responsible!.id)}
+                        disabled={saving !== null}
+                      >
+                        {saving === via.area ? 'Enviando…' : 'Reenviar'}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        data-testid={`via-replace-${via.area}`}
+                        onClick={(e: React.MouseEvent<HTMLElement>) => openModal(via, 'replace', e.currentTarget)}
+                        disabled={saving !== null}
+                      >
+                        Reemplazar
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+
+        <Dialog
+          open={modal !== null}
+          onClose={closeModal}
+          data-testid="via-modal"
+          title={modal ? <>{modal.mode === 'assign' ? 'Asignar responsable' : 'Reemplazar responsable'} · {modal.via.label}</> : ''}
+          description={
+            modal
+              ? modal.mode === 'assign'
+                ? 'Elija a la persona del equipo directivo que responderá los registros de esta vía.'
+                : 'Solo es posible mientras la persona actual no haya comenzado ningún registro de esta vía.'
+              : undefined
+          }
+          footer={
+            modal ? (
+              <>
+                <Button variant="quiet" onClick={closeModal}>
+                  Cancelar
+                </Button>
+                <Button
+                  variant="primary"
+                  data-testid="via-modal-confirm"
+                  onClick={confirmModal}
+                  disabled={!selected || saving !== null}
+                >
+                  {saving ? 'Guardando…' : modal.mode === 'assign' ? 'Asignar' : 'Reemplazar'}
+                </Button>
+              </>
+            ) : null
+          }
+        >
+          {modal && (
+            <>
+              {candidatesInModal.length === 0 ? (
+                <p className="text-sm text-gray-600">No hay otras personas activas en el equipo directivo de esta escuela.</p>
+              ) : (
+                <Field label="Persona del equipo directivo">
+                  <Select
+                    id="via-modal-select"
+                    data-testid="via-modal-select"
+                    value={selected}
+                    onChange={(e) => setSelected(e.target.value)}
+                  >
+                    <option value="">-- Seleccionar --</option>
+                    {candidatesInModal.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}{c.email ? ` (${c.email})` : ''}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+              {actionError && (
+                <p className="text-sm text-red-600" role="alert" data-testid="via-modal-error">
+                  {actionError.message}
+                  {actionError.templates && actionError.templates.length > 0 && <> ({actionError.templates.join(', ')})</>}
+                </p>
+              )}
+            </>
+          )}
+        </Dialog>
+      </Card>
+    );
+  }
 
   if (loading) {
     return (

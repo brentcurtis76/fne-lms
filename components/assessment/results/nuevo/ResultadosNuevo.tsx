@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/kit';
 import HelpButton from '@/components/tutorials/HelpButton';
 import { NivelMarca } from '@/components/gestor-nuevo/NivelMarca';
-import { BarrasNuevo } from '@/components/gestor-nuevo/BarrasNuevo';
+import { BarrasNuevo, ClaveNuevo } from '@/components/gestor-nuevo/BarrasNuevo';
 import { RadarNuevo } from '@/components/gestor-nuevo/RadarNuevo';
 import { TarjetaPlegable } from '@/components/gestor-nuevo/TarjetaPlegable';
 import { CATEGORY_LABELS, ENTITY_LABELS, type GenerationType } from '@/types/assessment-builder';
@@ -390,6 +390,9 @@ export default function ResultadosNuevo(p: ResultadosNuevoProps) {
           <Card className="grid content-start gap-4 p-5">
             <h3 className={TITULO}>Perfil de Competencias</h3>
             <RadarNuevo puntos={radar} />
+            <div className="flex justify-center">
+              <ClaveNuevo muestra="area">Puntuación</ClaveNuevo>
+            </div>
           </Card>
         )}
       </div>

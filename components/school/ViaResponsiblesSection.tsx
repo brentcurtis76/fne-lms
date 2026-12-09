@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Loader2, UserCheck, X } from 'lucide-react';
 import { useLook } from '@/contexts/LookContext';
-import { Button, Card, CardHeader, CardTitle, Dialog, Field, Select, Spinner } from '@/components/ui/kit';
+import { Button, CardHeader, CardTitle, Dialog, Field, Select, Spinner, buttonClasses } from '@/components/ui/kit';
 
 /**
  * Registros del equipo directivo (migration 20261008120000).
@@ -48,6 +48,24 @@ const OUTCOME_LABELS: Record<Detail['outcome'], string> = {
   already_exists: 'ya estaba asignado',
   cancelled: 'cancelado (no se vuelve a crear)',
   archived: 'archivado',
+};
+
+// The new look's class strings of the elements that keep their identity across a look change. The three
+// cards are the kit Card's own string (`components/ui/kit/Card.tsx`, a static card) with this section's
+// additions at the end; the row buttons are the kit's small default and outline buttons.
+const CARD_NUEVO =
+  'block min-w-0 rounded-lg bg-white text-left shadow-md nuevo:border nuevo:border-brand_primary/[0.12] nuevo:[box-shadow:none]';
+const NUEVO = {
+  loading: `${CARD_NUEVO} mt-6 flex justify-center p-6`,
+  error: `${CARD_NUEVO} mt-6 p-4 text-sm text-red-600`,
+  card: `${CARD_NUEVO} mt-6 overflow-hidden`,
+  notice:
+    'mx-[18px] mt-4 rounded border border-green-600/25 border-l-4 border-l-green-600 bg-green-100 px-3 py-2 text-sm text-brand_primary',
+  actionError:
+    'mx-[18px] mt-4 rounded border border-red-600/25 border-l-4 border-l-red-600 bg-red-100 px-3 py-2 text-sm text-brand_primary',
+  row: 'flex flex-col gap-2 px-[18px] py-[14px] sm:flex-row sm:items-center sm:justify-between',
+  assign: buttonClasses({ variant: 'default', size: 'sm' }),
+  outline: buttonClasses({ variant: 'outline', size: 'sm' }),
 };
 
 function summarize(details: Detail[]): string {
@@ -105,7 +123,7 @@ export default function ViaResponsiblesSection({ schoolId }: { schoolId: number 
     setNotice(null);
     load();
   }, [load]);
-  // Redesign, Gestor de Cambio, release GC3: the new look (an account that chose it) draws the kit's pieces
+  // Redesign, Gestor de Cambio, release GC3: the new look (an account that chose it) draws the kit's classes
   // and the kit's dialog; the state, the reads, the writes, the words and the focus return are today's.
   const isNuevo = useLook().look === 'nuevo';
 
@@ -148,34 +166,38 @@ export default function ViaResponsiblesSection({ schoolId }: { schoolId: number 
     if (ok) setModal(null);
   };
 
-  if (isNuevo) {
-    if (loading) {
-      return (
-        <Card className="mt-6 flex justify-center p-6">
-          <Spinner size="sm" />
-        </Card>
-      );
-    }
-
-    if (loadError) {
-      return (
-        <Card className="mt-6 p-4 text-sm text-red-600" data-testid="via-responsibles-error">
-          {loadError}
-        </Card>
-      );
-    }
-
-    if (vias.length === 0) return null;
-
-    const candidatesInModal = modal
-      ? candidates.filter((c) => c.id !== modal.via.responsible?.id)
-      : [];
-    const closeModal = () => {
-      if (saving === null) setModal(null);
-    };
-
+  // ONE tree in both looks (release GC3, send-back 1): the card, its rows and every button keep their place
+  // and type when the look changes, so the focus on a button and the button the dialog gives the focus back
+  // to (`dialogTrigger`) survive; only the class strings, the kit buttons' `type` and the purely decorative
+  // pieces are chosen by the look. Today's literals are kept byte for byte. The dialog: see its own note.
+  if (loading) {
     return (
-      <Card className="mt-6 overflow-hidden" data-testid="via-responsibles-section">
+      <div className={isNuevo ? NUEVO.loading : 'bg-white shadow-md rounded-lg p-6 mt-6 flex justify-center'}>
+        {isNuevo ? <Spinner size="sm" /> : <Loader2 className="w-5 h-5 animate-spin text-brand_primary" />}
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className={isNuevo ? NUEVO.error : 'bg-white shadow-md rounded-lg p-4 mt-6 text-sm text-red-700'} data-testid="via-responsibles-error">
+        {loadError}
+      </div>
+    );
+  }
+
+  if (vias.length === 0) return null;
+
+  const modalCandidates = modal
+    ? candidates.filter((c) => c.id !== modal.via.responsible?.id)
+    : [];
+  const closeModal = () => {
+    if (saving === null) setModal(null);
+  };
+
+  return (
+    <div className={isNuevo ? NUEVO.card : 'bg-white shadow-md rounded-lg overflow-hidden mt-6'} data-testid="via-responsibles-section">
+      {isNuevo ? (
         <CardHeader>
           <div className="grid gap-1">
             <CardTitle>Registros del equipo directivo</CardTitle>
@@ -184,98 +206,101 @@ export default function ViaResponsiblesSection({ schoolId }: { schoolId: number 
             </p>
           </div>
         </CardHeader>
+      ) : (
+        <div className="p-4 border-b border-gray-200">
+          <h3 className="text-lg font-semibold text-brand_primary">Registros del equipo directivo</h3>
+          <p className="text-sm text-brand_primary/60">
+            Estas vías las responde una persona del equipo directivo de la escuela, no el docente de cada curso.
+          </p>
+        </div>
+      )}
 
-        {notice && (
-          <div
-            className="mx-[18px] mt-4 rounded border border-green-600/25 border-l-4 border-l-green-600 bg-green-100 px-3 py-2 text-sm text-brand_primary"
-            data-testid="via-responsibles-notice"
-          >
-            <strong>{notice.label}:</strong> {notice.message}
-            <button className="ml-2 underline" onClick={() => setNotice(null)}>Cerrar</button>
-          </div>
-        )}
-        {actionError && !modal && (
-          <div
-            className="mx-[18px] mt-4 rounded border border-red-600/25 border-l-4 border-l-red-600 bg-red-100 px-3 py-2 text-sm text-brand_primary"
-            data-testid="via-responsibles-action-error"
-          >
-            {actionError.message}
-            {actionError.templates && actionError.templates.length > 0 && <> ({actionError.templates.join(', ')})</>}
-          </div>
-        )}
+      {notice && (
+        <div className={isNuevo ? NUEVO.notice : 'mx-4 mt-4 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800'} data-testid="via-responsibles-notice">
+          <strong>{notice.label}:</strong> {notice.message}
+          <button className="ml-2 underline" onClick={() => setNotice(null)}>Cerrar</button>
+        </div>
+      )}
+      {actionError && !modal && (
+        <div className={isNuevo ? NUEVO.actionError : 'mx-4 mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800'} data-testid="via-responsibles-action-error">
+          {actionError.message}
+          {actionError.templates && actionError.templates.length > 0 && <> ({actionError.templates.join(', ')})</>}
+        </div>
+      )}
 
-        <ul className="divide-y divide-brand_primary/[0.08]">
-          {vias.map((via) => (
-            <li
-              key={via.area}
-              className="flex flex-col gap-2 px-[18px] py-[14px] sm:flex-row sm:items-center sm:justify-between"
-              data-testid={`via-row-${via.area}`}
-            >
-              <div className="min-w-0">
-                <p className="font-semibold text-brand_primary">{via.label}</p>
-                <p className="text-sm text-gray-700">
-                  {via.responsible ? (
-                    <>
-                      <UserCheck className="mr-1 inline h-4 w-4 text-green-600" />
-                      {via.responsible.name}
-                      {via.responsible.email ? <span className="text-gray-600"> · {via.responsible.email}</span> : null}
-                    </>
-                  ) : (
-                    'Sin responsable asignado'
-                  )}
-                </p>
-                <p className="text-xs text-gray-600">
-                  {via.templates.length === 0
-                    ? 'Aún no hay templates publicados en esta vía.'
-                    : `${via.templates.length} template${via.templates.length === 1 ? '' : 's'} publicado${via.templates.length === 1 ? '' : 's'}`}
-                  {via.responsible && via.pendingTemplates.length > 0 && (
-                    <span className="font-semibold text-amber-700" data-testid={`via-pending-${via.area}`}>
-                      {' '}· {via.pendingTemplates.length} pendiente{via.pendingTemplates.length === 1 ? '' : 's'} de entregar
-                    </span>
-                  )}
-                </p>
-              </div>
+      <ul className={isNuevo ? 'divide-y divide-brand_primary/[0.08]' : 'divide-y divide-gray-100'}>
+        {vias.map((via) => (
+          <li key={via.area} className={isNuevo ? NUEVO.row : 'p-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between'} data-testid={`via-row-${via.area}`}>
+            <div className="min-w-0">
+              <p className={isNuevo ? 'font-semibold text-brand_primary' : 'font-medium text-brand_primary'}>{via.label}</p>
+              <p className={isNuevo ? 'text-sm text-gray-700' : 'text-sm text-brand_primary/70'}>
+                {via.responsible ? (
+                  <>
+                    <UserCheck className={isNuevo ? 'mr-1 inline h-4 w-4 text-green-600' : 'inline w-4 h-4 mr-1 text-green-600'} />
+                    {via.responsible.name}
+                    {via.responsible.email ? <span className={isNuevo ? 'text-gray-600' : 'text-brand_primary/50'}> · {via.responsible.email}</span> : null}
+                  </>
+                ) : (
+                  'Sin responsable asignado'
+                )}
+              </p>
+              <p className={isNuevo ? 'text-xs text-gray-600' : 'text-xs text-brand_primary/50'}>
+                {via.templates.length === 0
+                  ? 'Aún no hay templates publicados en esta vía.'
+                  : `${via.templates.length} template${via.templates.length === 1 ? '' : 's'} publicado${via.templates.length === 1 ? '' : 's'}`}
+                {via.responsible && via.pendingTemplates.length > 0 && (
+                  <span className={isNuevo ? 'font-semibold text-amber-700' : 'text-amber-700'} data-testid={`via-pending-${via.area}`}>
+                    {' '}· {via.pendingTemplates.length} pendiente{via.pendingTemplates.length === 1 ? '' : 's'} de entregar
+                  </span>
+                )}
+              </p>
+            </div>
 
-              {canWrite && (
-                <div className="flex shrink-0 flex-wrap gap-2">
-                  {!via.responsible ? (
-                    <Button
-                      variant="default"
-                      size="sm"
-                      data-testid={`via-assign-${via.area}`}
-                      onClick={(e: React.MouseEvent<HTMLElement>) => openModal(via, 'assign', e.currentTarget)}
+            {canWrite && (
+              <div className={isNuevo ? 'flex shrink-0 flex-wrap gap-2' : 'flex gap-2 shrink-0'}>
+                {!via.responsible ? (
+                  <button
+                    type={isNuevo ? 'button' : undefined}
+                    data-testid={`via-assign-${via.area}`}
+                    onClick={(e) => openModal(via, 'assign', e.currentTarget)}
+                    disabled={saving !== null}
+                    className={isNuevo ? NUEVO.assign : 'px-3 py-1.5 text-sm bg-brand_primary text-white rounded-lg hover:bg-brand_primary/90 disabled:opacity-50'}
+                  >
+                    Asignar
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type={isNuevo ? 'button' : undefined}
+                      data-testid={`via-resend-${via.area}`}
+                      onClick={() => submit(via, 'assign', via.responsible!.id)}
                       disabled={saving !== null}
+                      className={isNuevo ? NUEVO.outline : 'px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50'}
                     >
-                      Asignar
-                    </Button>
-                  ) : (
-                    <>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        data-testid={`via-resend-${via.area}`}
-                        onClick={() => submit(via, 'assign', via.responsible!.id)}
-                        disabled={saving !== null}
-                      >
-                        {saving === via.area ? 'Enviando…' : 'Reenviar'}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        data-testid={`via-replace-${via.area}`}
-                        onClick={(e: React.MouseEvent<HTMLElement>) => openModal(via, 'replace', e.currentTarget)}
-                        disabled={saving !== null}
-                      >
-                        Reemplazar
-                      </Button>
-                    </>
-                  )}
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+                      {saving === via.area ? 'Enviando…' : 'Reenviar'}
+                    </button>
+                    <button
+                      type={isNuevo ? 'button' : undefined}
+                      data-testid={`via-replace-${via.area}`}
+                      onClick={(e) => openModal(via, 'replace', e.currentTarget)}
+                      disabled={saving !== null}
+                      className={isNuevo ? NUEVO.outline : 'px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50'}
+                    >
+                      Reemplazar
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
 
+      {/* The dialog is the one piece still chosen whole by the look: today's window sits beside its veil, the
+          kit's inside it, so no one element can be both without changing today's markup or the new look's
+          classes. Its state (`modal`, `selected`, `saving`, the errors) is this section's and survives a look
+          change; the window is drawn again, and the focus still goes back to `dialogTrigger`, which survives. */}
+      {isNuevo ? (
         <Dialog
           open={modal !== null}
           onClose={closeModal}
@@ -308,7 +333,7 @@ export default function ViaResponsiblesSection({ schoolId }: { schoolId: number 
         >
           {modal && (
             <>
-              {candidatesInModal.length === 0 ? (
+              {modalCandidates.length === 0 ? (
                 <p className="text-sm text-gray-600">No hay otras personas activas en el equipo directivo de esta escuela.</p>
               ) : (
                 <Field label="Persona del equipo directivo">
@@ -319,7 +344,7 @@ export default function ViaResponsiblesSection({ schoolId }: { schoolId: number 
                     onChange={(e) => setSelected(e.target.value)}
                   >
                     <option value="">-- Seleccionar --</option>
-                    {candidatesInModal.map((c) => (
+                    {modalCandidates.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}{c.email ? ` (${c.email})` : ''}
                       </option>
@@ -336,194 +361,83 @@ export default function ViaResponsiblesSection({ schoolId }: { schoolId: number 
             </>
           )}
         </Dialog>
-      </Card>
-    );
-  }
-
-  if (loading) {
-    return (
-      <div className="bg-white shadow-md rounded-lg p-6 mt-6 flex justify-center">
-        <Loader2 className="w-5 h-5 animate-spin text-brand_primary" />
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div className="bg-white shadow-md rounded-lg p-4 mt-6 text-sm text-red-700" data-testid="via-responsibles-error">
-        {loadError}
-      </div>
-    );
-  }
-
-  if (vias.length === 0) return null;
-
-  const modalCandidates = modal
-    ? candidates.filter((c) => c.id !== modal.via.responsible?.id)
-    : [];
-
-  return (
-    <div className="bg-white shadow-md rounded-lg overflow-hidden mt-6" data-testid="via-responsibles-section">
-      <div className="p-4 border-b border-gray-200">
-        <h3 className="text-lg font-semibold text-brand_primary">Registros del equipo directivo</h3>
-        <p className="text-sm text-brand_primary/60">
-          Estas vías las responde una persona del equipo directivo de la escuela, no el docente de cada curso.
-        </p>
-      </div>
-
-      {notice && (
-        <div className="mx-4 mt-4 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800" data-testid="via-responsibles-notice">
-          <strong>{notice.label}:</strong> {notice.message}
-          <button className="ml-2 underline" onClick={() => setNotice(null)}>Cerrar</button>
-        </div>
-      )}
-      {actionError && !modal && (
-        <div className="mx-4 mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" data-testid="via-responsibles-action-error">
-          {actionError.message}
-          {actionError.templates && actionError.templates.length > 0 && <> ({actionError.templates.join(', ')})</>}
-        </div>
-      )}
-
-      <ul className="divide-y divide-gray-100">
-        {vias.map((via) => (
-          <li key={via.area} className="p-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between" data-testid={`via-row-${via.area}`}>
-            <div className="min-w-0">
-              <p className="font-medium text-brand_primary">{via.label}</p>
-              <p className="text-sm text-brand_primary/70">
-                {via.responsible ? (
-                  <>
-                    <UserCheck className="inline w-4 h-4 mr-1 text-green-600" />
-                    {via.responsible.name}
-                    {via.responsible.email ? <span className="text-brand_primary/50"> · {via.responsible.email}</span> : null}
-                  </>
-                ) : (
-                  'Sin responsable asignado'
-                )}
-              </p>
-              <p className="text-xs text-brand_primary/50">
-                {via.templates.length === 0
-                  ? 'Aún no hay templates publicados en esta vía.'
-                  : `${via.templates.length} template${via.templates.length === 1 ? '' : 's'} publicado${via.templates.length === 1 ? '' : 's'}`}
-                {via.responsible && via.pendingTemplates.length > 0 && (
-                  <span className="text-amber-700" data-testid={`via-pending-${via.area}`}>
-                    {' '}· {via.pendingTemplates.length} pendiente{via.pendingTemplates.length === 1 ? '' : 's'} de entregar
-                  </span>
-                )}
-              </p>
-            </div>
-
-            {canWrite && (
-              <div className="flex gap-2 shrink-0">
-                {!via.responsible ? (
-                  <button
-                    data-testid={`via-assign-${via.area}`}
-                    onClick={(e) => openModal(via, 'assign', e.currentTarget)}
-                    disabled={saving !== null}
-                    className="px-3 py-1.5 text-sm bg-brand_primary text-white rounded-lg hover:bg-brand_primary/90 disabled:opacity-50"
+      ) : (
+        // Radix dialog: focus moves in and is trapped, Escape closes, focus returns to the trigger.
+        <DialogPrimitive.Root open={modal !== null} onOpenChange={(open) => { if (!open && saving === null) setModal(null); }}>
+          <DialogPrimitive.Portal>
+            <DialogPrimitive.Overlay className="fixed inset-0 bg-black/50 z-50" />
+            {modal && (
+              <DialogPrimitive.Content
+                onCloseAutoFocus={(e) => e.preventDefault()}
+                className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 bg-white rounded-lg shadow-xl focus:outline-none"
+                data-testid="via-modal"
+              >
+                <div className="p-4 border-b border-gray-200 flex items-center justify-between">
+                  <DialogPrimitive.Title className="text-lg font-semibold text-brand_primary">
+                    {modal.mode === 'assign' ? 'Asignar responsable' : 'Reemplazar responsable'} · {modal.via.label}
+                  </DialogPrimitive.Title>
+                  <DialogPrimitive.Close
+                    data-testid="via-modal-close"
+                    aria-label="Cerrar"
+                    className="p-1 hover:bg-brand_beige rounded"
                   >
-                    Asignar
+                    <X className="w-5 h-5 text-brand_primary/60" aria-hidden="true" />
+                  </DialogPrimitive.Close>
+                </div>
+                <div className="p-4 space-y-3">
+                  <DialogPrimitive.Description className="text-sm text-brand_primary/70">
+                    {modal.mode === 'assign'
+                      ? 'Elija a la persona del equipo directivo que responderá los registros de esta vía.'
+                      : 'Solo es posible mientras la persona actual no haya comenzado ningún registro de esta vía.'}
+                  </DialogPrimitive.Description>
+                  {modalCandidates.length === 0 ? (
+                    <p className="text-sm text-brand_primary/60">No hay otras personas activas en el equipo directivo de esta escuela.</p>
+                  ) : (
+                    <div>
+                      <label htmlFor="via-modal-select" className="block text-sm font-medium text-brand_primary mb-1">
+                        Persona del equipo directivo
+                      </label>
+                      <select
+                        id="via-modal-select"
+                        data-testid="via-modal-select"
+                        value={selected}
+                        onChange={(e) => setSelected(e.target.value)}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand_accent text-brand_primary"
+                      >
+                        <option value="">-- Seleccionar --</option>
+                        {modalCandidates.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}{c.email ? ` (${c.email})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                  {actionError && (
+                    <p className="text-sm text-red-700" role="alert" data-testid="via-modal-error">
+                      {actionError.message}
+                      {actionError.templates && actionError.templates.length > 0 && <> ({actionError.templates.join(', ')})</>}
+                    </p>
+                  )}
+                </div>
+                <div className="p-4 border-t border-gray-200 flex justify-end gap-2">
+                  <DialogPrimitive.Close className="px-4 py-2 text-sm text-brand_primary/70 hover:bg-gray-100 rounded-lg">
+                    Cancelar
+                  </DialogPrimitive.Close>
+                  <button
+                    data-testid="via-modal-confirm"
+                    onClick={confirmModal}
+                    disabled={!selected || saving !== null}
+                    className="px-4 py-2 text-sm bg-brand_primary text-white rounded-lg hover:bg-brand_primary/90 disabled:opacity-50"
+                  >
+                    {saving ? 'Guardando…' : modal.mode === 'assign' ? 'Asignar' : 'Reemplazar'}
                   </button>
-                ) : (
-                  <>
-                    <button
-                      data-testid={`via-resend-${via.area}`}
-                      onClick={() => submit(via, 'assign', via.responsible!.id)}
-                      disabled={saving !== null}
-                      className="px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
-                    >
-                      {saving === via.area ? 'Enviando…' : 'Reenviar'}
-                    </button>
-                    <button
-                      data-testid={`via-replace-${via.area}`}
-                      onClick={(e) => openModal(via, 'replace', e.currentTarget)}
-                      disabled={saving !== null}
-                      className="px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
-                    >
-                      Reemplazar
-                    </button>
-                  </>
-                )}
-              </div>
+                </div>
+              </DialogPrimitive.Content>
             )}
-          </li>
-        ))}
-      </ul>
-
-      {/* Radix dialog: focus moves in and is trapped, Escape closes, focus returns to the trigger. */}
-      <DialogPrimitive.Root open={modal !== null} onOpenChange={(open) => { if (!open && saving === null) setModal(null); }}>
-        <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 bg-black/50 z-50" />
-          {modal && (
-            <DialogPrimitive.Content
-              onCloseAutoFocus={(e) => e.preventDefault()}
-              className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 bg-white rounded-lg shadow-xl focus:outline-none"
-              data-testid="via-modal"
-            >
-              <div className="p-4 border-b border-gray-200 flex items-center justify-between">
-                <DialogPrimitive.Title className="text-lg font-semibold text-brand_primary">
-                  {modal.mode === 'assign' ? 'Asignar responsable' : 'Reemplazar responsable'} · {modal.via.label}
-                </DialogPrimitive.Title>
-                <DialogPrimitive.Close
-                  data-testid="via-modal-close"
-                  aria-label="Cerrar"
-                  className="p-1 hover:bg-brand_beige rounded"
-                >
-                  <X className="w-5 h-5 text-brand_primary/60" aria-hidden="true" />
-                </DialogPrimitive.Close>
-              </div>
-              <div className="p-4 space-y-3">
-                <DialogPrimitive.Description className="text-sm text-brand_primary/70">
-                  {modal.mode === 'assign'
-                    ? 'Elija a la persona del equipo directivo que responderá los registros de esta vía.'
-                    : 'Solo es posible mientras la persona actual no haya comenzado ningún registro de esta vía.'}
-                </DialogPrimitive.Description>
-                {modalCandidates.length === 0 ? (
-                  <p className="text-sm text-brand_primary/60">No hay otras personas activas en el equipo directivo de esta escuela.</p>
-                ) : (
-                  <div>
-                    <label htmlFor="via-modal-select" className="block text-sm font-medium text-brand_primary mb-1">
-                      Persona del equipo directivo
-                    </label>
-                    <select
-                      id="via-modal-select"
-                      data-testid="via-modal-select"
-                      value={selected}
-                      onChange={(e) => setSelected(e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand_accent text-brand_primary"
-                    >
-                      <option value="">-- Seleccionar --</option>
-                      {modalCandidates.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}{c.email ? ` (${c.email})` : ''}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-                {actionError && (
-                  <p className="text-sm text-red-700" role="alert" data-testid="via-modal-error">
-                    {actionError.message}
-                    {actionError.templates && actionError.templates.length > 0 && <> ({actionError.templates.join(', ')})</>}
-                  </p>
-                )}
-              </div>
-              <div className="p-4 border-t border-gray-200 flex justify-end gap-2">
-                <DialogPrimitive.Close className="px-4 py-2 text-sm text-brand_primary/70 hover:bg-gray-100 rounded-lg">
-                  Cancelar
-                </DialogPrimitive.Close>
-                <button
-                  data-testid="via-modal-confirm"
-                  onClick={confirmModal}
-                  disabled={!selected || saving !== null}
-                  className="px-4 py-2 text-sm bg-brand_primary text-white rounded-lg hover:bg-brand_primary/90 disabled:opacity-50"
-                >
-                  {saving ? 'Guardando…' : modal.mode === 'assign' ? 'Asignar' : 'Reemplazar'}
-                </button>
-              </div>
-            </DialogPrimitive.Content>
-          )}
-        </DialogPrimitive.Portal>
-      </DialogPrimitive.Root>
+          </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
+      )}
     </div>
   );
 }

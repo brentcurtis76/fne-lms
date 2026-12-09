@@ -318,6 +318,9 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  // Put the page address back: all jsdom test files share one process, so an address
+  // left here (such as ?section=messaging&thread=...) would carry over to the next test file.
+  window.history.replaceState({}, '', '/');
 });
 
 const LONG_NAME = 'N'.repeat(100);

@@ -1,0 +1,15 @@
+{
+  "PC-P1. no session: /login; a session without the admin role: /dashboard; both on the bare loading": "a599c2c5d82d081c0494b030182413f38840c8261579ed47bc7f40f519ff1434",
+  "PC-P10. «Desactivar» (DELETE, no question), «Activar» (PUT), and a refusal": "44b61a3ef0e9782b62ea58421c8949b5cf3ed3f2b8c17ab738ca459c4ed2315d",
+  "PC-P11. the toggle held: its spinner, the button disabled": "c38d1efdf1c20775ee3bdf653f5a2e6c4cec50daa9afbb56570541804155a73b",
+  "PC-P12. «Volver a configuración», and the frame’s sign-out": "0756f3853dd570295d98db672b50987761453e5cca7e466786b3b25590f304fd",
+  "PC-P13. the page component’s hooks, in order": "27e0be5434d5dbd8798b5b573eacbd2120ae0824f1c5e1b1a0ae2b37a56ebc25",
+  "PC-P2. session pending: the bare loading spinner": "ed3f79f9049353b44719b1b68f81df158ae474dcac17a3f6d189c50d2566fe82",
+  "PC-P3. the list held: the list spinner": "29ab77a71898c9f29f233ecf1817f3ba88ecdbf79de9bc8d47a83d7d90519973",
+  "PC-P4. the list: structural, required, optional, inactive, options and help": "0684c628cb12ef009721ae98c77a27988da597d8b164610e0b788559d80dc9b4",
+  "PC-P5. empty list; then the first question button opens the form and hides itself": "67b49ab8d06a61c1ce793ef07e0ee78fc35b5affdc0a42d5e525d4480fa9feeb",
+  "PC-P6. list errors: with a text, without one, rejected": "9d99db9e02c5e0ce4f2876bd2f6f06e1ccbe4736af8d9bfad4679e330c5cf668",
+  "PC-P7. new question: validation toasts, the options field, POST, toast, list read again": "be896fdf338a44ede4d0189ad26cc0403a8889adcba0ac44820ce3734ebb10cb",
+  "PC-P8. editing a structural question: its mark, the type locked, PUT without the type": "2647036bb7fd816d24e3d762bf1e601fa92fded765737b5ab27d818eabfdaf65",
+  "PC-P9. editing a plain question, a save that fails, the form closed by X and by «Cancelar»": "7cb629e7f054445b631465a4693fd5635ebbdbcca1d712a2398d829bda24c84b"
+}

@@ -10,6 +10,8 @@ import ChangeHistorySection from '@/components/school/ChangeHistorySection';
 import { TRANSVERSAL_CONTEXT_FIELD_LABELS } from '@/lib/constants/transversal-context';
 import type { GradeLevel, PeriodSystem, SaveTransversalContextRequest, ContextGeneralQuestion } from '@/types/assessment-builder';
 import { GRADE_LEVEL_LABELS, GRADE_LEVEL_CATEGORIES } from '@/types/assessment-builder';
+import { useLook } from '@/contexts/LookContext';
+import { CRUMBS_CONTEXTO_EDITAR, E } from '@/components/gestor-nuevo/contexto-editar/contextoEditarClases';
 
 // Known widget types that have specialized rendering
 const KNOWN_WIDGET_TYPES = new Set([
@@ -227,6 +229,10 @@ const TransversalContextEdit: React.FC = () => {
     }
   }, [schoolId, hasPermission, fetchQuestions]);
 
+  // Redesign, release GC3: the new look (an account that chose it) keeps this page's ONE tree and only chooses
+  // other class strings (`E`); today's strings stay written below. While the look is unknown it counts as today's.
+  const nuevo = useLook().look === 'nuevo';
+
   // Toggle grade level selection
   const toggleGradeLevel = (level: GradeLevel) => {
     setFormData(prev => {
@@ -413,12 +419,12 @@ const TransversalContextEdit: React.FC = () => {
   // ====================================================================
 
   const renderTotalStudents = (q: ContextGeneralQuestion) => (
-    <div key={q.id} className="bg-white shadow-md rounded-lg p-6">
-      <h3 className="text-lg font-semibold text-brand_blue mb-2">
+    <div key={q.id} className={nuevo ? E.tarjeta : 'bg-white shadow-md rounded-lg p-6'}>
+      <h3 className={nuevo ? E.pregunta : 'text-lg font-semibold text-brand_blue mb-2'}>
         {q.question_text}
       </h3>
       {q.help_text && (
-        <p className="text-sm text-gray-500 mb-4">{q.help_text}</p>
+        <p className={nuevo ? E.ayuda : 'text-sm text-gray-500 mb-4'}>{q.help_text}</p>
       )}
       <input
         type="number"
@@ -428,36 +434,36 @@ const TransversalContextEdit: React.FC = () => {
           total_students: parseInt(e.target.value) || 0
         }))}
         min={1}
-        className={`w-full max-w-xs px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand_blue ${
+        className={nuevo ? E.campo(Boolean(errors.total_students), 'corto') : `w-full max-w-xs px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand_blue ${
           errors.total_students ? 'border-red-500' : 'border-gray-300'
         }`}
         placeholder="Ej: 500"
       />
       {errors.total_students && (
-        <p className="mt-2 text-sm text-red-500">{errors.total_students}</p>
+        <p className={nuevo ? E.error : 'mt-2 text-sm text-red-500'}>{errors.total_students}</p>
       )}
     </div>
   );
 
   const renderGradeLevels = (q: ContextGeneralQuestion) => (
-    <div key={q.id} className="bg-white shadow-md rounded-lg p-6">
-      <h3 className="text-lg font-semibold text-brand_blue mb-2">
+    <div key={q.id} className={nuevo ? E.tarjeta : 'bg-white shadow-md rounded-lg p-6'}>
+      <h3 className={nuevo ? E.pregunta : 'text-lg font-semibold text-brand_blue mb-2'}>
         {q.question_text}
       </h3>
       {q.help_text && (
-        <p className="text-sm text-gray-500 mb-4">{q.help_text}</p>
+        <p className={nuevo ? E.ayuda : 'text-sm text-gray-500 mb-4'}>{q.help_text}</p>
       )}
 
       {/* Preescolar */}
-      <div className="mb-4">
-        <h4 className="text-sm font-medium text-gray-700 mb-2">Preescolar</h4>
-        <div className="flex flex-wrap gap-2">
+      <div className={nuevo ? E.grupo : 'mb-4'}>
+        <h4 className={nuevo ? E.grupoTitulo : 'text-sm font-medium text-gray-700 mb-2'}>Preescolar</h4>
+        <div className={nuevo ? E.opciones : 'flex flex-wrap gap-2'}>
           {GRADE_LEVEL_CATEGORIES.preescolar.map(level => (
             <button
               key={level}
               type="button"
               onClick={() => toggleGradeLevel(level)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+              className={nuevo ? E.opcion(formData.grade_levels.includes(level), 'chip') : `px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                 formData.grade_levels.includes(level)
                   ? 'bg-brand_blue text-white'
                   : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -470,15 +476,15 @@ const TransversalContextEdit: React.FC = () => {
       </div>
 
       {/* Basica */}
-      <div className="mb-4">
-        <h4 className="text-sm font-medium text-gray-700 mb-2">Educación Básica</h4>
-        <div className="flex flex-wrap gap-2">
+      <div className={nuevo ? E.grupo : 'mb-4'}>
+        <h4 className={nuevo ? E.grupoTitulo : 'text-sm font-medium text-gray-700 mb-2'}>Educación Básica</h4>
+        <div className={nuevo ? E.opciones : 'flex flex-wrap gap-2'}>
           {GRADE_LEVEL_CATEGORIES.basica.map(level => (
             <button
               key={level}
               type="button"
               onClick={() => toggleGradeLevel(level)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+              className={nuevo ? E.opcion(formData.grade_levels.includes(level), 'chip') : `px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                 formData.grade_levels.includes(level)
                   ? 'bg-brand_blue text-white'
                   : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -491,15 +497,15 @@ const TransversalContextEdit: React.FC = () => {
       </div>
 
       {/* Media */}
-      <div className="mb-4">
-        <h4 className="text-sm font-medium text-gray-700 mb-2">Educación Media</h4>
-        <div className="flex flex-wrap gap-2">
+      <div className={nuevo ? E.grupo : 'mb-4'}>
+        <h4 className={nuevo ? E.grupoTitulo : 'text-sm font-medium text-gray-700 mb-2'}>Educación Media</h4>
+        <div className={nuevo ? E.opciones : 'flex flex-wrap gap-2'}>
           {GRADE_LEVEL_CATEGORIES.media.map(level => (
             <button
               key={level}
               type="button"
               onClick={() => toggleGradeLevel(level)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+              className={nuevo ? E.opcion(formData.grade_levels.includes(level), 'chip') : `px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                 formData.grade_levels.includes(level)
                   ? 'bg-brand_blue text-white'
                   : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -512,7 +518,7 @@ const TransversalContextEdit: React.FC = () => {
       </div>
 
       {errors.grade_levels && (
-        <p className="mt-2 text-sm text-red-500">{errors.grade_levels}</p>
+        <p className={nuevo ? E.error : 'mt-2 text-sm text-red-500'}>{errors.grade_levels}</p>
       )}
     </div>
   );
@@ -520,23 +526,23 @@ const TransversalContextEdit: React.FC = () => {
   const renderCoursesPerLevel = (q: ContextGeneralQuestion) => {
     if (formData.grade_levels.length === 0) return null;
     return (
-      <div key={q.id} className="bg-white shadow-md rounded-lg p-6">
-        <h3 className="text-lg font-semibold text-brand_blue mb-2">
+      <div key={q.id} className={nuevo ? E.tarjeta : 'bg-white shadow-md rounded-lg p-6'}>
+        <h3 className={nuevo ? E.pregunta : 'text-lg font-semibold text-brand_blue mb-2'}>
           {q.question_text}
         </h3>
         {q.help_text && (
-          <p className="text-sm text-gray-500 mb-4">{q.help_text}</p>
+          <p className={nuevo ? E.ayuda : 'text-sm text-gray-500 mb-4'}>{q.help_text}</p>
         )}
 
-        <div className="space-y-3">
+        <div className={nuevo ? E.lista : 'space-y-3'}>
           {[...formData.grade_levels]
             .sort((a, b) => {
               const order = [...GRADE_LEVEL_CATEGORIES.preescolar, ...GRADE_LEVEL_CATEGORIES.basica, ...GRADE_LEVEL_CATEGORIES.media];
               return order.indexOf(a) - order.indexOf(b);
             })
             .map(level => (
-              <div key={level} className="flex items-center gap-4">
-                <span className="w-32 text-sm font-medium text-gray-700">
+              <div key={level} className={nuevo ? E.filaCurso : 'flex items-center gap-4'}>
+                <span className={nuevo ? E.nivel : 'w-32 text-sm font-medium text-gray-700'}>
                   {GRADE_LEVEL_LABELS[level]}
                 </span>
                 <input
@@ -545,9 +551,9 @@ const TransversalContextEdit: React.FC = () => {
                   onChange={(e) => updateCoursesPerLevel(level, parseInt(e.target.value) || 1)}
                   min={1}
                   max={10}
-                  className="w-20 px-3 py-1.5 border border-gray-300 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-brand_blue"
+                  className={nuevo ? E.cantidad : 'w-20 px-3 py-1.5 border border-gray-300 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-brand_blue'}
                 />
-                <span className="text-sm text-gray-500">
+                <span className={nuevo ? E.unidad : 'text-sm text-gray-500'}>
                   {(formData.courses_per_level[level] || 1) === 1 ? 'curso' : 'cursos'}
                 </span>
               </div>
@@ -558,15 +564,15 @@ const TransversalContextEdit: React.FC = () => {
   };
 
   const renderImplementationYear = (q: ContextGeneralQuestion) => (
-    <div key={q.id} className="bg-white shadow-md rounded-lg p-6">
-      <h3 className="text-lg font-semibold text-brand_blue mb-2">
+    <div key={q.id} className={nuevo ? E.tarjeta : 'bg-white shadow-md rounded-lg p-6'}>
+      <h3 className={nuevo ? E.pregunta : 'text-lg font-semibold text-brand_blue mb-2'}>
         {q.question_text}
       </h3>
       {q.help_text && (
-        <p className="text-sm text-gray-500 mb-4">{q.help_text}</p>
+        <p className={nuevo ? E.ayuda : 'text-sm text-gray-500 mb-4'}>{q.help_text}</p>
       )}
 
-      <div className="flex flex-wrap gap-3">
+      <div className={nuevo ? E.opcionesAnchas : 'flex flex-wrap gap-3'}>
         {[1, 2, 3, 4, 5].map(year => (
           <button
             key={year}
@@ -575,7 +581,7 @@ const TransversalContextEdit: React.FC = () => {
               ...prev,
               implementation_year_2026: year as 1 | 2 | 3 | 4 | 5
             }))}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+            className={nuevo ? E.opcion(formData.implementation_year_2026 === year, 'boton') : `px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
               formData.implementation_year_2026 === year
                 ? 'bg-brand_blue text-white'
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -586,9 +592,9 @@ const TransversalContextEdit: React.FC = () => {
         ))}
       </div>
 
-      <div className="mt-4 p-3 bg-blue-50 rounded-lg flex items-start gap-2">
-        <Info className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" />
-        <p className="text-sm text-blue-700">
+      <div className={nuevo ? E.nota : 'mt-4 p-3 bg-blue-50 rounded-lg flex items-start gap-2'}>
+        <Info className={nuevo ? E.notaIcono : 'w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0'} />
+        <p className={nuevo ? E.notaTexto : 'text-sm text-blue-700'}>
           El año de implementación determina el nivel de madurez esperado para los registros.
           Año 1 = Incipiente, Año 5 = Consolidado.
         </p>
@@ -598,10 +604,10 @@ const TransversalContextEdit: React.FC = () => {
         <div
           role="alert"
           data-testid="context-year-change-warning"
-          className="mt-3 p-3 rounded-lg border border-amber-300 bg-amber-50 flex items-start gap-2"
+          className={nuevo ? E.aviso : 'mt-3 p-3 rounded-lg border border-amber-300 bg-amber-50 flex items-start gap-2'}
         >
-          <AlertTriangle className="w-4 h-4 text-amber-700 mt-0.5 flex-shrink-0" />
-          <p className="text-sm text-amber-800">
+          <AlertTriangle className={nuevo ? E.avisoIcono : 'w-4 h-4 text-amber-700 mt-0.5 flex-shrink-0'} />
+          <p className={nuevo ? E.avisoTexto : 'text-sm text-amber-800'}>
             Está cambiando el año de implementación de {savedYear} a {formData.implementation_year_2026}.
             Los registros ya creados conservan el año con el que fueron generados: no se reescriben ni se recalculan
             automáticamente. Si necesita actualizar registros existentes, solicite una resolución administrativa.
@@ -610,25 +616,25 @@ const TransversalContextEdit: React.FC = () => {
       )}
 
       {errors.implementation_year_2026 && (
-        <p className="mt-2 text-sm text-red-500">{errors.implementation_year_2026}</p>
+        <p className={nuevo ? E.error : 'mt-2 text-sm text-red-500'}>{errors.implementation_year_2026}</p>
       )}
     </div>
   );
 
   const renderProgramaInicia = (q: ContextGeneralQuestion) => (
-    <div key={q.id} className="bg-white shadow-md rounded-lg p-6">
-      <h3 className="text-lg font-semibold text-brand_blue mb-2">
+    <div key={q.id} className={nuevo ? E.tarjeta : 'bg-white shadow-md rounded-lg p-6'}>
+      <h3 className={nuevo ? E.pregunta : 'text-lg font-semibold text-brand_blue mb-2'}>
         {q.question_text}
       </h3>
       {q.help_text && (
-        <p className="text-sm text-gray-500 mb-4">{q.help_text}</p>
+        <p className={nuevo ? E.ayuda : 'text-sm text-gray-500 mb-4'}>{q.help_text}</p>
       )}
 
-      <div className="flex gap-3 mb-4">
+      <div className={nuevo ? E.siNo : 'flex gap-3 mb-4'}>
         <button
           type="button"
           onClick={() => setFormData(prev => ({ ...prev, programa_inicia_completed: true }))}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+          className={nuevo ? E.opcion(formData.programa_inicia_completed, 'boton') : `px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
             formData.programa_inicia_completed
               ? 'bg-brand_blue text-white'
               : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -644,7 +650,7 @@ const TransversalContextEdit: React.FC = () => {
             programa_inicia_hours: undefined,
             programa_inicia_year: undefined,
           }))}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+          className={nuevo ? E.opcion(!formData.programa_inicia_completed, 'boton') : `px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
             !formData.programa_inicia_completed
               ? 'bg-brand_blue text-white'
               : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -655,18 +661,18 @@ const TransversalContextEdit: React.FC = () => {
       </div>
 
       {formData.programa_inicia_completed && (
-        <div className="space-y-4 p-4 bg-gray-50 rounded-lg">
+        <div className={nuevo ? E.subpanel : 'space-y-4 p-4 bg-gray-50 rounded-lg'}>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className={nuevo ? E.etiqueta : 'block text-sm font-medium text-gray-700 mb-2'}>
               Horas completadas
             </label>
-            <div className="flex gap-3">
+            <div className={nuevo ? E.fila3 : 'flex gap-3'}>
               {([20, 40, 80] as const).map(hours => (
                 <button
                   key={hours}
                   type="button"
                   onClick={() => setFormData(prev => ({ ...prev, programa_inicia_hours: hours }))}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  className={nuevo ? E.opcion(formData.programa_inicia_hours === hours, 'boton') : `px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
                     formData.programa_inicia_hours === hours
                       ? 'bg-brand_blue text-white'
                       : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -679,7 +685,7 @@ const TransversalContextEdit: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+            <label className={nuevo ? E.etiqueta : 'block text-sm font-medium text-gray-700 mb-2'}>
               Año en que se completó
             </label>
             <input
@@ -692,7 +698,7 @@ const TransversalContextEdit: React.FC = () => {
               min={2015}
               max={2030}
               placeholder="Ej: 2024"
-              className="w-full max-w-xs px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand_blue"
+              className={nuevo ? E.campoAnio : 'w-full max-w-xs px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand_blue'}
             />
           </div>
         </div>
@@ -701,43 +707,43 @@ const TransversalContextEdit: React.FC = () => {
   );
 
   const renderPeriodSystem = (q: ContextGeneralQuestion) => (
-    <div key={q.id} className="bg-white shadow-md rounded-lg p-6">
-      <h3 className="text-lg font-semibold text-brand_blue mb-2">
+    <div key={q.id} className={nuevo ? E.tarjeta : 'bg-white shadow-md rounded-lg p-6'}>
+      <h3 className={nuevo ? E.pregunta : 'text-lg font-semibold text-brand_blue mb-2'}>
         {q.question_text}
       </h3>
       {q.help_text && (
-        <p className="text-sm text-gray-500 mb-4">{q.help_text}</p>
+        <p className={nuevo ? E.ayuda : 'text-sm text-gray-500 mb-4'}>{q.help_text}</p>
       )}
 
-      <div className="flex gap-4">
+      <div className={nuevo ? E.periodos : 'flex gap-4'}>
         <button
           type="button"
           onClick={() => setFormData(prev => ({ ...prev, period_system: 'semestral' }))}
-          className={`flex-1 px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
+          className={nuevo ? E.opcion(formData.period_system === 'semestral', 'bloque') : `flex-1 px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
             formData.period_system === 'semestral'
               ? 'bg-brand_blue text-white'
               : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
           }`}
         >
           Semestral
-          <span className="block text-xs opacity-80 mt-1">2 períodos por año</span>
+          <span className={nuevo ? E.periodoNota : 'block text-xs opacity-80 mt-1'}>2 períodos por año</span>
         </button>
         <button
           type="button"
           onClick={() => setFormData(prev => ({ ...prev, period_system: 'trimestral' }))}
-          className={`flex-1 px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
+          className={nuevo ? E.opcion(formData.period_system === 'trimestral', 'bloque') : `flex-1 px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
             formData.period_system === 'trimestral'
               ? 'bg-brand_blue text-white'
               : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
           }`}
         >
           Trimestral
-          <span className="block text-xs opacity-80 mt-1">3 períodos por año</span>
+          <span className={nuevo ? E.periodoNota : 'block text-xs opacity-80 mt-1'}>3 períodos por año</span>
         </button>
       </div>
 
       {errors.period_system && (
-        <p className="mt-2 text-sm text-red-500">{errors.period_system}</p>
+        <p className={nuevo ? E.error : 'mt-2 text-sm text-red-500'}>{errors.period_system}</p>
       )}
     </div>
   );
@@ -745,14 +751,14 @@ const TransversalContextEdit: React.FC = () => {
   const renderGenericQuestion = (q: ContextGeneralQuestion) => {
     const errorKey = `custom_${q.id}`;
     return (
-      <div key={q.id} className="bg-white shadow-md rounded-lg p-6">
-        <label className="block text-lg font-semibold text-brand_blue mb-1">
+      <div key={q.id} className={nuevo ? E.tarjeta : 'bg-white shadow-md rounded-lg p-6'}>
+        <label className={nuevo ? E.preguntaEtiqueta : 'block text-lg font-semibold text-brand_blue mb-1'}>
           {q.question_text}
-          {q.is_required && <span className="text-red-500 ml-1">*</span>}
+          {q.is_required && <span className={nuevo ? E.obligatoria : 'text-red-500 ml-1'}>*</span>}
         </label>
         {q.help_text && (
-          <p className="text-sm text-gray-500 mb-4 flex items-center gap-1">
-            <HelpCircle className="w-3.5 h-3.5" />
+          <p className={nuevo ? E.ayudaIcono : 'text-sm text-gray-500 mb-4 flex items-center gap-1'}>
+            <HelpCircle className={nuevo ? E.iconoAyuda : 'w-3.5 h-3.5'} />
             {q.help_text}
           </p>
         )}
@@ -763,7 +769,7 @@ const TransversalContextEdit: React.FC = () => {
             value={(customResponses[q.id] as string) || ''}
             onChange={(e) => updateCustomResponse(q.id, e.target.value)}
             placeholder={q.placeholder || ''}
-            className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand_blue ${
+            className={nuevo ? E.campo(Boolean(errors[errorKey]), 'ancho') : `w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand_blue ${
               errors[errorKey] ? 'border-red-500' : 'border-gray-300'
             }`}
           />
@@ -775,7 +781,7 @@ const TransversalContextEdit: React.FC = () => {
             onChange={(e) => updateCustomResponse(q.id, e.target.value)}
             placeholder={q.placeholder || ''}
             rows={3}
-            className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand_blue ${
+            className={nuevo ? E.campo(Boolean(errors[errorKey]), 'ancho') : `w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand_blue ${
               errors[errorKey] ? 'border-red-500' : 'border-gray-300'
             }`}
           />
@@ -787,20 +793,20 @@ const TransversalContextEdit: React.FC = () => {
             value={(customResponses[q.id] as number) ?? ''}
             onChange={(e) => updateCustomResponse(q.id, e.target.value ? Number(e.target.value) : '')}
             placeholder={q.placeholder || ''}
-            className={`w-full max-w-xs px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand_blue ${
+            className={nuevo ? E.campo(Boolean(errors[errorKey]), 'corto') : `w-full max-w-xs px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand_blue ${
               errors[errorKey] ? 'border-red-500' : 'border-gray-300'
             }`}
           />
         )}
 
         {q.question_type === 'scale' && (
-          <div className="flex gap-2">
+          <div className={nuevo ? E.escala : 'flex gap-2'}>
             {[1, 2, 3, 4, 5].map(n => (
               <button
                 key={n}
                 type="button"
                 onClick={() => updateCustomResponse(q.id, n)}
-                className={`w-10 h-10 rounded-lg text-sm font-medium transition-colors ${
+                className={nuevo ? E.opcion(customResponses[q.id] === n, 'cuadro') : `w-10 h-10 rounded-lg text-sm font-medium transition-colors ${
                   customResponses[q.id] === n
                     ? 'bg-brand_blue text-white'
                     : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -813,11 +819,11 @@ const TransversalContextEdit: React.FC = () => {
         )}
 
         {q.question_type === 'boolean' && (
-          <div className="flex gap-3">
+          <div className={nuevo ? E.fila3 : 'flex gap-3'}>
             <button
               type="button"
               onClick={() => updateCustomResponse(q.id, true)}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+              className={nuevo ? E.opcion(customResponses[q.id] === true, 'boton') : `px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
                 customResponses[q.id] === true
                   ? 'bg-brand_blue text-white'
                   : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -828,7 +834,7 @@ const TransversalContextEdit: React.FC = () => {
             <button
               type="button"
               onClick={() => updateCustomResponse(q.id, false)}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+              className={nuevo ? E.opcion(customResponses[q.id] === false, 'boton') : `px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
                 customResponses[q.id] === false
                   ? 'bg-brand_blue text-white'
                   : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -843,7 +849,7 @@ const TransversalContextEdit: React.FC = () => {
           <select
             value={(customResponses[q.id] as string) || ''}
             onChange={(e) => updateCustomResponse(q.id, e.target.value)}
-            className={`w-full max-w-sm px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand_blue ${
+            className={nuevo ? E.campo(Boolean(errors[errorKey]), 'medio') : `w-full max-w-sm px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand_blue ${
               errors[errorKey] ? 'border-red-500' : 'border-gray-300'
             }`}
           >
@@ -855,7 +861,7 @@ const TransversalContextEdit: React.FC = () => {
         )}
 
         {q.question_type === 'multiselect' && (
-          <div className="flex flex-wrap gap-2">
+          <div className={nuevo ? E.opciones : 'flex flex-wrap gap-2'}>
             {(q.options || []).map(opt => {
               const selected = Array.isArray(customResponses[q.id])
                 ? (customResponses[q.id] as string[]).includes(opt)
@@ -873,7 +879,7 @@ const TransversalContextEdit: React.FC = () => {
                       selected ? current.filter(v => v !== opt) : [...current, opt]
                     );
                   }}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                  className={nuevo ? E.opcion(selected, 'chip') : `px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
                     selected
                       ? 'bg-brand_blue text-white'
                       : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -887,7 +893,7 @@ const TransversalContextEdit: React.FC = () => {
         )}
 
         {errors[errorKey] && (
-          <p className="mt-2 text-sm text-red-500">{errors[errorKey]}</p>
+          <p className={nuevo ? E.error : 'mt-2 text-sm text-red-500'}>{errors[errorKey]}</p>
         )}
       </div>
     );
@@ -923,8 +929,8 @@ const TransversalContextEdit: React.FC = () => {
   // Loading state
   if (loading || hasPermission === null) {
     return (
-      <div className="min-h-screen bg-brand_beige flex justify-center items-center">
-        <p className="text-xl text-brand_blue">Cargando...</p>
+      <div className={nuevo ? E.cargando : 'min-h-screen bg-brand_beige flex justify-center items-center'}>
+        <p className={nuevo ? E.cargandoTexto : 'text-xl text-brand_blue'}>Cargando...</p>
       </div>
     );
   }
@@ -936,19 +942,19 @@ const TransversalContextEdit: React.FC = () => {
         user={user}
         currentPage="transversal-context"
         pageTitle=""
-        breadcrumbs={[]}
+        breadcrumbs={nuevo ? CRUMBS_CONTEXTO_EDITAR : []}
         isAdmin={false}
         onLogout={handleLogout}
         avatarUrl={avatarUrl}
       >
-        <div className="flex flex-col justify-center items-center min-h-[50vh]">
-          <div className="text-center p-8">
-            <h1 className="text-2xl font-semibold text-brand_blue mb-4">Acceso Denegado</h1>
-            <p className="text-gray-700 mb-6">
+        <div className={nuevo ? E.negado : 'flex flex-col justify-center items-center min-h-[50vh]'}>
+          <div className={nuevo ? E.negadoCaja : 'text-center p-8'}>
+            <h1 className={nuevo ? E.negadoTitulo : 'text-2xl font-semibold text-brand_blue mb-4'}>Acceso Denegado</h1>
+            <p className={nuevo ? E.negadoTexto : 'text-gray-700 mb-6'}>
               No tiene permiso para editar el contexto transversal.
             </p>
             <Link href="/dashboard" legacyBehavior>
-              <a className="px-6 py-2 bg-brand_blue text-white rounded-lg shadow hover:bg-opacity-90 transition-colors">
+              <a className={nuevo ? E.negadoBoton : 'px-6 py-2 bg-brand_blue text-white rounded-lg shadow hover:bg-opacity-90 transition-colors'}>
                 Ir al Panel
               </a>
             </Link>
@@ -963,7 +969,7 @@ const TransversalContextEdit: React.FC = () => {
       user={user}
       currentPage="transversal-context"
       pageTitle=""
-      breadcrumbs={[]}
+      breadcrumbs={nuevo ? CRUMBS_CONTEXTO_EDITAR : []}
       isAdmin={hasPermission}
       onLogout={handleLogout}
       avatarUrl={avatarUrl}
@@ -974,19 +980,19 @@ const TransversalContextEdit: React.FC = () => {
         subtitle={schoolName || 'Mi Escuela'}
       />
 
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div className={nuevo ? E.pagina : 'max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-6'}>
         {/* Back button */}
         <Link
           href={`/school/transversal-context?school_id=${schoolId}`}
           legacyBehavior
         >
-          <a className="inline-flex items-center text-sm text-gray-600 hover:text-brand_blue mb-6">
-            <ArrowLeft className="w-4 h-4 mr-1" />
+          <a className={nuevo ? E.volver : 'inline-flex items-center text-sm text-gray-600 hover:text-brand_blue mb-6'}>
+            <ArrowLeft className={nuevo ? E.volverIcono : 'w-4 h-4 mr-1'} />
             Volver al dashboard
           </a>
         </Link>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className={nuevo ? E.formulario : 'space-y-6'}>
           {/* Render all questions in display_order from DB */}
           {allQuestions.map(q => renderQuestion(q))}
 
@@ -994,15 +1000,15 @@ const TransversalContextEdit: React.FC = () => {
             <div
               role="alert"
               data-testid="context-blocked-courses"
-              className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800"
+              className={nuevo ? E.alerta : 'rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800'}
             >
-              <p className="font-semibold">No se guardó el contexto</p>
-              <p className="mt-1">{blockedSave.message}</p>
+              <p className={nuevo ? E.alertaTitulo : 'font-semibold'}>No se guardó el contexto</p>
+              <p className={nuevo ? E.alertaMensaje : 'mt-1'}>{blockedSave.message}</p>
               {blockedSave.courses.length > 0 && (
-                <ul className="mt-2 list-disc pl-5 space-y-1">
+                <ul className={nuevo ? E.alertaLista : 'mt-2 list-disc pl-5 space-y-1'}>
                   {blockedSave.courses.map(c => (
                     <li key={c.id}>
-                      <span className="font-medium">{c.course_name}</span>
+                      <span className={nuevo ? E.alertaCurso : 'font-medium'}>{c.course_name}</span>
                       {': '}
                       {c.activeAssignments} {c.activeAssignments === 1 ? 'docente asignado' : 'docentes asignados'}
                       {(c.inactiveAssignments ?? 0) > 0 && ` (${c.inactiveAssignments} en el historial)`}
@@ -1013,7 +1019,7 @@ const TransversalContextEdit: React.FC = () => {
                   ))}
                 </ul>
               )}
-              <p className="mt-2">
+              <p className={nuevo ? E.alertaNota : 'mt-2'}>
                 El historial de asignaciones y registros (incluido el archivado) se conserva y no puede eliminarse desde aquí.
                 Mantenga los niveles y cantidades actuales o solicite una resolución administrativa.
               </p>
@@ -1021,18 +1027,18 @@ const TransversalContextEdit: React.FC = () => {
           )}
 
           {saveError && (
-            <div role="alert" data-testid="context-save-error" className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800">
+            <div role="alert" data-testid="context-save-error" className={nuevo ? E.alerta : 'rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800'}>
               {saveError}
             </div>
           )}
 
           {/* Submit */}
-          <div className="flex items-center justify-end gap-3 pt-4">
+          <div className={nuevo ? E.acciones : 'flex items-center justify-end gap-3 pt-4'}>
             <Link
               href={`/school/transversal-context?school_id=${schoolId}`}
               legacyBehavior
             >
-              <a className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900">
+              <a className={nuevo ? E.cancelar : 'px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900'}>
                 Cancelar
               </a>
             </Link>
@@ -1040,16 +1046,16 @@ const TransversalContextEdit: React.FC = () => {
               type="submit"
               disabled={saving}
               data-testid="context-submit"
-              className="inline-flex items-center px-6 py-2 bg-brand_blue text-white rounded-lg font-medium hover:bg-brand_blue/90 disabled:opacity-50"
+              className={nuevo ? E.guardar : 'inline-flex items-center px-6 py-2 bg-brand_blue text-white rounded-lg font-medium hover:bg-brand_blue/90 disabled:opacity-50'}
             >
               {saving ? (
                 <>
-                  <span className="animate-spin mr-2">&#9696;</span>
+                  <span className={nuevo ? E.giro : 'animate-spin mr-2'}>&#9696;</span>
                   Guardando...
                 </>
               ) : (
                 <>
-                  <Save className="w-4 h-4 mr-2" />
+                  <Save className={nuevo ? E.iconoBoton : 'w-4 h-4 mr-2'} />
                   Guardar
                 </>
               )}

@@ -32,6 +32,11 @@ import { GRADE_LEVEL_LABELS } from '@/types/assessment-builder';
 import type { UserRoleType } from '@/types/roles';
 import { getTransversalContextDashboardCapabilities } from '@/lib/permissions/transversal-context-dashboard';
 import ViaResponsiblesSection from '@/components/school/ViaResponsiblesSection';
+import { createPortal } from 'react-dom';
+import { useLook } from '@/contexts/LookContext';
+import { useKeptNode, useSlotRef } from '@/components/sessions/admin-nuevo/keptNode';
+import ContextoTransversalNuevo from '@/components/gestor-nuevo/contexto/ContextoTransversalNuevo';
+import { CRUMBS_CONTEXTO, type DerivadosContexto, type EstadoContexto } from '@/components/gestor-nuevo/contexto/contextoNuevo';
 
 type DocenteOption = {
   id: string;
@@ -430,6 +435,22 @@ const TransversalContextDashboard: React.FC = () => {
     if (schoolId !== null) setLoading(true);
   }, [schoolId]);
 
+  // Redesign, Gestor de Cambio, release GC3: the new look (an account that chose it) draws its own view of
+  // this page's state; while the look is unknown it counts as today's, and a late look swaps the view once.
+  // The vías and the two histories read their own data, so a change of view must not mount them again:
+  // each is rendered once, at the same first places of both views' frame, into one element this page keeps,
+  // and each view only lends the place where that element sits (components/sessions/admin-nuevo/keptNode).
+  const isNuevo = useLook().look === 'nuevo';
+  const viaHost = useKeptNode();
+  const contextHistoryHost = useKeptNode();
+  const responsesHistoryHost = useKeptNode();
+  const clasicoViaPlace = useSlotRef(viaHost);
+  const nuevoViaPlace = useSlotRef(viaHost);
+  const clasicoContextHistoryPlace = useSlotRef(contextHistoryHost);
+  const nuevoContextHistoryPlace = useSlotRef(contextHistoryHost);
+  const clasicoResponsesHistoryPlace = useSlotRef(responsesHistoryHost);
+  const nuevoResponsesHistoryPlace = useSlotRef(responsesHistoryHost);
+
   const handleLogout = async () => {
     await supabase.auth.signOut();
     router.push('/login');
@@ -703,6 +724,27 @@ const TransversalContextDashboard: React.FC = () => {
     }
   };
 
+  // «Volver a Selección de Escuelas» (moved unchanged out of today's button, so both views call it).
+  const handleBackToSchoolSelection = async () => {
+    setSchoolId(null);
+    setSchoolName('');
+    setContext(null);
+    setCourseStructure([]);
+    setLoadingSchools(true);
+    try {
+      const response = await fetch('/api/school/transversal-context/schools');
+      const data = await response.json();
+      if (response.ok && data.schools) {
+        setSchools(data.schools);
+      }
+    } catch (err) {
+      console.error('Error fetching schools:', err);
+    } finally {
+      setLoadingSchools(false);
+    }
+    router.push('/school/transversal-context', undefined, { shallow: true });
+  };
+
   // D5: a client-side school switch changes the URL one paint before the auth
   // effect has resolved the new selection, so without this the previous
   // school's view — and its write controls — are painted under the new
@@ -715,6 +757,165 @@ const TransversalContextDashboard: React.FC = () => {
     typeof querySchoolIdParam === 'string' &&
     /^\d+$/.test(querySchoolIdParam) &&
     parseInt(querySchoolIdParam, 10) !== schoolId;
+
+  // The three kept pieces, each rendered once (today's keys and conditions), first in both views' frame.
+  const keptVia =
+    viaHost && context && schoolId
+      ? createPortal(<ViaResponsiblesSection key={`via-${schoolId}`} schoolId={schoolId} />, viaHost)
+      : null;
+  const keptContextHistory =
+    contextHistoryHost && context && schoolId && !isReadOnlyViewer
+      ? createPortal(
+          <ChangeHistorySection
+            key={`transversal_context-${schoolId}`}
+            schoolId={schoolId}
+            feature="transversal_context"
+            fieldLabels={TRANSVERSAL_CONTEXT_FIELD_LABELS}
+          />,
+          contextHistoryHost
+        )
+      : null;
+  const keptResponsesHistory =
+    responsesHistoryHost && context && schoolId && !isReadOnlyViewer
+      ? createPortal(
+          <ChangeHistorySection
+            key={`context_responses-${schoolId}`}
+            schoolId={schoolId}
+            feature="context_responses"
+            fieldLabels={Object.fromEntries(
+              allQuestions
+                .filter(q => q.widget_type === 'generic')
+                .map(q => [q.id, q.question_text])
+            )}
+          />,
+          responsesHistoryHost
+        )
+      : null;
+
+  if (isNuevo) {
+    // Which of today's returns below the page is at: the same conditions, in the same order.
+    const estado: EstadoContexto =
+      loading || hasPermission === null || pendingSchoolSwitch
+        ? 'cargando'
+        : hasPermission === false
+          ? 'denegado'
+          : !schoolId
+            ? 'selector'
+            : 'principal';
+    // Today's picker handler (below, inside the picker's return), copied unchanged.
+    const handleSchoolSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
+      const selectedId = e.target.value;
+      if (selectedId) {
+        router.push(`/school/transversal-context?school_id=${selectedId}`);
+      }
+    };
+    let derivados: DerivadosContexto | null = null;
+    if (estado === 'principal') {
+      // Today's derived values (below, before the main return), copied unchanged and worked out only where
+      // today's page works them out.
+      // Group courses by grade level
+      const coursesByGrade: Record<string, any[]> = {};
+      courseStructure.forEach(course => {
+        if (!coursesByGrade[course.grade_level]) {
+          coursesByGrade[course.grade_level] = [];
+        }
+        coursesByGrade[course.grade_level].push(course);
+      });
+
+      const hasCompleteContext = context &&
+        context.total_students &&
+        context.grade_levels?.length > 0 &&
+        context.implementation_year_2026 &&
+        context.period_system;
+
+      // Sort grade levels in order
+      const sortedGradeLevels = context?.grade_levels?.sort((a, b) => {
+        const order = [
+          'medio_menor', 'medio_mayor', 'pre_kinder', 'kinder',
+          '1_basico', '2_basico', '3_basico', '4_basico', '5_basico', '6_basico', '7_basico', '8_basico',
+          '1_medio', '2_medio', '3_medio', '4_medio'
+        ];
+        return order.indexOf(a) - order.indexOf(b);
+      }) || [];
+      derivados = { coursesByGrade, hasCompleteContext, sortedGradeLevels };
+    }
+    // The frame's «isAdmin» as each of today's returns gives it (the loading return has no frame: none).
+    const frameIsAdmin =
+      estado === 'principal' ? hasPermission && !isReadOnlyViewer : estado === 'selector' ? isAdminViewer : false;
+
+    return (
+      <MainLayout
+        user={user}
+        currentPage="transversal-context"
+        pageTitle=""
+        breadcrumbs={CRUMBS_CONTEXTO}
+        isAdmin={frameIsAdmin}
+        onLogout={handleLogout}
+        avatarUrl={avatarUrl}
+      >
+        {estado === 'principal' && keptVia}
+        {estado === 'principal' && keptContextHistory}
+        {estado === 'principal' && keptResponsesHistory}
+        <ContextoTransversalNuevo
+          estado={estado}
+          isAdminViewer={isAdminViewer}
+          isReadOnlyViewer={isReadOnlyViewer}
+          canSelectSchool={canSelectSchool}
+          canReplaceDocente={canReplaceDocente}
+          loadingSchools={loadingSchools}
+          schools={schools}
+          onSelectSchool={handleSchoolSelect}
+          schoolId={schoolId}
+          schoolName={schoolName}
+          context={context}
+          courseStructure={courseStructure}
+          allQuestions={allQuestions}
+          customResponses={customResponses}
+          completionStatus={completionStatus}
+          derivados={derivados}
+          widgetIcons={WIDGET_ICON_MAP}
+          assignmentNotice={assignmentNotice}
+          dismissAssignmentNotice={() => setAssignmentNotice(null)}
+          replacementNotice={replacementNotice}
+          dismissReplacementNotice={() => setReplacementNotice(null)}
+          resendingCourses={resendingCourses}
+          openAssignModal={openAssignModal}
+          openReplaceModal={openReplaceModal}
+          resendRegistros={resendRegistros}
+          onBackToSchoolSelection={handleBackToSchoolSelection}
+          viaPlace={nuevoViaPlace}
+          contextHistoryPlace={nuevoContextHistoryPlace}
+          responsesHistoryPlace={nuevoResponsesHistoryPlace}
+          assignModalOpen={assignModalOpen}
+          selectedCourse={selectedCourse}
+          loadingDocentes={loadingDocentes}
+          availableDocentes={availableDocentes}
+          selectedDocente={selectedDocente}
+          setSelectedDocente={setSelectedDocente}
+          assignError={assignError}
+          assignErrorWarnings={assignErrorWarnings}
+          assigning={assigning}
+          closeAssignModal={closeAssignModal}
+          handleAssignDocente={handleAssignDocente}
+          replaceModalOpen={replaceModalOpen}
+          replaceCourse={replaceCourse}
+          currentDocenteOf={currentDocenteOf}
+          loadingReplaceCandidates={loadingReplaceCandidates}
+          replaceCandidates={replaceCandidates}
+          selectedReplacement={selectedReplacement}
+          setSelectedReplacement={setSelectedReplacement}
+          setReplaceReason={setReplaceReason}
+          replaceError={replaceError}
+          replaceReasonAsked={replaceReasonAsked}
+          replaceReason={replaceReason}
+          replacing={replacing}
+          closeReplaceModal={closeReplaceModal}
+          handleReplaceDocente={handleReplaceDocente}
+          docenteRoleLabel={docenteRoleLabel}
+        />
+      </MainLayout>
+    );
+  }
 
   // Loading state
   if (loading || hasPermission === null || pendingSchoolSwitch) {
@@ -855,6 +1056,9 @@ const TransversalContextDashboard: React.FC = () => {
       onLogout={handleLogout}
       avatarUrl={avatarUrl}
     >
+      {keptVia}
+      {keptContextHistory}
+      {keptResponsesHistory}
       <ResponsiveFunctionalPageHeader
         icon={<Building2 />}
         title="Contexto Transversal"
@@ -865,25 +1069,7 @@ const TransversalContextDashboard: React.FC = () => {
         {/* Back button for admins and consultores (school picker) */}
         {canSelectSchool && (
           <button
-            onClick={async () => {
-              setSchoolId(null);
-              setSchoolName('');
-              setContext(null);
-              setCourseStructure([]);
-              setLoadingSchools(true);
-              try {
-                const response = await fetch('/api/school/transversal-context/schools');
-                const data = await response.json();
-                if (response.ok && data.schools) {
-                  setSchools(data.schools);
-                }
-              } catch (err) {
-                console.error('Error fetching schools:', err);
-              } finally {
-                setLoadingSchools(false);
-              }
-              router.push('/school/transversal-context', undefined, { shallow: true });
-            }}
+            onClick={handleBackToSchoolSelection}
             className="inline-flex items-center text-sm text-brand_primary/70 hover:text-brand_accent mb-6 transition-colors"
           >
             <ArrowLeft className="w-4 h-4 mr-1" />
@@ -1399,29 +1585,15 @@ const TransversalContextDashboard: React.FC = () => {
         )}
 
         {/* Registros del equipo directivo: one picked responsible per school-level vía (20261008120000) */}
-        {context && schoolId && <ViaResponsiblesSection key={`via-${schoolId}`} schoolId={schoolId} />}
+        {context && schoolId && <div ref={clasicoViaPlace} style={{ display: 'contents' }} />}
 
         {/* Change History — a restricted surface: never requested read-only */}
         {context && schoolId && !isReadOnlyViewer && (
           <>
             {/* D5: keyed by school so a switch remounts the history instead of
                 leaving the previous school's rows on screen while it refetches. */}
-            <ChangeHistorySection
-              key={`transversal_context-${schoolId}`}
-              schoolId={schoolId}
-              feature="transversal_context"
-              fieldLabels={TRANSVERSAL_CONTEXT_FIELD_LABELS}
-            />
-            <ChangeHistorySection
-              key={`context_responses-${schoolId}`}
-              schoolId={schoolId}
-              feature="context_responses"
-              fieldLabels={Object.fromEntries(
-                allQuestions
-                  .filter(q => q.widget_type === 'generic')
-                  .map(q => [q.id, q.question_text])
-              )}
-            />
+            <div ref={clasicoContextHistoryPlace} style={{ display: 'contents' }} />
+            <div ref={clasicoResponsesHistoryPlace} style={{ display: 'contents' }} />
           </>
         )}
 

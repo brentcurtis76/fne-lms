@@ -1,0 +1,20 @@
+{
+  "P1. no session: sent to /login": "4677eb536ba54aa40d36fe0d60cce25ca2a6d4a6e5f4e08ff8694ac57125d15f",
+  "P10. the save fails: today’s toast, the changes kept": "6ce0bd1f37a6ac1db19a835b11f16b3e51a71853ed87ef930e5573d468308266",
+  "P11. a consultor with ?school_id: read-only cells, no save (PM-8, PM-9)": "a8af307f5f1dcbde30fa8a71ad051a7189926917444cc32dae198928a77054c0",
+  "P12. a plan never saved: «Plan sin guardar…», save enabled (PM-9)": "b950ba444c7058fac948b53020bdd1d2a687563c7b293a7b57318b24b4d3dbdb",
+  "P13. year 5 with a GI grade: «Advertencia» (PM-7)": "0426a2b60f78124b6a123d1d8aac2ca71b7c5deb5f36b7094523cd27337d5414",
+  "P14. the plan is refused (403): «Acceso Denegado» and today’s toast (PM-2)": "552de06ca9904e38aed8acac662ed7f97b823279ed729dc0223e7ab76529f3f7",
+  "P15. the plan read throws: «Acceso Denegado» (PM-2)": "85939ff0de88ea20424824df4a78266360428dd9b504feafb4efbd6a03e400c2",
+  "P16. an admin with ?school_id: «Volver a Selección de Escuelas» (the moved handler)": "ae932c78aa044a61fd6abc64237b1b7cf7305ca859606098bbd4064b5427a4eb",
+  "P17. no grades: no projection, no history (PM-6, PM-10)": "26a9d4b62415971db20b4f49ad521e3de59700d4250975d18277c68f34377385",
+  "P18. the completion status fails: no badge; no current year": "54154fdcd29da9f30c6dc0abb61159c4b0cab2357bef36835f463301121b0a0c",
+  "P2. getSession pending: «Cargando...» (PM-1)": "b4db7863ea9b2dd4e1e0368e0f22a0e9712fd43192c6685009c57bc5fbf68091",
+  "P3. no roles: «Acceso Denegado» (PM-2)": "1259fce1bb1a8348813b2c096c1454e579cd95e181648efa7631a900ef4e5144",
+  "P4. a docente: «Acceso Denegado» (PM-2)": "1259fce1bb1a8348813b2c096c1454e579cd95e181648efa7631a900ef4e5144",
+  "P5. an admin without a school: the picker; a school chosen (PM-3)": "101142871dd9dad55be005a5de2b39948f89e7067e6e6caf6eaef16e4d23a103",
+  "P6. an admin without a school and no schools: «Sin Escuela Asignada» (PM-4)": "6b33d16dcf523ed45b3ba0cff6c55c326772c6025227df9edc3726f4e5f3e413",
+  "P7. a directivo: the main page, a saved plan, year 2 current, the completion badge (PM-5, PM-6, PM-8, PM-9, PM-10)": "5138ea2fccf238b0b4c7335b726deab5f796467d9202a9595c6a9222de4cf3ad",
+  "P8. a directivo changes a cell and the GI percentages, then saves (PM-6, PM-9)": "9c0434d9fcb245454a9f46cf9561ded0ed2a3fafb310af3d198ba1d131a41e8b",
+  "P9. the save answers a warning: today’s toast with its icon": "10339936b3236f817626df29bd752ce321c5f96584da98abdde020f43cf0c37a"
+}

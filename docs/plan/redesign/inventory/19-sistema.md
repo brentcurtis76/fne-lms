@@ -1,7 +1,7 @@
 # Sistema (configuration, support, roadmap, test and debug pages, scheduled jobs)
 
 Area `19-sistema`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `497ca7921` (2026-12-09).
+Read from commit `da0dc8694` (2026-12-09).
 
 4 screen files, 28 API files, 8 pieces.
 
@@ -27,7 +27,7 @@ File `pages/admin/configuration.tsx` · 531 lines · frame: MainLayout
   - l.81 `adminFromMetadata = metadataHasRole(userData?.user?.user_metadata, 'admin')`
   - l.94 `router.push → /dashboard  (when !hasAdminRoleInDB && !adminFromMetadata)`
   - l.109 `router.push → /login`
-- Linked from: `components/layout/Sidebar.tsx:735`, `pages/admin/context-questions/index.tsx:341`
+- Linked from: `components/layout/Sidebar.tsx:735`, `pages/admin/context-questions/index.tsx:363`, `pages/admin/context-questions/index.tsx:398`
 - Tests: browser tests that CI runs: `tests/e2e/notification-settings.spec.ts`; unit tests of the page: `__tests__/notifications/entry-points.test.tsx`.
 - QA scenarios that name this address: admin 2, consultor 1, equipo_directivo 1, lider_comunidad 1, supervisor_de_red 1.
 

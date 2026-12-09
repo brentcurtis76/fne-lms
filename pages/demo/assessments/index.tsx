@@ -11,6 +11,8 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { TransformationArea } from '@/types/assessment-builder';
+import { useLook } from '@/contexts/LookContext';
+import DemosNuevo, { DemosCargandoNuevo } from '@/components/gestor-nuevo/demo/DemosNuevo';
 
 interface DemoItem {
   templateId: string;
@@ -96,6 +98,26 @@ const DemoAssessmentsListPage: React.FC = () => {
     await supabase.auth.signOut();
     router.push('/login');
   };
+
+  // Redesign GC3 (part C): an account on the new look gets its own view of this page's state; while the look is
+  // unknown it counts as today's. State, effects, the data call and the handlers stay above, used by both views.
+  const isNuevo = useLook().look === 'nuevo';
+
+  if (isNuevo) {
+    return (
+      <MainLayout
+        user={user}
+        currentPage="demos"
+        pageTitle=""
+        breadcrumbs={[]}
+        isAdmin={false}
+        onLogout={handleLogout}
+        avatarUrl={avatarUrl}
+      >
+        {!user ? <DemosCargandoNuevo /> : <DemosNuevo demos={demos} loading={loading} />}
+      </MainLayout>
+    );
+  }
 
   if (!user) {
     return (

@@ -16,6 +16,8 @@ export interface Flow {
   scenario: () => Scenario;
   /** The actions after the page has settled; they find things by today's texts and titles, present in both views. */
   act?: () => Promise<void>;
+  /** In place of the suite's `prepare` for this flow (its own storage). */
+  prepare?: () => void;
 }
 
 export interface SameSuite {
@@ -43,7 +45,7 @@ export function sameRequestsSuite({ Page, route, prepare, flows }: SameSuite) {
   async function run(flow: Flow, look: 'clasico' | 'nuevo'): Promise<unknown[]> {
     cleanup();
     reset(flow.scenario(), route);
-    prepare?.();
+    (flow.prepare ?? prepare)?.();
     g.look = look;
     render(<Page />);
     await settle();
@@ -64,7 +66,7 @@ export function sameRequestsSuite({ Page, route, prepare, flows }: SameSuite) {
   it('a late look (today’s, then the new one, then today’s again): nothing asked again, the frame mounted once', async () => {
     cleanup();
     reset(flows[0].scenario(), route);
-    prepare?.();
+    (flows[0].prepare ?? prepare)?.();
     render(<Page />);
     await settle();
     const before = JSON.stringify(g.log);

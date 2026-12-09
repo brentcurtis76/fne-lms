@@ -25,6 +25,9 @@ import {
   TransformationArea,
   GenerationType,
 } from '@/types/assessment-builder';
+import { useLook } from '@/contexts/LookContext';
+import MisRegistrosNuevo, { MisRegistrosCargandoNuevo } from '@/components/gestor-nuevo/docente/MisRegistrosNuevo';
+import { CRUMBS_MIS_REGISTROS } from '@/components/gestor-nuevo/docente/docenteNuevo';
 
 interface AssessmentListItem {
   id: string;
@@ -147,6 +150,39 @@ const DocenteAssessmentsPage: React.FC = () => {
   const pendingAssessments = assessments.filter(a => a.status === 'pending' || a.status === 'in_progress');
   const completedAssessments = assessments.filter(a => a.status === 'completed');
   const archivedAssessments = assessments.filter(a => a.status === 'archived');
+
+  // Redesign GC3 (part C): an account on the new look gets its own view of this page's state; while the look is
+  // unknown it counts as today's. State, effects, the data call and the handlers stay above, used by both views.
+  const isNuevo = useLook().look === 'nuevo';
+
+  if (isNuevo) {
+    return (
+      <MainLayout
+        user={user}
+        currentPage="assessments"
+        pageTitle=""
+        breadcrumbs={CRUMBS_MIS_REGISTROS}
+        isAdmin={false}
+        onLogout={handleLogout}
+        avatarUrl={avatarUrl}
+      >
+        {!user ? (
+          <MisRegistrosCargandoNuevo />
+        ) : (
+          <MisRegistrosNuevo
+            assessments={assessments}
+            pendingAssessments={pendingAssessments}
+            completedAssessments={completedAssessments}
+            archivedAssessments={archivedAssessments}
+            loading={loading}
+            statusFilter={statusFilter}
+            setStatusFilter={setStatusFilter}
+            statusLabels={STATUS_CONFIG}
+          />
+        )}
+      </MainLayout>
+    );
+  }
 
   // Loading state
   if (!user) {

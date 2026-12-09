@@ -1,9 +1,9 @@
 # Gestor de Cambio (registros, context, migration plan, results)
 
 Area `08-gestor-de-cambio`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `497ca7921` (2026-12-09).
+Read from commit `da0dc8694` (2026-12-09).
 
-16 screen files, 41 API files, 66 pieces.
+16 screen files, 41 API files, 86 pieces.
 
 ## Screens
 
@@ -13,18 +13,18 @@ Read from commit `497ca7921` (2026-12-09).
 | `/admin/assessment-builder/[templateId]` | `pages/admin/assessment-builder/[templateId]/index.tsx` | 3256 | — |  |
 | `/admin/assessment-builder/create` | `pages/admin/assessment-builder/create.tsx` | 459 | — |  |
 | `/admin/assessment-builder` | `pages/admin/assessment-builder/index.tsx` | 804 | Gestor de Cambio › Constructor de Registros |  |
-| `/admin/context-questions` | `pages/admin/context-questions/index.tsx` | 741 | Gestor de Cambio › Preguntas de Contexto |  |
-| `/admin/context-questions/overview` | `pages/admin/context-questions/overview.tsx` | 489 | Gestor de Cambio › Resumen Respuestas |  |
+| `/admin/context-questions` | `pages/admin/context-questions/index.tsx` | 798 | Gestor de Cambio › Preguntas de Contexto |  |
+| `/admin/context-questions/overview` | `pages/admin/context-questions/overview.tsx` | 525 | Gestor de Cambio › Resumen Respuestas |  |
 | `/demo/assessments/[templateId]` | `pages/demo/assessments/[templateId]/index.tsx` | 480 | — | Looks like a leftover but is in use |
-| `/demo/assessments/[templateId]/results` | `pages/demo/assessments/[templateId]/results.tsx` | 395 | — | Looks like a leftover but is in use |
-| `/demo/assessments` | `pages/demo/assessments/index.tsx` | 204 | — | Looks like a leftover but is in use |
+| `/demo/assessments/[templateId]/results` | `pages/demo/assessments/[templateId]/results.tsx` | 453 | — | Looks like a leftover but is in use |
+| `/demo/assessments` | `pages/demo/assessments/index.tsx` | 226 | — | Looks like a leftover but is in use |
 | `/directivo/assessments/dashboard` | `pages/directivo/assessments/dashboard.tsx` | 92 | Reportes › Panel de Resultados |  |
 | `/docente/assessments/[instanceId]` | `pages/docente/assessments/[instanceId]/index.tsx` | 122 | — |  |
-| `/docente/assessments/[instanceId]/results` | `pages/docente/assessments/[instanceId]/results.tsx` | 207 | — |  |
-| `/docente/assessments` | `pages/docente/assessments/index.tsx` | 407 | Mi Aprendizaje › Feedback; Gestor de Cambio › Mis Registros |  |
-| `/school/migration-plan` | `pages/school/migration-plan/index.tsx` | 837 | Gestor de Cambio › Plan de Migración |  |
-| `/school/transversal-context/edit` | `pages/school/transversal-context/edit.tsx` | 1081 | — |  |
-| `/school/transversal-context` | `pages/school/transversal-context/index.tsx` | 1712 | Gestor de Cambio › Contexto Transversal; Vías de Transformación › Contexto Transversal |  |
+| `/docente/assessments/[instanceId]/results` | `pages/docente/assessments/[instanceId]/results.tsx` | 253 | — |  |
+| `/docente/assessments` | `pages/docente/assessments/index.tsx` | 443 | Mi Aprendizaje › Feedback; Gestor de Cambio › Mis Registros |  |
+| `/school/migration-plan` | `pages/school/migration-plan/index.tsx` | 914 | Gestor de Cambio › Plan de Migración |  |
+| `/school/transversal-context/edit` | `pages/school/transversal-context/edit.tsx` | 1087 | — |  |
+| `/school/transversal-context` | `pages/school/transversal-context/index.tsx` | 1884 | Gestor de Cambio › Contexto Transversal; Vías de Transformación › Contexto Transversal |  |
 
 ## /admin/assessment-builder/[templateId]/expectations
 
@@ -1220,19 +1220,19 @@ File `pages/admin/assessment-builder/index.tsx` · 804 lines · frame: MainLayou
 
 ## /admin/context-questions
 
-File `pages/admin/context-questions/index.tsx` · 741 lines · frame: MainLayout
+File `pages/admin/context-questions/index.tsx` · 798 lines · frame: MainLayout
 
 ### Who reaches it
 
 - Menu: Gestor de Cambio › «Preguntas de Contexto» → `/admin/context-questions` — admin only; the group: everyone signed in (`Sidebar.tsx` l.293)
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
-  - l.110 `router.push → /login  (when !session)`
-  - l.113 `if (!metadataHasRole(session.user.user_metadata, 'admin')) { router.push('/dashboard'); return; }`
-  - l.114 `router.push → /dashboard  (when !metadataHasRole(session.user.user_metadata, 'admin'))`
-  - l.158 `router.push → /login`
-- Linked from: `components/layout/Sidebar.tsx:295`, `pages/admin/context-questions/overview.tsx:340`, `pages/admin/context-questions/overview.tsx:341`
-- Tests: no browser test that CI runs; browser tests CI skips: `tests/e2e/context-questions/admin-ui.spec.ts`.
+  - l.112 `router.push → /login  (when !session)`
+  - l.115 `if (!metadataHasRole(session.user.user_metadata, 'admin')) { router.push('/dashboard'); return; }`
+  - l.116 `router.push → /dashboard  (when !metadataHasRole(session.user.user_metadata, 'admin'))`
+  - l.160 `router.push → /login`
+- Linked from: `components/gestor-nuevo/resumen/ResumenRespuestasNuevo.tsx:128`, `components/gestor-nuevo/resumen/ResumenRespuestasNuevo.tsx:129`, `components/layout/Sidebar.tsx:295`, `pages/admin/context-questions/overview.tsx:376`, `pages/admin/context-questions/overview.tsx:377`
+- Tests: no browser test that CI runs; browser tests CI skips: `tests/e2e/context-questions/admin-ui.spec.ts`; unit tests of the page: `__tests__/pages/admin/context-questions.clasico.test.tsx`, `__tests__/pages/admin/context-questions.look.test.tsx`, `__tests__/pages/admin/context-questions.nuevo.test.tsx`, `__tests__/pages/admin/context-questions.sameRequests.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -1252,158 +1252,171 @@ File `pages/admin/context-questions/index.tsx` · 741 lines · frame: MainLayout
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
-| «Editar Pregunta / Nueva Pregunta» | h2 | `showForm` | ContextQuestionsPage · l.366 |
-| «No hay preguntas todavía» | h3 | `!(fetchLoading) && questions.length === 0` | ContextQuestionsPage · l.546 |
+| «Editar Pregunta / Nueva Pregunta» | h2 | `showForm` | ContextQuestionsPage · l.423 |
+| «No hay preguntas todavía» | h3 | `!(fetchLoading) && questions.length === 0` | ContextQuestionsPage · l.603 |
 
 **Buttons** (8)
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «Volver a configuración» | `{() => router.push('/admin/configuration')}` |  |  |  | ContextQuestionsPage · l.340 |
-| «Agregar Pregunta» | `{openAddForm}` | `!showForm` |  |  | ContextQuestionsPage · l.349 |
-| «[icon X]» | `{closeForm}` | `showForm` |  |  | ContextQuestionsPage · l.376 |
-| «Cancelar» | `{closeForm}` | `showForm` | `{saving}` |  | ContextQuestionsPage · l.508 |
-| «Guardando... / Actualizar / Crear Pregunta» | `{handleSave}` | `showForm` | `{saving}` |  | ContextQuestionsPage · l.515 |
-| «Agregar Primera Pregunta» | `{openAddForm}` | `!(fetchLoading) && questions.length === 0 && !showForm` |  |  | ContextQuestionsPage · l.555 |
-| «[icon Edit2]» · tooltip «Editar» | `{() => openEditForm(question)}` | `!(fetchLoading) && !(questions.length === 0) && each questions` |  |  | ContextQuestionsPage · l.691 |
-| «[icon Loader2]» · tooltip «{question.is_active ? 'Desactivar' : 'Activar'}» | `{() => handleToggleActive(question)}` | `!(fetchLoading) && !(questions.length === 0) && each questions && !(isStructuralQuestion(question))` | `{togglingId === question.id}` |  | ContextQuestionsPage · l.708 |
+| «Volver a configuración» | `{() => router.push('/admin/configuration')}` |  |  |  | ContextQuestionsPage · l.397 |
+| «Agregar Pregunta» | `{openAddForm}` | `!showForm` |  |  | ContextQuestionsPage · l.406 |
+| «[icon X]» | `{closeForm}` | `showForm` |  |  | ContextQuestionsPage · l.433 |
+| «Cancelar» | `{closeForm}` | `showForm` | `{saving}` |  | ContextQuestionsPage · l.565 |
+| «Guardando... / Actualizar / Crear Pregunta» | `{handleSave}` | `showForm` | `{saving}` |  | ContextQuestionsPage · l.572 |
+| «Agregar Primera Pregunta» | `{openAddForm}` | `!(fetchLoading) && questions.length === 0 && !showForm` |  |  | ContextQuestionsPage · l.612 |
+| «[icon Edit2]» · tooltip «Editar» | `{() => openEditForm(question)}` | `!(fetchLoading) && !(questions.length === 0) && each questions` |  |  | ContextQuestionsPage · l.748 |
+| «[icon Loader2]» · tooltip «{question.is_active ? 'Desactivar' : 'Activar'}» | `{() => handleToggleActive(question)}` | `!(fetchLoading) && !(questions.length === 0) && each questions && !(isStructuralQuestion(question))` | `{togglingId === question.id}` |  | ContextQuestionsPage · l.765 |
 
 **Fields** (7)
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
-| «Texto de la pregunta *» | textarea | «Ej: ¿Cuántos estudiantes tiene el establecimiento?» |  | `showForm` |  | ContextQuestionsPage · l.390 |
-| «Tipo de pregunta *» | select | disabled: `{editingIsStructural}` | «(lista) {QUESTION_TYPE_LABELS[type]}» | `showForm` |  | ContextQuestionsPage · l.404 |
-| «Orden de visualización» | number | `min={0}` |  | `showForm` |  | ContextQuestionsPage · l.433 |
-| «Opciones *» | text | «Opción 1, Opción 2, Opción 3» |  | `showForm && showOptionsField` |  | ContextQuestionsPage · l.450 |
-| «Placeholder» | text | «Texto de ejemplo para el campo» |  | `showForm` |  | ContextQuestionsPage · l.468 |
-| «Texto de ayuda» | text | «Instrucciones adicionales para el usuario» |  | `showForm` |  | ContextQuestionsPage · l.482 |
-| «Respuesta obligatoria» | checkbox |  |  | `showForm` | `id=is_required (id used by code)` | ContextQuestionsPage · l.493 |
+| «Texto de la pregunta *» | textarea | «Ej: ¿Cuántos estudiantes tiene el establecimiento?» |  | `showForm` |  | ContextQuestionsPage · l.447 |
+| «Tipo de pregunta *» | select | disabled: `{editingIsStructural}` | «(lista) {QUESTION_TYPE_LABELS[type]}» | `showForm` |  | ContextQuestionsPage · l.461 |
+| «Orden de visualización» | number | `min={0}` |  | `showForm` |  | ContextQuestionsPage · l.490 |
+| «Opciones *» | text | «Opción 1, Opción 2, Opción 3» |  | `showForm && showOptionsField` |  | ContextQuestionsPage · l.507 |
+| «Placeholder» | text | «Texto de ejemplo para el campo» |  | `showForm` |  | ContextQuestionsPage · l.525 |
+| «Texto de ayuda» | text | «Instrucciones adicionales para el usuario» |  | `showForm` |  | ContextQuestionsPage · l.539 |
+| «Respuesta obligatoria» | checkbox |  |  | `showForm` | `id=is_required (id used by code)` | ContextQuestionsPage · l.550 |
 
 **Table columns** (6)
 
 | Text | Shown when | Where |
 |---|---|---|
-| «Orden» | `!(fetchLoading) && !(questions.length === 0)` | ContextQuestionsPage · l.570 |
-| «Pregunta» | `!(fetchLoading) && !(questions.length === 0)` | ContextQuestionsPage · l.576 |
-| «Tipo» | `!(fetchLoading) && !(questions.length === 0)` | ContextQuestionsPage · l.582 |
-| «Obligatoria» | `!(fetchLoading) && !(questions.length === 0)` | ContextQuestionsPage · l.588 |
-| «Estado» | `!(fetchLoading) && !(questions.length === 0)` | ContextQuestionsPage · l.594 |
-| «Acciones» | `!(fetchLoading) && !(questions.length === 0)` | ContextQuestionsPage · l.600 |
+| «Orden» | `!(fetchLoading) && !(questions.length === 0)` | ContextQuestionsPage · l.627 |
+| «Pregunta» | `!(fetchLoading) && !(questions.length === 0)` | ContextQuestionsPage · l.633 |
+| «Tipo» | `!(fetchLoading) && !(questions.length === 0)` | ContextQuestionsPage · l.639 |
+| «Obligatoria» | `!(fetchLoading) && !(questions.length === 0)` | ContextQuestionsPage · l.645 |
+| «Estado» | `!(fetchLoading) && !(questions.length === 0)` | ContextQuestionsPage · l.651 |
+| «Acciones» | `!(fetchLoading) && !(questions.length === 0)` | ContextQuestionsPage · l.657 |
 
 **Toasts** (8)
 
 | Kind | Text | When | Where |
 |---|---|---|---|
-| error | «Error al cargar preguntas» |  | ContextQuestionsPage · l.138 |
-| error | «El texto de la pregunta es obligatorio» | `!formData.question_text.trim()` | handleSave · l.204 |
-| error | «Ingresa al menos 2 opciones separadas por comas» | `needsOptions && optionsArray.length < 2` | handleSave · l.216 |
-| success | «Pregunta actualizada correctamente / Pregunta creada correctamente» |  | handleSave · l.256 |
-| error | «Error al guardar pregunta» |  | handleSave · l.263 |
-| success | «Pregunta desactivada» | `question.is_active` | handleToggleActive · l.279 |
-| success | «Pregunta activada» | `!(question.is_active)` | handleToggleActive · l.289 |
-| error | «Error al cambiar estado» |  | handleToggleActive · l.294 |
+| error | «Error al cargar preguntas» |  | ContextQuestionsPage · l.140 |
+| error | «El texto de la pregunta es obligatorio» | `!formData.question_text.trim()` | handleSave · l.206 |
+| error | «Ingresa al menos 2 opciones separadas por comas» | `needsOptions && optionsArray.length < 2` | handleSave · l.218 |
+| success | «Pregunta actualizada correctamente / Pregunta creada correctamente» |  | handleSave · l.258 |
+| error | «Error al guardar pregunta» |  | handleSave · l.265 |
+| success | «Pregunta desactivada» | `question.is_active` | handleToggleActive · l.281 |
+| success | «Pregunta activada» | `!(question.is_active)` | handleToggleActive · l.291 |
+| error | «Error al cambiar estado» |  | handleToggleActive · l.296 |
 
 **Messages set on the page** (4)
 
 | Text | Set by | When | Where |
 |---|---|---|---|
-| «Error al cargar preguntas» | `throw (shown by whoever catches it)` | `!res.ok` | ContextQuestionsPage · l.132 |
-| «Error al guardar pregunta» | `throw (shown by whoever catches it)` | `!res.ok` | handleSave · l.253 |
-| «Error al desactivar pregunta» | `throw (shown by whoever catches it)` | `question.is_active && !res.ok` | handleToggleActive · l.278 |
-| «Error al activar pregunta» | `throw (shown by whoever catches it)` | `!(question.is_active) && !res.ok` | handleToggleActive · l.288 |
+| «Error al cargar preguntas» | `throw (shown by whoever catches it)` | `!res.ok` | ContextQuestionsPage · l.134 |
+| «Error al guardar pregunta» | `throw (shown by whoever catches it)` | `!res.ok` | handleSave · l.255 |
+| «Error al desactivar pregunta» | `throw (shown by whoever catches it)` | `question.is_active && !res.ok` | handleToggleActive · l.280 |
+| «Error al activar pregunta» | `throw (shown by whoever catches it)` | `!(question.is_active) && !res.ok` | handleToggleActive · l.290 |
 
-**Moves to another page from code** (4)
+**Moves to another page from code** (5)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/login` | `router.push` | `!session` | check · l.110 |
-| `/dashboard` | `router.push` | `!metadataHasRole(session.user.user_metadata, 'admin')` | check · l.114 |
-| `/login` | `router.push` |  | handleLogout · l.158 |
-| `/admin/configuration` | `router.push` |  | ContextQuestionsPage · l.341 |
+| `/login` | `router.push` | `!session` | check · l.112 |
+| `/dashboard` | `router.push` | `!metadataHasRole(session.user.user_metadata, 'admin')` | check · l.116 |
+| `/login` | `router.push` |  | handleLogout · l.160 |
+| `/admin/configuration` | `router.push` | `isNuevo` | ContextQuestionsPage · l.363 |
+| `/admin/configuration` | `router.push` |  | ContextQuestionsPage · l.398 |
 
 **Access checks in the code** (1)
 
 | Line of code | Where |
 |---|---|
-| `if (!metadataHasRole(session.user.user_metadata, 'admin')) { router.push('/dashboard'); return; }` | check · l.113 |
+| `if (!metadataHasRole(session.user.user_metadata, 'admin')) { router.push('/dashboard'); return; }` | check · l.115 |
 
-**Pieces placed here, with the texts and settings handed to them** (2)
+**Pieces placed here, with the texts and settings handed to them** (6)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` |  |  |  | ContextQuestionsPage · l.322 |
-| `ResponsiveFunctionalPageHeader` | title: Preguntas de Contexto Transversal · subtitle: {questions.length} pregunta{questions.length !== 1 ? 's…} |  |  | ContextQuestionsPage · l.331 |
+| `MainLayout` |  | `loading && isNuevo` |  | ContextQuestionsPage · l.315 |
+| `PreguntasCargandoNuevo` |  | `loading && isNuevo` |  | ContextQuestionsPage · l.324 |
+| `MainLayout` |  | `isNuevo` |  | ContextQuestionsPage · l.342 |
+| `PreguntasContextoNuevo` |  | `isNuevo` |  | ContextQuestionsPage · l.351 |
+| `MainLayout` |  |  |  | ContextQuestionsPage · l.379 |
+| `ResponsiveFunctionalPageHeader` | title: Preguntas de Contexto Transversal · subtitle: {questions.length} pregunta{questions.length !== 1 ? 's…} |  |  | ContextQuestionsPage · l.388 |
 
 **Texts kept in lists and helpers in the code (labels, options, status names)** (1)
 
 | Name | Texts | Where |
 |---|---|---|
-| `QUESTION_TYPE_LABELS` | «Texto», «Número», «Selección única», «Selección múltiple», «Sí / No», «Escala», «Texto largo» | l.49 |
+| `QUESTION_TYPE_LABELS` | «Texto», «Número», «Selección única», «Selección múltiple», «Sí / No», «Escala», «Texto largo» | l.51 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (2)
 
 | Kind | What | Where |
 |---|---|---|
-| storage | `localStorage: rememberMe` | handleLogout · l.156 |
-| storage | `sessionStorage: sessionOnly` | handleLogout · l.157 |
+| storage | `localStorage: rememberMe` | handleLogout · l.158 |
+| storage | `sessionStorage: sessionOnly` | handleLogout · l.159 |
 
 **Values shown from data** (4)
 
-- `{question.display_order}` — ContextQuestionsPage · l.618, when `!(fetchLoading) && !(questions.length === 0) && each questions`
-- `{question.question_text}` — ContextQuestionsPage · l.627, when `!(fetchLoading) && !(questions.length === 0) && each questions`
-- `{question.help_text}` — ContextQuestionsPage · l.638, when `!(fetchLoading) && !(questions.length === 0) && each questions && question.help_text`
-- `{QUESTION_TYPE_LABELS[question.quest…} / {question.question_type}` — ContextQuestionsPage · l.651, when `!(fetchLoading) && !(questions.length === 0) && each questions`
+- `{question.display_order}` — ContextQuestionsPage · l.675, when `!(fetchLoading) && !(questions.length === 0) && each questions`
+- `{question.question_text}` — ContextQuestionsPage · l.684, when `!(fetchLoading) && !(questions.length === 0) && each questions`
+- `{question.help_text}` — ContextQuestionsPage · l.695, when `!(fetchLoading) && !(questions.length === 0) && each questions && question.help_text`
+- `{QUESTION_TYPE_LABELS[question.quest…} / {question.question_type}` — ContextQuestionsPage · l.708, when `!(fetchLoading) && !(questions.length === 0) && each questions`
 
 **Other texts on screen** (18)
 
-- «Pregunta Estructural» — ContextQuestionsPage · l.372, when `showForm && editingIsStructural`
-- «Texto de la pregunta *» (label) — ContextQuestionsPage · l.387, when `showForm`
-- «Tipo de pregunta *» (label) — ContextQuestionsPage · l.401, when `showForm`
-- «El tipo no se puede cambiar en preguntas estructurales» — ContextQuestionsPage · l.423, when `showForm && editingIsStructural`
-- «Orden de visualización» (label) — ContextQuestionsPage · l.430, when `showForm`
-- «Opciones *» (label) — ContextQuestionsPage · l.447, when `showForm && showOptionsField`
-- «Separa las opciones con comas» — ContextQuestionsPage · l.458, when `showForm && showOptionsField`
-- «Placeholder» (label) — ContextQuestionsPage · l.465, when `showForm`
-- «Texto de ayuda» (label) — ContextQuestionsPage · l.479, when `showForm`
-- «Respuesta obligatoria» (label) — ContextQuestionsPage · l.500, when `showForm`
-- «Agrega preguntas personalizadas para la sección de Contexto Transversal de las evaluaciones.» — ContextQuestionsPage · l.550, when `!(fetchLoading) && questions.length === 0`
-- «Estructural» — ContextQuestionsPage · l.633, when `!(fetchLoading) && !(questions.length === 0) && each questions && isStructuralQuestion(question)`
-- «Opciones: {question.options.join(', ')}» — ContextQuestionsPage · l.643, when `!(fetchLoading) && !(questions.length === 0) && each questions && question.options && question.options.length > 0`
-- «Obligatoria» — ContextQuestionsPage · l.665, when `!(fetchLoading) && !(questions.length === 0) && each questions && question.is_required`
-- «Opcional» — ContextQuestionsPage · l.669, when `!(fetchLoading) && !(questions.length === 0) && each questions && !(question.is_required)`
-- «Activa» — ContextQuestionsPage · l.678, when `!(fetchLoading) && !(questions.length === 0) && each questions && question.is_active`
-- «Inactiva» — ContextQuestionsPage · l.682, when `!(fetchLoading) && !(questions.length === 0) && each questions && !(question.is_active)`
-- «Las preguntas estructurales no se pueden desactivar» (title) — ContextQuestionsPage · l.701, when `!(fetchLoading) && !(questions.length === 0) && each questions && isStructuralQuestion(question)`
+- «Pregunta Estructural» — ContextQuestionsPage · l.429, when `showForm && editingIsStructural`
+- «Texto de la pregunta *» (label) — ContextQuestionsPage · l.444, when `showForm`
+- «Tipo de pregunta *» (label) — ContextQuestionsPage · l.458, when `showForm`
+- «El tipo no se puede cambiar en preguntas estructurales» — ContextQuestionsPage · l.480, when `showForm && editingIsStructural`
+- «Orden de visualización» (label) — ContextQuestionsPage · l.487, when `showForm`
+- «Opciones *» (label) — ContextQuestionsPage · l.504, when `showForm && showOptionsField`
+- «Separa las opciones con comas» — ContextQuestionsPage · l.515, when `showForm && showOptionsField`
+- «Placeholder» (label) — ContextQuestionsPage · l.522, when `showForm`
+- «Texto de ayuda» (label) — ContextQuestionsPage · l.536, when `showForm`
+- «Respuesta obligatoria» (label) — ContextQuestionsPage · l.557, when `showForm`
+- «Agrega preguntas personalizadas para la sección de Contexto Transversal de las evaluaciones.» — ContextQuestionsPage · l.607, when `!(fetchLoading) && questions.length === 0`
+- «Estructural» — ContextQuestionsPage · l.690, when `!(fetchLoading) && !(questions.length === 0) && each questions && isStructuralQuestion(question)`
+- «Opciones: {question.options.join(', ')}» — ContextQuestionsPage · l.700, when `!(fetchLoading) && !(questions.length === 0) && each questions && question.options && question.options.length > 0`
+- «Obligatoria» — ContextQuestionsPage · l.722, when `!(fetchLoading) && !(questions.length === 0) && each questions && question.is_required`
+- «Opcional» — ContextQuestionsPage · l.726, when `!(fetchLoading) && !(questions.length === 0) && each questions && !(question.is_required)`
+- «Activa» — ContextQuestionsPage · l.735, when `!(fetchLoading) && !(questions.length === 0) && each questions && question.is_active`
+- «Inactiva» — ContextQuestionsPage · l.739, when `!(fetchLoading) && !(questions.length === 0) && each questions && !(question.is_active)`
+- «Las preguntas estructurales no se pueden desactivar» (title) — ContextQuestionsPage · l.758, when `!(fetchLoading) && !(questions.length === 0) && each questions && isStructuralQuestion(question)`
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
+- `components/gestor-nuevo/preguntas/PreguntasContextoNuevo.tsx`
 - `components/layout/FunctionalPageHeader.tsx`
+- `components/ui/kit/Button.tsx`
+- `components/ui/kit/Card.tsx`
+- `components/ui/kit/EmptyState.tsx`
+- `components/ui/kit/Field.tsx`
+- `components/ui/kit/Loading.tsx`
+- `components/ui/kit/PageHeader.tsx`
+- `components/ui/kit/Table.tsx`
 - `types/roles.ts`
 
 ### API addresses it calls
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/admin/context-questions` | GET, POST | `pages/admin/context-questions/index.tsx:129`, `pages/admin/context-questions/index.tsx:244` |
-| `/api/admin/context-questions/[id]` | DELETE, PUT | `pages/admin/context-questions/index.tsx:237`, `pages/admin/context-questions/index.tsx:274`, `pages/admin/context-questions/index.tsx:282` |
+| `/api/admin/context-questions` | GET, POST | `pages/admin/context-questions/index.tsx:131`, `pages/admin/context-questions/index.tsx:246` |
+| `/api/admin/context-questions/[id]` | DELETE, PUT | `pages/admin/context-questions/index.tsx:239`, `pages/admin/context-questions/index.tsx:276`, `pages/admin/context-questions/index.tsx:284` |
 
 ## /admin/context-questions/overview
 
-File `pages/admin/context-questions/overview.tsx` · 489 lines · frame: MainLayout
+File `pages/admin/context-questions/overview.tsx` · 525 lines · frame: MainLayout
 
 ### Who reaches it
 
 - Menu: Gestor de Cambio › «Resumen Respuestas» → `/admin/context-questions/overview` — admin only; the group: everyone signed in (`Sidebar.tsx` l.301)
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
-  - l.156 `router.push → /login  (when !session?.user)`
-  - l.174 `adminFromMetadata = metadataHasRole( session.user.user_metadata, 'admin' )`
-  - l.189 `router.push → /dashboard  (when !adminFromMetadata && !hasAdminRoleInDB)`
-  - l.196 `router.push → /login`
-  - l.206 `router.push → /login`
+  - l.163 `router.push → /login  (when !session?.user)`
+  - l.181 `adminFromMetadata = metadataHasRole( session.user.user_metadata, 'admin' )`
+  - l.196 `router.push → /dashboard  (when !adminFromMetadata && !hasAdminRoleInDB)`
+  - l.203 `router.push → /login`
+  - l.213 `router.push → /login`
 - Linked from: `components/layout/Sidebar.tsx:303`
-- Tests: no browser test that CI runs; browser tests CI skips: `tests/e2e/context-questions/admin-ui.spec.ts`.
+- Tests: no browser test that CI runs; browser tests CI skips: `tests/e2e/context-questions/admin-ui.spec.ts`; unit tests of the page: `__tests__/pages/admin/context-overview.clasico.test.tsx`, `__tests__/pages/admin/context-overview.look.test.tsx`, `__tests__/pages/admin/context-overview.nuevo.test.tsx`, `__tests__/pages/admin/context-overview.sameRequests.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -1423,108 +1436,119 @@ File `pages/admin/context-questions/overview.tsx` · 489 lines · frame: MainLay
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
-| «Administrar Preguntas» | `/admin/context-questions` |  |  | ContextQuestionsOverview · l.340 |
-| «{school.name}» | `/school/transversal-context?school_id=[*]` | `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools` |  | ContextQuestionsOverview · l.414 |
+| «Administrar Preguntas» | `/admin/context-questions` |  |  | ContextQuestionsOverview · l.376 |
+| «{school.name}» | `/school/transversal-context?school_id=[*]` | `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools` |  | ContextQuestionsOverview · l.450 |
 
 **Table columns** (6)
 
 | Text | Shown when | Where |
 |---|---|---|
-| «Escuela» | `!(dataLoading) && (!(!data \|\| data.schools.length === 0))` | ContextQuestionsOverview · l.365 |
-| «Total Estudiantes» | `!(dataLoading) && (!(!data \|\| data.schools.length === 0))` | ContextQuestionsOverview · l.368 |
-| «Niveles» | `!(dataLoading) && (!(!data \|\| data.schools.length === 0))` | ContextQuestionsOverview · l.371 |
-| «Ano Impl.» | `!(dataLoading) && (!(!data \|\| data.schools.length === 0))` | ContextQuestionsOverview · l.374 |
-| «Sist. Periodos» | `!(dataLoading) && (!(!data \|\| data.schools.length === 0))` | ContextQuestionsOverview · l.377 |
-| «{q.question_text.slice(0, 30)} ... / {q.question_text}» | `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.questions` | ContextQuestionsOverview · l.382 |
+| «Escuela» | `!(dataLoading) && (!(!data \|\| data.schools.length === 0))` | ContextQuestionsOverview · l.401 |
+| «Total Estudiantes» | `!(dataLoading) && (!(!data \|\| data.schools.length === 0))` | ContextQuestionsOverview · l.404 |
+| «Niveles» | `!(dataLoading) && (!(!data \|\| data.schools.length === 0))` | ContextQuestionsOverview · l.407 |
+| «Ano Impl.» | `!(dataLoading) && (!(!data \|\| data.schools.length === 0))` | ContextQuestionsOverview · l.410 |
+| «Sist. Periodos» | `!(dataLoading) && (!(!data \|\| data.schools.length === 0))` | ContextQuestionsOverview · l.413 |
+| «{q.question_text.slice(0, 30)} ... / {q.question_text}» | `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.questions` | ContextQuestionsOverview · l.418 |
 
 **Toasts** (2)
 
 | Kind | Text | When | Where |
 |---|---|---|---|
-| error | «Error de autenticacion» | `!session?.access_token` | fetchOverview · l.221 |
-| error | «Error al cargar la vista general» |  | fetchOverview · l.245 |
+| error | «Error de autenticacion» | `!session?.access_token` | fetchOverview · l.228 |
+| error | «Error al cargar la vista general» |  | fetchOverview · l.252 |
 
 **Messages set on the page** (1)
 
 | Text | Set by | When | Where |
 |---|---|---|---|
-| «Failed to fetch overview» | `throw (shown by whoever catches it)` | `!res.ok` | fetchOverview · l.233 |
+| «Failed to fetch overview» | `throw (shown by whoever catches it)` | `!res.ok` | fetchOverview · l.240 |
 
 **Moves to another page from code** (4)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/login` | `router.push` | `!session?.user` | initializeAuth · l.156 |
-| `/dashboard` | `router.push` | `!adminFromMetadata && !hasAdminRoleInDB` | initializeAuth · l.189 |
-| `/login` | `router.push` |  | initializeAuth · l.196 |
-| `/login` | `router.push` |  | handleLogout · l.206 |
+| `/login` | `router.push` | `!session?.user` | initializeAuth · l.163 |
+| `/dashboard` | `router.push` | `!adminFromMetadata && !hasAdminRoleInDB` | initializeAuth · l.196 |
+| `/login` | `router.push` |  | initializeAuth · l.203 |
+| `/login` | `router.push` |  | handleLogout · l.213 |
 
 **Access checks in the code** (1)
 
 | Line of code | Where |
 |---|---|
-| `adminFromMetadata = metadataHasRole( session.user.user_metadata, 'admin' )` | initializeAuth · l.174 |
+| `adminFromMetadata = metadataHasRole( session.user.user_metadata, 'admin' )` | initializeAuth · l.181 |
 
-**Draws nothing when** (1)
+**Draws nothing when** (2)
 
 | Condition | Where |
 |---|---|
-| `!isAdmin` | ContextQuestionsOverview · l.283 |
+| `!loading && !isAdmin` | ContextQuestionsOverview · l.284 |
+| `!isAdmin` | ContextQuestionsOverview · l.319 |
 
-**Pieces placed here, with the texts and settings handed to them** (2)
+**Pieces placed here, with the texts and settings handed to them** (4)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` |  |  |  | ContextQuestionsOverview · l.288 |
-| `ResponsiveFunctionalPageHeader` | title: Contexto Transversal — Vista Global · subtitle: Respuestas de todas las escuelas |  |  | ContextQuestionsOverview · l.299 |
+| `MainLayout` |  | `isNuevo` |  | ContextQuestionsOverview · l.288 |
+| `ResumenRespuestasNuevo` |  | `isNuevo` |  | ContextQuestionsOverview · l.297 |
+| `MainLayout` |  |  |  | ContextQuestionsOverview · l.324 |
+| `ResponsiveFunctionalPageHeader` | title: Contexto Transversal — Vista Global · subtitle: Respuestas de todas las escuelas |  |  | ContextQuestionsOverview · l.335 |
 
 **Other texts written in the code (safety net: not tied to an element by the script)** (1)
 
 | Text | Where |
 |---|---|
-| «Bearer {session.access_token}» | ContextQuestionsOverview · l.227 |
+| «Bearer {session.access_token}» | ContextQuestionsOverview · l.234 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (2)
 
 | Kind | What | Where |
 |---|---|---|
-| storage | `localStorage: rememberMe` | handleLogout · l.204 |
-| storage | `sessionStorage: sessionOnly` | handleLogout · l.205 |
+| storage | `localStorage: rememberMe` | handleLogout · l.211 |
+| storage | `sessionStorage: sessionOnly` | handleLogout · l.212 |
 
 **Values shown from data** (10)
 
-- `{GRADE_LEVEL_LABELS[gl]} / {gl}` — renderGradeLevels · l.60, when `levels.length <= 3 && each levels`
-- `{String(value)}` — renderCustomCell · l.95, when `questionType === 'scale'`
-- `{String(value)}` — renderCustomCell · l.97, when `questionType === 'select'`
-- `{str.slice(0, 50)} ... / {str}` — renderCustomCell · l.107
-- `{totalSchools}` — ContextQuestionsOverview · l.310
-- `/ {totalSchools}` — ContextQuestionsOverview · l.320
-- `/ {totalSchools}` — ContextQuestionsOverview · l.331
-- `{renderGradeLevels( structural?.grad…}` — ContextQuestionsOverview · l.433, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools`
-- `{structural.period_system}` — ContextQuestionsOverview · l.453, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools && structural?.period_system`
-- `{renderCustomCell( responseRow?.resp…}` — ContextQuestionsOverview · l.465, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools && each data.questions`
+- `{GRADE_LEVEL_LABELS[gl]} / {gl}` — renderGradeLevels · l.63, when `levels.length <= 3 && each levels`
+- `{String(value)}` — renderCustomCell · l.98, when `questionType === 'scale'`
+- `{String(value)}` — renderCustomCell · l.100, when `questionType === 'select'`
+- `{str.slice(0, 50)} ... / {str}` — renderCustomCell · l.110
+- `{totalSchools}` — ContextQuestionsOverview · l.346
+- `/ {totalSchools}` — ContextQuestionsOverview · l.356
+- `/ {totalSchools}` — ContextQuestionsOverview · l.367
+- `{renderGradeLevels( structural?.grad…}` — ContextQuestionsOverview · l.469, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools`
+- `{structural.period_system}` — ContextQuestionsOverview · l.489, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools && structural?.period_system`
+- `{renderCustomCell( responseRow?.resp…}` — ContextQuestionsOverview · l.501, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools && each data.questions`
 
 **Other texts on screen** (13)
 
-- «&mdash;» — renderGradeLevels · l.54, when `!levels \|\| levels.length === 0`
-- «{levels.length} niveles» — renderGradeLevels · l.71
-- «&mdash;» — renderCustomCell · l.80, when `value === undefined \|\| value === null \|\| value === ''`
-- «&mdash;» — renderCustomCell · l.100, when `questionType === 'multiselect' && !(arr.join(', '))`
-- «Total Escuelas» — ContextQuestionsOverview · l.309
-- «Con Contexto Estructural» — ContextQuestionsOverview · l.316
-- «Con Respuestas Personalizadas» — ContextQuestionsOverview · l.327
-- «Cargando datos...» — ContextQuestionsOverview · l.354, when `dataLoading`
-- «No hay escuelas registradas.» — ContextQuestionsOverview · l.358, when `!(dataLoading) && (!data \|\| data.schools.length === 0)`
-- «&mdash;» — ContextQuestionsOverview · l.428, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools && !(structural?.total_students != null)`
-- «Ano {structural.implementation_y…}» — ContextQuestionsOverview · l.443, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools`
-- «&mdash;» — ContextQuestionsOverview · l.446, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools && !(structural?.implementation_year_2026 != null)`
-- «&mdash;» — ContextQuestionsOverview · l.457, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools && !(structural?.period_system)`
+- «&mdash;» — renderGradeLevels · l.57, when `!levels \|\| levels.length === 0`
+- «{levels.length} niveles» — renderGradeLevels · l.74
+- «&mdash;» — renderCustomCell · l.83, when `value === undefined \|\| value === null \|\| value === ''`
+- «&mdash;» — renderCustomCell · l.103, when `questionType === 'multiselect' && !(arr.join(', '))`
+- «Total Escuelas» — ContextQuestionsOverview · l.345
+- «Con Contexto Estructural» — ContextQuestionsOverview · l.352
+- «Con Respuestas Personalizadas» — ContextQuestionsOverview · l.363
+- «Cargando datos...» — ContextQuestionsOverview · l.390, when `dataLoading`
+- «No hay escuelas registradas.» — ContextQuestionsOverview · l.394, when `!(dataLoading) && (!data \|\| data.schools.length === 0)`
+- «&mdash;» — ContextQuestionsOverview · l.464, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools && !(structural?.total_students != null)`
+- «Ano {structural.implementation_y…}» — ContextQuestionsOverview · l.479, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools`
+- «&mdash;» — ContextQuestionsOverview · l.482, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools && !(structural?.implementation_year_2026 != null)`
+- «&mdash;» — ContextQuestionsOverview · l.493, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools && !(structural?.period_system)`
 
 **Reads and writes the database directly:** `table:profiles` (select), `table:user_roles` (select)
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
+- `components/gestor-nuevo/resumen/ResumenRespuestasNuevo.tsx`
+- `components/gestor-nuevo/resumen/resumenNuevo.ts`
 - `components/layout/FunctionalPageHeader.tsx`
+- `components/ui/kit/Button.tsx`
+- `components/ui/kit/Card.tsx`
+- `components/ui/kit/Field.tsx`
+- `components/ui/kit/Loading.tsx`
+- `components/ui/kit/PageHeader.tsx`
+- `components/ui/kit/Table.tsx`
 - `types/assessment-builder.ts`
 - `types/roles.ts`
 
@@ -1532,7 +1556,7 @@ File `pages/admin/context-questions/overview.tsx` · 489 lines · frame: MainLay
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/admin/context-questions/overview` | GET | `pages/admin/context-questions/overview.tsx:225` |
+| `/api/admin/context-questions/overview` | GET | `pages/admin/context-questions/overview.tsx:232` |
 
 ## /demo/assessments/[templateId]
 
@@ -1547,7 +1571,7 @@ File `pages/demo/assessments/[templateId]/index.tsx` · 480 lines · frame: Main
 - In the page:
   - l.64 `router.push → /login  (when !session?.user)`
   - l.239 `router.push → /login`
-- Linked from: `pages/admin/assessment-builder/[templateId]/index.tsx:1751`, `pages/demo/assessments/[templateId]/results.tsx:181`, `pages/demo/assessments/[templateId]/results.tsx:192`, `pages/demo/assessments/[templateId]/results.tsx:240`, `pages/demo/assessments/[templateId]/results.tsx:248`, `pages/demo/assessments/[templateId]/results.tsx:252`, `pages/demo/assessments/index.tsx:192`
+- Linked from: `components/gestor-nuevo/demo/DemosNuevo.tsx:63`, `pages/admin/assessment-builder/[templateId]/index.tsx:1751`, `pages/demo/assessments/[templateId]/results.tsx:183`, `pages/demo/assessments/[templateId]/results.tsx:194`, `pages/demo/assessments/[templateId]/results.tsx:242`, `pages/demo/assessments/[templateId]/results.tsx:250`, `pages/demo/assessments/[templateId]/results.tsx:254`, `pages/demo/assessments/index.tsx:214`
 - Tests: no browser test that CI runs; unit tests of the page: `__tests__/pages/demo/demo-registro.clasico.test.tsx`, `__tests__/pages/demo/demo-registro.nuevo.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
@@ -1703,7 +1727,7 @@ File `pages/demo/assessments/[templateId]/index.tsx` · 480 lines · frame: Main
 
 ## /demo/assessments/[templateId]/results
 
-File `pages/demo/assessments/[templateId]/results.tsx` · 395 lines · frame: MainLayout
+File `pages/demo/assessments/[templateId]/results.tsx` · 453 lines · frame: MainLayout
 
 **Looks like a leftover but is in use**
 
@@ -1712,10 +1736,10 @@ File `pages/demo/assessments/[templateId]/results.tsx` · 395 lines · frame: Ma
 - Menu: no entry.
 - Middleware: not covered. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: no.
 - In the page:
-  - l.152 `router.push → /login  (when !session?.user)`
-  - l.224 `router.push → /login`
+  - l.154 `router.push → /login  (when !session?.user)`
+  - l.226 `router.push → /login`
 - Linked from: `pages/demo/assessments/[templateId]/index.tsx:231`
-- Tests: no browser test that CI runs; unit tests of the page: `__tests__/pages/demo/results-adapter.test.ts`.
+- Tests: no browser test that CI runs; unit tests of the page: `__tests__/pages/demo/demo-results.clasico.test.tsx`, `__tests__/pages/demo/demo-results.look.test.tsx`, `__tests__/pages/demo/demo-results.nuevo.test.tsx`, `__tests__/pages/demo/demo-results.sameRequests.test.tsx`, `__tests__/pages/demo/results-adapter.test.ts`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -1735,61 +1759,65 @@ File `pages/demo/assessments/[templateId]/results.tsx` · 395 lines · frame: Ma
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «Volver al instrumento» | `{handleBackToForm}` |  |  |  | DemoAssessmentResults · l.318 |
-| «Cambiar Año/Generación» | `{handleChangeYear}` |  |  |  | DemoAssessmentResults · l.328 |
-| «Reiniciar Demo» | `{handleReset}` |  |  |  | DemoAssessmentResults · l.336 |
+| «Volver al instrumento» | `{handleBackToForm}` |  |  |  | DemoAssessmentResults · l.376 |
+| «Cambiar Año/Generación» | `{handleChangeYear}` |  |  |  | DemoAssessmentResults · l.386 |
+| «Reiniciar Demo» | `{handleReset}` |  |  |  | DemoAssessmentResults · l.394 |
 
 **Moves to another page from code** (7)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/login` | `router.push` | `!session?.user` | checkAuth · l.152 |
-| `/demo/assessments/[*]` | `router.replace` | `!templateRaw \|\| !responsesRaw` | DemoAssessmentResults · l.181 |
-| `/demo/assessments/[*]` | `router.replace` |  | DemoAssessmentResults · l.192 |
-| `/login` | `router.push` |  | handleLogout · l.224 |
-| `/demo/assessments/[*]` | `router.push` |  | handleBackToForm · l.240 |
-| `/demo/assessments/[*]` | `router.push` |  | handleReset · l.248 |
-| `/demo/assessments/[*]?openYearSelector=1` | `router.push` |  | handleChangeYear · l.252 |
+| `/login` | `router.push` | `!session?.user` | checkAuth · l.154 |
+| `/demo/assessments/[*]` | `router.replace` | `!templateRaw \|\| !responsesRaw` | DemoAssessmentResults · l.183 |
+| `/demo/assessments/[*]` | `router.replace` |  | DemoAssessmentResults · l.194 |
+| `/login` | `router.push` |  | handleLogout · l.226 |
+| `/demo/assessments/[*]` | `router.push` |  | handleBackToForm · l.242 |
+| `/demo/assessments/[*]` | `router.push` |  | handleReset · l.250 |
+| `/demo/assessments/[*]?openYearSelector=1` | `router.push` |  | handleChangeYear · l.254 |
 
 **Draws nothing when** (2)
 
 | Condition | Where |
 |---|---|
-| `!templateId \|\| typeof templateId !== 'string'` | DemoAssessmentResults · l.173 |
-| `!storedData \|\| !responses` | DemoAssessmentResults · l.198 |
+| `!templateId \|\| typeof templateId !== 'string'` | DemoAssessmentResults · l.175 |
+| `!storedData \|\| !responses` | DemoAssessmentResults · l.200 |
 
-**Pieces placed here, with the texts and settings handed to them** (7)
+**Pieces placed here, with the texts and settings handed to them** (11)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` |  |  |  | DemoAssessmentResults · l.290 |
-| `ResponsiveFunctionalPageHeader` | title: Resultados · subtitle: {areaLabel} - {template.name} |  |  | DemoAssessmentResults · l.299 |
-| `SummaryCards` |  |  |  | DemoAssessmentResults · l.345 |
-| `StrengthsWeaknesses` |  |  |  | DemoAssessmentResults · l.357 |
-| `GapAnalysisSection` |  | `scoringResults.gapAnalysis` |  | DemoAssessmentResults · l.363 |
-| `ResultsCharts` |  |  |  | DemoAssessmentResults · l.370 |
-| `DetailedResults` |  |  |  | DemoAssessmentResults · l.372 |
+| `MainLayout` |  | `isNuevo && (loading \|\| !user \|\| !scoringResults \|\| !storedData)` |  | DemoAssessmentResults · l.263 |
+| `ResultadosEstadoNuevo` |  | `isNuevo && (loading \|\| !user \|\| !scoringResults \|\| !storedData)` |  | DemoAssessmentResults · l.272 |
+| `MainLayout` |  | `isNuevo` |  | DemoAssessmentResults · l.313 |
+| `ResultadosNuevo` | subtitulo: {areaLabel} - {template.name} | `isNuevo` |  | DemoAssessmentResults · l.322 |
+| `MainLayout` |  |  |  | DemoAssessmentResults · l.348 |
+| `ResponsiveFunctionalPageHeader` | title: Resultados · subtitle: {areaLabel} - {template.name} |  |  | DemoAssessmentResults · l.357 |
+| `SummaryCards` |  |  |  | DemoAssessmentResults · l.403 |
+| `StrengthsWeaknesses` |  |  |  | DemoAssessmentResults · l.415 |
+| `GapAnalysisSection` |  | `scoringResults.gapAnalysis` |  | DemoAssessmentResults · l.421 |
+| `ResultsCharts` |  |  |  | DemoAssessmentResults · l.428 |
+| `DetailedResults` |  |  |  | DemoAssessmentResults · l.430 |
 
 **Texts kept in lists and helpers in the code (labels, options, status names)** (1)
 
 | Name | Texts | Where |
 |---|---|---|
-| `genLabel` | «GT / GI» | DemoAssessmentResults · l.274 |
+| `genLabel` | «GT / GI» | DemoAssessmentResults · l.296 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
 
 | Kind | What | Where |
 |---|---|---|
-| storage | `sessionStorage: demo_template_{templateId}` | DemoAssessmentResults · l.176 |
-| storage | `sessionStorage: demo_responses_{templateId}` | DemoAssessmentResults · l.177 |
+| storage | `sessionStorage: demo_template_{templateId}` | DemoAssessmentResults · l.178 |
+| storage | `sessionStorage: demo_responses_{templateId}` | DemoAssessmentResults · l.179 |
 | address value | `[templateId] (part of the address)` | l.1 |
 
 **Other texts on screen** (4)
 
-- «Cargando...» — DemoAssessmentResults · l.259, when `loading \|\| !user`
-- «No se encontraron resultados» — DemoAssessmentResults · l.267, when `!scoringResults \|\| !storedData`
-- «MODO DEMO — Estos resultados son simulados basados en sus respuestas de práctica.» — DemoAssessmentResults · l.310
-- «Resultados simulados — {new Date().toLocaleDateString('es-C…} — Año {storedData.year} — {genLabel}» — DemoAssessmentResults · l.381
+- «Cargando...» — DemoAssessmentResults · l.281, when `loading \|\| !user`
+- «No se encontraron resultados» — DemoAssessmentResults · l.289, when `!scoringResults \|\| !storedData`
+- «MODO DEMO — Estos resultados son simulados basados en sus respuestas de práctica.» — DemoAssessmentResults · l.368
+- «Resultados simulados — {new Date().toLocaleDateString('es-C…} — Año {storedData.year} — {genLabel}» — DemoAssessmentResults · l.439
 
 **Reads and writes the database directly:** `table:profiles` (select)
 
@@ -1801,13 +1829,30 @@ File `pages/demo/assessments/[templateId]/results.tsx` · 395 lines · frame: Ma
 - `components/assessment/results/ResultsCharts.tsx`
 - `components/assessment/results/StrengthsWeaknesses.tsx`
 - `components/assessment/results/SummaryCards.tsx`
+- `components/assessment/results/nuevo/ResultadosNuevo.tsx`
 - `components/assessment/results/types.ts`
+- `components/gestor-nuevo/BarrasNuevo.tsx`
+- `components/gestor-nuevo/NivelMarca.tsx`
+- `components/gestor-nuevo/RadarNuevo.tsx`
+- `components/gestor-nuevo/TarjetaPlegable.tsx`
 - `components/layout/FunctionalPageHeader.tsx`
+- `components/tutorials/HelpButton.tsx`
+- `components/tutorials/HelpDrawer.tsx`
+- `components/tutorials/VimeoEmbed.tsx`
+- `components/ui/dialog.tsx`
+- `components/ui/kit/Button.tsx`
+- `components/ui/kit/Card.tsx`
+- `components/ui/kit/Field.tsx`
+- `components/ui/kit/Loading.tsx`
+- `components/ui/kit/Notice.tsx`
+- `components/ui/kit/PageHeader.tsx`
+- `components/ui/kit/Table.tsx`
+- `lib/tutorials/content.ts`
 - `types/assessment-builder.ts`
 
 ## /demo/assessments
 
-File `pages/demo/assessments/index.tsx` · 204 lines · frame: MainLayout
+File `pages/demo/assessments/index.tsx` · 226 lines · frame: MainLayout
 
 **Looks like a leftover but is in use**
 
@@ -1816,10 +1861,10 @@ File `pages/demo/assessments/index.tsx` · 204 lines · frame: MainLayout
 - Menu: no entry.
 - Middleware: not covered. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: no.
 - In the page:
-  - l.48 `router.push → /login  (when !session?.user)`
-  - l.97 `router.push → /login`
+  - l.50 `router.push → /login  (when !session?.user)`
+  - l.99 `router.push → /login`
 - Linked from: `components/assessment-form/nuevo/RegistroNuevo.tsx:82`, `components/assessment-form/nuevo/RegistroNuevo.tsx:83`, `pages/demo/assessments/[templateId]/index.tsx:328`
-- Tests: no browser test that CI runs.
+- Tests: no browser test that CI runs; unit tests of the page: `__tests__/pages/demo/demo-list.clasico.test.tsx`, `__tests__/pages/demo/demo-list.look.test.tsx`, `__tests__/pages/demo/demo-list.nuevo.test.tsx`, `__tests__/pages/demo/demo-list.sameRequests.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -1839,73 +1884,84 @@ File `pages/demo/assessments/index.tsx` · 204 lines · frame: MainLayout
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
-| «No tienes demos asignados» | h3 | `!(loading) && demos.length === 0` | DemoAssessmentsListPage · l.142 |
-| «{demo.name}» | h3 |  | DemoCard · l.172 |
+| «No tienes demos asignados» | h3 | `!(loading) && demos.length === 0` | DemoAssessmentsListPage · l.164 |
+| «{demo.name}» | h3 |  | DemoCard · l.194 |
 
 **Links** (2)
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
-| «Iniciar Demo» | `/demo/assessments/[*]` |  |  | DemoCard · l.192 |
-| «Iniciar Demo» |  |  |  | DemoCard · l.193 |
+| «Iniciar Demo» | `/demo/assessments/[*]` |  |  | DemoCard · l.214 |
+| «Iniciar Demo» |  |  |  | DemoCard · l.215 |
 
 **Toasts** (1)
 
 | Kind | Text | When | Where |
 |---|---|---|---|
-| error | «Error al cargar demos» |  | DemoAssessmentsListPage · l.83 |
+| error | «Error al cargar demos» |  | DemoAssessmentsListPage · l.85 |
 
 **Messages set on the page** (1)
 
 | Text | Set by | When | Where |
 |---|---|---|---|
-| «Error al cargar demos» | `throw (shown by whoever catches it)` | `!response.ok` | DemoAssessmentsListPage · l.76 |
+| «Error al cargar demos» | `throw (shown by whoever catches it)` | `!response.ok` | DemoAssessmentsListPage · l.78 |
 
 **Moves to another page from code** (2)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/login` | `router.push` | `!session?.user` | checkAuth · l.48 |
-| `/login` | `router.push` |  | handleLogout · l.97 |
+| `/login` | `router.push` | `!session?.user` | checkAuth · l.50 |
+| `/login` | `router.push` |  | handleLogout · l.99 |
 
 **Draws nothing when** (1)
 
 | Condition | Where |
 |---|---|
-| `!user` | DemoAssessmentsListPage · l.69 |
+| `!user` | DemoAssessmentsListPage · l.71 |
 
-**Pieces placed here, with the texts and settings handed to them** (2)
+**Pieces placed here, with the texts and settings handed to them** (5)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` |  |  |  | DemoAssessmentsListPage · l.109 |
-| `ResponsiveFunctionalPageHeader` | title: Demos Disponibles · subtitle: Instrumentos de evaluación en modo de práctica |  |  | DemoAssessmentsListPage · l.118 |
+| `MainLayout` |  | `isNuevo` |  | DemoAssessmentsListPage · l.108 |
+| `DemosCargandoNuevo` |  | `isNuevo && !user` |  | DemoAssessmentsListPage · l.117 |
+| `DemosNuevo` |  | `isNuevo && !(!user)` |  | DemoAssessmentsListPage · l.117 |
+| `MainLayout` |  |  |  | DemoAssessmentsListPage · l.131 |
+| `ResponsiveFunctionalPageHeader` | title: Demos Disponibles · subtitle: Instrumentos de evaluación en modo de práctica |  |  | DemoAssessmentsListPage · l.140 |
 
 **Values shown from data** (2)
 
-- `{demo.areaLabel}` — DemoCard · l.180
-- `{demo.description}` — DemoCard · l.185, when `demo.description`
+- `{demo.areaLabel}` — DemoCard · l.202
+- `{demo.description}` — DemoCard · l.207, when `demo.description`
 
 **Other texts on screen** (5)
 
-- «Cargando...» — DemoAssessmentsListPage · l.103, when `!user`
-- «MODO DEMO — Las respuestas no se guardan. Este es un entorno de práctica para conocer los instrumentos.» — DemoAssessmentsListPage · l.129
-- «Cargando demos...» — DemoAssessmentsListPage · l.137, when `loading`
-- «Contacta a un administrador para solicitar acceso a demos de instrumentos.» — DemoAssessmentsListPage · l.146, when `!(loading) && demos.length === 0`
-- «v {demo.version}» — DemoCard · l.175
+- «Cargando...» — DemoAssessmentsListPage · l.125, when `!user`
+- «MODO DEMO — Las respuestas no se guardan. Este es un entorno de práctica para conocer los instrumentos.» — DemoAssessmentsListPage · l.151
+- «Cargando demos...» — DemoAssessmentsListPage · l.159, when `loading`
+- «Contacta a un administrador para solicitar acceso a demos de instrumentos.» — DemoAssessmentsListPage · l.168, when `!(loading) && demos.length === 0`
+- «v {demo.version}» — DemoCard · l.197
 
 **Reads and writes the database directly:** `table:profiles` (select)
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
+- `components/gestor-nuevo/demo/DemosNuevo.tsx`
 - `components/layout/FunctionalPageHeader.tsx`
+- `components/ui/kit/Button.tsx`
+- `components/ui/kit/Card.tsx`
+- `components/ui/kit/EmptyState.tsx`
+- `components/ui/kit/Field.tsx`
+- `components/ui/kit/Loading.tsx`
+- `components/ui/kit/Notice.tsx`
+- `components/ui/kit/PageHeader.tsx`
 - `types/assessment-builder.ts`
 
 ### API addresses it calls
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/demo/assessments` | GET | `pages/demo/assessments/index.tsx:73` |
+| `/api/demo/assessments` | GET | `pages/demo/assessments/index.tsx:75` |
 
 ## /directivo/assessments/dashboard
 
@@ -2022,7 +2078,7 @@ File `pages/docente/assessments/[instanceId]/index.tsx` · 122 lines · frame: M
 - Menu: no entry.
 - Middleware: no role rule. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
-- Linked from: `pages/docente/assessments/index.tsx:386`, `pages/docente/assessments/index.tsx:393`
+- Linked from: `components/gestor-nuevo/docente/MisRegistrosNuevo.tsx:124`, `components/gestor-nuevo/docente/MisRegistrosNuevo.tsx:129`, `pages/docente/assessments/index.tsx:422`, `pages/docente/assessments/index.tsx:429`
 - Tests: browser tests that CI runs: `tests/e2e/assessment-draft.spec.ts`; browser tests CI skips: `tests/e2e/assessment-frequency-validation.spec.ts`, `tests/e2e/proc-pilot-journey.spec.ts`; unit tests of the page: `__tests__/pages/docente/assessment-archived-readonly.test.tsx`, `__tests__/pages/docente/assessment-completion.test.tsx`, `__tests__/pages/docente/assessment-form-autosave.test.tsx`, `__tests__/pages/docente/assessment-form.clasico.test.tsx`, `__tests__/pages/docente/assessment-form.nuevo.test.tsx`, `__tests__/pages/docente/assessment-frequency.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
@@ -2151,17 +2207,17 @@ File `pages/docente/assessments/[instanceId]/index.tsx` · 122 lines · frame: M
 
 ## /docente/assessments/[instanceId]/results
 
-File `pages/docente/assessments/[instanceId]/results.tsx` · 207 lines · frame: MainLayout
+File `pages/docente/assessments/[instanceId]/results.tsx` · 253 lines · frame: MainLayout
 
 ### Who reaches it
 
 - Menu: no entry.
 - Middleware: no role rule. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: yes.
 - In the page:
-  - l.37 `router.push → /login  (when !session?.user)`
-  - l.92 `router.push → /login`
-- Linked from: `pages/docente/assessments/index.tsx:379`
-- Tests: no browser test that CI runs; browser tests CI skips: `tests/e2e/assessment-results.spec.ts`, `tests/e2e/proc-pilot-journey.spec.ts`.
+  - l.39 `router.push → /login  (when !session?.user)`
+  - l.94 `router.push → /login`
+- Linked from: `components/gestor-nuevo/docente/MisRegistrosNuevo.tsx:119`, `pages/docente/assessments/index.tsx:415`
+- Tests: no browser test that CI runs; browser tests CI skips: `tests/e2e/assessment-results.spec.ts`, `tests/e2e/proc-pilot-journey.spec.ts`; unit tests of the page: `__tests__/pages/docente/assessment-results.clasico.test.tsx`, `__tests__/pages/docente/assessment-results.look.test.tsx`, `__tests__/pages/docente/assessment-results.nuevo.test.tsx`, `__tests__/pages/docente/assessment-results.sameRequests.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -2181,47 +2237,50 @@ File `pages/docente/assessments/[instanceId]/results.tsx` · 207 lines · frame:
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
-| «Volver a registros» | `/docente/assessments` |  |  | AssessmentResults · l.146 |
-| «Volver a registros» |  |  |  | AssessmentResults · l.147 |
+| «Volver a registros» | `/docente/assessments` |  |  | AssessmentResults · l.192 |
+| «Volver a registros» |  |  |  | AssessmentResults · l.193 |
 
 **Toasts** (1)
 
 | Kind | Text | When | Where |
 |---|---|---|---|
-| error | «Error al cargar resultados» |  | AssessmentResults · l.77 |
+| error | «Error al cargar resultados» |  | AssessmentResults · l.79 |
 
 **Messages set on the page** (1)
 
 | Text | Set by | When | Where |
 |---|---|---|---|
-| «Error al cargar resultados» | `throw (shown by whoever catches it)` | `!response.ok` | AssessmentResults · l.65 |
+| «Error al cargar resultados» | `throw (shown by whoever catches it)` | `!response.ok` | AssessmentResults · l.67 |
 
 **Moves to another page from code** (3)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/login` | `router.push` | `!session?.user` | checkAuth · l.37 |
-| `/docente/assessments` | `router.push` |  | AssessmentResults · l.78 |
-| `/login` | `router.push` |  | handleLogout · l.92 |
+| `/login` | `router.push` | `!session?.user` | checkAuth · l.39 |
+| `/docente/assessments` | `router.push` |  | AssessmentResults · l.80 |
+| `/login` | `router.push` |  | handleLogout · l.94 |
 
 **Draws nothing when** (1)
 
 | Condition | Where |
 |---|---|
-| `!user \|\| !instanceId` | AssessmentResults · l.58 |
+| `!user \|\| !instanceId` | AssessmentResults · l.60 |
 
-**Pieces placed here, with the texts and settings handed to them** (8)
+**Pieces placed here, with the texts and settings handed to them** (11)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` |  |  |  | AssessmentResults · l.127 |
-| `ResponsiveFunctionalPageHeader` | title: Resultados · subtitle: {template.areaLabel} - {template.name} |  |  | AssessmentResults · l.136 |
-| `HelpButton` | sectionId: proceso-de-cambio |  |  | AssessmentResults · l.141 |
-| `SummaryCards` |  |  |  | AssessmentResults · l.153 |
-| `StrengthsWeaknesses` |  |  |  | AssessmentResults · l.165 |
-| `GapAnalysisSection` |  | `results.gapAnalysis` |  | AssessmentResults · l.171 |
-| `ResultsCharts` |  |  |  | AssessmentResults · l.178 |
-| `DetailedResults` |  |  |  | AssessmentResults · l.180 |
+| `MainLayout` |  | `isNuevo` |  | AssessmentResults · l.115 |
+| `ResultadosEstadoNuevo` |  | `isNuevo && (loading \|\| !user \|\| !results)` |  | AssessmentResults · l.125 |
+| `ResultadosNuevo` | subtitulo: {results.template.areaLabel} - {results.template.name} | `isNuevo && (!(loading \|\| !user \|\| !results))` |  | AssessmentResults · l.127 |
+| `MainLayout` |  |  |  | AssessmentResults · l.173 |
+| `ResponsiveFunctionalPageHeader` | title: Resultados · subtitle: {template.areaLabel} - {template.name} |  |  | AssessmentResults · l.182 |
+| `HelpButton` | sectionId: proceso-de-cambio |  |  | AssessmentResults · l.187 |
+| `SummaryCards` |  |  |  | AssessmentResults · l.199 |
+| `StrengthsWeaknesses` |  |  |  | AssessmentResults · l.211 |
+| `GapAnalysisSection` |  | `results.gapAnalysis` |  | AssessmentResults · l.217 |
+| `ResultsCharts` |  |  |  | AssessmentResults · l.224 |
+| `DetailedResults` |  |  |  | AssessmentResults · l.226 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
 
@@ -2231,10 +2290,10 @@ File `pages/docente/assessments/[instanceId]/results.tsx` · 207 lines · frame:
 
 **Other texts on screen** (4)
 
-- «Cargando...» — AssessmentResults · l.111, when `loading \|\| !user`
-- «No se encontraron resultados» — AssessmentResults · l.119, when `!results`
-- «Registro completado el {new Date(results.instance.completed…}» — AssessmentResults · l.189
-- «Versión del instrumento: {results.instance.snapshotVersion}» — AssessmentResults · l.199
+- «Cargando...» — AssessmentResults · l.157, when `loading \|\| !user`
+- «No se encontraron resultados» — AssessmentResults · l.165, when `!results`
+- «Registro completado el {new Date(results.instance.completed…}» — AssessmentResults · l.235
+- «Versión del instrumento: {results.instance.snapshotVersion}» — AssessmentResults · l.245
 
 **Reads and writes the database directly:** `table:profiles` (select)
 
@@ -2246,12 +2305,24 @@ File `pages/docente/assessments/[instanceId]/results.tsx` · 207 lines · frame:
 - `components/assessment/results/ResultsCharts.tsx`
 - `components/assessment/results/StrengthsWeaknesses.tsx`
 - `components/assessment/results/SummaryCards.tsx`
+- `components/assessment/results/nuevo/ResultadosNuevo.tsx`
 - `components/assessment/results/types.ts`
+- `components/gestor-nuevo/BarrasNuevo.tsx`
+- `components/gestor-nuevo/NivelMarca.tsx`
+- `components/gestor-nuevo/RadarNuevo.tsx`
+- `components/gestor-nuevo/TarjetaPlegable.tsx`
 - `components/layout/FunctionalPageHeader.tsx`
 - `components/tutorials/HelpButton.tsx`
 - `components/tutorials/HelpDrawer.tsx`
 - `components/tutorials/VimeoEmbed.tsx`
 - `components/ui/dialog.tsx`
+- `components/ui/kit/Button.tsx`
+- `components/ui/kit/Card.tsx`
+- `components/ui/kit/Field.tsx`
+- `components/ui/kit/Loading.tsx`
+- `components/ui/kit/Notice.tsx`
+- `components/ui/kit/PageHeader.tsx`
+- `components/ui/kit/Table.tsx`
 - `lib/tutorials/content.ts`
 - `types/assessment-builder.ts`
 
@@ -2259,11 +2330,11 @@ File `pages/docente/assessments/[instanceId]/results.tsx` · 207 lines · frame:
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/docente/assessments/[instanceId]/results` | GET | `pages/docente/assessments/[instanceId]/results.tsx:62` |
+| `/api/docente/assessments/[instanceId]/results` | GET | `pages/docente/assessments/[instanceId]/results.tsx:64` |
 
 ## /docente/assessments
 
-File `pages/docente/assessments/index.tsx` · 407 lines · frame: MainLayout
+File `pages/docente/assessments/index.tsx` · 443 lines · frame: MainLayout
 
 ### Who reaches it
 
@@ -2271,10 +2342,10 @@ File `pages/docente/assessments/index.tsx` · 407 lines · frame: MainLayout
 - Menu: Gestor de Cambio › «Mis Registros» → `/docente/assessments` — only with a registro assigned; the group: everyone signed in (`Sidebar.tsx` l.317)
 - Middleware: no role rule. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: yes.
 - In the page:
-  - l.91 `router.push → /login  (when !session?.user)`
-  - l.143 `router.push → /login`
-- Linked from: `components/layout/Sidebar.tsx:164`, `components/layout/Sidebar.tsx:319`, `hooks/useAssessmentResponseForm.ts:29`, `pages/docente/assessments/[instanceId]/index.tsx:13`, `pages/docente/assessments/[instanceId]/results.tsx:146`, `pages/docente/assessments/[instanceId]/results.tsx:78`
-- Tests: browser tests that CI runs: `tests/e2e/assessment-delivery.spec.ts`; browser tests CI skips: `tests/e2e/proc-pilot-journey.spec.ts`; unit tests of the page: `__tests__/pages/docente/assessments-list-cards.test.tsx`.
+  - l.94 `router.push → /login  (when !session?.user)`
+  - l.146 `router.push → /login`
+- Linked from: `components/assessment/results/nuevo/ResultadosNuevo.tsx:39`, `components/layout/Sidebar.tsx:164`, `components/layout/Sidebar.tsx:319`, `hooks/useAssessmentResponseForm.ts:29`, `pages/docente/assessments/[instanceId]/index.tsx:13`, `pages/docente/assessments/[instanceId]/results.tsx:129`, `pages/docente/assessments/[instanceId]/results.tsx:192`, `pages/docente/assessments/[instanceId]/results.tsx:80`
+- Tests: browser tests that CI runs: `tests/e2e/assessment-delivery.spec.ts`; browser tests CI skips: `tests/e2e/proc-pilot-journey.spec.ts`; unit tests of the page: `__tests__/pages/docente/assessments-list-cards.test.tsx`, `__tests__/pages/docente/assessments-list.clasico.test.tsx`, `__tests__/pages/docente/assessments-list.look.test.tsx`, `__tests__/pages/docente/assessments-list.nuevo.test.tsx`, `__tests__/pages/docente/assessments-list.sameRequests.test.tsx`.
 - QA scenarios that name this address: admin 1, consultor 1, lider_generacion 1.
 
 | Role | Sees it in the menu | Middleware |
@@ -2295,103 +2366,114 @@ File `pages/docente/assessments/index.tsx` · 407 lines · frame: MainLayout
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
-| «No hay registros asignados» | h3 | `!(loading) && assessments.length === 0` | DocenteAssessmentsPage · l.204 |
-| «Por Completar ( {pendingAssessments.length} )» | h2 | `!(loading) && !(assessments.length === 0) && pendingAssessments.length > 0` | DocenteAssessmentsPage · l.216 |
-| «Completados ( {completedAssessments.length} )» | h2 | `!(loading) && !(assessments.length === 0) && completedAssessments.length > 0` | DocenteAssessmentsPage · l.234 |
-| «Archivados ( {archivedAssessments.length} )» | h2 | `!(loading) && !(assessments.length === 0) && archivedAssessments.length > 0` | DocenteAssessmentsPage · l.252 |
-| «{assessment.templateName}» | h3 |  | AssessmentCard · l.299 |
+| «No hay registros asignados» | h3 | `!(loading) && assessments.length === 0` | DocenteAssessmentsPage · l.240 |
+| «Por Completar ( {pendingAssessments.length} )» | h2 | `!(loading) && !(assessments.length === 0) && pendingAssessments.length > 0` | DocenteAssessmentsPage · l.252 |
+| «Completados ( {completedAssessments.length} )» | h2 | `!(loading) && !(assessments.length === 0) && completedAssessments.length > 0` | DocenteAssessmentsPage · l.270 |
+| «Archivados ( {archivedAssessments.length} )» | h2 | `!(loading) && !(assessments.length === 0) && archivedAssessments.length > 0` | DocenteAssessmentsPage · l.288 |
+| «{assessment.templateName}» | h3 |  | AssessmentCard · l.335 |
 
 **Links** (6)
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
-| «Ver Resultados» | `/docente/assessments/[*]/results` | `isCompleted` |  | AssessmentCard · l.379 |
-| «Ver Resultados» |  | `isCompleted` |  | AssessmentCard · l.380 |
-| «Ver registro» | `/docente/assessments/[*]` | `!(isCompleted) && isArchived` |  | AssessmentCard · l.386 |
-| «Ver registro» |  | `!(isCompleted) && isArchived` |  | AssessmentCard · l.387 |
-| «Continuar» | `/docente/assessments/[*]` | `!(isCompleted) && !(isArchived)` |  | AssessmentCard · l.393 |
-| «Continuar» |  | `!(isCompleted) && !(isArchived)` |  | AssessmentCard · l.394 |
+| «Ver Resultados» | `/docente/assessments/[*]/results` | `isCompleted` |  | AssessmentCard · l.415 |
+| «Ver Resultados» |  | `isCompleted` |  | AssessmentCard · l.416 |
+| «Ver registro» | `/docente/assessments/[*]` | `!(isCompleted) && isArchived` |  | AssessmentCard · l.422 |
+| «Ver registro» |  | `!(isCompleted) && isArchived` |  | AssessmentCard · l.423 |
+| «Continuar» | `/docente/assessments/[*]` | `!(isCompleted) && !(isArchived)` |  | AssessmentCard · l.429 |
+| «Continuar» |  | `!(isCompleted) && !(isArchived)` |  | AssessmentCard · l.430 |
 
 **Fields** (1)
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
-| «Filtrar por estado» | select |  | «Todos los estados», «Pendiente», «En Progreso», «Completado», «Archivado» |  | `testid=assessment-status-filter` | DocenteAssessmentsPage · l.182 |
+| «Filtrar por estado» | select |  | «Todos los estados», «Pendiente», «En Progreso», «Completado», «Archivado» |  | `testid=assessment-status-filter` | DocenteAssessmentsPage · l.218 |
 
 **Toasts** (1)
 
 | Kind | Text | When | Where |
 |---|---|---|---|
-| error | «Error al cargar registros» |  | DocenteAssessmentsPage · l.129 |
+| error | «Error al cargar registros» |  | DocenteAssessmentsPage · l.132 |
 
 **Messages set on the page** (1)
 
 | Text | Set by | When | Where |
 |---|---|---|---|
-| «Error al cargar registros» | `throw (shown by whoever catches it)` | `!response.ok` | DocenteAssessmentsPage · l.122 |
+| «Error al cargar registros» | `throw (shown by whoever catches it)` | `!response.ok` | DocenteAssessmentsPage · l.125 |
 
 **Moves to another page from code** (2)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/login` | `router.push` | `!session?.user` | checkAuth · l.91 |
-| `/login` | `router.push` |  | handleLogout · l.143 |
+| `/login` | `router.push` | `!session?.user` | checkAuth · l.94 |
+| `/login` | `router.push` |  | handleLogout · l.146 |
 
 **Draws nothing when** (1)
 
 | Condition | Where |
 |---|---|
-| `!user` | DocenteAssessmentsPage · l.112 |
+| `!user` | DocenteAssessmentsPage · l.115 |
 
-**Pieces placed here, with the texts and settings handed to them** (3)
+**Pieces placed here, with the texts and settings handed to them** (6)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` |  |  |  | DocenteAssessmentsPage · l.161 |
-| `ResponsiveFunctionalPageHeader` | title: Mis Registros · subtitle: {assessments.length} registro{assessments.length !== 1 ? …} asignado{assessments.length !== 1 ? …} |  |  | DocenteAssessmentsPage · l.170 |
-| `HelpButton` | sectionId: proceso-de-cambio |  |  | DocenteAssessmentsPage · l.175 |
+| `MainLayout` |  | `isNuevo` |  | DocenteAssessmentsPage · l.160 |
+| `MisRegistrosCargandoNuevo` |  | `isNuevo && !user` |  | DocenteAssessmentsPage · l.170 |
+| `MisRegistrosNuevo` |  | `isNuevo && !(!user)` |  | DocenteAssessmentsPage · l.172 |
+| `MainLayout` |  |  |  | DocenteAssessmentsPage · l.197 |
+| `ResponsiveFunctionalPageHeader` | title: Mis Registros · subtitle: {assessments.length} registro{assessments.length !== 1 ? …} asignado{assessments.length !== 1 ? …} |  |  | DocenteAssessmentsPage · l.206 |
+| `HelpButton` | sectionId: proceso-de-cambio |  |  | DocenteAssessmentsPage · l.211 |
 
 **Texts kept in lists and helpers in the code (labels, options, status names)** (1)
 
 | Name | Texts | Where |
 |---|---|---|
-| `STATUS_CONFIG` | «Pendiente», «En Progreso», «Completado», «Archivado» | l.50 |
+| `STATUS_CONFIG` | «Pendiente», «En Progreso», «Completado», «Archivado» | l.53 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
 
 | Kind | What | Where |
 |---|---|---|
-| mark | `testid=assessment-card-course-{assessment.id}` | AssessmentCard · l.353 |
+| mark | `testid=assessment-card-course-{assessment.id}` | AssessmentCard · l.389 |
 
 **Values shown from data** (4)
 
-- `{statusConfig.icon} {statusConfig.label}` — AssessmentCard · l.308
-- `{assessment.generationType}` — AssessmentCard · l.313, when `assessment.generationType`
-- `{AREA_LABELS[assessment.templateArea]}` — AssessmentCard · l.349
-- `{[ assessment.gradeLevel ? (GRADE_LE…}` — AssessmentCard · l.353, when `(assessment.gradeLevel \|\| assessment.courseName)`
+- `{statusConfig.icon} {statusConfig.label}` — AssessmentCard · l.344
+- `{assessment.generationType}` — AssessmentCard · l.349, when `assessment.generationType`
+- `{AREA_LABELS[assessment.templateArea]}` — AssessmentCard · l.385
+- `{[ assessment.gradeLevel ? (GRADE_LE…}` — AssessmentCard · l.389, when `(assessment.gradeLevel \|\| assessment.courseName)`
 
 **Other texts on screen** (10)
 
-- «Cargando...» — DocenteAssessmentsPage · l.155, when `!user`
-- «Cargando registros...» — DocenteAssessmentsPage · l.199, when `loading`
-- «Cuando te asignen registros, aparecerán aquí.» — DocenteAssessmentsPage · l.208, when `!(loading) && assessments.length === 0`
-- «v {assessment.templateVersion}» — AssessmentCard · l.305
-- «Actualizado» — AssessmentCard · l.327, when `isNewerVersion`
-- «Nueva versión — el instrumento fue actualizado desde tu último registro» — AssessmentCard · l.336, when `isNewerVersion`
-- «Registro archivado: disponible solo para consulta, no se puede continuar ni enviar.» — AssessmentCard · l.343, when `isArchived`
-- «Año {assessment.transformationYear}» — AssessmentCard · l.364
-- «Asignado: {new Date(assessment.assignedAt).toL…}» — AssessmentCard · l.365
-- «Completado: {new Date(assessment.completedAt).to…}» — AssessmentCard · l.369, when `assessment.completedAt`
+- «Cargando...» — DocenteAssessmentsPage · l.191, when `!user`
+- «Cargando registros...» — DocenteAssessmentsPage · l.235, when `loading`
+- «Cuando te asignen registros, aparecerán aquí.» — DocenteAssessmentsPage · l.244, when `!(loading) && assessments.length === 0`
+- «v {assessment.templateVersion}» — AssessmentCard · l.341
+- «Actualizado» — AssessmentCard · l.363, when `isNewerVersion`
+- «Nueva versión — el instrumento fue actualizado desde tu último registro» — AssessmentCard · l.372, when `isNewerVersion`
+- «Registro archivado: disponible solo para consulta, no se puede continuar ni enviar.» — AssessmentCard · l.379, when `isArchived`
+- «Año {assessment.transformationYear}» — AssessmentCard · l.400
+- «Asignado: {new Date(assessment.assignedAt).toL…}» — AssessmentCard · l.401
+- «Completado: {new Date(assessment.completedAt).to…}» — AssessmentCard · l.405, when `assessment.completedAt`
 
 **Reads and writes the database directly:** `table:profiles` (select)
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
+- `components/gestor-nuevo/docente/MisRegistrosNuevo.tsx`
+- `components/gestor-nuevo/docente/docenteNuevo.ts`
 - `components/layout/FunctionalPageHeader.tsx`
 - `components/tutorials/HelpButton.tsx`
 - `components/tutorials/HelpDrawer.tsx`
 - `components/tutorials/VimeoEmbed.tsx`
 - `components/ui/dialog.tsx`
+- `components/ui/kit/Button.tsx`
+- `components/ui/kit/Card.tsx`
+- `components/ui/kit/EmptyState.tsx`
+- `components/ui/kit/Field.tsx`
+- `components/ui/kit/Loading.tsx`
+- `components/ui/kit/PageHeader.tsx`
 - `lib/tutorials/content.ts`
 - `types/assessment-builder.ts`
 
@@ -2399,22 +2481,22 @@ File `pages/docente/assessments/index.tsx` · 407 lines · frame: MainLayout
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/docente/assessments` | GET | `pages/docente/assessments/index.tsx:119` |
+| `/api/docente/assessments` | GET | `pages/docente/assessments/index.tsx:122` |
 
 ## /school/migration-plan
 
-File `pages/school/migration-plan/index.tsx` · 837 lines · frame: MainLayout
+File `pages/school/migration-plan/index.tsx` · 914 lines · frame: MainLayout
 
 ### Who reaches it
 
 - Menu: Gestor de Cambio › «Plan de Migración» → `/school/migration-plan` — roles: admin, consultor, equipo_directivo; the group: everyone signed in (`Sidebar.tsx` l.309)
 - Middleware: signed-in only. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
-  - l.107 `router.push → /login  (when !session?.user)`
-  - l.361 `router.push → /login`
-  - l.396 `No tienes permiso para acceder al Plan de Migración.`
-- Linked from: `components/layout/Sidebar.tsx:311`, `pages/school/transversal-context/index.tsx:983`, `pages/school/transversal-context/index.tsx:984`
-- Tests: no browser test that CI runs; unit tests of the page: `__tests__/pages/school-migration-plan-defaults.test.tsx`, `__tests__/pages/school/migration-plan-denied-state.test.tsx`.
+  - l.112 `router.push → /login  (when !session?.user)`
+  - l.375 `router.push → /login`
+  - l.505 `No tienes permiso para acceder al Plan de Migración.`
+- Linked from: `components/gestor-nuevo/contexto/ContextoTransversalNuevo.tsx:337`, `components/layout/Sidebar.tsx:311`, `pages/school/transversal-context/index.tsx:1169`, `pages/school/transversal-context/index.tsx:1170`
+- Tests: no browser test that CI runs; unit tests of the page: `__tests__/pages/school-migration-plan-defaults.test.tsx`, `__tests__/pages/school/migration-plan-denied-state.test.tsx`, `__tests__/pages/school/migration-plan.clasico.test.tsx`, `__tests__/pages/school/migration-plan.look.test.tsx`, `__tests__/pages/school/migration-plan.nuevo.test.tsx`, `__tests__/pages/school/migration-plan.sameRequests.test.tsx`.
 - QA scenarios that name this address: admin 2, consultor 1, equipo_directivo 1.
 
 | Role | Sees it in the menu | Middleware |
@@ -2435,180 +2517,202 @@ File `pages/school/migration-plan/index.tsx` · 837 lines · frame: MainLayout
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
-| «Acceso Denegado» | h1 | `hasPermission === false \|\| planLoadFailed` | MigrationPlanPage · l.395 |
-| «Selecciona una Escuela» | h2 | `isAdmin && !schoolId && schools.length > 0` | MigrationPlanPage · l.428 |
-| «Sin Escuela Asignada» | h1 | `!schoolId` | MigrationPlanPage · l.460 |
-| «Proyección de Transformación» | h3 | `grades.length > 0` | MigrationPlanPage · l.544 |
-| «Planificación de Generaciones» | h3 |  | MigrationPlanPage · l.655 |
-| «Advertencia» | h3 | `hasYear5GI()` | MigrationPlanPage · l.675 |
-| «Matriz de Migración» | h2 |  | MigrationPlanPage · l.687 |
+| «Acceso Denegado» | h1 | `hasPermission === false \|\| planLoadFailed` | MigrationPlanPage · l.504 |
+| «Selecciona una Escuela» | h2 | `isAdmin && !schoolId && schools.length > 0` | MigrationPlanPage · l.537 |
+| «Sin Escuela Asignada» | h1 | `!schoolId` | MigrationPlanPage · l.569 |
+| «Proyección de Transformación» | h3 | `grades.length > 0` | MigrationPlanPage · l.634 |
+| «Planificación de Generaciones» | h3 |  | MigrationPlanPage · l.745 |
+| «Advertencia» | h3 | `hasYear5GI()` | MigrationPlanPage · l.765 |
+| «Matriz de Migración» | h2 |  | MigrationPlanPage · l.777 |
 
 **Buttons** (4)
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «{school.name}» | `{() => handleSchoolSelect(school.id)}` | `isAdmin && !schoolId && schools.length > 0 && each schools` |  |  | MigrationPlanPage · l.431 |
-| «Volver a Selección de Escuelas» | `{async () => { setSchoolId(null); setSchoolName(''); setGrades([]); setEntries([…}` | `isAdmin` |  |  | MigrationPlanPage · l.505 |
-| «{genType}» · tooltip «{isLocked ? 'Este nivel es siempre GT' : !canWritePlan ? 'Solo lectura' : `Clic …}» | `{() => toggleCell(year, grade.id, isLocked)}` | `each grades && each [1, 2, 3, 4, 5]` | `{isLocked \|\| !canWritePlan}` |  | MigrationPlanPage · l.753 |
-| «Guardando... / Guardar Plan» | `{handleSave}` | `canWritePlan` | `{!saveEnabled}` | `testid=migration-plan-save` | MigrationPlanPage · l.789 |
+| «{school.name}» | `{() => handleSchoolSelect(school.id)}` | `isAdmin && !schoolId && schools.length > 0 && each schools` |  |  | MigrationPlanPage · l.540 |
+| «Volver a Selección de Escuelas» | `{handleBackToSchoolSelection}` | `isAdmin` |  |  | MigrationPlanPage · l.615 |
+| «{genType}» · tooltip «{isLocked ? 'Este nivel es siempre GT' : !canWritePlan ? 'Solo lectura' : `Clic …}» | `{() => toggleCell(year, grade.id, isLocked)}` | `each grades && each [1, 2, 3, 4, 5]` | `{isLocked \|\| !canWritePlan}` |  | MigrationPlanPage · l.843 |
+| «Guardando... / Guardar Plan» | `{handleSave}` | `canWritePlan` | `{!saveEnabled}` | `testid=migration-plan-save` | MigrationPlanPage · l.879 |
 
 **Links** (8)
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
-| «Ir al Panel» | `/dashboard` | `hasPermission === false \|\| planLoadFailed` |  | MigrationPlanPage · l.397 |
-| «Ir al Panel» |  | `hasPermission === false \|\| planLoadFailed` |  | MigrationPlanPage · l.398 |
-| «Ir al Panel» | `/dashboard` | `!schoolId` |  | MigrationPlanPage · l.462 |
-| «Ir al Panel» |  | `!schoolId` |  | MigrationPlanPage · l.463 |
-| «Volver al Contexto Transversal» | `/school/transversal-context` | `!(isAdmin)` |  | MigrationPlanPage · l.533 |
-| «Volver al Contexto Transversal» |  | `!(isAdmin)` |  | MigrationPlanPage · l.534 |
-| «Ver Contexto Transversal» | `/school/transversal-context[*]` |  |  | MigrationPlanPage · l.639 |
-| «Ver Contexto Transversal» |  |  |  | MigrationPlanPage · l.643 |
+| «Ir al Panel» | `/dashboard` | `hasPermission === false \|\| planLoadFailed` |  | MigrationPlanPage · l.506 |
+| «Ir al Panel» |  | `hasPermission === false \|\| planLoadFailed` |  | MigrationPlanPage · l.507 |
+| «Ir al Panel» | `/dashboard` | `!schoolId` |  | MigrationPlanPage · l.571 |
+| «Ir al Panel» |  | `!schoolId` |  | MigrationPlanPage · l.572 |
+| «Volver al Contexto Transversal» | `/school/transversal-context` | `!(isAdmin)` |  | MigrationPlanPage · l.623 |
+| «Volver al Contexto Transversal» |  | `!(isAdmin)` |  | MigrationPlanPage · l.624 |
+| «Ver Contexto Transversal» | `/school/transversal-context[*]` |  |  | MigrationPlanPage · l.729 |
+| «Ver Contexto Transversal» |  |  |  | MigrationPlanPage · l.733 |
 
 **Fields** (1)
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
-|  | number | `min=0 max=100` |  | `grades.length > 0 && each [1, 2, 3, 4, 5]` |  | MigrationPlanPage · l.621 |
+|  | number | `min=0 max=100` |  | `grades.length > 0 && each [1, 2, 3, 4, 5]` |  | MigrationPlanPage · l.711 |
 
 **Table columns** (2)
 
 | Text | Shown when | Where |
 |---|---|---|
-| «Nivel» |  | MigrationPlanPage · l.704 |
-| «Año {year} [(Actual)]» | `each [1, 2, 3, 4, 5]` | MigrationPlanPage · l.708 |
+| «Nivel» |  | MigrationPlanPage · l.794 |
+| «Año {year} [(Actual)]» | `each [1, 2, 3, 4, 5]` | MigrationPlanPage · l.798 |
 
 **Toasts** (4)
 
 | Kind | Text | When | Where |
 |---|---|---|---|
-| error | «Error al cargar el plan de migración» |  | MigrationPlanPage · l.220 |
-| plain | «{data.warning}» | `data.warning` | handleSave · l.303 |
-| success | «Plan de migración guardado exitosamente» | `!(data.warning)` | handleSave · l.305 |
-| error | «Error al guardar el plan de migración» |  | handleSave · l.309 |
+| error | «Error al cargar el plan de migración» |  | MigrationPlanPage · l.225 |
+| plain | «{data.warning}» | `data.warning` | handleSave · l.317 |
+| success | «Plan de migración guardado exitosamente» | `!(data.warning)` | handleSave · l.319 |
+| error | «Error al guardar el plan de migración» |  | handleSave · l.323 |
 
 **Messages set on the page** (2)
 
 | Text | Set by | When | Where |
 |---|---|---|---|
-| «Error al cargar el plan de migración» | `throw (shown by whoever catches it)` | `!response.ok` | MigrationPlanPage · l.208 |
-| «Error al guardar el plan de migración» | `throw (shown by whoever catches it)` | `!response.ok` | handleSave · l.296 |
+| «Error al cargar el plan de migración» | `throw (shown by whoever catches it)` | `!response.ok` | MigrationPlanPage · l.213 |
+| «Error al guardar el plan de migración» | `throw (shown by whoever catches it)` | `!response.ok` | handleSave · l.310 |
 
 **Charts** (1)
 
 | Chart | Series | Shown when | Where |
 |---|---|---|---|
-| PieChart | Pie `value` (slices: 2) | `grades.length > 0 && each [1, 2, 3, 4, 5]` | MigrationPlanPage · l.564 |
+| PieChart | Pie `value` (slices: 2) | `grades.length > 0 && each [1, 2, 3, 4, 5]` | MigrationPlanPage · l.654 |
 
 **Moves to another page from code** (4)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/login` | `router.push` | `!session?.user` | checkAuth · l.107 |
-| `/login` | `router.push` |  | handleLogout · l.361 |
-| `/school/migration-plan?school_id=[*]` | `router.push` |  | handleSchoolSelect · l.366 |
-| `/school/migration-plan` | `router.push` | `isAdmin` | MigrationPlanPage · l.525 |
+| `/login` | `router.push` | `!session?.user` | checkAuth · l.112 |
+| `/login` | `router.push` |  | handleLogout · l.375 |
+| `/school/migration-plan?school_id=[*]` | `router.push` |  | handleSchoolSelect · l.380 |
+| `/school/migration-plan` | `router.push` |  | handleBackToSchoolSelection · l.403 |
 
 **Draws nothing when** (1)
 
 | Condition | Where |
 |---|---|
-| `!schoolId` | MigrationPlanPage · l.199 |
+| `!schoolId` | MigrationPlanPage · l.204 |
 
-**Pieces placed here, with the texts and settings handed to them** (9)
+**Pieces placed here, with the texts and settings handed to them** (11)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` |  | `hasPermission === false \|\| planLoadFailed` |  | MigrationPlanPage · l.384 |
-| `MainLayout` |  | `isAdmin && !schoolId && schools.length > 0` |  | MigrationPlanPage · l.411 |
-| `ResponsiveFunctionalPageHeader` | title: Plan de Migración · subtitle: Selecciona una escuela | `isAdmin && !schoolId && schools.length > 0` |  | MigrationPlanPage · l.420 |
-| `MainLayout` |  | `!schoolId` |  | MigrationPlanPage · l.449 |
-| `MainLayout` |  |  |  | MigrationPlanPage · l.474 |
-| `ResponsiveFunctionalPageHeader` | title: Plan de Migración · subtitle: Definir generaciones por año |  |  | MigrationPlanPage · l.483 |
-| `CompletionStatusBadge` |  | `completionStatus` |  | MigrationPlanPage · l.493 |
-| `Pie` | cx: 50% · cy: 50% · innerRadius: 60% · outerRadius: 100% | `grades.length > 0 && each [1, 2, 3, 4, 5]` |  | MigrationPlanPage · l.565 |
-| `ChangeHistorySection` | feature: migration_plan | `grades.length > 0` |  | MigrationPlanPage · l.818 |
+| `ChangeHistorySection` | feature: migration_plan | `historyHost && schoolId && grades.length > 0` |  | MigrationPlanPage · l.410 |
+| `MainLayout` |  | `isNuevo` |  | MigrationPlanPage · l.439 |
+| `PlanMigracionNuevo` |  | `isNuevo` |  | MigrationPlanPage · l.449 |
+| `MainLayout` |  | `hasPermission === false \|\| planLoadFailed` |  | MigrationPlanPage · l.493 |
+| `MainLayout` |  | `isAdmin && !schoolId && schools.length > 0` |  | MigrationPlanPage · l.520 |
+| `ResponsiveFunctionalPageHeader` | title: Plan de Migración · subtitle: Selecciona una escuela | `isAdmin && !schoolId && schools.length > 0` |  | MigrationPlanPage · l.529 |
+| `MainLayout` |  | `!schoolId` |  | MigrationPlanPage · l.558 |
+| `MainLayout` |  |  |  | MigrationPlanPage · l.583 |
+| `ResponsiveFunctionalPageHeader` | title: Plan de Migración · subtitle: Definir generaciones por año |  |  | MigrationPlanPage · l.593 |
+| `CompletionStatusBadge` |  | `completionStatus` |  | MigrationPlanPage · l.603 |
+| `Pie` | cx: 50% · cy: 50% · innerRadius: 60% · outerRadius: 100% | `grades.length > 0 && each [1, 2, 3, 4, 5]` |  | MigrationPlanPage · l.655 |
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `estado` | «cargando / denegado / escuelas / sin-escuela / plan» | MigrationPlanPage · l.428 |
 
 **Other texts written in the code (safety net: not tied to an element by the script)** (1)
 
 | Text | Where |
 |---|---|
-| «Clic para cambiar a {isGT ? 'GI' : 'GT'}» | MigrationPlanPage · l.764 |
+| «Clic para cambiar a {isGT ? 'GI' : 'GT'}» | MigrationPlanPage · l.854 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
 
 | Kind | What | Where |
 |---|---|---|
-| storage | `localStorage: rememberMe` | handleLogout · l.359 |
-| storage | `sessionStorage: sessionOnly` | handleLogout · l.360 |
+| storage | `localStorage: rememberMe` | handleLogout · l.373 |
+| storage | `sessionStorage: sessionOnly` | handleLogout · l.374 |
 | address value | `?school_id` | l.1 |
 
 **Values shown from data** (1)
 
-- `{percentage} %` — MigrationPlanPage · l.587, when `grades.length > 0 && each [1, 2, 3, 4, 5]`
+- `{percentage} %` — MigrationPlanPage · l.677, when `grades.length > 0 && each [1, 2, 3, 4, 5]`
 
 **Other texts on screen** (27)
 
-- «Cargando...» — MigrationPlanPage · l.375, when `loading && hasPermission !== false`
-- «No tienes permiso para acceder al Plan de Migración.» — MigrationPlanPage · l.396, when `hasPermission === false \|\| planLoadFailed`
-- «No se encontró una escuela asociada a tu cuenta.» — MigrationPlanPage · l.461, when `!schoolId`
-- «Porcentaje estimado de transformación al final de cada año» — MigrationPlanPage · l.549, when `grades.length > 0`
-- «Año {year}» — MigrationPlanPage · l.593, when `grades.length > 0 && each [1, 2, 3, 4, 5]`
-- «(Actual)» — MigrationPlanPage · l.601, when `grades.length > 0 && each [1, 2, 3, 4, 5] && isCurrentYear`
-- «GT» — MigrationPlanPage · l.612, when `grades.length > 0`
-- «= 100% transformado desde el inicio» — MigrationPlanPage · l.612, when `grades.length > 0`
-- «GI» — MigrationPlanPage · l.616, when `grades.length > 0`
-- «por año:» — MigrationPlanPage · l.616, when `grades.length > 0`
-- «Año {year} :» — MigrationPlanPage · l.620, when `grades.length > 0 && each [1, 2, 3, 4, 5]`
-- «Define qué niveles serán» — MigrationPlanPage · l.657
-- «Generación Tractor (GT)» — MigrationPlanPage · l.657
-- «y cuáles» — MigrationPlanPage · l.657
-- «Generación Innova (GI)» — MigrationPlanPage · l.657
-- «para cada año de transformación. Los niveles de Medio Menor a Segundo Básico son siempre GT y no pueden modificarse.» — MigrationPlanPage · l.657
-- «Año actual de transformación:» — MigrationPlanPage · l.662, when `transformationYear`
-- «Año» — MigrationPlanPage · l.662, when `transformationYear`
-- «El Año 5 tiene niveles marcados como GI. Se recomienda que todos los niveles sean GT en el Año 5.» — MigrationPlanPage · l.677, when `hasYear5GI()`
-- «GT» — MigrationPlanPage · l.690
-- «Generación Tractor» — MigrationPlanPage · l.691
-- «GI» — MigrationPlanPage · l.694
-- «Generación Innova» — MigrationPlanPage · l.695
-- «Siempre GT» (title) — MigrationPlanPage · l.734, when `each grades && grade.is_always_gt`
-- «Tienes cambios sin guardar» — MigrationPlanPage · l.781, when `hasChanges`
-- «Plan sin guardar: se muestra lo que el sistema aplica hoy» — MigrationPlanPage · l.783, when `!(hasChanges) && entries.length === 0`
-- «Todos los cambios guardados» — MigrationPlanPage · l.785, when `!(hasChanges) && !(entries.length === 0)`
+- «Cargando...» — MigrationPlanPage · l.484, when `loading && hasPermission !== false`
+- «No tienes permiso para acceder al Plan de Migración.» — MigrationPlanPage · l.505, when `hasPermission === false \|\| planLoadFailed`
+- «No se encontró una escuela asociada a tu cuenta.» — MigrationPlanPage · l.570, when `!schoolId`
+- «Porcentaje estimado de transformación al final de cada año» — MigrationPlanPage · l.639, when `grades.length > 0`
+- «Año {year}» — MigrationPlanPage · l.683, when `grades.length > 0 && each [1, 2, 3, 4, 5]`
+- «(Actual)» — MigrationPlanPage · l.691, when `grades.length > 0 && each [1, 2, 3, 4, 5] && isCurrentYear`
+- «GT» — MigrationPlanPage · l.702, when `grades.length > 0`
+- «= 100% transformado desde el inicio» — MigrationPlanPage · l.702, when `grades.length > 0`
+- «GI» — MigrationPlanPage · l.706, when `grades.length > 0`
+- «por año:» — MigrationPlanPage · l.706, when `grades.length > 0`
+- «Año {year} :» — MigrationPlanPage · l.710, when `grades.length > 0 && each [1, 2, 3, 4, 5]`
+- «Define qué niveles serán» — MigrationPlanPage · l.747
+- «Generación Tractor (GT)» — MigrationPlanPage · l.747
+- «y cuáles» — MigrationPlanPage · l.747
+- «Generación Innova (GI)» — MigrationPlanPage · l.747
+- «para cada año de transformación. Los niveles de Medio Menor a Segundo Básico son siempre GT y no pueden modificarse.» — MigrationPlanPage · l.747
+- «Año actual de transformación:» — MigrationPlanPage · l.752, when `transformationYear`
+- «Año» — MigrationPlanPage · l.752, when `transformationYear`
+- «El Año 5 tiene niveles marcados como GI. Se recomienda que todos los niveles sean GT en el Año 5.» — MigrationPlanPage · l.767, when `hasYear5GI()`
+- «GT» — MigrationPlanPage · l.780
+- «Generación Tractor» — MigrationPlanPage · l.781
+- «GI» — MigrationPlanPage · l.784
+- «Generación Innova» — MigrationPlanPage · l.785
+- «Siempre GT» (title) — MigrationPlanPage · l.824, when `each grades && grade.is_always_gt`
+- «Tienes cambios sin guardar» — MigrationPlanPage · l.871, when `hasChanges`
+- «Plan sin guardar: se muestra lo que el sistema aplica hoy» — MigrationPlanPage · l.873, when `!(hasChanges) && entries.length === 0`
+- «Todos los cambios guardados» — MigrationPlanPage · l.875, when `!(hasChanges) && !(entries.length === 0)`
 
 **Reads and writes the database directly:** `table:profiles` (select), `table:schools` (select), `table:user_roles` (select)
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
+- `components/gestor-nuevo/AnilloPorcentaje.tsx`
+- `components/gestor-nuevo/AyudaFlotante.tsx`
+- `components/gestor-nuevo/CeldaGeneracion.tsx`
+- `components/gestor-nuevo/plan/PlanMigracionNuevo.tsx`
+- `components/gestor-nuevo/plan/planNuevo.ts`
 - `components/layout/FunctionalPageHeader.tsx`
 - `components/school/ChangeHistorySection.tsx`
 - `components/school/CompletionStatusBadge.tsx`
+- `components/ui/kit/Badge.tsx`
+- `components/ui/kit/Button.tsx`
+- `components/ui/kit/Card.tsx`
+- `components/ui/kit/EmptyState.tsx`
+- `components/ui/kit/Field.tsx`
+- `components/ui/kit/Loading.tsx`
+- `components/ui/kit/Notice.tsx`
+- `components/ui/kit/PageHeader.tsx`
+- `components/ui/kit/Table.tsx`
 - `lib/services/assessment-builder/migrationPlanRule.ts`
 
 ### API addresses it calls
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/school/change-history` | GET | `components/school/ChangeHistorySection.tsx:87` |
-| `/api/school/completion-status` | GET | `pages/school/migration-plan/index.tsx:230` |
-| `/api/school/migration-plan` | GET, PUT | `pages/school/migration-plan/index.tsx:204`, `pages/school/migration-plan/index.tsx:284` |
-| `/api/school/transversal-context/schools` | GET | `pages/school/migration-plan/index.tsx:178`, `pages/school/migration-plan/index.tsx:515` |
+| `/api/school/change-history` | GET | `components/school/ChangeHistorySection.tsx:102` |
+| `/api/school/completion-status` | GET | `pages/school/migration-plan/index.tsx:235` |
+| `/api/school/migration-plan` | GET, PUT | `pages/school/migration-plan/index.tsx:209`, `pages/school/migration-plan/index.tsx:298` |
+| `/api/school/transversal-context/schools` | GET | `pages/school/migration-plan/index.tsx:183`, `pages/school/migration-plan/index.tsx:393` |
 
 ## /school/transversal-context/edit
 
-File `pages/school/transversal-context/edit.tsx` · 1081 lines · frame: MainLayout
+File `pages/school/transversal-context/edit.tsx` · 1087 lines · frame: MainLayout
 
 ### Who reaches it
 
 - Menu: no entry.
 - Middleware: signed-in only; with ?school_id= an equipo directivo only passes for its own school. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
-  - l.84 `router.push → /login  (when !session?.user)`
-  - l.113 `isAdmin = roles.some(r => r.role_type === 'admin')`
-  - l.408 `router.push → /login`
-- Linked from: `pages/school/transversal-context/index.tsx:1443`, `pages/school/transversal-context/index.tsx:1444`, `pages/school/transversal-context/index.tsx:942`, `pages/school/transversal-context/index.tsx:943`
-- Tests: no browser test that CI runs; browser tests CI skips: `tests/e2e/proc-pilot-journey.spec.ts`; unit tests of the page: `__tests__/pages/school/transversal-context-edit.test.tsx`.
+  - l.86 `router.push → /login  (when !session?.user)`
+  - l.115 `isAdmin = roles.some(r => r.role_type === 'admin')`
+  - l.414 `router.push → /login`
+- Linked from: `components/gestor-nuevo/contexto/ContextoTransversalNuevo.tsx:246`, `pages/school/transversal-context/index.tsx:1128`, `pages/school/transversal-context/index.tsx:1129`, `pages/school/transversal-context/index.tsx:1615`, `pages/school/transversal-context/index.tsx:1616`
+- Tests: no browser test that CI runs; browser tests CI skips: `tests/e2e/proc-pilot-journey.spec.ts`; unit tests of the page: `__tests__/pages/school/transversal-context-edit.clasico.test.tsx`, `__tests__/pages/school/transversal-context-edit.look.test.tsx`, `__tests__/pages/school/transversal-context-edit.nuevo.test.tsx`, `__tests__/pages/school/transversal-context-edit.sameRequests.test.tsx`, `__tests__/pages/school/transversal-context-edit.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -2628,181 +2732,183 @@ File `pages/school/transversal-context/edit.tsx` · 1081 lines · frame: MainLay
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
-| «{q.question_text}» | h3 |  | renderTotalStudents · l.417 |
-| «{q.question_text}» | h3 |  | renderGradeLevels · l.444 |
-| «Preescolar» | h4 |  | renderGradeLevels · l.453 |
-| «Educación Básica» | h4 |  | renderGradeLevels · l.474 |
-| «Educación Media» | h4 |  | renderGradeLevels · l.495 |
-| «{q.question_text}» | h3 |  | renderCoursesPerLevel · l.524 |
-| «{q.question_text}» | h3 |  | renderImplementationYear · l.562 |
-| «{q.question_text}» | h3 |  | renderProgramaInicia · l.620 |
-| «{q.question_text}» | h3 |  | renderPeriodSystem · l.705 |
-| «Acceso Denegado» | h1 | `hasPermission === false \|\| !schoolId` | TransversalContextEdit · l.946 |
+| «{q.question_text}» | h3 |  | renderTotalStudents · l.423 |
+| «{q.question_text}» | h3 |  | renderGradeLevels · l.450 |
+| «Preescolar» | h4 |  | renderGradeLevels · l.459 |
+| «Educación Básica» | h4 |  | renderGradeLevels · l.480 |
+| «Educación Media» | h4 |  | renderGradeLevels · l.501 |
+| «{q.question_text}» | h3 |  | renderCoursesPerLevel · l.530 |
+| «{q.question_text}» | h3 |  | renderImplementationYear · l.568 |
+| «{q.question_text}» | h3 |  | renderProgramaInicia · l.626 |
+| «{q.question_text}» | h3 |  | renderPeriodSystem · l.711 |
+| «Acceso Denegado» | h1 | `hasPermission === false \|\| !schoolId` | TransversalContextEdit · l.952 |
 
 **Buttons** (14)
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «{GRADE_LEVEL_LABELS[level]}» | `{() => toggleGradeLevel(level)}` | `each GRADE_LEVEL_CATEGORIES.preescolar` |  |  | renderGradeLevels · l.456 |
-| «{GRADE_LEVEL_LABELS[level]}» | `{() => toggleGradeLevel(level)}` | `each GRADE_LEVEL_CATEGORIES.basica` |  |  | renderGradeLevels · l.477 |
-| «{GRADE_LEVEL_LABELS[level]}» | `{() => toggleGradeLevel(level)}` | `each GRADE_LEVEL_CATEGORIES.media` |  |  | renderGradeLevels · l.498 |
-| «Año {year}» | `{() => setFormData(prev => ({ ...prev, implementation_year_2026: year as 1 \| 2 \|…}` | `each [1, 2, 3, 4, 5]` |  |  | renderImplementationYear · l.571 |
-| «Sí» | `{() => setFormData(prev => ({ ...prev, programa_inicia_completed: true }))}` |  |  |  | renderProgramaInicia · l.628 |
-| «No» | `{() => setFormData(prev => ({ ...prev, programa_inicia_completed: false, program…}` |  |  |  | renderProgramaInicia · l.639 |
-| «{hours} horas» | `{() => setFormData(prev => ({ ...prev, programa_inicia_hours: hours }))}` | `formData.programa_inicia_completed && each ([20, 40, 80] as const)` |  |  | renderProgramaInicia · l.665 |
-| «Semestral 2 períodos por año» | `{() => setFormData(prev => ({ ...prev, period_system: 'semestral' }))}` |  |  |  | renderPeriodSystem · l.713 |
-| «Trimestral 3 períodos por año» | `{() => setFormData(prev => ({ ...prev, period_system: 'trimestral' }))}` |  |  |  | renderPeriodSystem · l.725 |
-| «{n}» | `{() => updateCustomResponse(q.id, n)}` | `q.question_type === 'scale' && each [1, 2, 3, 4, 5]` |  |  | renderGenericQuestion · l.799 |
-| «Sí» | `{() => updateCustomResponse(q.id, true)}` | `q.question_type === 'boolean'` |  |  | renderGenericQuestion · l.817 |
-| «No» | `{() => updateCustomResponse(q.id, false)}` | `q.question_type === 'boolean'` |  |  | renderGenericQuestion · l.828 |
-| «{opt}» | `{() => { const current = Array.isArray(customResponses[q.id]) ? (customResponses…}` | `q.question_type === 'multiselect' && (each (q.options \|\| []))` |  |  | renderGenericQuestion · l.864 |
-| «&#9696; Guardando... / Guardar» (submits the form) |  |  | `{saving}` | `testid=context-submit` | TransversalContextEdit · l.1039 |
+| «{GRADE_LEVEL_LABELS[level]}» | `{() => toggleGradeLevel(level)}` | `each GRADE_LEVEL_CATEGORIES.preescolar` |  |  | renderGradeLevels · l.462 |
+| «{GRADE_LEVEL_LABELS[level]}» | `{() => toggleGradeLevel(level)}` | `each GRADE_LEVEL_CATEGORIES.basica` |  |  | renderGradeLevels · l.483 |
+| «{GRADE_LEVEL_LABELS[level]}» | `{() => toggleGradeLevel(level)}` | `each GRADE_LEVEL_CATEGORIES.media` |  |  | renderGradeLevels · l.504 |
+| «Año {year}» | `{() => setFormData(prev => ({ ...prev, implementation_year_2026: year as 1 \| 2 \|…}` | `each [1, 2, 3, 4, 5]` |  |  | renderImplementationYear · l.577 |
+| «Sí» | `{() => setFormData(prev => ({ ...prev, programa_inicia_completed: true }))}` |  |  |  | renderProgramaInicia · l.634 |
+| «No» | `{() => setFormData(prev => ({ ...prev, programa_inicia_completed: false, program…}` |  |  |  | renderProgramaInicia · l.645 |
+| «{hours} horas» | `{() => setFormData(prev => ({ ...prev, programa_inicia_hours: hours }))}` | `formData.programa_inicia_completed && each ([20, 40, 80] as const)` |  |  | renderProgramaInicia · l.671 |
+| «Semestral 2 períodos por año» | `{() => setFormData(prev => ({ ...prev, period_system: 'semestral' }))}` |  |  |  | renderPeriodSystem · l.719 |
+| «Trimestral 3 períodos por año» | `{() => setFormData(prev => ({ ...prev, period_system: 'trimestral' }))}` |  |  |  | renderPeriodSystem · l.731 |
+| «{n}» | `{() => updateCustomResponse(q.id, n)}` | `q.question_type === 'scale' && each [1, 2, 3, 4, 5]` |  |  | renderGenericQuestion · l.805 |
+| «Sí» | `{() => updateCustomResponse(q.id, true)}` | `q.question_type === 'boolean'` |  |  | renderGenericQuestion · l.823 |
+| «No» | `{() => updateCustomResponse(q.id, false)}` | `q.question_type === 'boolean'` |  |  | renderGenericQuestion · l.834 |
+| «{opt}» | `{() => { const current = Array.isArray(customResponses[q.id]) ? (customResponses…}` | `q.question_type === 'multiselect' && (each (q.options \|\| []))` |  |  | renderGenericQuestion · l.870 |
+| «&#9696; Guardando... / Guardar» (submits the form) |  |  | `{saving}` | `testid=context-submit` | TransversalContextEdit · l.1045 |
 
 **Links** (6)
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
-| «Ir al Panel» | `/dashboard` | `hasPermission === false \|\| !schoolId` |  | TransversalContextEdit · l.950 |
-| «Ir al Panel» |  | `hasPermission === false \|\| !schoolId` |  | TransversalContextEdit · l.951 |
-| «Volver al dashboard» | `/school/transversal-context?school_id=[*]` |  |  | TransversalContextEdit · l.979 |
-| «Volver al dashboard» |  |  |  | TransversalContextEdit · l.983 |
-| «Cancelar» | `/school/transversal-context?school_id=[*]` |  |  | TransversalContextEdit · l.1031 |
-| «Cancelar» |  |  |  | TransversalContextEdit · l.1035 |
+| «Ir al Panel» | `/dashboard` | `hasPermission === false \|\| !schoolId` |  | TransversalContextEdit · l.956 |
+| «Ir al Panel» |  | `hasPermission === false \|\| !schoolId` |  | TransversalContextEdit · l.957 |
+| «Volver al dashboard» | `/school/transversal-context?school_id=[*]` |  |  | TransversalContextEdit · l.985 |
+| «Volver al dashboard» |  |  |  | TransversalContextEdit · l.989 |
+| «Cancelar» | `/school/transversal-context?school_id=[*]` |  |  | TransversalContextEdit · l.1037 |
+| «Cancelar» |  |  |  | TransversalContextEdit · l.1041 |
 
 **Fields** (7)
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
-| «Ej: 500» | number | «Ej: 500» · `min={1}` |  |  |  | renderTotalStudents · l.423 |
-|  | number | `min={1} max={10}` |  | `each [...formData.grade_levels] .sort((a, b) => { cons…` |  | renderCoursesPerLevel · l.542 |
-| «Año en que se completó» | number | «Ej: 2024» · `min={2015} max={2030}` |  | `formData.programa_inicia_completed` |  | renderProgramaInicia · l.685 |
-| «{q.question_text} [*]» | text | «{q.placeholder \|\| ''}» |  | `q.question_type === 'text'` |  | renderGenericQuestion · l.761 |
-| «{q.question_text} [*]» | textarea | «{q.placeholder \|\| ''}» |  | `q.question_type === 'textarea'` |  | renderGenericQuestion · l.773 |
-| «{q.question_text} [*]» | number | «{q.placeholder \|\| ''}» |  | `q.question_type === 'number'` |  | renderGenericQuestion · l.785 |
-| «{q.question_text} [*]» | select |  | «{q.placeholder} / -- Seleccionar --», «(lista) {opt}» | `q.question_type === 'select'` |  | renderGenericQuestion · l.843 |
+| «Ej: 500» | number | «Ej: 500» · `min={1}` |  |  |  | renderTotalStudents · l.429 |
+|  | number | `min={1} max={10}` |  | `each [...formData.grade_levels] .sort((a, b) => { cons…` |  | renderCoursesPerLevel · l.548 |
+| «Año en que se completó» | number | «Ej: 2024» · `min={2015} max={2030}` |  | `formData.programa_inicia_completed` |  | renderProgramaInicia · l.691 |
+| «{q.question_text} [*]» | text | «{q.placeholder \|\| ''}» |  | `q.question_type === 'text'` |  | renderGenericQuestion · l.767 |
+| «{q.question_text} [*]» | textarea | «{q.placeholder \|\| ''}» |  | `q.question_type === 'textarea'` |  | renderGenericQuestion · l.779 |
+| «{q.question_text} [*]» | number | «{q.placeholder \|\| ''}» |  | `q.question_type === 'number'` |  | renderGenericQuestion · l.791 |
+| «{q.question_text} [*]» | select |  | «{q.placeholder} / -- Seleccionar --», «(lista) {opt}» | `q.question_type === 'select'` |  | renderGenericQuestion · l.849 |
 
 **Forms** (1)
 
 | On submit | Shown when | Where |
 |---|---|---|
-| `{handleSubmit}` |  | TransversalContextEdit · l.989 |
+| `{handleSubmit}` |  | TransversalContextEdit · l.995 |
 
 **Toasts** (9)
 
 | Kind | Text | When | Where |
 |---|---|---|---|
-| error | «Error al cargar las preguntas del cuestionario» |  | TransversalContextEdit · l.220 |
-| error | «No se guardó el contexto: revise los cursos bloqueados» | `!response.ok && response.status === 409 && data.code === 'courses_have_dependencies'` | handleSubmit · l.339 |
-| error | «{msg}» | `!response.ok && response.status === 409 && data.code === 'context_already_exists'` | handleSubmit · l.345 |
-| success | «Contexto guardado exitosamente» |  | handleSubmit · l.352 |
-| plain | «{data.warning}» | `data.warning` | handleSubmit · l.358 |
-| success | «{parts.join(', ')}» | `data.coursesGenerated !== undefined` | handleSubmit · l.363 |
-| error | «Error al guardar respuestas personalizadas. Intente de nuevo.» | `filteredResponses.length > 0 && !customRes.ok` | handleSubmit · l.385 |
-| error | «Error al guardar respuestas personalizadas. Intente de nuevo.» | `filteredResponses.length > 0` | handleSubmit · l.390 |
-| error | «Error al guardar el contexto» |  | handleSubmit · l.400 |
+| error | «Error al cargar las preguntas del cuestionario» |  | TransversalContextEdit · l.222 |
+| error | «No se guardó el contexto: revise los cursos bloqueados» | `!response.ok && response.status === 409 && data.code === 'courses_have_dependencies'` | handleSubmit · l.345 |
+| error | «{msg}» | `!response.ok && response.status === 409 && data.code === 'context_already_exists'` | handleSubmit · l.351 |
+| success | «Contexto guardado exitosamente» |  | handleSubmit · l.358 |
+| plain | «{data.warning}» | `data.warning` | handleSubmit · l.364 |
+| success | «{parts.join(', ')}» | `data.coursesGenerated !== undefined` | handleSubmit · l.369 |
+| error | «Error al guardar respuestas personalizadas. Intente de nuevo.» | `filteredResponses.length > 0 && !customRes.ok` | handleSubmit · l.391 |
+| error | «Error al guardar respuestas personalizadas. Intente de nuevo.» | `filteredResponses.length > 0` | handleSubmit · l.396 |
+| error | «Error al guardar el contexto» |  | handleSubmit · l.406 |
 
 **Messages set on the page** (2)
 
 | Text | Set by | When | Where |
 |---|---|---|---|
-| «Error al guardar» | `throw (shown by whoever catches it)` | `!response.ok` | handleSubmit · l.348 |
-| «{data.coursesDeleted} cursos eliminados» | `parts.push` | `data.coursesGenerated !== undefined && data.coursesDeleted` | handleSubmit · l.362 |
+| «Error al guardar» | `throw (shown by whoever catches it)` | `!response.ok` | handleSubmit · l.354 |
+| «{data.coursesDeleted} cursos eliminados» | `parts.push` | `data.coursesGenerated !== undefined && data.coursesDeleted` | handleSubmit · l.368 |
 
 **Moves to another page from code** (3)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/login` | `router.push` | `!session?.user` | checkAuth · l.84 |
-| `/school/transversal-context?school_id=[*]` | `router.push` | `customSaveOk` | handleSubmit · l.396 |
-| `/login` | `router.push` |  | handleLogout · l.408 |
+| `/login` | `router.push` | `!session?.user` | checkAuth · l.86 |
+| `/school/transversal-context?school_id=[*]` | `router.push` | `customSaveOk` | handleSubmit · l.402 |
+| `/login` | `router.push` |  | handleLogout · l.414 |
 
 **Access checks in the code** (1)
 
 | Line of code | Where |
 |---|---|
-| `isAdmin = roles.some(r => r.role_type === 'admin')` | checkAuth · l.113 |
+| `isAdmin = roles.some(r => r.role_type === 'admin')` | checkAuth · l.115 |
 
 **Pieces placed here, with the texts and settings handed to them** (5)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` |  | `hasPermission === false \|\| !schoolId` |  | TransversalContextEdit · l.935 |
-| `MainLayout` |  |  |  | TransversalContextEdit · l.962 |
-| `ResponsiveFunctionalPageHeader` | title: Cuestionario Transversal · subtitle: Mi Escuela |  |  | TransversalContextEdit · l.971 |
-| `ChangeHistorySection` | feature: transversal_context |  |  | TransversalContextEdit · l.1061 |
-| `ChangeHistorySection` | feature: context_responses |  |  | TransversalContextEdit · l.1066 |
+| `MainLayout` |  | `hasPermission === false \|\| !schoolId` |  | TransversalContextEdit · l.941 |
+| `MainLayout` |  |  |  | TransversalContextEdit · l.968 |
+| `ResponsiveFunctionalPageHeader` | title: Cuestionario Transversal · subtitle: Mi Escuela |  |  | TransversalContextEdit · l.977 |
+| `ChangeHistorySection` | feature: transversal_context |  |  | TransversalContextEdit · l.1067 |
+| `ChangeHistorySection` | feature: context_responses |  |  | TransversalContextEdit · l.1072 |
 
 **Texts kept in lists and helpers in the code (labels, options, status names)** (1)
 
 | Name | Texts | Where |
 |---|---|---|
-| `parts` | «{data.coursesGenerated} cursos generados» | handleSubmit · l.361 |
+| `parts` | «{data.coursesGenerated} cursos generados» | handleSubmit · l.367 |
 
 **Other texts written in the code (safety net: not tied to an element by the script)** (7)
 
 | Text | Where |
 |---|---|
-| «Ingrese el número total de estudiantes» | TransversalContextEdit · l.279 |
-| «Seleccione al menos un nivel» | TransversalContextEdit · l.284 |
-| «Seleccione el año de implementación» | TransversalContextEdit · l.289 |
-| «Seleccione el sistema de períodos» | TransversalContextEdit · l.294 |
-| «Este campo es obligatorio» | TransversalContextEdit · l.300 |
-| «La nueva configuración eliminaría cursos con docentes o registros asociados.» | TransversalContextEdit · l.336 |
-| «Esta escuela ya tiene un contexto transversal guardado. Recargue la página para editarlo.» | TransversalContextEdit · l.343 |
+| «Ingrese el número total de estudiantes» | TransversalContextEdit · l.285 |
+| «Seleccione al menos un nivel» | TransversalContextEdit · l.290 |
+| «Seleccione el año de implementación» | TransversalContextEdit · l.295 |
+| «Seleccione el sistema de períodos» | TransversalContextEdit · l.300 |
+| «Este campo es obligatorio» | TransversalContextEdit · l.306 |
+| «La nueva configuración eliminaría cursos con docentes o registros asociados.» | TransversalContextEdit · l.342 |
+| «Esta escuela ya tiene un contexto transversal guardado. Recargue la página para editarlo.» | TransversalContextEdit · l.349 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (7)
 
 | Kind | What | Where |
 |---|---|---|
-| role | `role=alert` | renderImplementationYear · l.598 |
-| mark | `testid=context-year-change-warning` | renderImplementationYear · l.598 |
-| role | `role=alert` | TransversalContextEdit · l.994 |
-| mark | `testid=context-blocked-courses` | TransversalContextEdit · l.994 |
-| role | `role=alert` | TransversalContextEdit · l.1024 |
-| mark | `testid=context-save-error` | TransversalContextEdit · l.1024 |
+| role | `role=alert` | renderImplementationYear · l.604 |
+| mark | `testid=context-year-change-warning` | renderImplementationYear · l.604 |
+| role | `role=alert` | TransversalContextEdit · l.1000 |
+| mark | `testid=context-blocked-courses` | TransversalContextEdit · l.1000 |
+| role | `role=alert` | TransversalContextEdit · l.1030 |
+| mark | `testid=context-save-error` | TransversalContextEdit · l.1030 |
 | address value | `?school_id` | l.1 |
 
 **Values shown from data** (15)
 
-- `{q.help_text}` — renderTotalStudents · l.421, when `q.help_text`
-- `{errors.total_students}` — renderTotalStudents · l.437, when `errors.total_students`
-- `{q.help_text}` — renderGradeLevels · l.448, when `q.help_text`
-- `{errors.grade_levels}` — renderGradeLevels · l.515, when `errors.grade_levels`
-- `{q.help_text}` — renderCoursesPerLevel · l.528, when `q.help_text`
-- `{GRADE_LEVEL_LABELS[level]}` — renderCoursesPerLevel · l.539, when `each [...formData.grade_levels] .sort((a, b) => { cons…`
-- `{q.help_text}` — renderImplementationYear · l.566, when `q.help_text`
-- `{errors.implementation_year_2026}` — renderImplementationYear · l.613, when `errors.implementation_year_2026`
-- `{q.help_text}` — renderProgramaInicia · l.624, when `q.help_text`
-- `{q.help_text}` — renderPeriodSystem · l.709, when `q.help_text`
-- `{errors.period_system}` — renderPeriodSystem · l.740, when `errors.period_system`
-- `{errors[errorKey]}` — renderGenericQuestion · l.890, when `errors[errorKey]`
-- `{blockedSave.message}` — TransversalContextEdit · l.1000, when `blockedSave`
-- `{c.course_name}` — TransversalContextEdit · l.1005, when `blockedSave && blockedSave.courses.length > 0 && each blockedSave.courses`
-- `{saveError}` — TransversalContextEdit · l.1024, when `saveError`
+- `{q.help_text}` — renderTotalStudents · l.427, when `q.help_text`
+- `{errors.total_students}` — renderTotalStudents · l.443, when `errors.total_students`
+- `{q.help_text}` — renderGradeLevels · l.454, when `q.help_text`
+- `{errors.grade_levels}` — renderGradeLevels · l.521, when `errors.grade_levels`
+- `{q.help_text}` — renderCoursesPerLevel · l.534, when `q.help_text`
+- `{GRADE_LEVEL_LABELS[level]}` — renderCoursesPerLevel · l.545, when `each [...formData.grade_levels] .sort((a, b) => { cons…`
+- `{q.help_text}` — renderImplementationYear · l.572, when `q.help_text`
+- `{errors.implementation_year_2026}` — renderImplementationYear · l.619, when `errors.implementation_year_2026`
+- `{q.help_text}` — renderProgramaInicia · l.630, when `q.help_text`
+- `{q.help_text}` — renderPeriodSystem · l.715, when `q.help_text`
+- `{errors.period_system}` — renderPeriodSystem · l.746, when `errors.period_system`
+- `{errors[errorKey]}` — renderGenericQuestion · l.896, when `errors[errorKey]`
+- `{blockedSave.message}` — TransversalContextEdit · l.1006, when `blockedSave`
+- `{c.course_name}` — TransversalContextEdit · l.1011, when `blockedSave && blockedSave.courses.length > 0 && each blockedSave.courses`
+- `{saveError}` — TransversalContextEdit · l.1030, when `saveError`
 
 **Other texts on screen** (14)
 
-- «curso / cursos» — renderCoursesPerLevel · l.550, when `each [...formData.grade_levels] .sort((a, b) => { cons…`
-- «El año de implementación determina el nivel de madurez esperado para los registros. Año 1 = Incipiente, Año 5 = Consolidado.» — renderImplementationYear · l.592
-- «Está cambiando el año de implementación de {savedYear} a {formData.implementation_year_2026} . Los registros ya creados conservan el año con el que fueron generados: no se reescriben ni se recalculan automáticamente. Si necesita actualizar…» — renderImplementationYear · l.604, when `savedYear !== null && formData.implementation_year_2026 !== savedYear`
-- «Horas completadas» (label) — renderProgramaInicia · l.660, when `formData.programa_inicia_completed`
-- «Año en que se completó» (label) — renderProgramaInicia · l.682, when `formData.programa_inicia_completed`
-- «{q.question_text} [*]» (label) — renderGenericQuestion · l.749
-- «Cargando...» — TransversalContextEdit · l.927, when `loading \|\| hasPermission === null`
-- «No tiene permiso para editar el contexto transversal.» — TransversalContextEdit · l.948, when `hasPermission === false \|\| !schoolId`
-- «No se guardó el contexto» — TransversalContextEdit · l.999, when `blockedSave`
-- «docente asignado / docentes asignados» — TransversalContextEdit · l.1007, when `blockedSave && blockedSave.courses.length > 0 && each blockedSave.courses`
-- «({c.inactiveAssignments} en el historial)» — TransversalContextEdit · l.1008, when `blockedSave && blockedSave.courses.length > 0 && each blockedSave.courses`
-- «registro activo / registros activos» — TransversalContextEdit · l.1010, when `blockedSave && blockedSave.courses.length > 0 && each blockedSave.courses`
-- «({c.archivedInstances} archivado{c.archivedInstances === 1 ?…})» — TransversalContextEdit · l.1011, when `blockedSave && blockedSave.courses.length > 0 && each blockedSave.courses`
-- «El historial de asignaciones y registros (incluido el archivado) se conserva y no puede eliminarse desde aquí. Mantenga los niveles y cantidades actuales o solicite una resolución administrativa.» — TransversalContextEdit · l.1017, when `blockedSave`
+- «curso / cursos» — renderCoursesPerLevel · l.556, when `each [...formData.grade_levels] .sort((a, b) => { cons…`
+- «El año de implementación determina el nivel de madurez esperado para los registros. Año 1 = Incipiente, Año 5 = Consolidado.» — renderImplementationYear · l.598
+- «Está cambiando el año de implementación de {savedYear} a {formData.implementation_year_2026} . Los registros ya creados conservan el año con el que fueron generados: no se reescriben ni se recalculan automáticamente. Si necesita actualizar…» — renderImplementationYear · l.610, when `savedYear !== null && formData.implementation_year_2026 !== savedYear`
+- «Horas completadas» (label) — renderProgramaInicia · l.666, when `formData.programa_inicia_completed`
+- «Año en que se completó» (label) — renderProgramaInicia · l.688, when `formData.programa_inicia_completed`
+- «{q.question_text} [*]» (label) — renderGenericQuestion · l.755
+- «Cargando...» — TransversalContextEdit · l.933, when `loading \|\| hasPermission === null`
+- «No tiene permiso para editar el contexto transversal.» — TransversalContextEdit · l.954, when `hasPermission === false \|\| !schoolId`
+- «No se guardó el contexto» — TransversalContextEdit · l.1005, when `blockedSave`
+- «docente asignado / docentes asignados» — TransversalContextEdit · l.1013, when `blockedSave && blockedSave.courses.length > 0 && each blockedSave.courses`
+- «({c.inactiveAssignments} en el historial)» — TransversalContextEdit · l.1014, when `blockedSave && blockedSave.courses.length > 0 && each blockedSave.courses`
+- «registro activo / registros activos» — TransversalContextEdit · l.1016, when `blockedSave && blockedSave.courses.length > 0 && each blockedSave.courses`
+- «({c.archivedInstances} archivado{c.archivedInstances === 1 ?…})» — TransversalContextEdit · l.1017, when `blockedSave && blockedSave.courses.length > 0 && each blockedSave.courses`
+- «El historial de asignaciones y registros (incluido el archivado) se conserva y no puede eliminarse desde aquí. Mantenga los niveles y cantidades actuales o solicite una resolución administrativa.» — TransversalContextEdit · l.1023, when `blockedSave`
 
 **Reads and writes the database directly:** `table:profiles` (select), `table:schools` (select), `table:user_roles` (select)
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
+- `components/gestor-nuevo/contexto-editar/contextoEditarClases.ts`
 - `components/layout/FunctionalPageHeader.tsx`
 - `components/school/ChangeHistorySection.tsx`
+- `components/ui/kit/Badge.tsx`
 - `lib/constants/transversal-context.ts`
 - `types/assessment-builder.ts`
 
@@ -2810,14 +2916,14 @@ File `pages/school/transversal-context/edit.tsx` · 1081 lines · frame: MainLay
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/school/change-history` | GET | `components/school/ChangeHistorySection.tsx:87` |
-| `/api/school/transversal-context` | GET, POST | `pages/school/transversal-context/edit.tsx:166`, `pages/school/transversal-context/edit.tsx:322` |
-| `/api/school/transversal-context/custom-responses` | GET, POST | `pages/school/transversal-context/edit.tsx:208`, `pages/school/transversal-context/edit.tsx:376` |
-| `/api/school/transversal-context/questions` | GET | `pages/school/transversal-context/edit.tsx:200` |
+| `/api/school/change-history` | GET | `components/school/ChangeHistorySection.tsx:102` |
+| `/api/school/transversal-context` | GET, POST | `pages/school/transversal-context/edit.tsx:168`, `pages/school/transversal-context/edit.tsx:328` |
+| `/api/school/transversal-context/custom-responses` | GET, POST | `pages/school/transversal-context/edit.tsx:210`, `pages/school/transversal-context/edit.tsx:382` |
+| `/api/school/transversal-context/questions` | GET | `pages/school/transversal-context/edit.tsx:202` |
 
 ## /school/transversal-context
 
-File `pages/school/transversal-context/index.tsx` · 1712 lines · frame: MainLayout
+File `pages/school/transversal-context/index.tsx` · 1884 lines · frame: MainLayout
 
 ### Who reaches it
 
@@ -2825,12 +2931,12 @@ File `pages/school/transversal-context/index.tsx` · 1712 lines · frame: MainLa
 - Menu: Vías de Transformación › «Contexto Transversal» → `/school/transversal-context` — everyone signed in; the group: admin only (`Sidebar.tsx` l.342)
 - Middleware: signed-in only; with ?school_id= an equipo directivo only passes for its own school. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
-  - l.186 `router.push → /login  (when !session?.user)`
-  - l.216 `isAdmin = roles.some(r => r.role_type === 'admin')`
-  - l.243 `router.push → /dashboard  (when (!(isAdmin \|\| isConsultor)) && directivoRole?.school_id && parsedQuerySchoolId !== null && parsedQuerySchoolId !== effectiveSchoolId)`
-  - l.435 `router.push → /login`
-- Linked from: `components/layout/Sidebar.tsx:287`, `components/layout/Sidebar.tsx:344`, `middleware.ts:278`, `pages/admin/context-questions/overview.tsx:414`, `pages/admin/context-questions/overview.tsx:415`, `pages/school/migration-plan/index.tsx:533`, `pages/school/migration-plan/index.tsx:639`, `pages/school/migration-plan/index.tsx:640`, `pages/school/transversal-context/edit.tsx:1031`, `pages/school/transversal-context/edit.tsx:1032`, `pages/school/transversal-context/edit.tsx:396`, `pages/school/transversal-context/edit.tsx:979` and 1 more
-- Tests: no browser test that CI runs; browser tests CI skips: `tests/e2e/proc-pilot-journey.spec.ts`; unit tests of the page: `__tests__/pages/school/transversal-context-assign.test.tsx`, `__tests__/pages/school/transversal-context-late-answer.test.tsx`, `__tests__/pages/school/transversal-context-replace.test.tsx`, `__tests__/pages/school/transversal-context-resend.test.tsx`.
+  - l.191 `router.push → /login  (when !session?.user)`
+  - l.221 `isAdmin = roles.some(r => r.role_type === 'admin')`
+  - l.248 `router.push → /dashboard  (when (!(isAdmin \|\| isConsultor)) && directivoRole?.school_id && parsedQuerySchoolId !== null && parsedQuerySchoolId !== effectiveSchoolId)`
+  - l.456 `router.push → /login`
+- Linked from: `components/gestor-nuevo/plan/PlanMigracionNuevo.tsx:179`, `components/gestor-nuevo/plan/PlanMigracionNuevo.tsx:184`, `components/gestor-nuevo/resumen/ResumenRespuestasNuevo.tsx:175`, `components/gestor-nuevo/resumen/ResumenRespuestasNuevo.tsx:176`, `components/layout/Sidebar.tsx:287`, `components/layout/Sidebar.tsx:344`, `middleware.ts:278`, `pages/admin/context-questions/overview.tsx:450`, `pages/admin/context-questions/overview.tsx:451`, `pages/school/migration-plan/index.tsx:623`, `pages/school/migration-plan/index.tsx:729`, `pages/school/migration-plan/index.tsx:730` and 5 more
+- Tests: no browser test that CI runs; browser tests CI skips: `tests/e2e/proc-pilot-journey.spec.ts`; unit tests of the page: `__tests__/pages/school/transversal-context-assign.test.tsx`, `__tests__/pages/school/transversal-context-late-answer.test.tsx`, `__tests__/pages/school/transversal-context-replace.test.tsx`, `__tests__/pages/school/transversal-context-resend.test.tsx`, `__tests__/pages/school/transversal-context.clasico.test.tsx`, `__tests__/pages/school/transversal-context.look.test.tsx`, `__tests__/pages/school/transversal-context.nuevo.test.tsx`, `__tests__/pages/school/transversal-context.sameRequests.test.tsx`.
 - QA scenarios that name this address: admin 3, community_manager 1, consultor 2, equipo_directivo 2.
 
 | Role | Sees it in the menu | Middleware |
@@ -2851,246 +2957,265 @@ File `pages/school/transversal-context/index.tsx` · 1712 lines · frame: MainLa
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
-| «Acceso Denegado» | h1 | `hasPermission === false` | TransversalContextDashboard · l.742 |
-| «Selecciona una escuela» | h3 | `!schoolId` | TransversalContextDashboard · l.786 |
-| «{q.question_text}» | h3 | `context && each allQuestions && widgetType === 'total_students'` | TransversalContextDashboard · l.1011 |
-| «{q.question_text} ( {sortedGradeLevels.length} seleccionados)» | h3 | `context && each allQuestions && widgetType === 'grade_levels'` | TransversalContextDashboard · l.1032 |
-| «{q.question_text}» | h3 | `context && each allQuestions && widgetType === 'courses_per_level'` | TransversalContextDashboard · l.1066 |
-| «{q.question_text}» | h3 | `context && each allQuestions && widgetType === 'implementation_year'` | TransversalContextDashboard · l.1099 |
-| «{q.question_text}» | h3 | `context && each allQuestions && widgetType === 'period_system'` | TransversalContextDashboard · l.1127 |
-| «{q.question_text}» | h3 | `context && each allQuestions && widgetType === 'programa_inicia'` | TransversalContextDashboard · l.1152 |
-| «{q.question_text}» | h3 | `context && each allQuestions && widgetType === 'generic'` | TransversalContextDashboard · l.1182 |
-| «Estructura de Cursos» | h3 | `courseStructure.length > 0` | TransversalContextDashboard · l.1266 |
-| «{GRADE_LEVEL_LABELS[gradeLevel as Gr…} / {gradeLevel}» | h4 | `courseStructure.length > 0 && each Object.entries(coursesByGrade)` | TransversalContextDashboard · l.1275 |
-| «Escuela sin configurar / Configure su escuela» | h3 | `!context` | TransversalContextDashboard · l.1432 |
-| «Asignar Docente» | h3 | `assignModalOpen` | TransversalContextDashboard · l.1462 |
-| «Cambiar Docente» | h3 | `replaceModalOpen` | TransversalContextDashboard · l.1575 |
+| «Acceso Denegado» | h1 | `hasPermission === false` | TransversalContextDashboard · l.943 |
+| «Selecciona una escuela» | h3 | `!schoolId` | TransversalContextDashboard · l.987 |
+| «{q.question_text}» | h3 | `context && each allQuestions && widgetType === 'total_students'` | TransversalContextDashboard · l.1197 |
+| «{q.question_text} ( {sortedGradeLevels.length} seleccionados)» | h3 | `context && each allQuestions && widgetType === 'grade_levels'` | TransversalContextDashboard · l.1218 |
+| «{q.question_text}» | h3 | `context && each allQuestions && widgetType === 'courses_per_level'` | TransversalContextDashboard · l.1252 |
+| «{q.question_text}» | h3 | `context && each allQuestions && widgetType === 'implementation_year'` | TransversalContextDashboard · l.1285 |
+| «{q.question_text}» | h3 | `context && each allQuestions && widgetType === 'period_system'` | TransversalContextDashboard · l.1313 |
+| «{q.question_text}» | h3 | `context && each allQuestions && widgetType === 'programa_inicia'` | TransversalContextDashboard · l.1338 |
+| «{q.question_text}» | h3 | `context && each allQuestions && widgetType === 'generic'` | TransversalContextDashboard · l.1368 |
+| «Estructura de Cursos» | h3 | `courseStructure.length > 0` | TransversalContextDashboard · l.1452 |
+| «{GRADE_LEVEL_LABELS[gradeLevel as Gr…} / {gradeLevel}» | h4 | `courseStructure.length > 0 && each Object.entries(coursesByGrade)` | TransversalContextDashboard · l.1461 |
+| «Escuela sin configurar / Configure su escuela» | h3 | `!context` | TransversalContextDashboard · l.1604 |
+| «Asignar Docente» | h3 | `assignModalOpen` | TransversalContextDashboard · l.1634 |
+| «Cambiar Docente» | h3 | `replaceModalOpen` | TransversalContextDashboard · l.1747 |
 
 **Buttons** (12)
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «Volver a Selección de Escuelas» | `{async () => { setSchoolId(null); setSchoolName(''); setContext(null); setCourse…}` | `canSelectSchool` |  |  | TransversalContextDashboard · l.867 |
-| «[icon X]» · tooltip «Cerrar» | `{() => setAssignmentNotice(null)}` | `assignmentNotice` |  | `testid=assign-docente-warnings-dismiss` | TransversalContextDashboard · l.1226 |
-| «[icon X]» · tooltip «Cerrar» | `{() => setReplacementNotice(null)}` | `replacementNotice` |  | `testid=replace-docente-success-dismiss` | TransversalContextDashboard · l.1250 |
-| «Asignar» | `{() => openAssignModal(course)}` | `courseStructure.length > 0 && each Object.entries(coursesByGrade) && each courses && canOfferAssign` |  | `testid=open-assign-docente-{course.id}` | TransversalContextDashboard · l.1315 |
-| «Cambiar docente» | `{() => openReplaceModal(course)}` | `each Object.entries(coursesByGrade) && each courses && isLocked && canReplaceDocente` |  | `testid=open-replace-docente-{course.id}` | TransversalContextDashboard · l.1354 |
-| «Reenviar registros» | `{() => resendRegistros(course.id, activeAssignments[0].docente_id)}` | `each Object.entries(coursesByGrade) && each courses && isLocked && canReplaceDocente` | `{resendingCourses[course.id] === true}` | `testid=resend-registros-{course.id}` | TransversalContextDashboard · l.1364 |
-| «[icon X]» | `{closeAssignModal}` | `assignModalOpen` |  | `testid=assign-docente-close` | TransversalContextDashboard · l.1465 |
-| «Cancelar» | `{closeAssignModal}` | `assignModalOpen` |  | `testid=assign-docente-cancel` | TransversalContextDashboard · l.1540 |
-| «Asignando... / Asignar» | `{handleAssignDocente}` | `assignModalOpen` | `{!selectedDocente \|\| assigning}` | `testid=assign-docente-submit` | TransversalContextDashboard · l.1547 |
-| «[icon X]» | `{closeReplaceModal}` | `replaceModalOpen` |  | `testid=replace-docente-close` | TransversalContextDashboard · l.1578 |
-| «Cancelar» | `{closeReplaceModal}` | `replaceModalOpen` |  | `testid=replace-docente-cancel` | TransversalContextDashboard · l.1678 |
-| «Cambiando... / Cerrar registro y cambiar docente / Cambiar docente» | `{handleReplaceDocente}` | `replaceModalOpen` | `{!selectedReplacement \|\| replacing \|\| (replaceReasonAsked && replaceReason.trim(…}` | `testid=replace-docente-submit` | TransversalContextDashboard · l.1685 |
+| «Volver a Selección de Escuelas» | `{handleBackToSchoolSelection}` | `canSelectSchool` |  |  | TransversalContextDashboard · l.1071 |
+| «[icon X]» · tooltip «Cerrar» | `{() => setAssignmentNotice(null)}` | `assignmentNotice` |  | `testid=assign-docente-warnings-dismiss` | TransversalContextDashboard · l.1412 |
+| «[icon X]» · tooltip «Cerrar» | `{() => setReplacementNotice(null)}` | `replacementNotice` |  | `testid=replace-docente-success-dismiss` | TransversalContextDashboard · l.1436 |
+| «Asignar» | `{() => openAssignModal(course)}` | `courseStructure.length > 0 && each Object.entries(coursesByGrade) && each courses && canOfferAssign` |  | `testid=open-assign-docente-{course.id}` | TransversalContextDashboard · l.1501 |
+| «Cambiar docente» | `{() => openReplaceModal(course)}` | `each Object.entries(coursesByGrade) && each courses && isLocked && canReplaceDocente` |  | `testid=open-replace-docente-{course.id}` | TransversalContextDashboard · l.1540 |
+| «Reenviar registros» | `{() => resendRegistros(course.id, activeAssignments[0].docente_id)}` | `each Object.entries(coursesByGrade) && each courses && isLocked && canReplaceDocente` | `{resendingCourses[course.id] === true}` | `testid=resend-registros-{course.id}` | TransversalContextDashboard · l.1550 |
+| «[icon X]» | `{closeAssignModal}` | `assignModalOpen` |  | `testid=assign-docente-close` | TransversalContextDashboard · l.1637 |
+| «Cancelar» | `{closeAssignModal}` | `assignModalOpen` |  | `testid=assign-docente-cancel` | TransversalContextDashboard · l.1712 |
+| «Asignando... / Asignar» | `{handleAssignDocente}` | `assignModalOpen` | `{!selectedDocente \|\| assigning}` | `testid=assign-docente-submit` | TransversalContextDashboard · l.1719 |
+| «[icon X]» | `{closeReplaceModal}` | `replaceModalOpen` |  | `testid=replace-docente-close` | TransversalContextDashboard · l.1750 |
+| «Cancelar» | `{closeReplaceModal}` | `replaceModalOpen` |  | `testid=replace-docente-cancel` | TransversalContextDashboard · l.1850 |
+| «Cambiando... / Cerrar registro y cambiar docente / Cambiar docente» | `{handleReplaceDocente}` | `replaceModalOpen` | `{!selectedReplacement \|\| replacing \|\| (replaceReasonAsked && replaceReason.trim(…}` | `testid=replace-docente-submit` | TransversalContextDashboard · l.1857 |
 
 **Links** (8)
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
-| «Ir al Panel» | `/dashboard` | `hasPermission === false` |  | TransversalContextDashboard · l.748 |
-| «Ir al Panel» |  | `hasPermission === false` |  | TransversalContextDashboard · l.749 |
-| «Editar / Completar» | `/school/transversal-context/edit[*]` | `!isReadOnlyViewer` |  | TransversalContextDashboard · l.942 |
-| «Editar / Completar» |  | `!isReadOnlyViewer` |  | TransversalContextDashboard · l.946 |
-| «Ver Plan de Migración» | `/school/migration-plan[*]` | `context` |  | TransversalContextDashboard · l.983 |
-| «Ver Plan de Migración» |  | `context` |  | TransversalContextDashboard · l.987 |
-| «Completar Cuestionario» | `/school/transversal-context/edit[*]` | `!context && !isReadOnlyViewer` |  | TransversalContextDashboard · l.1443 |
-| «Completar Cuestionario» |  | `!context && !isReadOnlyViewer` |  | TransversalContextDashboard · l.1447 |
+| «Ir al Panel» | `/dashboard` | `hasPermission === false` |  | TransversalContextDashboard · l.949 |
+| «Ir al Panel» |  | `hasPermission === false` |  | TransversalContextDashboard · l.950 |
+| «Editar / Completar» | `/school/transversal-context/edit[*]` | `!isReadOnlyViewer` |  | TransversalContextDashboard · l.1128 |
+| «Editar / Completar» |  | `!isReadOnlyViewer` |  | TransversalContextDashboard · l.1132 |
+| «Ver Plan de Migración» | `/school/migration-plan[*]` | `context` |  | TransversalContextDashboard · l.1169 |
+| «Ver Plan de Migración» |  | `context` |  | TransversalContextDashboard · l.1173 |
+| «Completar Cuestionario» | `/school/transversal-context/edit[*]` | `!context && !isReadOnlyViewer` |  | TransversalContextDashboard · l.1615 |
+| «Completar Cuestionario» |  | `!context && !isReadOnlyViewer` |  | TransversalContextDashboard · l.1619 |
 
 **Fields** (4)
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
-|  | select |  | «-- Seleccionar escuela --», «(lista) {school.name}» | `!schoolId && !(loadingSchools) && schools.length > 0` |  | TransversalContextDashboard · l.801 |
-| «Seleccionar Docente» | select |  | «-- Seleccionar --», «(lista) {displayName} — {roleLabels} / {displayName}» | `assignModalOpen && !(loadingDocentes) && !(availableDocentes.length === 0)` | `testid=assign-docente-select` | TransversalContextDashboard · l.1498 |
-| «Nuevo docente» | select |  | «-- Seleccionar --», «(lista) {displayName} — {roleLabels} / {displayName}» | `replaceModalOpen && !(loadingReplaceCandidates) && !(replaceCandidates.length === 0)` | `testid=replace-docente-select` | TransversalContextDashboard · l.1619 |
-| «Motivo del cambio» | textarea | `maxLength={500}` |  | `replaceModalOpen && replaceReasonAsked` | `testid=replace-docente-reason` | TransversalContextDashboard · l.1664 |
+|  | select |  | «-- Seleccionar escuela --», «(lista) {school.name}» | `!schoolId && !(loadingSchools) && schools.length > 0` |  | TransversalContextDashboard · l.1002 |
+| «Seleccionar Docente» | select |  | «-- Seleccionar --», «(lista) {displayName} — {roleLabels} / {displayName}» | `assignModalOpen && !(loadingDocentes) && !(availableDocentes.length === 0)` | `testid=assign-docente-select` | TransversalContextDashboard · l.1670 |
+| «Nuevo docente» | select |  | «-- Seleccionar --», «(lista) {displayName} — {roleLabels} / {displayName}» | `replaceModalOpen && !(loadingReplaceCandidates) && !(replaceCandidates.length === 0)` | `testid=replace-docente-select` | TransversalContextDashboard · l.1791 |
+| «Motivo del cambio» | textarea | `maxLength={500}` |  | `replaceModalOpen && replaceReasonAsked` | `testid=replace-docente-reason` | TransversalContextDashboard · l.1836 |
 
 **Pop-ups** (2)
 
 | Name or title | How | Opens when | Texts passed to it | Where |
 |---|---|---|---|---|
-| «Asignar Docente» | written in this file | `assignModalOpen` |  | TransversalContextDashboard · l.1459 |
-| «Cambiar Docente» | written in this file | `replaceModalOpen` |  | TransversalContextDashboard · l.1572 |
+| «Asignar Docente» | written in this file | `assignModalOpen` |  | TransversalContextDashboard · l.1631 |
+| «Cambiar Docente» | written in this file | `replaceModalOpen` |  | TransversalContextDashboard · l.1744 |
 
 **Toasts** (13)
 
 | Kind | Text | When | Where |
 |---|---|---|---|
-| error | «Error al cargar el contexto» |  | TransversalContextDashboard · l.356 |
-| error | «Error al cargar docentes» |  | openAssignModal · l.476 |
-| error | «{message}» | `!response.ok \|\| data.success !== true` | handleAssignDocente · l.534 |
-| plain | «{message} Hay advertencias que revisar.» | `warnings.length > 0` | handleAssignDocente · l.547 |
-| success | «{message}» | `!(warnings.length > 0)` | handleAssignDocente · l.550 |
-| error | «{message}» |  | handleAssignDocente · l.559 |
-| success | «{data.message}» | `response.ok && data.success === true` | resendRegistros · l.593 |
-| error | «No se pudieron reenviar los registros» | `!(response.ok && data.success === true)` | resendRegistros · l.595 |
-| error | «No se pudieron reenviar los registros» |  | resendRegistros · l.599 |
-| error | «Error al cargar docentes» |  | openReplaceModal · l.634 |
-| error | «{message}» | `!response.ok \|\| data.success !== true` | handleReplaceDocente · l.681 |
-| success | «{message}» |  | handleReplaceDocente · l.693 |
-| error | «{message}» |  | handleReplaceDocente · l.700 |
+| error | «Error al cargar el contexto» |  | TransversalContextDashboard · l.361 |
+| error | «Error al cargar docentes» |  | openAssignModal · l.497 |
+| error | «{message}» | `!response.ok \|\| data.success !== true` | handleAssignDocente · l.555 |
+| plain | «{message} Hay advertencias que revisar.» | `warnings.length > 0` | handleAssignDocente · l.568 |
+| success | «{message}» | `!(warnings.length > 0)` | handleAssignDocente · l.571 |
+| error | «{message}» |  | handleAssignDocente · l.580 |
+| success | «{data.message}» | `response.ok && data.success === true` | resendRegistros · l.614 |
+| error | «No se pudieron reenviar los registros» | `!(response.ok && data.success === true)` | resendRegistros · l.616 |
+| error | «No se pudieron reenviar los registros» |  | resendRegistros · l.620 |
+| error | «Error al cargar docentes» |  | openReplaceModal · l.655 |
+| error | «{message}» | `!response.ok \|\| data.success !== true` | handleReplaceDocente · l.702 |
+| success | «{message}» |  | handleReplaceDocente · l.714 |
+| error | «{message}» |  | handleReplaceDocente · l.721 |
 
 **Messages set on the page** (3)
 
 | Text | Set by | When | Where |
 |---|---|---|---|
-| «Error al cargar el contexto» | `throw (shown by whoever catches it)` | `!response.ok` | TransversalContextDashboard · l.344 |
-| «Error al cargar docentes» | `throw (shown by whoever catches it)` | `!response.ok` | openAssignModal · l.458 |
-| «Error al cargar docentes» | `throw (shown by whoever catches it)` | `!response.ok` | openReplaceModal · l.625 |
+| «Error al cargar el contexto» | `throw (shown by whoever catches it)` | `!response.ok` | TransversalContextDashboard · l.349 |
+| «Error al cargar docentes» | `throw (shown by whoever catches it)` | `!response.ok` | openAssignModal · l.479 |
+| «Error al cargar docentes» | `throw (shown by whoever catches it)` | `!response.ok` | openReplaceModal · l.646 |
 
-**Moves to another page from code** (5)
+**Moves to another page from code** (6)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/login` | `router.push` | `!session?.user` | checkAuth · l.186 |
-| `/dashboard` | `router.push` | `(!(isAdmin \|\| isConsultor)) && directivoRole?.school_id && parsedQuerySchoolId !== null && parsedQuerySchoolId !== effectiveSchoolId` | checkAuth · l.243 |
-| `/login` | `router.push` |  | handleLogout · l.435 |
-| `/school/transversal-context?school_id=[*]` | `router.push` | `selectedId` | handleSchoolSelect · l.764 |
-| `/school/transversal-context` | `router.push` | `canSelectSchool` | TransversalContextDashboard · l.885 |
+| `/login` | `router.push` | `!session?.user` | checkAuth · l.191 |
+| `/dashboard` | `router.push` | `(!(isAdmin \|\| isConsultor)) && directivoRole?.school_id && parsedQuerySchoolId !== null && parsedQuerySchoolId !== effectiveSchoolId` | checkAuth · l.248 |
+| `/login` | `router.push` |  | handleLogout · l.456 |
+| `/school/transversal-context` | `router.push` |  | handleBackToSchoolSelection · l.745 |
+| `/school/transversal-context?school_id=[*]` | `router.push` | `selectedId` | handleSchoolSelect · l.809 |
+| `/school/transversal-context?school_id=[*]` | `router.push` | `selectedId` | handleSchoolSelect · l.965 |
 
 **Access checks in the code** (1)
 
 | Line of code | Where |
 |---|---|
-| `isAdmin = roles.some(r => r.role_type === 'admin')` | checkAuth · l.216 |
+| `isAdmin = roles.some(r => r.role_type === 'admin')` | checkAuth · l.221 |
 
 **Draws nothing when** (6)
 
 | Condition | Where |
 |---|---|
-| `!isCurrent()` | TransversalContextDashboard · l.350 |
-| `!isCurrent()` | TransversalContextDashboard · l.354 |
-| `!schoolId \|\| !hasPermission` | TransversalContextDashboard · l.373 |
-| `previousSchoolId === null \|\| previousSchoolId === schoolId` | TransversalContextDashboard · l.417 |
-| `!context.courses_per_level \|\| Object.keys(context.courses_per_level).length === 0` | TransversalContextDashboard · l.1056 |
-| `isReadOnlyViewer` | TransversalContextDashboard · l.1172 |
+| `!isCurrent()` | TransversalContextDashboard · l.355 |
+| `!isCurrent()` | TransversalContextDashboard · l.359 |
+| `!schoolId \|\| !hasPermission` | TransversalContextDashboard · l.378 |
+| `previousSchoolId === null \|\| previousSchoolId === schoolId` | TransversalContextDashboard · l.422 |
+| `!context.courses_per_level \|\| Object.keys(context.courses_per_level).length === 0` | TransversalContextDashboard · l.1242 |
+| `isReadOnlyViewer` | TransversalContextDashboard · l.1358 |
 
-**Pieces placed here, with the texts and settings handed to them** (10)
+**Pieces placed here, with the texts and settings handed to them** (12)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` |  | `hasPermission === false` |  | TransversalContextDashboard · l.731 |
-| `MainLayout` |  | `!schoolId` |  | TransversalContextDashboard · l.769 |
-| `ResponsiveFunctionalPageHeader` | title: Contexto Transversal · subtitle: Selecciona una escuela | `!schoolId` |  | TransversalContextDashboard · l.778 |
-| `MainLayout` |  |  |  | TransversalContextDashboard · l.849 |
-| `ResponsiveFunctionalPageHeader` | title: Contexto Transversal · subtitle: Mi Escuela |  |  | TransversalContextDashboard · l.858 |
-| `CompletionStatusBadge` |  | `schoolId && Object.keys(completionStatus).length > 0` |  | TransversalContextDashboard · l.959 |
-| `CompletionStatusBadge` |  | `schoolId && Object.keys(completionStatus).length > 0` |  | TransversalContextDashboard · l.969 |
-| `ViaResponsiblesSection` |  | `context && schoolId` |  | TransversalContextDashboard · l.1402 |
-| `ChangeHistorySection` | feature: transversal_context | `context && schoolId && !isReadOnlyViewer` |  | TransversalContextDashboard · l.1409 |
-| `ChangeHistorySection` | feature: context_responses | `context && schoolId && !isReadOnlyViewer` |  | TransversalContextDashboard · l.1415 |
+| `ViaResponsiblesSection` |  | `viaHost && context && schoolId` |  | TransversalContextDashboard · l.764 |
+| `ChangeHistorySection` | feature: transversal_context | `contextHistoryHost && context && schoolId && !isReadOnlyViewer` |  | TransversalContextDashboard · l.769 |
+| `ChangeHistorySection` | feature: context_responses | `responsesHistoryHost && context && schoolId && !isReadOnlyViewer` |  | TransversalContextDashboard · l.781 |
+| `MainLayout` |  | `isNuevo` |  | TransversalContextDashboard · l.847 |
+| `ContextoTransversalNuevo` |  | `isNuevo` |  | TransversalContextDashboard · l.859 |
+| `MainLayout` |  | `hasPermission === false` |  | TransversalContextDashboard · l.932 |
+| `MainLayout` |  | `!schoolId` |  | TransversalContextDashboard · l.970 |
+| `ResponsiveFunctionalPageHeader` | title: Contexto Transversal · subtitle: Selecciona una escuela | `!schoolId` |  | TransversalContextDashboard · l.979 |
+| `MainLayout` |  |  |  | TransversalContextDashboard · l.1050 |
+| `ResponsiveFunctionalPageHeader` | title: Contexto Transversal · subtitle: Mi Escuela |  |  | TransversalContextDashboard · l.1062 |
+| `CompletionStatusBadge` |  | `schoolId && Object.keys(completionStatus).length > 0` |  | TransversalContextDashboard · l.1145 |
+| `CompletionStatusBadge` |  | `schoolId && Object.keys(completionStatus).length > 0` |  | TransversalContextDashboard · l.1155 |
 
-**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+**Texts kept in lists and helpers in the code (labels, options, status names)** (2)
 
 | Name | Texts | Where |
 |---|---|---|
-| `DOCENTE_ROLE_BADGE_LABELS` | «Docente», «Admin», «Consultor», «Directivo», «Líder generación», «Líder comunidad» | l.43 |
+| `DOCENTE_ROLE_BADGE_LABELS` | «Docente», «Admin», «Consultor», «Directivo», «Líder generación», «Líder comunidad» | l.48 |
+| `estado` | «cargando / denegado / selector / principal» | TransversalContextDashboard · l.797 |
 
 **Other texts written in the code (safety net: not tied to an element by the script)** (8)
 
 | Text | Where |
 |---|---|
-| «No se pudo completar la asignación del docente» | TransversalContextDashboard · l.531 |
-| «Docente asignado correctamente» | TransversalContextDashboard · l.544 |
-| «Error al asignar docente» | TransversalContextDashboard · l.557 |
-| «Docente cambiado correctamente» | TransversalContextDashboard · l.691 |
-| «Error al cambiar docente» | TransversalContextDashboard · l.698 |
-| «Complete el cuestionario transversal para configurar su escuela» | TransversalContextDashboard · l.935 |
-| «El equipo directivo de esta escuela aún no ha completado el cuestionario transversal. Como administrador puede completarlo ahora.» | TransversalContextDashboard · l.1439 |
-| «Complete el cuestionario transversal para configurar los datos de su escuela y habilitar los registros de transformación.» | TransversalContextDashboard · l.1440 |
+| «No se pudo completar la asignación del docente» | TransversalContextDashboard · l.552 |
+| «Docente asignado correctamente» | TransversalContextDashboard · l.565 |
+| «Error al asignar docente» | TransversalContextDashboard · l.578 |
+| «Docente cambiado correctamente» | TransversalContextDashboard · l.712 |
+| «Error al cambiar docente» | TransversalContextDashboard · l.719 |
+| «Complete el cuestionario transversal para configurar su escuela» | TransversalContextDashboard · l.1121 |
+| «El equipo directivo de esta escuela aún no ha completado el cuestionario transversal. Como administrador puede completarlo ahora.» | TransversalContextDashboard · l.1611 |
+| «Complete el cuestionario transversal para configurar los datos de su escuela y habilitar los registros de transformación.» | TransversalContextDashboard · l.1612 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (19)
 
 | Kind | What | Where |
 |---|---|---|
-| mark | `testid=access-denied` | TransversalContextDashboard · l.741 |
-| mark | `testid=school-picker-hint` | TransversalContextDashboard · l.789 |
-| role | `role=status` | TransversalContextDashboard · l.896 |
-| mark | `testid=consultor-read-only-notice` | TransversalContextDashboard · l.896 |
-| role | `role=status` | TransversalContextDashboard · l.1209 |
-| mark | `testid=assign-docente-warnings` | TransversalContextDashboard · l.1209 |
-| role | `role=status` | TransversalContextDashboard · l.1240 |
-| mark | `testid=replace-docente-success` | TransversalContextDashboard · l.1240 |
-| mark | `testid=course-card-{course.id}` | TransversalContextDashboard · l.1296 |
-| mark | `testid=course-active-assignment-{assignment.id}` | TransversalContextDashboard · l.1330 |
-| mark | `testid=course-assignment-locked-{course.id}` | TransversalContextDashboard · l.1345 |
-| role | `role=alert` | TransversalContextDashboard · l.1378 |
-| mark | `testid=course-assignment-integrity-warning-{course.id}` | TransversalContextDashboard · l.1378 |
-| role | `role=alert` | TransversalContextDashboard · l.1521 |
-| mark | `testid=assign-docente-error` | TransversalContextDashboard · l.1521 |
-| mark | `testid=replace-docente-current` | TransversalContextDashboard · l.1591 |
-| role | `role=alert` | TransversalContextDashboard · l.1645 |
-| mark | `testid=replace-docente-error` | TransversalContextDashboard · l.1645 |
+| mark | `testid=access-denied` | TransversalContextDashboard · l.942 |
+| mark | `testid=school-picker-hint` | TransversalContextDashboard · l.990 |
+| role | `role=status` | TransversalContextDashboard · l.1082 |
+| mark | `testid=consultor-read-only-notice` | TransversalContextDashboard · l.1082 |
+| role | `role=status` | TransversalContextDashboard · l.1395 |
+| mark | `testid=assign-docente-warnings` | TransversalContextDashboard · l.1395 |
+| role | `role=status` | TransversalContextDashboard · l.1426 |
+| mark | `testid=replace-docente-success` | TransversalContextDashboard · l.1426 |
+| mark | `testid=course-card-{course.id}` | TransversalContextDashboard · l.1482 |
+| mark | `testid=course-active-assignment-{assignment.id}` | TransversalContextDashboard · l.1516 |
+| mark | `testid=course-assignment-locked-{course.id}` | TransversalContextDashboard · l.1531 |
+| role | `role=alert` | TransversalContextDashboard · l.1564 |
+| mark | `testid=course-assignment-integrity-warning-{course.id}` | TransversalContextDashboard · l.1564 |
+| role | `role=alert` | TransversalContextDashboard · l.1693 |
+| mark | `testid=assign-docente-error` | TransversalContextDashboard · l.1693 |
+| mark | `testid=replace-docente-current` | TransversalContextDashboard · l.1763 |
+| role | `role=alert` | TransversalContextDashboard · l.1817 |
+| mark | `testid=replace-docente-error` | TransversalContextDashboard · l.1817 |
 | address value | `?school_id` | l.1 |
 
 **Values shown from data** (14)
 
-- `{GRADE_LEVEL_LABELS[level as GradeLe…} / {level}` — TransversalContextDashboard · l.1037, when `context && each allQuestions && widgetType === 'grade_levels' && each sortedGradeLevels`
-- `{GRADE_LEVEL_LABELS[level as GradeLe…} / {level}` — TransversalContextDashboard · l.1074, when `context && each allQuestions && widgetType === 'courses_per_level' && each sortedGradeLevels`
-- `{count}` — TransversalContextDashboard · l.1077, when `context && each allQuestions && widgetType === 'courses_per_level' && each sortedGradeLevels`
-- `{assignmentNotice.message}` — TransversalContextDashboard · l.1219, when `assignmentNotice`
-- `{w}` — TransversalContextDashboard · l.1222, when `assignmentNotice && each assignmentNotice.warnings`
-- `{replacementNotice.message}` — TransversalContextDashboard · l.1248, when `replacementNotice`
-- `{course.course_name}` — TransversalContextDashboard · l.1309, when `courseStructure.length > 0 && each Object.entries(coursesByGrade) && each courses`
-- `{assignment.profiles?.name} / {assignment.docente_id}` — TransversalContextDashboard · l.1335, when `each Object.entries(coursesByGrade) && each courses && activeCount > 0 && each activeAssignments`
-- `{selectedCourse?.course_name}` — TransversalContextDashboard · l.1476, when `assignModalOpen`
-- `{assignError}` — TransversalContextDashboard · l.1527, when `assignModalOpen && assignError`
-- `{w}` — TransversalContextDashboard · l.1531, when `assignModalOpen && assignError && assignErrorWarnings.length > 0 && each assignErrorWarnings`
-- `{replaceCourse?.course_name}` — TransversalContextDashboard · l.1589, when `replaceModalOpen`
-- `{currentDocenteOf(replaceCourse)?.pr…} / {currentDocenteOf(replaceCourse)?.do…} / —` — TransversalContextDashboard · l.1593, when `replaceModalOpen`
-- `{replaceError.message}` — TransversalContextDashboard · l.1655, when `replaceModalOpen && replaceError`
+- `{GRADE_LEVEL_LABELS[level as GradeLe…} / {level}` — TransversalContextDashboard · l.1223, when `context && each allQuestions && widgetType === 'grade_levels' && each sortedGradeLevels`
+- `{GRADE_LEVEL_LABELS[level as GradeLe…} / {level}` — TransversalContextDashboard · l.1260, when `context && each allQuestions && widgetType === 'courses_per_level' && each sortedGradeLevels`
+- `{count}` — TransversalContextDashboard · l.1263, when `context && each allQuestions && widgetType === 'courses_per_level' && each sortedGradeLevels`
+- `{assignmentNotice.message}` — TransversalContextDashboard · l.1405, when `assignmentNotice`
+- `{w}` — TransversalContextDashboard · l.1408, when `assignmentNotice && each assignmentNotice.warnings`
+- `{replacementNotice.message}` — TransversalContextDashboard · l.1434, when `replacementNotice`
+- `{course.course_name}` — TransversalContextDashboard · l.1495, when `courseStructure.length > 0 && each Object.entries(coursesByGrade) && each courses`
+- `{assignment.profiles?.name} / {assignment.docente_id}` — TransversalContextDashboard · l.1521, when `each Object.entries(coursesByGrade) && each courses && activeCount > 0 && each activeAssignments`
+- `{selectedCourse?.course_name}` — TransversalContextDashboard · l.1648, when `assignModalOpen`
+- `{assignError}` — TransversalContextDashboard · l.1699, when `assignModalOpen && assignError`
+- `{w}` — TransversalContextDashboard · l.1703, when `assignModalOpen && assignError && assignErrorWarnings.length > 0 && each assignErrorWarnings`
+- `{replaceCourse?.course_name}` — TransversalContextDashboard · l.1761, when `replaceModalOpen`
+- `{currentDocenteOf(replaceCourse)?.pr…} / {currentDocenteOf(replaceCourse)?.do…} / —` — TransversalContextDashboard · l.1765, when `replaceModalOpen`
+- `{replaceError.message}` — TransversalContextDashboard · l.1827, when `replaceModalOpen && replaceError`
 
 **Other texts on screen** (40)
 
-- «Solo directivos, consultores y administradores pueden acceder al contexto transversal.» — TransversalContextDashboard · l.746, when `hasPermission === false`
-- «Como administrador, selecciona una escuela para ver su contexto transversal. / Como consultor, selecciona una escuela para consultar su contexto transversal en modo solo lectura.» — TransversalContextDashboard · l.789, when `!schoolId`
-- «No hay escuelas disponibles» — TransversalContextDashboard · l.815, when `!schoolId && !(loadingSchools) && !(schools.length > 0)`
-- «Vista de solo lectura» — TransversalContextDashboard · l.901, when `isReadOnlyViewer`
-- «Como consultor puede consultar el contexto transversal de cualquier escuela registrada, pero no puede editarlo ni asignar o cambiar docentes.» — TransversalContextDashboard · l.903, when `isReadOnlyViewer`
-- «Contexto Estructural» — TransversalContextDashboard · l.919, when `hasCompleteContext`
-- «Última actualización: {new Date(context.updated_at).toLoca…}» — TransversalContextDashboard · l.920, when `hasCompleteContext`
-- «Cuestionario pendiente» — TransversalContextDashboard · l.929, when `!(hasCompleteContext)`
-- «El equipo directivo de esta escuela aún no ha completado el cuestionario transversal / El equipo directivo debe completar el cuestionario transversal; como administrador también puede completarlo / Complete el cuestionario transversal para…» — TransversalContextDashboard · l.930, when `!(hasCompleteContext)`
-- «Contexto Estructural» — TransversalContextDashboard · l.958, when `schoolId && Object.keys(completionStatus).length > 0`
-- «Preguntas de Contexto» — TransversalContextDashboard · l.968, when `schoolId && Object.keys(completionStatus).length > 0`
-- «{context.total_students?.toLocaleStr…} / No especificado» — TransversalContextDashboard · l.1014, when `context && each allQuestions && widgetType === 'total_students'`
-- «No hay niveles seleccionados» — TransversalContextDashboard · l.1045, when `context && each allQuestions && widgetType === 'grade_levels' && sortedGradeLevels.length === 0`
-- «Año {context.implementation_year_2026} / No especificado» — TransversalContextDashboard · l.1102, when `context && each allQuestions && widgetType === 'implementation_year'`
-- «[Incipiente - Primer año de transformación] [En Desarrollo - Segundo año de transformación] [Avanzado - Tercer año de transformación] [Consolidando - Cuarto año de transformación] [Consolidado - Quinto año de transformación]» — TransversalContextDashboard · l.1105, when `context && each allQuestions && widgetType === 'implementation_year'`
-- «{context.period_system} / No especificado» — TransversalContextDashboard · l.1130, when `context && each allQuestions && widgetType === 'period_system'`
-- «[2 períodos por año académico] [3 períodos por año académico]» — TransversalContextDashboard · l.1133, when `context && each allQuestions && widgetType === 'period_system'`
-- «Sí / No» — TransversalContextDashboard · l.1155, when `context && each allQuestions && widgetType === 'programa_inicia'`
-- «{context.programa_inicia_hours} horas/año» — TransversalContextDashboard · l.1159, when `context && each allQuestions && widgetType === 'programa_inicia' && context.programa_inicia_completed && context.programa_inicia_hours`
-- «Sí / No» — TransversalContextDashboard · l.1186, when `context && each allQuestions && widgetType === 'generic'`
-- «Sin respuesta» — TransversalContextDashboard · l.1187, when `context && each allQuestions && widgetType === 'generic' && (value === undefined \|\| value === null \|\| value === '')`
-- «Docente asignado con advertencias: {assignmentNotice.courseName}» — TransversalContextDashboard · l.1216, when `assignmentNotice`
-- «Docente cambiado: {replacementNotice.courseName}» — TransversalContextDashboard · l.1247, when `replacementNotice`
-- «{courseStructure.length} cursos configurados» — TransversalContextDashboard · l.1267, when `courseStructure.length > 0`
-- «Este curso ya tiene un docente asignado. El equipo directivo puede cambiarlo con «Cambiar docente»: los registros enviados se mantienen como resultado del curso y uno que ya comenzó se cierra como historial. No es posible desasignar desde esta página.» — TransversalContextDashboard · l.1349, when `courseStructure.length > 0 && each Object.entries(coursesByGrade) && each courses && isLocked`
-- «Estado de asignación inválido» — TransversalContextDashboard · l.1383, when `courseStructure.length > 0 && each Object.entries(coursesByGrade) && each courses && hasIntegrityConflict`
-- «Este curso registra {activeCount} docentes activos y solo debe tener uno. No es posible asignar ni desasignar desde esta página: solicite una resolución administrativa controlada para corregir la asignación de este curso.» — TransversalContextDashboard · l.1384, when `courseStructure.length > 0 && each Object.entries(coursesByGrade) && each courses && hasIntegrityConflict`
-- «El equipo directivo de esta escuela aún no ha completado el cuestionario transversal. No hay contexto que consultar por ahora. / El equipo directivo de esta escuela aún no ha completado el cuestionario transversal. Como administrador puede…» — TransversalContextDashboard · l.1435, when `!context`
-- «Asignar docente al curso» — TransversalContextDashboard · l.1476, when `assignModalOpen`
-- «No hay docentes disponibles para asignar» — TransversalContextDashboard · l.1487, when `assignModalOpen && !(loadingDocentes) && availableDocentes.length === 0`
-- «Todos los docentes ya están asignados o no hay docentes en esta escuela» — TransversalContextDashboard · l.1490, when `assignModalOpen && !(loadingDocentes) && availableDocentes.length === 0`
-- «Seleccionar Docente» (label) — TransversalContextDashboard · l.1495, when `assignModalOpen && !(loadingDocentes) && !(availableDocentes.length === 0)`
-- «No se pudo completar la asignación» — TransversalContextDashboard · l.1526, when `assignModalOpen && assignError`
-- «Curso» — TransversalContextDashboard · l.1589, when `replaceModalOpen`
-- «Docente actual:» — TransversalContextDashboard · l.1592, when `replaceModalOpen`
-- «Los registros pendientes pasan al nuevo docente en blanco. Un registro ya enviado se mantiene como resultado del curso. Un registro que ya comenzó se cierra y queda como historial, y el nuevo docente empieza uno en blanco; en ese caso se pide el motivo. Las respuestas nunca se transfieren.» — TransversalContextDashboard · l.1598, when `replaceModalOpen`
-- «No hay otros docentes disponibles en esta escuela» — TransversalContextDashboard · l.1611, when `replaceModalOpen && !(loadingReplaceCandidates) && replaceCandidates.length === 0`
-- «Nuevo docente» (label) — TransversalContextDashboard · l.1616, when `replaceModalOpen && !(loadingReplaceCandidates) && !(replaceCandidates.length === 0)`
-- «El registro ya comenzó / No se pudo cambiar el docente» — TransversalContextDashboard · l.1650, when `replaceModalOpen && replaceError`
-- «Motivo del cambio» (label) — TransversalContextDashboard · l.1661, when `replaceModalOpen && replaceReasonAsked`
+- «Solo directivos, consultores y administradores pueden acceder al contexto transversal.» — TransversalContextDashboard · l.947, when `hasPermission === false`
+- «Como administrador, selecciona una escuela para ver su contexto transversal. / Como consultor, selecciona una escuela para consultar su contexto transversal en modo solo lectura.» — TransversalContextDashboard · l.990, when `!schoolId`
+- «No hay escuelas disponibles» — TransversalContextDashboard · l.1016, when `!schoolId && !(loadingSchools) && !(schools.length > 0)`
+- «Vista de solo lectura» — TransversalContextDashboard · l.1087, when `isReadOnlyViewer`
+- «Como consultor puede consultar el contexto transversal de cualquier escuela registrada, pero no puede editarlo ni asignar o cambiar docentes.» — TransversalContextDashboard · l.1089, when `isReadOnlyViewer`
+- «Contexto Estructural» — TransversalContextDashboard · l.1105, when `hasCompleteContext`
+- «Última actualización: {new Date(context.updated_at).toLoca…}» — TransversalContextDashboard · l.1106, when `hasCompleteContext`
+- «Cuestionario pendiente» — TransversalContextDashboard · l.1115, when `!(hasCompleteContext)`
+- «El equipo directivo de esta escuela aún no ha completado el cuestionario transversal / El equipo directivo debe completar el cuestionario transversal; como administrador también puede completarlo / Complete el cuestionario transversal para…» — TransversalContextDashboard · l.1116, when `!(hasCompleteContext)`
+- «Contexto Estructural» — TransversalContextDashboard · l.1144, when `schoolId && Object.keys(completionStatus).length > 0`
+- «Preguntas de Contexto» — TransversalContextDashboard · l.1154, when `schoolId && Object.keys(completionStatus).length > 0`
+- «{context.total_students?.toLocaleStr…} / No especificado» — TransversalContextDashboard · l.1200, when `context && each allQuestions && widgetType === 'total_students'`
+- «No hay niveles seleccionados» — TransversalContextDashboard · l.1231, when `context && each allQuestions && widgetType === 'grade_levels' && sortedGradeLevels.length === 0`
+- «Año {context.implementation_year_2026} / No especificado» — TransversalContextDashboard · l.1288, when `context && each allQuestions && widgetType === 'implementation_year'`
+- «[Incipiente - Primer año de transformación] [En Desarrollo - Segundo año de transformación] [Avanzado - Tercer año de transformación] [Consolidando - Cuarto año de transformación] [Consolidado - Quinto año de transformación]» — TransversalContextDashboard · l.1291, when `context && each allQuestions && widgetType === 'implementation_year'`
+- «{context.period_system} / No especificado» — TransversalContextDashboard · l.1316, when `context && each allQuestions && widgetType === 'period_system'`
+- «[2 períodos por año académico] [3 períodos por año académico]» — TransversalContextDashboard · l.1319, when `context && each allQuestions && widgetType === 'period_system'`
+- «Sí / No» — TransversalContextDashboard · l.1341, when `context && each allQuestions && widgetType === 'programa_inicia'`
+- «{context.programa_inicia_hours} horas/año» — TransversalContextDashboard · l.1345, when `context && each allQuestions && widgetType === 'programa_inicia' && context.programa_inicia_completed && context.programa_inicia_hours`
+- «Sí / No» — TransversalContextDashboard · l.1372, when `context && each allQuestions && widgetType === 'generic'`
+- «Sin respuesta» — TransversalContextDashboard · l.1373, when `context && each allQuestions && widgetType === 'generic' && (value === undefined \|\| value === null \|\| value === '')`
+- «Docente asignado con advertencias: {assignmentNotice.courseName}» — TransversalContextDashboard · l.1402, when `assignmentNotice`
+- «Docente cambiado: {replacementNotice.courseName}» — TransversalContextDashboard · l.1433, when `replacementNotice`
+- «{courseStructure.length} cursos configurados» — TransversalContextDashboard · l.1453, when `courseStructure.length > 0`
+- «Este curso ya tiene un docente asignado. El equipo directivo puede cambiarlo con «Cambiar docente»: los registros enviados se mantienen como resultado del curso y uno que ya comenzó se cierra como historial. No es posible desasignar desde esta página.» — TransversalContextDashboard · l.1535, when `courseStructure.length > 0 && each Object.entries(coursesByGrade) && each courses && isLocked`
+- «Estado de asignación inválido» — TransversalContextDashboard · l.1569, when `courseStructure.length > 0 && each Object.entries(coursesByGrade) && each courses && hasIntegrityConflict`
+- «Este curso registra {activeCount} docentes activos y solo debe tener uno. No es posible asignar ni desasignar desde esta página: solicite una resolución administrativa controlada para corregir la asignación de este curso.» — TransversalContextDashboard · l.1570, when `courseStructure.length > 0 && each Object.entries(coursesByGrade) && each courses && hasIntegrityConflict`
+- «El equipo directivo de esta escuela aún no ha completado el cuestionario transversal. No hay contexto que consultar por ahora. / El equipo directivo de esta escuela aún no ha completado el cuestionario transversal. Como administrador puede…» — TransversalContextDashboard · l.1607, when `!context`
+- «Asignar docente al curso» — TransversalContextDashboard · l.1648, when `assignModalOpen`
+- «No hay docentes disponibles para asignar» — TransversalContextDashboard · l.1659, when `assignModalOpen && !(loadingDocentes) && availableDocentes.length === 0`
+- «Todos los docentes ya están asignados o no hay docentes en esta escuela» — TransversalContextDashboard · l.1662, when `assignModalOpen && !(loadingDocentes) && availableDocentes.length === 0`
+- «Seleccionar Docente» (label) — TransversalContextDashboard · l.1667, when `assignModalOpen && !(loadingDocentes) && !(availableDocentes.length === 0)`
+- «No se pudo completar la asignación» — TransversalContextDashboard · l.1698, when `assignModalOpen && assignError`
+- «Curso» — TransversalContextDashboard · l.1761, when `replaceModalOpen`
+- «Docente actual:» — TransversalContextDashboard · l.1764, when `replaceModalOpen`
+- «Los registros pendientes pasan al nuevo docente en blanco. Un registro ya enviado se mantiene como resultado del curso. Un registro que ya comenzó se cierra y queda como historial, y el nuevo docente empieza uno en blanco; en ese caso se pide el motivo. Las respuestas nunca se transfieren.» — TransversalContextDashboard · l.1770, when `replaceModalOpen`
+- «No hay otros docentes disponibles en esta escuela» — TransversalContextDashboard · l.1783, when `replaceModalOpen && !(loadingReplaceCandidates) && replaceCandidates.length === 0`
+- «Nuevo docente» (label) — TransversalContextDashboard · l.1788, when `replaceModalOpen && !(loadingReplaceCandidates) && !(replaceCandidates.length === 0)`
+- «El registro ya comenzó / No se pudo cambiar el docente» — TransversalContextDashboard · l.1822, when `replaceModalOpen && replaceError`
+- «Motivo del cambio» (label) — TransversalContextDashboard · l.1833, when `replaceModalOpen && replaceReasonAsked`
 
 **Reads and writes the database directly:** `table:profiles` (select), `table:schools` (select), `table:user_roles` (select)
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
+- `components/gestor-nuevo/AvisoCerrable.tsx`
+- `components/gestor-nuevo/AyudaFlotante.tsx`
+- `components/gestor-nuevo/contexto/AsignarDocenteDialogoNuevo.tsx`
+- `components/gestor-nuevo/contexto/CambiarDocenteDialogoNuevo.tsx`
+- `components/gestor-nuevo/contexto/ContextoTransversalNuevo.tsx`
+- `components/gestor-nuevo/contexto/contextoNuevo.ts`
 - `components/layout/FunctionalPageHeader.tsx`
 - `components/school/ChangeHistorySection.tsx`
 - `components/school/CompletionStatusBadge.tsx`
 - `components/school/ViaResponsiblesSection.tsx`
+- `components/ui/kit/Badge.tsx`
+- `components/ui/kit/Button.tsx`
+- `components/ui/kit/Card.tsx`
+- `components/ui/kit/Dialog.tsx`
+- `components/ui/kit/EmptyState.tsx`
+- `components/ui/kit/Field.tsx`
+- `components/ui/kit/Loading.tsx`
+- `components/ui/kit/Notice.tsx`
+- `components/ui/kit/PageHeader.tsx`
 - `lib/constants/transversal-context.ts`
 - `types/assessment-builder.ts`
 
@@ -3098,16 +3223,16 @@ File `pages/school/transversal-context/index.tsx` · 1712 lines · frame: MainLa
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/school/change-history` | GET | `components/school/ChangeHistorySection.tsx:87` |
-| `/api/school/completion-status` | GET | `pages/school/transversal-context/index.tsx:389` |
-| `/api/school/transversal-context` | GET | `pages/school/transversal-context/index.tsx:342` |
-| `/api/school/transversal-context/assign-docente` | POST | `pages/school/transversal-context/index.tsx:508`, `pages/school/transversal-context/index.tsx:581` |
-| `/api/school/transversal-context/custom-responses` | GET | `pages/school/transversal-context/index.tsx:388` |
-| `/api/school/transversal-context/docentes` | GET | `pages/school/transversal-context/index.tsx:451`, `pages/school/transversal-context/index.tsx:619` |
-| `/api/school/transversal-context/questions` | GET | `pages/school/transversal-context/index.tsx:378` |
-| `/api/school/transversal-context/replace-docente` | POST | `pages/school/transversal-context/index.tsx:661` |
-| `/api/school/transversal-context/schools` | GET | `pages/school/transversal-context/index.tsx:299`, `pages/school/transversal-context/index.tsx:875` |
-| `/api/school/transversal-context/via-responsibles` | GET, POST | `components/school/ViaResponsiblesSection.tsx:111`, `components/school/ViaResponsiblesSection.tsx:84` |
+| `/api/school/change-history` | GET | `components/school/ChangeHistorySection.tsx:102` |
+| `/api/school/completion-status` | GET | `pages/school/transversal-context/index.tsx:394` |
+| `/api/school/transversal-context` | GET | `pages/school/transversal-context/index.tsx:347` |
+| `/api/school/transversal-context/assign-docente` | POST | `pages/school/transversal-context/index.tsx:529`, `pages/school/transversal-context/index.tsx:602` |
+| `/api/school/transversal-context/custom-responses` | GET | `pages/school/transversal-context/index.tsx:393` |
+| `/api/school/transversal-context/docentes` | GET | `pages/school/transversal-context/index.tsx:472`, `pages/school/transversal-context/index.tsx:640` |
+| `/api/school/transversal-context/questions` | GET | `pages/school/transversal-context/index.tsx:383` |
+| `/api/school/transversal-context/replace-docente` | POST | `pages/school/transversal-context/index.tsx:682` |
+| `/api/school/transversal-context/schools` | GET | `pages/school/transversal-context/index.tsx:304`, `pages/school/transversal-context/index.tsx:735` |
+| `/api/school/transversal-context/via-responsibles` | GET, POST | `components/school/ViaResponsiblesSection.tsx:104`, `components/school/ViaResponsiblesSection.tsx:134` |
 
 ## Pieces
 
@@ -3877,6 +4002,158 @@ Used by: `/demo/assessments/[templateId]/results`, `/docente/assessments/[instan
 - «Indicadores» — SummaryCards · l.92
 - «sobre la expectativa» — SummaryCards · l.99
 
+### components/assessment/results/nuevo/ResultadosNuevo.tsx
+
+Used by: `/demo/assessments/[templateId]/results`, `/docente/assessments/[instanceId]/results`
+
+**Titles** (7)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «{module.moduleName}» | h4 |  | TarjetaModulo · l.137 |
+| «Análisis de Brechas - Año {p.transformationYear} Expectativas {p.generationType}» | h3 | `gapAnalysis` | ResultadosNuevo · l.321 |
+| «Puntuación por {ENTITY_LABELS.module}» | h3 |  | ResultadosNuevo · l.386 |
+| «Perfil de Competencias» | h3 | `moduleScores.length >= 3` | ResultadosNuevo · l.391 |
+| «Detalle por {ENTITY_LABELS.objective}» | h3 | `objectiveScores && objectiveScores.length > 0` | ResultadosNuevo · l.402 |
+| «{objective.objectiveName}» | h4 | `objectiveScores && objectiveScores.length > 0 && each objectiveScores` | ResultadosNuevo · l.409 |
+| «Detalle por {ENTITY_LABELS.module}» | h3 | `!(objectiveScores && objectiveScores.length > 0)` | ResultadosNuevo · l.438 |
+
+**Buttons** (4)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Volver a registros» |  | `p.docente` |  |  | ResultadosNuevo · l.229 |
+| «Volver al instrumento» | `{p.demo.onBack}` | `p.demo` |  |  | ResultadosNuevo · l.242 |
+| «Cambiar Año/Generación» | `{p.demo.onChangeYear}` | `p.demo` |  |  | ResultadosNuevo · l.247 |
+| «Reiniciar Demo» | `{p.demo.onReset}` | `p.demo` |  |  | ResultadosNuevo · l.251 |
+
+**Pieces placed here, with the texts and settings handed to them** (59)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `LoadingBlock` | label: Cargando... | `cargando` |  | ResultadosEstadoNuevo · l.48 |
+| `Card` |  | `!(cargando)` |  | ResultadosEstadoNuevo · l.50 |
+| `NivelMarca` |  | `category === 'profundidad' && value !== undefined && value !== null && level` |  | Respuesta · l.118 |
+| `TarjetaPlegable` |  |  |  | TarjetaModulo · l.127 |
+| `NivelMarca` |  |  |  | TarjetaModulo · l.134 |
+| `Badge` | tone: success | `module.gapStats && module.gapStats.ahead > 0` |  | TarjetaModulo · l.144 |
+| `Badge` | tone: info | `module.gapStats && module.gapStats.onTrack > 0` |  | TarjetaModulo · l.145 |
+| `Badge` | tone: warning | `module.gapStats && module.gapStats.behind > 0` |  | TarjetaModulo · l.146 |
+| `Badge` | tone: error | `module.gapStats && module.gapStats.critical > 0` |  | TarjetaModulo · l.147 |
+| `Table` |  |  |  | TarjetaModulo · l.155 |
+| `TableHead` |  |  |  | TarjetaModulo · l.156 |
+| `TableRow` |  |  |  | TarjetaModulo · l.157 |
+| `TableHeaderCell` |  |  |  | TarjetaModulo · l.158 |
+| `TableHeaderCell` |  |  |  | TarjetaModulo · l.159 |
+| `TableHeaderCell` |  |  |  | TarjetaModulo · l.160 |
+| `TableHeaderCell` |  |  |  | TarjetaModulo · l.161 |
+| `TableHeaderCell` |  |  |  | TarjetaModulo · l.162 |
+| `TableBody` |  |  |  | TarjetaModulo · l.165 |
+| `TableRow` |  | `each module.indicators` |  | TarjetaModulo · l.169 |
+| `TableCell` |  | `each module.indicators` |  | TarjetaModulo · l.170 |
+| `TableCell` | label: Categoría | `each module.indicators` |  | TarjetaModulo · l.171 |
+| `Badge` | tone: neutral | `each module.indicators` |  | TarjetaModulo · l.172 |
+| `TableCell` | label: Respuesta | `each module.indicators` |  | TarjetaModulo · l.176 |
+| `TableCell` | label: Puntuación | `each module.indicators` |  | TarjetaModulo · l.179 |
+| `Badge` |  | `each module.indicators` |  | TarjetaModulo · l.180 |
+| `TableCell` | label: Estado | `each module.indicators` |  | TarjetaModulo · l.184 |
+| `Badge` | title: Actual: {indicator.gap?.actualLevel}, Esperado: {indicator.gap?.expectedLevel} | `each module.indicators && gapStyle && indicator.gap?.expectedLevel !== null` |  | TarjetaModulo · l.186 |
+| `PageHeader` | title: Resultados |  |  | ResultadosNuevo · l.220 |
+| `HelpButton` | sectionId: proceso-de-cambio | `p.docente` |  | ResultadosNuevo · l.224 |
+| `ArrowLeft` | aria-hidden: true | `p.docente` |  | ResultadosNuevo · l.230 |
+| `Notice` | tone: warning | `p.demo` |  | ResultadosNuevo · l.238 |
+| `ArrowLeft` | aria-hidden: true | `p.demo` |  | ResultadosNuevo · l.243 |
+| `Calendar` | aria-hidden: true | `p.demo` |  | ResultadosNuevo · l.248 |
+| `RotateCcw` | aria-hidden: true | `p.demo` |  | ResultadosNuevo · l.252 |
+| `Card` |  |  |  | ResultadosNuevo · l.261 |
+| `Award` | aria-hidden: true |  |  | ResultadosNuevo · l.264 |
+| `NivelMarca` |  |  |  | ResultadosNuevo · l.267 |
+| `Card` |  |  |  | ResultadosNuevo · l.270 |
+| `Badge` |  |  |  | ResultadosNuevo · l.274 |
+| `Target` | aria-hidden: true |  |  | ResultadosNuevo · l.278 |
+| `CheckCircle` | aria-hidden: true | `p.meetsExpectations` |  | ResultadosNuevo · l.282 |
+| `AlertTriangle` | aria-hidden: true | `!(p.meetsExpectations)` |  | ResultadosNuevo · l.284 |
+| `Card` |  |  |  | ResultadosNuevo · l.291 |
+| `BarChart3` | aria-hidden: true |  |  | ResultadosNuevo · l.294 |
+| `Notice` | tone: success · title: Fortaleza | `((p.strongestModule \|\| p.weakestModule)) && p.strongestModule` |  | ResultadosNuevo · l.307 |
+| `Notice` | tone: warning · title: Área de mejora | `((p.strongestModule \|\| p.weakestModule)) && p.weakestModule && p.weakestModule !== p.strongestModule` |  | ResultadosNuevo · l.312 |
+| `Card` |  | `gapAnalysis` |  | ResultadosNuevo · l.320 |
+| `Target` | aria-hidden: true | `gapAnalysis` |  | ResultadosNuevo · l.322 |
+| `Badge` |  | `gapAnalysis` |  | ResultadosNuevo · l.324 |
+| `Badge` |  | `gapAnalysis && each ( [ ['ahead', gapAnalysis.overallStats.ahead, 'Ad…` |  | ResultadosNuevo · l.339 |
+| `Notice` | tone: error · title: Indicadores Críticos ({gapAnalysis.criticalIndicat…}) | `gapAnalysis && gapAnalysis.criticalIndicators.length > 0` |  | ResultadosNuevo · l.347 |
+| `Notice` | tone: warning · title: Indicadores que Requieren Atención ({gapAnalysis.behindIndicator…}) | `gapAnalysis && gapAnalysis.criticalIndicators.length === 0 && gapAnalysis.behindIndicators.length > 0` |  | ResultadosNuevo · l.366 |
+| `Card` |  |  |  | ResultadosNuevo · l.385 |
+| `BarrasNuevo` |  |  |  | ResultadosNuevo · l.387 |
+| `Card` |  | `moduleScores.length >= 3` |  | ResultadosNuevo · l.390 |
+| `RadarNuevo` |  | `moduleScores.length >= 3` |  | ResultadosNuevo · l.392 |
+| `ClaveNuevo` | muestra: area | `moduleScores.length >= 3` |  | ResultadosNuevo · l.394 |
+| `Card` |  | `objectiveScores && objectiveScores.length > 0 && each objectiveScores` |  | ResultadosNuevo · l.407 |
+| `NivelMarca` |  | `objectiveScores && objectiveScores.length > 0 && each objectiveScores` |  | ResultadosNuevo · l.419 |
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (2)
+
+| Name | Texts | Where |
+|---|---|---|
+| `CRUMBS_RESULTADOS_DOCENTE` | «Gestor de Cambio», «Mis Registros», «Resultados» | l.37 |
+| `tonoPuntaje()` | «success / info / warning / error» | tonoPuntaje · l.99 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (4)
+
+| Text | Where |
+|---|---|
+| «Generación Tractor» | tituloGeneracion · l.95 |
+| «Generación Innova» | tituloGeneracion · l.95 |
+| «Adelante» | ResultadosNuevo · l.331 |
+| «Atrasado» | ResultadosNuevo · l.333 |
+
+**Values shown from data** (19)
+
+- `{Math.round(module.moduleScore)} %` — TarjetaModulo · l.133
+- `↑ {module.gapStats.ahead}` — TarjetaModulo · l.144, when `module.gapStats && module.gapStats.ahead > 0`
+- `→ {module.gapStats.onTrack}` — TarjetaModulo · l.145, when `module.gapStats && module.gapStats.onTrack > 0`
+- `↓ {module.gapStats.behind}` — TarjetaModulo · l.146, when `module.gapStats && module.gapStats.behind > 0`
+- `⚠ {module.gapStats.critical}` — TarjetaModulo · l.147, when `module.gapStats && module.gapStats.critical > 0`
+- `{indicator.indicatorName}` — TarjetaModulo · l.170, when `each module.indicators`
+- `{CATEGORY_LABELS[indicator.category]}` — TarjetaModulo · l.172, when `each module.indicators`
+- `{Math.round(indicator.normalizedScor…} %` — TarjetaModulo · l.180, when `each module.indicators`
+- `{gapStyle.icon} {gapStyle.label}` — TarjetaModulo · l.186, when `each module.indicators && gapStyle && indicator.gap?.expectedLevel !== null`
+- `{Math.round(p.totalScore)} %` — ResultadosNuevo · l.266
+- `{p.generationType}` — ResultadosNuevo · l.274
+- `{p.indicatorsAboveExpectation} / {p.totalIndicators}` — ResultadosNuevo · l.296
+- `{p.strongestModule}` — ResultadosNuevo · l.307, when `((p.strongestModule \|\| p.weakestModule)) && p.strongestModule`
+- `{p.weakestModule}` — ResultadosNuevo · l.312, when `((p.strongestModule \|\| p.weakestModule)) && p.weakestModule && p.weakestModule !== p.strongestModule`
+- `{value}` — ResultadosNuevo · l.338, when `gapAnalysis && each ( [ ['ahead', gapAnalysis.overallStats.ahead, 'Ad…`
+- `{label}` — ResultadosNuevo · l.339, when `gapAnalysis && each ( [ ['ahead', gapAnalysis.overallStats.ahead, 'Ad…`
+- `{ci.indicatorCode} :` — ResultadosNuevo · l.351, when `gapAnalysis && gapAnalysis.criticalIndicators.length > 0 && each gapAnalysis.criticalIndicators.slice(0, 5) && ci.indicatorCode`
+- `{bi.indicatorCode} :` — ResultadosNuevo · l.370, when `gapAnalysis && gapAnalysis.criticalIndicators.length === 0 && gapAnalysis.behindIndicators.length > 0 && each gapAnalysis.behindIndicators.slice(0, 5) && bi.indicatorCode`
+- `{Math.round(objective.objectiveScore)} %` — ResultadosNuevo · l.418, when `objectiveScores && objectiveScores.length > 0 && each objectiveScores`
+
+**Other texts on screen** (22)
+
+- «No se encontraron resultados» — ResultadosEstadoNuevo · l.51, when `!(cargando)`
+- «{module.indicators.length} indicador es» — TarjetaModulo · l.139
+- «Indicador» — TarjetaModulo · l.158
+- «Categoría» — TarjetaModulo · l.159
+- «Respuesta» — TarjetaModulo · l.160
+- «Puntuación» — TarjetaModulo · l.161
+- «Estado» — TarjetaModulo · l.162
+- «MODO DEMO — Estos resultados son simulados basados en sus respuestas de práctica.» — ResultadosNuevo · l.239, when `p.demo`
+- «Puntuación Total» — ResultadosNuevo · l.263
+- «Expectativa Año {p.transformationYear}» — ResultadosNuevo · l.273
+- «Cumple / En desarrollo» — ResultadosNuevo · l.286
+- «Nivel esperado: {p.expectedLevelLabel}» — ResultadosNuevo · l.288
+- «Indicadores» — ResultadosNuevo · l.293
+- «sobre la expectativa» — ResultadosNuevo · l.299
+- «(nivel {ci.actualLevel} de {ci.expectedLevel} esperado)» — ResultadosNuevo · l.353, when `gapAnalysis && gapAnalysis.criticalIndicators.length > 0 && each gapAnalysis.criticalIndicators.slice(0, 5)`
+- «...y {gapAnalysis.criticalIndicators.leng…} más» — ResultadosNuevo · l.359, when `gapAnalysis && gapAnalysis.criticalIndicators.length > 0 && gapAnalysis.criticalIndicators.length > 5`
+- «...y {gapAnalysis.behindIndicators.length…} más» — ResultadosNuevo · l.375, when `gapAnalysis && gapAnalysis.criticalIndicators.length === 0 && gapAnalysis.behindIndicators.length > 0 && gapAnalysis.behindIndicators.length > 5`
+- «Puntuación» — ResultadosNuevo · l.394, when `moduleScores.length >= 3`
+- «{objective.modules.length} {ENTITY_LABELS.module.toLowerCase()} / {ENTITY_LABELS.modules.toLowerCase()} · Peso: {objective.objectiveWeight} %» — ResultadosNuevo · l.410, when `objectiveScores && objectiveScores.length > 0 && each objectiveScores`
+- «Registro completado el {new Date(p.pie.completedAt).toLocal…}» — ResultadosNuevo · l.455, when `p.pie.tipo === 'docente'`
+- «Versión del instrumento: {p.pie.snapshotVersion}» — ResultadosNuevo · l.465, when `p.pie.tipo === 'docente'`
+- «Resultados simulados — {new Date().toLocaleDateString('es-C…} — Año {p.pie.year} — {p.pie.genLabel}» — ResultadosNuevo · l.468, when `!(p.pie.tipo === 'docente')`
+
 ### components/assessment/results/types.ts
 
 Used by: `/demo/assessments/[templateId]/results`, `/docente/assessments/[instanceId]/results`
@@ -4215,6 +4492,56 @@ Used by: `/directivo/assessments/dashboard`
 | mark | `testid=results-nuevo-loading` | ResultadosCargandoNuevo · l.14 |
 | mark | `testid=results-nuevo-denied` | ResultadosSinPermisoNuevo · l.26 |
 
+### components/gestor-nuevo/AnilloPorcentaje.tsx
+
+Used by: `/school/migration-plan`
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=anillo-porcentaje` | AnilloPorcentaje · l.22 |
+
+**Values shown from data** (1)
+
+- `{porcentaje} %` — AnilloPorcentaje · l.42
+
+### components/gestor-nuevo/AvisoCerrable.tsx
+
+Used by: `/school/transversal-context`
+
+**Buttons** (1)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «[icon X]» · tooltip «Cerrar» | `{onCerrar}` |  |  | `testid={cerrarTestId}` | AvisoCerrable · l.35 |
+
+**Pieces placed here, with the texts and settings handed to them** (1)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Notice` |  |  | `testid={testId}` | AvisoCerrable · l.32 |
+
+**Values shown from data** (1)
+
+- `{children}` — AvisoCerrable · l.34
+
+### components/gestor-nuevo/AyudaFlotante.tsx
+
+Used by: `/school/migration-plan`, `/school/transversal-context`
+
+**Draws nothing when** (1)
+
+| Condition | Where |
+|---|---|
+| `!abierta` | AyudaFlotante · l.15 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=ayuda-flotante` | AyudaFlotante · l.17 |
+
 ### components/gestor-nuevo/BarraDividida.tsx
 
 Used by: `/directivo/assessments/dashboard`
@@ -4246,7 +4573,7 @@ Used by: `/directivo/assessments/dashboard`
 
 ### components/gestor-nuevo/BarrasNuevo.tsx
 
-Used by: `/directivo/assessments/dashboard`
+Used by: `/demo/assessments/[templateId]/results`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]/results`
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
 
@@ -4261,6 +4588,22 @@ Used by: `/directivo/assessments/dashboard`
 - `{f.nombre}` — BarrasNuevo · l.38, when `each filas`
 - `{f.valor}% {f.extra}` — BarrasNuevo · l.47, when `each filas`
 - `{x}` — BarrasNuevo · l.57, when `each MARCAS`
+
+### components/gestor-nuevo/CeldaGeneracion.tsx
+
+Used by: `/school/migration-plan`
+
+**Buttons** (1)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «{genType}» · tooltip «{isLocked ? 'Este nivel es siempre GT' : !canWritePlan ? 'Solo lectura' : `Clic …}» | `{onClick}` |  | `{isLocked \|\| !canWritePlan}` |  | CeldaGeneracion · l.30 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (1)
+
+| Text | Where |
+|---|---|
+| «Clic para cambiar a {isGT ? 'GI' : 'GT'}» | CeldaGeneracion · l.36 |
 
 ### components/gestor-nuevo/CifraNuevo.tsx
 
@@ -4280,7 +4623,7 @@ Used by: `/directivo/assessments/dashboard`
 
 ### components/gestor-nuevo/NivelMarca.tsx
 
-Used by: `/demo/assessments/[templateId]`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`
+Used by: `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
 
@@ -4294,7 +4637,7 @@ Used by: `/demo/assessments/[templateId]`, `/directivo/assessments/dashboard`, `
 
 ### components/gestor-nuevo/RadarNuevo.tsx
 
-Used by: `/directivo/assessments/dashboard`
+Used by: `/demo/assessments/[templateId]/results`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]/results`
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
 
@@ -4306,6 +4649,741 @@ Used by: `/directivo/assessments/dashboard`
 
 - `{p.nombre}` — RadarNuevo · l.47, when `each puntos`
 - `{Math.round(p.valor)}%` — RadarNuevo · l.50, when `each puntos`
+
+### components/gestor-nuevo/TarjetaPlegable.tsx
+
+Used by: `/demo/assessments/[templateId]/results`, `/docente/assessments/[instanceId]/results`
+
+**Buttons** (1)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «{cabecera}» | `{onAlternar}` |  |  |  | TarjetaPlegable · l.25 |
+
+**Pieces placed here, with the texts and settings handed to them** (2)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Card` |  |  |  | TarjetaPlegable · l.24 |
+| `Flecha` | aria-hidden: true |  |  | TarjetaPlegable · l.31 |
+
+**Values shown from data** (1)
+
+- `{children}` — TarjetaPlegable · l.33, when `abierta`
+
+### components/gestor-nuevo/contexto-editar/contextoEditarClases.ts
+
+Used by: `/school/transversal-context/edit`
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (2)
+
+| Name | Texts | Where |
+|---|---|---|
+| `CRUMBS_CONTEXTO_EDITAR` | «Gestor de Cambio», «Contexto Transversal», «Cuestionario Transversal» | l.13 |
+| `E` | «mb-6 {TEXTO}», «grid gap-4», «mb-4 {TEXTO}», «flex gap-3» | l.39 |
+
+### components/gestor-nuevo/contexto/AsignarDocenteDialogoNuevo.tsx
+
+Used by: `/school/transversal-context`
+
+**Buttons** (2)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Cancelar» | `{onClose}` |  |  | `testid=assign-docente-cancel` | AsignarDocenteDialogoNuevo · l.48 |
+| «Asignando... / Asignar» | `{onSubmit}` |  | `{!selectedDocente \|\| assigning}` | `testid=assign-docente-submit` | AsignarDocenteDialogoNuevo · l.51 |
+
+**Fields** (1)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+|  | select |  |  | `!(loadingDocentes) && !(availableDocentes.length === 0)` | `testid=assign-docente-select` | AsignarDocenteDialogoNuevo · l.87 |
+
+**Pop-ups** (1)
+
+| Name or title | How | Opens when | Texts passed to it | Where |
+|---|---|---|---|---|
+| `Dialog` | component | `{open}` | title: Asignar Docente | AsignarDocenteDialogoNuevo · l.41 |
+
+**Pieces placed here, with the texts and settings handed to them** (3)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Spinner` |  | `loadingDocentes` |  | AsignarDocenteDialogoNuevo · l.73 |
+| `Field` | label: Seleccionar Docente | `!(loadingDocentes) && !(availableDocentes.length === 0)` |  | AsignarDocenteDialogoNuevo · l.86 |
+| `Notice` | tone: error | `assignError` | `testid=assign-docente-error` | AsignarDocenteDialogoNuevo · l.105 |
+
+**Values shown from data** (3)
+
+- `{courseName}` — AsignarDocenteDialogoNuevo · l.68
+- `{assignError}` — AsignarDocenteDialogoNuevo · l.107, when `assignError`
+- `{w}` — AsignarDocenteDialogoNuevo · l.111, when `assignError && assignErrorWarnings.length > 0 && each assignErrorWarnings`
+
+**Other texts on screen** (4)
+
+- «Asignar docente al curso» — AsignarDocenteDialogoNuevo · l.68
+- «No hay docentes disponibles para asignar» — AsignarDocenteDialogoNuevo · l.79, when `!(loadingDocentes) && availableDocentes.length === 0`
+- «Todos los docentes ya están asignados o no hay docentes en esta escuela» — AsignarDocenteDialogoNuevo · l.82, when `!(loadingDocentes) && availableDocentes.length === 0`
+- «No se pudo completar la asignación» — AsignarDocenteDialogoNuevo · l.106, when `assignError`
+
+### components/gestor-nuevo/contexto/CambiarDocenteDialogoNuevo.tsx
+
+Used by: `/school/transversal-context`
+
+**Buttons** (2)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Cancelar» | `{onClose}` |  |  | `testid=replace-docente-cancel` | CambiarDocenteDialogoNuevo · l.54 |
+| «Cambiando... / Cerrar registro y cambiar docente / Cambiar docente» | `{onSubmit}` |  | `{!selectedReplacement \|\| replacing \|\| (replaceReasonAsked && replaceReason.trim(…}` | `testid=replace-docente-submit` | CambiarDocenteDialogoNuevo · l.57 |
+
+**Fields** (2)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+|  | select |  |  | `!(loadingCandidates) && !(candidates.length === 0)` | `testid=replace-docente-select` | CambiarDocenteDialogoNuevo · l.106 |
+| «Motivo del cambio» | textarea | `maxLength={500}` |  | `replaceReasonAsked` | `testid=replace-docente-reason` | CambiarDocenteDialogoNuevo · l.143 |
+
+**Pop-ups** (1)
+
+| Name or title | How | Opens when | Texts passed to it | Where |
+|---|---|---|---|---|
+| `Dialog` | component | `{open}` | title: Cambiar Docente | CambiarDocenteDialogoNuevo · l.47 |
+
+**Pieces placed here, with the texts and settings handed to them** (4)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Spinner` |  | `loadingCandidates` |  | CambiarDocenteDialogoNuevo · l.95 |
+| `Field` | label: Nuevo docente | `!(loadingCandidates) && !(candidates.length === 0)` |  | CambiarDocenteDialogoNuevo · l.105 |
+| `Notice` | tone: error | `replaceError` | `testid=replace-docente-error` | CambiarDocenteDialogoNuevo · l.131 |
+| `Field` | label: Motivo del cambio | `replaceReasonAsked` |  | CambiarDocenteDialogoNuevo · l.142 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=replace-docente-current` | CambiarDocenteDialogoNuevo · l.82 |
+
+**Values shown from data** (3)
+
+- `{courseName}` — CambiarDocenteDialogoNuevo · l.80
+- `{currentDocenteName}` — CambiarDocenteDialogoNuevo · l.84
+- `{replaceError.message}` — CambiarDocenteDialogoNuevo · l.137, when `replaceError`
+
+**Other texts on screen** (5)
+
+- «Curso» — CambiarDocenteDialogoNuevo · l.80
+- «Docente actual:» — CambiarDocenteDialogoNuevo · l.83
+- «Los registros pendientes pasan al nuevo docente en blanco. Un registro ya enviado se mantiene como resultado del curso. Un registro que ya comenzó se cierra y queda como historial, y el nuevo docente empieza uno en blanco; en ese caso se pide el motivo. Las respuestas nunca se transfieren.» — CambiarDocenteDialogoNuevo · l.88
+- «No hay otros docentes disponibles en esta escuela» — CambiarDocenteDialogoNuevo · l.101, when `!(loadingCandidates) && candidates.length === 0`
+- «El registro ya comenzó / No se pudo cambiar el docente» — CambiarDocenteDialogoNuevo · l.132, when `replaceError`
+
+### components/gestor-nuevo/contexto/ContextoTransversalNuevo.tsx
+
+Used by: `/school/transversal-context`
+
+**Titles** (4)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «{question}» | h3 |  | Respuesta · l.128 |
+| «Acceso Denegado» | h1 | `estado === 'denegado'` | ContextoTransversalNuevo · l.186 |
+| «Selecciona una escuela» | h3 | `estado === 'selector'` | ContextoTransversalNuevo · l.208 |
+| «{GRADE_LEVEL_LABELS[gradeLevel as Gr…} / {gradeLevel}» | h4 | `courseStructure.length > 0 && each Object.entries(coursesByGrade)` | ContextoTransversalNuevo · l.522 |
+
+**Buttons** (8)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Ir al Panel» |  | `estado === 'denegado'` |  |  | ContextoTransversalNuevo · l.192 |
+| «Volver a Selección de Escuelas» | `{onBackToSchoolSelection}` | `canSelectSchool` |  |  | ContextoTransversalNuevo · l.254 |
+| «Editar / Completar» |  | `!isReadOnlyViewer` |  |  | ContextoTransversalNuevo · l.301 |
+| «Ver Plan de Migración» |  | `context` |  |  | ContextoTransversalNuevo · l.337 |
+| «Asignar» | `{() => openAssignModal(course)}` | `courseStructure.length > 0 && each Object.entries(coursesByGrade) && each courses && canOfferAssign` |  | `testid=open-assign-docente-{course.id}` | ContextoTransversalNuevo · l.556 |
+| «Cambiar docente» | `{() => openReplaceModal(course)}` | `each Object.entries(coursesByGrade) && each courses && isLocked && canReplaceDocente` |  | `testid=open-replace-docente-{course.id}` | ContextoTransversalNuevo · l.596 |
+| «Reenviar registros» | `{() => resendRegistros(course.id, activeAssignments[0].docente_id)}` | `each Object.entries(coursesByGrade) && each courses && isLocked && canReplaceDocente` | `{resendingCourses[course.id] === true}` | `testid=resend-registros-{course.id}` | ContextoTransversalNuevo · l.607 |
+| «Completar Cuestionario» |  | `!context && !isReadOnlyViewer` |  |  | ContextoTransversalNuevo · l.668 |
+
+**Fields** (1)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+|  | select |  |  | `estado === 'selector' && !(loadingSchools) && schools.length > 0` |  | ContextoTransversalNuevo · l.223 |
+
+**Pop-ups** (2)
+
+| Name or title | How | Opens when | Texts passed to it | Where |
+|---|---|---|---|---|
+| `AsignarDocenteDialogoNuevo` | component | `{props.assignModalOpen}` |  | ContextoTransversalNuevo · l.679 |
+| `CambiarDocenteDialogoNuevo` | component | `{props.replaceModalOpen}` |  | ContextoTransversalNuevo · l.693 |
+
+**Draws nothing when** (2)
+
+| Condition | Where |
+|---|---|
+| `!context.courses_per_level \|\| Object.keys(context.courses_per_level).length === 0` | ContextoTransversalNuevo · l.379 |
+| `isReadOnlyViewer` | ContextoTransversalNuevo · l.451 |
+
+**Pieces placed here, with the texts and settings handed to them** (22)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Card` |  |  |  | Respuesta · l.122 |
+| `CardBody` |  |  |  | Respuesta · l.123 |
+| `Spinner` |  | `estado === 'cargando'` |  | ContextoTransversalNuevo · l.176 |
+| `PageHeader` | title: Contexto Transversal · description: Selecciona una escuela | `estado === 'selector'` |  | ContextoTransversalNuevo · l.204 |
+| `Card` |  | `estado === 'selector'` |  | ContextoTransversalNuevo · l.205 |
+| `CardBody` |  | `estado === 'selector'` |  | ContextoTransversalNuevo · l.206 |
+| `Spinner` |  | `estado === 'selector' && loadingSchools` |  | ContextoTransversalNuevo · l.219 |
+| `PageHeader` | title: Contexto Transversal · description: Mi Escuela |  |  | ContextoTransversalNuevo · l.250 |
+| `Notice` | tone: neutral | `isReadOnlyViewer` | `testid=consultor-read-only-notice` | ContextoTransversalNuevo · l.263 |
+| `Card` |  |  |  | ContextoTransversalNuevo · l.273 |
+| `CardBody` |  |  |  | ContextoTransversalNuevo · l.274 |
+| `CompletionStatusBadge` |  | `schoolId && Object.keys(completionStatus).length > 0` |  | ContextoTransversalNuevo · l.314 |
+| `CompletionStatusBadge` |  | `schoolId && Object.keys(completionStatus).length > 0` |  | ContextoTransversalNuevo · l.324 |
+| `AvisoCerrable` | tone: warning · cerrarTestId: assign-docente-warnings-dismiss | `assignmentNotice` | `testid=assign-docente-warnings` | ContextoTransversalNuevo · l.477 |
+| `AvisoCerrable` | tone: success · cerrarTestId: replace-docente-success-dismiss | `replacementNotice` | `testid=replace-docente-success` | ContextoTransversalNuevo · l.496 |
+| `Card` |  | `courseStructure.length > 0` |  | ContextoTransversalNuevo · l.509 |
+| `CardHeader` |  | `courseStructure.length > 0` |  | ContextoTransversalNuevo · l.510 |
+| `CardTitle` |  | `courseStructure.length > 0` |  | ContextoTransversalNuevo · l.512 |
+| `Card` |  | `courseStructure.length > 0 && each Object.entries(coursesByGrade) && each courses` | `testid=course-card-{course.id}` | ContextoTransversalNuevo · l.536 |
+| `Notice` | tone: error | `courseStructure.length > 0 && each Object.entries(coursesByGrade) && each courses && hasIntegrityConflict` | `testid=course-assignment-integrity-warning-{course.id}` | ContextoTransversalNuevo · l.623 |
+| `Card` |  | `!context` |  | ContextoTransversalNuevo · l.655 |
+| `EmptyState` | title: Escuela sin configurar / Configure su escuela · description: El equipo directivo de esta escuela aún no ha completado el cuestionario transversal. No hay contexto que consultar por ahora. / El equipo directivo de esta escuela aún no ha completado el cuestionario transversal. Como administrador puede completarlo ahora. / Complete el cuestionario transversal para configurar los datos de su escuela y habilitar los registros de transformación. | `!context` |  | ContextoTransversalNuevo · l.656 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (1)
+
+| Text | Where |
+|---|---|
+| «Complete el cuestionario transversal para configurar su escuela» | ContextoTransversalNuevo · l.295 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (4)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=access-denied` | ContextoTransversalNuevo · l.185 |
+| mark | `testid=school-picker-hint` | ContextoTransversalNuevo · l.211 |
+| mark | `testid=course-active-assignment-{assignment.id}` | ContextoTransversalNuevo · l.571 |
+| mark | `testid=course-assignment-locked-{course.id}` | ContextoTransversalNuevo · l.586 |
+
+**Values shown from data** (8)
+
+- `{GRADE_LEVEL_LABELS[level as GradeLe…} / {level}` — ContextoTransversalNuevo · l.366, when `context && each allQuestions && widgetType === 'grade_levels' && each sortedGradeLevels`
+- `{GRADE_LEVEL_LABELS[level as GradeLe…} / {level}` — ContextoTransversalNuevo · l.389, when `context && each allQuestions && widgetType === 'courses_per_level' && each sortedGradeLevels`
+- `{count}` — ContextoTransversalNuevo · l.392, when `context && each allQuestions && widgetType === 'courses_per_level' && each sortedGradeLevels`
+- `{assignmentNotice.message}` — ContextoTransversalNuevo · l.486, when `assignmentNotice`
+- `{w}` — ContextoTransversalNuevo · l.489, when `assignmentNotice && each assignmentNotice.warnings`
+- `{replacementNotice.message}` — ContextoTransversalNuevo · l.503, when `replacementNotice`
+- `{course.course_name}` — ContextoTransversalNuevo · l.551, when `courseStructure.length > 0 && each Object.entries(coursesByGrade) && each courses`
+- `{assignment.profiles?.name} / {assignment.docente_id}` — ContextoTransversalNuevo · l.576, when `each Object.entries(coursesByGrade) && each courses && activeCount > 0 && each activeAssignments`
+
+**Other texts on screen** (29)
+
+- «Solo directivos, consultores y administradores pueden acceder al contexto transversal.» — ContextoTransversalNuevo · l.190, when `estado === 'denegado'`
+- «Como administrador, selecciona una escuela para ver su contexto transversal. / Como consultor, selecciona una escuela para consultar su contexto transversal en modo solo lectura.» — ContextoTransversalNuevo · l.211, when `estado === 'selector'`
+- «No hay escuelas disponibles» — ContextoTransversalNuevo · l.233, when `estado === 'selector' && !(loadingSchools) && !(schools.length > 0)`
+- «Vista de solo lectura» — ContextoTransversalNuevo · l.264, when `isReadOnlyViewer`
+- «Como consultor puede consultar el contexto transversal de cualquier escuela registrada, pero no puede editarlo ni asignar o cambiar docentes.» — ContextoTransversalNuevo · l.266, when `isReadOnlyViewer`
+- «Contexto Estructural» — ContextoTransversalNuevo · l.279, when `hasCompleteContext`
+- «Última actualización: {new Date(context.updated_at).toLoca…}» — ContextoTransversalNuevo · l.280, when `hasCompleteContext`
+- «Cuestionario pendiente» — ContextoTransversalNuevo · l.289, when `!(hasCompleteContext)`
+- «El equipo directivo de esta escuela aún no ha completado el cuestionario transversal / El equipo directivo debe completar el cuestionario transversal; como administrador también puede completarlo / Complete el cuestionario transversal para…» — ContextoTransversalNuevo · l.290, when `!(hasCompleteContext)`
+- «Contexto Estructural» — ContextoTransversalNuevo · l.313, when `schoolId && Object.keys(completionStatus).length > 0`
+- «Preguntas de Contexto» — ContextoTransversalNuevo · l.323, when `schoolId && Object.keys(completionStatus).length > 0`
+- «{context.total_students?.toLocaleStr…} / No especificado» — ContextoTransversalNuevo · l.354, when `context && each allQuestions && widgetType === 'total_students'`
+- «seleccionados)» — ContextoTransversalNuevo · l.363, when `context && each allQuestions && widgetType === 'grade_levels'`
+- «No hay niveles seleccionados» — ContextoTransversalNuevo · l.371, when `context && each allQuestions && widgetType === 'grade_levels' && sortedGradeLevels.length === 0`
+- «Año {context.implementation_year_2026} / No especificado» — ContextoTransversalNuevo · l.406, when `context && each allQuestions && widgetType === 'implementation_year'`
+- «[Incipiente - Primer año de transformación] [En Desarrollo - Segundo año de transformación] [Avanzado - Tercer año de transformación] [Consolidando - Cuarto año de transformación] [Consolidado - Quinto año de transformación]» — ContextoTransversalNuevo · l.409, when `context && each allQuestions && widgetType === 'implementation_year'`
+- «{context.period_system} / No especificado» — ContextoTransversalNuevo · l.423, when `context && each allQuestions && widgetType === 'period_system'`
+- «[2 períodos por año académico] [3 períodos por año académico]» — ContextoTransversalNuevo · l.426, when `context && each allQuestions && widgetType === 'period_system'`
+- «Sí / No» — ContextoTransversalNuevo · l.437, when `context && each allQuestions && widgetType === 'programa_inicia'`
+- «{context.programa_inicia_hours} horas/año» — ContextoTransversalNuevo · l.441, when `context && each allQuestions && widgetType === 'programa_inicia' && context.programa_inicia_completed && context.programa_inicia_hours`
+- «Sí / No» — ContextoTransversalNuevo · l.457, when `context && each allQuestions && widgetType === 'generic'`
+- «Sin respuesta» — ContextoTransversalNuevo · l.458, when `context && each allQuestions && widgetType === 'generic' && (value === undefined \|\| value === null \|\| value === '')`
+- «Docente asignado con advertencias: {assignmentNotice.courseName}» — ContextoTransversalNuevo · l.483, when `assignmentNotice`
+- «Docente cambiado: {replacementNotice.courseName}» — ContextoTransversalNuevo · l.502, when `replacementNotice`
+- «Estructura de Cursos» — ContextoTransversalNuevo · l.512, when `courseStructure.length > 0`
+- «{courseStructure.length} cursos configurados» — ContextoTransversalNuevo · l.513, when `courseStructure.length > 0`
+- «Este curso ya tiene un docente asignado. El equipo directivo puede cambiarlo con «Cambiar docente»: los registros enviados se mantienen como resultado del curso y uno que ya comenzó se cierra como historial. No es posible desasignar desde esta página.» — ContextoTransversalNuevo · l.590, when `courseStructure.length > 0 && each Object.entries(coursesByGrade) && each courses && isLocked`
+- «Estado de asignación inválido» — ContextoTransversalNuevo · l.624, when `courseStructure.length > 0 && each Object.entries(coursesByGrade) && each courses && hasIntegrityConflict`
+- «Este curso registra {activeCount} docentes activos y solo debe tener uno. No es posible asignar ni desasignar desde esta página: solicite una resolución administrativa controlada para corregir la asignación de este curso.» — ContextoTransversalNuevo · l.625, when `courseStructure.length > 0 && each Object.entries(coursesByGrade) && each courses && hasIntegrityConflict`
+
+### components/gestor-nuevo/contexto/contextoNuevo.ts
+
+Used by: `/school/transversal-context`
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `CRUMBS_CONTEXTO` | «Gestor de Cambio», «Contexto Transversal» | l.8 |
+
+### components/gestor-nuevo/demo/DemosNuevo.tsx
+
+Used by: `/demo/assessments`
+
+**Titles** (1)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «{demo.name}» | h3 | `!(loading) && !(demos.length === 0) && each demos` | DemosNuevo · l.54 |
+
+**Buttons** (1)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Iniciar Demo» |  | `!(loading) && !(demos.length === 0) && each demos` |  |  | DemosNuevo · l.63 |
+
+**Pieces placed here, with the texts and settings handed to them** (9)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `LoadingBlock` | label: Cargando... |  |  | DemosCargandoNuevo · l.24 |
+| `PageHeader` | title: Demos Disponibles · description: Instrumentos de evaluación en modo de práctica |  |  | DemosNuevo · l.32 |
+| `Notice` | tone: warning |  |  | DemosNuevo · l.34 |
+| `LoadingBlock` | label: Cargando demos... | `loading` |  | DemosNuevo · l.39 |
+| `Card` |  | `!(loading) && demos.length === 0` |  | DemosNuevo · l.41 |
+| `EmptyState` | title: No tienes demos asignados · description: Contacta a un administrador para solicitar acceso a demos de instrumentos. | `!(loading) && demos.length === 0` |  | DemosNuevo · l.42 |
+| `Card` |  | `!(loading) && !(demos.length === 0) && each demos` |  | DemosNuevo · l.51 |
+| `Badge` | tone: neutral | `!(loading) && !(demos.length === 0) && each demos` |  | DemosNuevo · l.58 |
+| `Play` | aria-hidden: true | `!(loading) && !(demos.length === 0) && each demos` |  | DemosNuevo · l.64 |
+
+**Values shown from data** (2)
+
+- `{demo.areaLabel}` — DemosNuevo · l.58, when `!(loading) && !(demos.length === 0) && each demos`
+- `{demo.description}` — DemosNuevo · l.60, when `!(loading) && !(demos.length === 0) && each demos && demo.description`
+
+**Other texts on screen** (2)
+
+- «MODO DEMO — Las respuestas no se guardan. Este es un entorno de práctica para conocer los instrumentos.» — DemosNuevo · l.35
+- «v {demo.version}» — DemosNuevo · l.55, when `!(loading) && !(demos.length === 0) && each demos`
+
+### components/gestor-nuevo/docente/MisRegistrosNuevo.tsx
+
+Used by: `/docente/assessments`
+
+**Titles** (2)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «{title}» | h2 |  | Seccion · l.37 |
+| «{assessment.templateName}» | h3 |  | TarjetaRegistro · l.65 |
+
+**Buttons** (3)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Ver Resultados» |  | `isCompleted` |  |  | TarjetaRegistro · l.119 |
+| «Ver registro» |  | `!(isCompleted) && isArchived` |  |  | TarjetaRegistro · l.124 |
+| «Continuar» |  | `!(isCompleted) && !(isArchived)` |  |  | TarjetaRegistro · l.129 |
+
+**Fields** (1)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+| «Filtrar por estado» | select |  |  |  | `testid=assessment-status-filter` | MisRegistrosNuevo · l.153 |
+
+**Pieces placed here, with the texts and settings handed to them** (19)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `LoadingBlock` | label: Cargando... |  |  | MisRegistrosCargandoNuevo · l.29 |
+| `Card` |  |  |  | TarjetaRegistro · l.62 |
+| `Badge` |  |  |  | TarjetaRegistro · l.69 |
+| `Badge` |  | `assessment.generationType` |  | TarjetaRegistro · l.74 |
+| `Badge` | tone: warning | `isNewerVersion` |  | TarjetaRegistro · l.79 |
+| `RefreshCw` | aria-hidden: true | `isNewerVersion` |  | TarjetaRegistro · l.80 |
+| `RefreshCw` | aria-hidden: true | `isNewerVersion` |  | TarjetaRegistro · l.88 |
+| `BarChart3` | aria-hidden: true | `isCompleted` |  | TarjetaRegistro · l.120 |
+| `Eye` | aria-hidden: true | `!(isCompleted) && isArchived` |  | TarjetaRegistro · l.125 |
+| `ChevronRight` | aria-hidden: true | `!(isCompleted) && !(isArchived)` |  | TarjetaRegistro · l.131 |
+| `PageHeader` | title: Mis Registros · description: {assessments.length} registro{assessments.length !== 1 ? …} asignado{assessments.length !== 1 ? …} |  |  | MisRegistrosNuevo · l.144 |
+| `HelpButton` | sectionId: proceso-de-cambio |  |  | MisRegistrosNuevo · l.148 |
+| `Filter` | aria-hidden: true |  |  | MisRegistrosNuevo · l.152 |
+| `LoadingBlock` | label: Cargando registros... | `p.loading` |  | MisRegistrosNuevo · l.169 |
+| `Card` |  | `!(p.loading) && assessments.length === 0` |  | MisRegistrosNuevo · l.171 |
+| `EmptyState` | title: No hay registros asignados · description: Cuando te asignen registros, aparecerán aquí. | `!(p.loading) && assessments.length === 0` |  | MisRegistrosNuevo · l.172 |
+| `Seccion` | title: Por Completar ({p.pendingAssessments.length}) | `!(p.loading) && !(assessments.length === 0) && p.pendingAssessments.length > 0` |  | MisRegistrosNuevo · l.181 |
+| `Seccion` | title: Completados ({p.completedAssessments.leng…}) | `!(p.loading) && !(assessments.length === 0) && p.completedAssessments.length > 0` |  | MisRegistrosNuevo · l.184 |
+| `Seccion` | title: Archivados ({p.archivedAssessments.length}) | `!(p.loading) && !(assessments.length === 0) && p.archivedAssessments.length > 0` |  | MisRegistrosNuevo · l.187 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=assessment-card-course-{assessment.id}` | TarjetaRegistro · l.100 |
+
+**Values shown from data** (4)
+
+- `{statusConfig.icon} {statusConfig.label}` — TarjetaRegistro · l.69
+- `{assessment.generationType}` — TarjetaRegistro · l.74, when `assessment.generationType`
+- `{AREA_LABELS[assessment.templateArea]}` — TarjetaRegistro · l.98
+- `{[ assessment.gradeLevel ? (GRADE_LE…}` — TarjetaRegistro · l.100, when `(assessment.gradeLevel \|\| assessment.courseName)`
+
+**Other texts on screen** (7)
+
+- «v {assessment.templateVersion}» — TarjetaRegistro · l.68
+- «Actualizado» — TarjetaRegistro · l.81, when `isNewerVersion`
+- «Nueva versión — el instrumento fue actualizado desde tu último registro» — TarjetaRegistro · l.89, when `isNewerVersion`
+- «Registro archivado: disponible solo para consulta, no se puede continuar ni enviar.» — TarjetaRegistro · l.94, when `isArchived`
+- «Año {assessment.transformationYear}» — TarjetaRegistro · l.111
+- «Asignado: {new Date(assessment.assignedAt).toL…}» — TarjetaRegistro · l.112
+- «Completado: {new Date(assessment.completedAt).to…}» — TarjetaRegistro · l.113, when `assessment.completedAt`
+
+### components/gestor-nuevo/docente/docenteNuevo.ts
+
+Used by: `/docente/assessments`
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `CRUMBS_MIS_REGISTROS` | «Gestor de Cambio», «Mis Registros» | l.10 |
+
+### components/gestor-nuevo/plan/PlanMigracionNuevo.tsx
+
+Used by: `/school/migration-plan`
+
+**Titles** (1)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «Planificación de Generaciones» | h3 |  | PlanMigracionNuevo · l.245 |
+
+**Buttons** (5)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Ir al Panel» |  |  |  |  | Negado · l.83 |
+| «Volver a Selección de Escuelas» | `{handleBackToSchoolSelection}` | `isAdmin` |  |  | PlanMigracionNuevo · l.174 |
+| «Volver al Contexto Transversal» |  | `!(isAdmin)` |  |  | PlanMigracionNuevo · l.179 |
+| «Ver Contexto Transversal» |  |  |  |  | PlanMigracionNuevo · l.184 |
+| «Guardando... / Guardar Plan» | `{handleSave}` | `canWritePlan` | `{!saveEnabled}` | `testid=migration-plan-save` | PlanMigracionNuevo · l.341 |
+
+**Other things that react to a click** (2)
+
+| Element | Text | Does | Shown when | Where |
+|---|---|---|---|---|
+| `Card` | «{school.name}» | `{() => handleSchoolSelect(school.id)}` | `estado === 'escuelas' && each schools` | PlanMigracionNuevo · l.142 |
+| `CeldaGeneracion` |  | `{() => toggleCell(year, grade.id, isLocked)}` | `each grades && each YEARS` | PlanMigracionNuevo · l.316 |
+
+**Fields** (1)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+|  | number | `min=0 max=100` |  | `grades.length > 0 && each YEARS` |  | PlanMigracionNuevo · l.227 |
+
+**Pieces placed here, with the texts and settings handed to them** (36)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Card` |  |  |  | Negado · l.77 |
+| `EmptyState` |  |  |  | Negado · l.78 |
+| `LoadingBlock` | label: Cargando... | `estado === 'cargando'` |  | PlanMigracionNuevo · l.123 |
+| `Negado` | titulo: Acceso Denegado · texto: No tienes permiso para acceder al Plan de Migración. | `estado === 'denegado'` |  | PlanMigracionNuevo · l.129 |
+| `PageHeader` | title: Plan de Migración · description: Selecciona una escuela | `estado === 'escuelas'` |  | PlanMigracionNuevo · l.135 |
+| `Card` |  | `estado === 'escuelas'` |  | PlanMigracionNuevo · l.136 |
+| `CardHeader` |  | `estado === 'escuelas'` |  | PlanMigracionNuevo · l.137 |
+| `CardTitle` |  | `estado === 'escuelas'` |  | PlanMigracionNuevo · l.138 |
+| `CardBody` |  | `estado === 'escuelas'` |  | PlanMigracionNuevo · l.140 |
+| `Card` |  | `estado === 'escuelas' && each schools` |  | PlanMigracionNuevo · l.142 |
+| `Negado` | titulo: Sin Escuela Asignada · texto: No se encontró una escuela asociada a tu cuenta. | `estado === 'sin-escuela'` |  | PlanMigracionNuevo · l.153 |
+| `PageHeader` | title: Plan de Migración · description: Definir generaciones por año |  |  | PlanMigracionNuevo · l.158 |
+| `CompletionStatusBadge` |  | `completionStatus` |  | PlanMigracionNuevo · l.162 |
+| `Card` |  | `grades.length > 0` | `testid=plan-nuevo-proyeccion` | PlanMigracionNuevo · l.191 |
+| `CardHeader` |  | `grades.length > 0` |  | PlanMigracionNuevo · l.192 |
+| `CardTitle` |  | `grades.length > 0` |  | PlanMigracionNuevo · l.193 |
+| `TrendingUp` | aria-hidden: true | `grades.length > 0` |  | PlanMigracionNuevo · l.194 |
+| `CardBody` |  | `grades.length > 0` |  | PlanMigracionNuevo · l.199 |
+| `AnilloPorcentaje` |  | `grades.length > 0 && each YEARS` |  | PlanMigracionNuevo · l.206 |
+| `Badge` | tone: accent | `grades.length > 0 && each YEARS && isCurrentYear` |  | PlanMigracionNuevo · l.210 |
+| `Notice` | tone: neutral |  |  | PlanMigracionNuevo · l.244 |
+| `Notice` | tone: warning · title: Advertencia | `hasYear5GI()` | `testid=plan-nuevo-advertencia` | PlanMigracionNuevo · l.258 |
+| `Card` |  |  |  | PlanMigracionNuevo · l.263 |
+| `CardHeader` |  |  |  | PlanMigracionNuevo · l.264 |
+| `CardTitle` |  |  |  | PlanMigracionNuevo · l.265 |
+| `Table` |  |  |  | PlanMigracionNuevo · l.282 |
+| `TableHead` |  |  |  | PlanMigracionNuevo · l.283 |
+| `TableRow` |  |  |  | PlanMigracionNuevo · l.284 |
+| `TableHeaderCell` |  |  |  | PlanMigracionNuevo · l.285 |
+| `TableHeaderCell` |  | `each YEARS` |  | PlanMigracionNuevo · l.287 |
+| `TableBody` |  |  |  | PlanMigracionNuevo · l.297 |
+| `TableRow` |  | `each grades` |  | PlanMigracionNuevo · l.299 |
+| `TableCell` |  | `each grades` |  | PlanMigracionNuevo · l.300 |
+| `TableCell` |  | `each grades && each YEARS` |  | PlanMigracionNuevo · l.315 |
+| `CeldaGeneracion` |  | `each grades && each YEARS` |  | PlanMigracionNuevo · l.316 |
+| `Badge` | tone: warning | `hasChanges` |  | PlanMigracionNuevo · l.333 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=plan-nuevo-loading` | PlanMigracionNuevo · l.122 |
+| mark | `testid=plan-nuevo-escuelas` | PlanMigracionNuevo · l.134 |
+| mark | `testid=plan-nuevo-body` | PlanMigracionNuevo · l.157 |
+
+**Values shown from data** (1)
+
+- `{school.name}` — PlanMigracionNuevo · l.143, when `estado === 'escuelas' && each schools`
+
+**Other texts on screen** (30)
+
+- «Selecciona una Escuela» — PlanMigracionNuevo · l.138, when `estado === 'escuelas'`
+- «Proyección de Transformación» — PlanMigracionNuevo · l.195, when `grades.length > 0`
+- «Porcentaje estimado de transformación al final de cada año» — PlanMigracionNuevo · l.197, when `grades.length > 0`
+- «Año {year}» — PlanMigracionNuevo · l.207, when `grades.length > 0 && each YEARS`
+- «(Actual)» — PlanMigracionNuevo · l.210, when `grades.length > 0 && each YEARS && isCurrentYear`
+- «GT» — PlanMigracionNuevo · l.218, when `grades.length > 0`
+- «= 100% transformado desde el inicio» — PlanMigracionNuevo · l.218, when `grades.length > 0`
+- «GI» — PlanMigracionNuevo · l.222, when `grades.length > 0`
+- «por año:» — PlanMigracionNuevo · l.222, when `grades.length > 0`
+- «Año {year} :» — PlanMigracionNuevo · l.226, when `grades.length > 0 && each YEARS`
+- «Define qué niveles serán» — PlanMigracionNuevo · l.247
+- «Generación Tractor (GT)» — PlanMigracionNuevo · l.247
+- «y cuáles» — PlanMigracionNuevo · l.247
+- «Generación Innova (GI)» — PlanMigracionNuevo · l.247
+- «para cada año de transformación. Los niveles de Medio Menor a Segundo Básico son siempre GT y no pueden modificarse.» — PlanMigracionNuevo · l.247
+- «Año actual de transformación:» — PlanMigracionNuevo · l.252, when `transformationYear`
+- «Año» — PlanMigracionNuevo · l.252, when `transformationYear`
+- «El Año 5 tiene niveles marcados como GI. Se recomienda que todos los niveles sean GT en el Año 5.» — PlanMigracionNuevo · l.259, when `hasYear5GI()`
+- «Matriz de Migración» — PlanMigracionNuevo · l.265
+- «GT» — PlanMigracionNuevo · l.269
+- «Generación Tractor» — PlanMigracionNuevo · l.271
+- «GI» — PlanMigracionNuevo · l.275
+- «Generación Innova» — PlanMigracionNuevo · l.277
+- «Nivel» — PlanMigracionNuevo · l.285
+- «Año» — PlanMigracionNuevo · l.291, when `each YEARS`
+- «(Actual)» — PlanMigracionNuevo · l.292, when `each YEARS && year === transformationYear`
+- «Siempre GT» (title) — PlanMigracionNuevo · l.304, when `each grades && grade.is_always_gt`
+- «Tienes cambios sin guardar» — PlanMigracionNuevo · l.333, when `hasChanges`
+- «Plan sin guardar: se muestra lo que el sistema aplica hoy» — PlanMigracionNuevo · l.335, when `!(hasChanges) && entries.length === 0`
+- «Todos los cambios guardados» — PlanMigracionNuevo · l.337, when `!(hasChanges) && !(entries.length === 0)`
+
+### components/gestor-nuevo/plan/planNuevo.ts
+
+Used by: `/school/migration-plan`
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `CRUMBS_PLAN` | «Gestor de Cambio», «Plan de Migración» | l.8 |
+
+### components/gestor-nuevo/preguntas/PreguntasContextoNuevo.tsx
+
+Used by: `/admin/context-questions`
+
+**Titles** (1)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «Editar Pregunta / Nueva Pregunta» | h2 | `p.showForm` | PreguntasContextoNuevo · l.102 |
+
+**Buttons** (8)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Volver a configuración» | `{p.onBack}` |  |  |  | PreguntasContextoNuevo · l.86 |
+| «Agregar Pregunta» | `{p.openAddForm}` | `!p.showForm` |  |  | PreguntasContextoNuevo · l.91 |
+| «[icon X]» | `{p.closeForm}` | `p.showForm` |  |  | PreguntasContextoNuevo · l.112 |
+| «Cancelar» | `{p.closeForm}` | `p.showForm` | `{p.saving}` |  | PreguntasContextoNuevo · l.200 |
+| «Guardando... / Actualizar / Crear Pregunta» | `{p.handleSave}` | `p.showForm` | `{p.saving}` |  | PreguntasContextoNuevo · l.203 |
+| «Agregar Primera Pregunta» | `{p.openAddForm}` | `!(p.fetchLoading) && questions.length === 0 && !p.showForm` |  |  | PreguntasContextoNuevo · l.230 |
+| «[icon Edit2]» · tooltip «Editar» | `{() => p.openEditForm(question)}` | `!(p.fetchLoading) && !(questions.length === 0) && each questions` |  |  | PreguntasContextoNuevo · l.282 |
+| «[icon Loader2]» · tooltip «{question.is_active ? 'Desactivar' : 'Activar'}» | `{() => p.handleToggleActive(question)}` | `!(p.fetchLoading) && !(questions.length === 0) && each questions && !(structural)` | `{p.togglingId === question.id}` |  | PreguntasContextoNuevo · l.290 |
+
+**Fields** (7)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+| «Ej: ¿Cuántos estudiantes tiene el establecimiento?» | textarea | «Ej: ¿Cuántos estudiantes tiene el establecimiento?» |  | `p.showForm` |  | PreguntasContextoNuevo · l.119 |
+|  | select | disabled: `{p.editingIsStructural}` |  | `p.showForm` |  | PreguntasContextoNuevo · l.129 |
+|  | number | `min={0}` |  | `p.showForm` |  | PreguntasContextoNuevo · l.150 |
+| «Opción 1, Opción 2, Opción 3» | text | «Opción 1, Opción 2, Opción 3» |  | `p.showForm && p.showOptionsField` |  | PreguntasContextoNuevo · l.161 |
+| «Texto de ejemplo para el campo» | text | «Texto de ejemplo para el campo» |  | `p.showForm` |  | PreguntasContextoNuevo · l.173 |
+| «Instrucciones adicionales para el usuario» | text | «Instrucciones adicionales para el usuario» |  | `p.showForm` |  | PreguntasContextoNuevo · l.182 |
+|  | checkbox |  |  | `p.showForm` | `id=is_required` | PreguntasContextoNuevo · l.190 |
+
+**Pieces placed here, with the texts and settings handed to them** (49)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Spinner` |  |  |  | PreguntasCargandoNuevo · l.70 |
+| `PageHeader` | title: Preguntas de Contexto Transversal · description: {questions.length} pregunta{questions.length !== 1 ? 's…} |  |  | PreguntasContextoNuevo · l.79 |
+| `ArrowLeft` | aria-hidden: true |  |  | PreguntasContextoNuevo · l.87 |
+| `Plus` | aria-hidden: true | `!p.showForm` |  | PreguntasContextoNuevo · l.92 |
+| `Card` |  | `p.showForm` |  | PreguntasContextoNuevo · l.99 |
+| `Badge` | tone: neutral | `p.showForm && p.editingIsStructural` |  | PreguntasContextoNuevo · l.106 |
+| `Shield` | aria-hidden: true | `p.showForm && p.editingIsStructural` |  | PreguntasContextoNuevo · l.107 |
+| `X` | aria-hidden: true | `p.showForm` |  | PreguntasContextoNuevo · l.113 |
+| `Field` |  | `p.showForm` |  | PreguntasContextoNuevo · l.118 |
+| `Field` |  | `p.showForm` |  | PreguntasContextoNuevo · l.128 |
+| `Lock` | aria-hidden: true | `p.showForm && p.editingIsStructural` |  | PreguntasContextoNuevo · l.143 |
+| `Field` | label: Orden de visualización | `p.showForm` |  | PreguntasContextoNuevo · l.149 |
+| `Field` |  | `p.showForm && p.showOptionsField` |  | PreguntasContextoNuevo · l.160 |
+| `Field` | label: Placeholder | `p.showForm` |  | PreguntasContextoNuevo · l.172 |
+| `Field` | label: Texto de ayuda | `p.showForm` |  | PreguntasContextoNuevo · l.181 |
+| `Loader2` | aria-hidden: true | `p.showForm && p.saving` |  | PreguntasContextoNuevo · l.206 |
+| `Save` | aria-hidden: true | `p.showForm && !(p.saving)` |  | PreguntasContextoNuevo · l.211 |
+| `Card` |  | `!(p.fetchLoading) && questions.length === 0` |  | PreguntasContextoNuevo · l.223 |
+| `EmptyState` | title: No hay preguntas todavía · description: Agrega preguntas personalizadas para la sección de Contexto Transversal de las evaluaciones. | `!(p.fetchLoading) && questions.length === 0` |  | PreguntasContextoNuevo · l.224 |
+| `Plus` | aria-hidden: true | `!(p.fetchLoading) && questions.length === 0 && !p.showForm` |  | PreguntasContextoNuevo · l.231 |
+| `Table` |  | `!(p.fetchLoading) && !(questions.length === 0)` |  | PreguntasContextoNuevo · l.239 |
+| `TableHead` |  | `!(p.fetchLoading) && !(questions.length === 0)` |  | PreguntasContextoNuevo · l.240 |
+| `TableRow` |  | `!(p.fetchLoading) && !(questions.length === 0)` |  | PreguntasContextoNuevo · l.241 |
+| `TableHeaderCell` |  | `!(p.fetchLoading) && !(questions.length === 0)` |  | PreguntasContextoNuevo · l.242 |
+| `TableHeaderCell` |  | `!(p.fetchLoading) && !(questions.length === 0)` |  | PreguntasContextoNuevo · l.243 |
+| `TableHeaderCell` |  | `!(p.fetchLoading) && !(questions.length === 0)` |  | PreguntasContextoNuevo · l.244 |
+| `TableHeaderCell` |  | `!(p.fetchLoading) && !(questions.length === 0)` |  | PreguntasContextoNuevo · l.245 |
+| `TableHeaderCell` |  | `!(p.fetchLoading) && !(questions.length === 0)` |  | PreguntasContextoNuevo · l.246 |
+| `TableHeaderCell` |  | `!(p.fetchLoading) && !(questions.length === 0)` |  | PreguntasContextoNuevo · l.247 |
+| `TableBody` |  | `!(p.fetchLoading) && !(questions.length === 0)` |  | PreguntasContextoNuevo · l.250 |
+| `TableRow` |  | `!(p.fetchLoading) && !(questions.length === 0) && each questions` |  | PreguntasContextoNuevo · l.254 |
+| `TableCell` | label: Orden | `!(p.fetchLoading) && !(questions.length === 0) && each questions` |  | PreguntasContextoNuevo · l.255 |
+| `TableCell` |  | `!(p.fetchLoading) && !(questions.length === 0) && each questions` |  | PreguntasContextoNuevo · l.256 |
+| `Badge` | tone: neutral | `!(p.fetchLoading) && !(questions.length === 0) && each questions && structural` |  | PreguntasContextoNuevo · l.260 |
+| `Shield` | aria-hidden: true | `!(p.fetchLoading) && !(questions.length === 0) && each questions && structural` |  | PreguntasContextoNuevo · l.261 |
+| `TableCell` | label: Tipo | `!(p.fetchLoading) && !(questions.length === 0) && each questions` |  | PreguntasContextoNuevo · l.271 |
+| `Badge` | tone: neutral | `!(p.fetchLoading) && !(questions.length === 0) && each questions` |  | PreguntasContextoNuevo · l.272 |
+| `TableCell` | label: Obligatoria | `!(p.fetchLoading) && !(questions.length === 0) && each questions` |  | PreguntasContextoNuevo · l.274 |
+| `Badge` | tone: neutral | `!(p.fetchLoading) && !(questions.length === 0) && each questions && question.is_required` |  | PreguntasContextoNuevo · l.275 |
+| `Badge` | tone: neutral | `!(p.fetchLoading) && !(questions.length === 0) && each questions && !(question.is_required)` |  | PreguntasContextoNuevo · l.275 |
+| `TableCell` | label: Estado | `!(p.fetchLoading) && !(questions.length === 0) && each questions` |  | PreguntasContextoNuevo · l.277 |
+| `Badge` | tone: success | `!(p.fetchLoading) && !(questions.length === 0) && each questions && question.is_active` |  | PreguntasContextoNuevo · l.278 |
+| `Badge` | tone: neutral | `!(p.fetchLoading) && !(questions.length === 0) && each questions && !(question.is_active)` |  | PreguntasContextoNuevo · l.278 |
+| `TableCell` | label: Acciones | `!(p.fetchLoading) && !(questions.length === 0) && each questions` |  | PreguntasContextoNuevo · l.280 |
+| `Edit2` | aria-hidden: true | `!(p.fetchLoading) && !(questions.length === 0) && each questions` |  | PreguntasContextoNuevo · l.283 |
+| `Lock` | aria-hidden: true | `!(p.fetchLoading) && !(questions.length === 0) && each questions && structural` |  | PreguntasContextoNuevo · l.287 |
+| `Loader2` | aria-hidden: true | `!(questions.length === 0) && each questions && !(structural) && p.togglingId === question.id` |  | PreguntasContextoNuevo · l.298 |
+| `ToggleRight` | aria-hidden: true | `each questions && !(structural) && !(p.togglingId === question.id) && question.is_active` |  | PreguntasContextoNuevo · l.300 |
+| `ToggleLeft` | aria-hidden: true | `each questions && !(structural) && !(p.togglingId === question.id) && !(question.is_active)` |  | PreguntasContextoNuevo · l.302 |
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `CRUMBS_PREGUNTAS` | «Gestor de Cambio», «Preguntas de Contexto» | l.30 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (1)
+
+| Text | Where |
+|---|---|
+| «Respuesta obligatoria» | PreguntasContextoNuevo · l.195 |
+
+**Values shown from data** (4)
+
+- `{question.display_order}` — PreguntasContextoNuevo · l.255, when `!(p.fetchLoading) && !(questions.length === 0) && each questions`
+- `{question.question_text}` — PreguntasContextoNuevo · l.258, when `!(p.fetchLoading) && !(questions.length === 0) && each questions`
+- `{question.help_text}` — PreguntasContextoNuevo · l.266, when `!(p.fetchLoading) && !(questions.length === 0) && each questions && question.help_text`
+- `{p.typeLabels[question.question_type]} / {question.question_type}` — PreguntasContextoNuevo · l.272, when `!(p.fetchLoading) && !(questions.length === 0) && each questions`
+
+**Other texts on screen** (19)
+
+- «Pregunta Estructural» — PreguntasContextoNuevo · l.108, when `p.showForm && p.editingIsStructural`
+- «Texto de la pregunta» — PreguntasContextoNuevo · l.118, when `p.showForm`
+- «Tipo de pregunta» — PreguntasContextoNuevo · l.128, when `p.showForm`
+- «El tipo no se puede cambiar en preguntas estructurales» — PreguntasContextoNuevo · l.144, when `p.showForm && p.editingIsStructural`
+- «Opciones» — PreguntasContextoNuevo · l.160, when `p.showForm && p.showOptionsField`
+- «Separa las opciones con comas» — PreguntasContextoNuevo · l.168, when `p.showForm && p.showOptionsField`
+- «Orden» — PreguntasContextoNuevo · l.242, when `!(p.fetchLoading) && !(questions.length === 0)`
+- «Pregunta» — PreguntasContextoNuevo · l.243, when `!(p.fetchLoading) && !(questions.length === 0)`
+- «Tipo» — PreguntasContextoNuevo · l.244, when `!(p.fetchLoading) && !(questions.length === 0)`
+- «Obligatoria» — PreguntasContextoNuevo · l.245, when `!(p.fetchLoading) && !(questions.length === 0)`
+- «Estado» — PreguntasContextoNuevo · l.246, when `!(p.fetchLoading) && !(questions.length === 0)`
+- «Acciones» — PreguntasContextoNuevo · l.247, when `!(p.fetchLoading) && !(questions.length === 0)`
+- «Estructural» — PreguntasContextoNuevo · l.262, when `!(p.fetchLoading) && !(questions.length === 0) && each questions && structural`
+- «Opciones: {question.options.join(', ')}» — PreguntasContextoNuevo · l.268, when `!(p.fetchLoading) && !(questions.length === 0) && each questions && question.options && question.options.length > 0`
+- «Obligatoria» — PreguntasContextoNuevo · l.275, when `!(p.fetchLoading) && !(questions.length === 0) && each questions && question.is_required`
+- «Opcional» — PreguntasContextoNuevo · l.275, when `!(p.fetchLoading) && !(questions.length === 0) && each questions && !(question.is_required)`
+- «Activa» — PreguntasContextoNuevo · l.278, when `!(p.fetchLoading) && !(questions.length === 0) && each questions && question.is_active`
+- «Inactiva» — PreguntasContextoNuevo · l.278, when `!(p.fetchLoading) && !(questions.length === 0) && each questions && !(question.is_active)`
+- «Las preguntas estructurales no se pueden desactivar» (title) — PreguntasContextoNuevo · l.286, when `!(p.fetchLoading) && !(questions.length === 0) && each questions && structural`
+
+### components/gestor-nuevo/resumen/ResumenRespuestasNuevo.tsx
+
+Used by: `/admin/context-questions/overview`
+
+**Links** (2)
+
+| Text | Goes to | Shown when | Hook | Where |
+|---|---|---|---|---|
+| «Administrar Preguntas» | `/admin/context-questions` |  |  | ResumenRespuestasNuevo · l.128 |
+| «{school.name}» | `/school/transversal-context?school_id=[*]` | `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools` |  | ResumenRespuestasNuevo · l.175 |
+
+**Pieces placed here, with the texts and settings handed to them** (26)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Card` |  |  |  | Cifra · l.80 |
+| `Spinner` |  | `loading` |  | ResumenRespuestasNuevo · l.101 |
+| `PageHeader` | title: Contexto Transversal — Vista Global · description: Respuestas de todas las escuelas |  |  | ResumenRespuestasNuevo · l.109 |
+| `Cifra` | etiqueta: Total Escuelas |  |  | ResumenRespuestasNuevo · l.116 |
+| `Cifra` | etiqueta: Con Contexto Estructural |  |  | ResumenRespuestasNuevo · l.117 |
+| `Cifra` | etiqueta: Con Respuestas Personalizadas |  |  | ResumenRespuestasNuevo · l.121 |
+| `Card` |  | `dataLoading` |  | ResumenRespuestasNuevo · l.138 |
+| `LoadingBlock` | label: Cargando datos... | `dataLoading` |  | ResumenRespuestasNuevo · l.139 |
+| `Card` |  | `!(dataLoading) && (!data \|\| data.schools.length === 0)` |  | ResumenRespuestasNuevo · l.142 |
+| `Table` |  | `!(dataLoading) && (!(!data \|\| data.schools.length === 0))` |  | ResumenRespuestasNuevo · l.146 |
+| `TableHead` |  | `!(dataLoading) && (!(!data \|\| data.schools.length === 0))` |  | ResumenRespuestasNuevo · l.147 |
+| `TableRow` |  | `!(dataLoading) && (!(!data \|\| data.schools.length === 0))` |  | ResumenRespuestasNuevo · l.148 |
+| `TableHeaderCell` |  | `!(dataLoading) && (!(!data \|\| data.schools.length === 0))` |  | ResumenRespuestasNuevo · l.149 |
+| `TableHeaderCell` |  | `!(dataLoading) && (!(!data \|\| data.schools.length === 0))` |  | ResumenRespuestasNuevo · l.150 |
+| `TableHeaderCell` |  | `!(dataLoading) && (!(!data \|\| data.schools.length === 0))` |  | ResumenRespuestasNuevo · l.151 |
+| `TableHeaderCell` |  | `!(dataLoading) && (!(!data \|\| data.schools.length === 0))` |  | ResumenRespuestasNuevo · l.152 |
+| `TableHeaderCell` |  | `!(dataLoading) && (!(!data \|\| data.schools.length === 0))` |  | ResumenRespuestasNuevo · l.153 |
+| `TableHeaderCell` |  | `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.questions` |  | ResumenRespuestasNuevo · l.155 |
+| `TableBody` |  | `!(dataLoading) && (!(!data \|\| data.schools.length === 0))` |  | ResumenRespuestasNuevo · l.161 |
+| `TableRow` |  | `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools` |  | ResumenRespuestasNuevo · l.173 |
+| `TableCell` |  | `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools` |  | ResumenRespuestasNuevo · l.174 |
+| `TableCell` | label: Total Estudiantes | `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools` |  | ResumenRespuestasNuevo · l.183 |
+| `TableCell` | label: Niveles | `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools` |  | ResumenRespuestasNuevo · l.190 |
+| `TableCell` | label: Ano Impl. | `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools` |  | ResumenRespuestasNuevo · l.193 |
+| `TableCell` | label: Sist. Periodos | `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools` |  | ResumenRespuestasNuevo · l.200 |
+| `TableCell` |  | `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools && each data.questions` |  | ResumenRespuestasNuevo · l.210 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (2)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=resumen-nuevo-loading` | ResumenRespuestasNuevo · l.99 |
+| mark | `testid=resumen-nuevo-body` | ResumenRespuestasNuevo · l.108 |
+
+**Values shown from data** (9)
+
+- `{etiqueta}` — Cifra · l.81
+- `{children}` — Cifra · l.82
+- `{totalSchools}` — ResumenRespuestasNuevo · l.116
+- `/ {totalSchools}` — ResumenRespuestasNuevo · l.119
+- `/ {totalSchools}` — ResumenRespuestasNuevo · l.123
+- `{cabecera(q.question_text)}` — ResumenRespuestasNuevo · l.155, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.questions`
+- `{renderGradeLevels(structural?.grade…}` — ResumenRespuestasNuevo · l.190, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools`
+- `{structural.period_system}` — ResumenRespuestasNuevo · l.202, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools && structural?.period_system`
+- `{renderCustomCell(responseRow?.respo…}` — ResumenRespuestasNuevo · l.210, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools && each data.questions`
+
+**Other texts on screen** (10)
+
+- «No hay escuelas registradas.» — ResumenRespuestasNuevo · l.143, when `!(dataLoading) && (!data \|\| data.schools.length === 0)`
+- «Escuela» — ResumenRespuestasNuevo · l.149, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0))`
+- «Total Estudiantes» — ResumenRespuestasNuevo · l.150, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0))`
+- «Niveles» — ResumenRespuestasNuevo · l.151, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0))`
+- «Ano Impl.» — ResumenRespuestasNuevo · l.152, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0))`
+- «Sist. Periodos» — ResumenRespuestasNuevo · l.153, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0))`
+- «&mdash;» — ResumenRespuestasNuevo · l.187, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools && !(structural?.total_students != null)`
+- «Ano {structural.implementation_y…}» — ResumenRespuestasNuevo · l.194, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools`
+- «&mdash;» — ResumenRespuestasNuevo · l.197, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools && !(structural?.implementation_year_2026 != null)`
+- «&mdash;» — ResumenRespuestasNuevo · l.204, when `!(dataLoading) && (!(!data \|\| data.schools.length === 0)) && each data.schools && !(structural?.period_system)`
+
+### components/gestor-nuevo/resumen/resumenNuevo.ts
+
+Used by: `/admin/context-questions/overview`
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `CRUMBS_RESUMEN` | «Gestor de Cambio», «Resumen Respuestas» | l.7 |
 
 ### components/layout/FunctionalPageHeader.tsx
 
@@ -4354,58 +5432,75 @@ Used by: `/school/migration-plan`, `/school/transversal-context/edit`, `/school/
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «{title} / {DEFAULT_TITLES[feature]} / Historial de cambios [{total}]» | `{handleToggle}` |  |  |  | ChangeHistorySection · l.122 |
-| «Cargando... / Ver más» | `{handleLoadMore}` | `!(loading && entries.length === 0) && !(error) && !(entries.length === 0) && entries.length < total` | `{loading}` |  | ChangeHistorySection · l.237 |
+| «{title} / {DEFAULT_TITLES[feature]} / Historial de cambios / {title} / {DEFAULT_TITLES[feature]} / Historial de cambios [{total}]» | `{handleToggle}` |  |  |  | ChangeHistorySection · l.143 |
+| «Cargando... / Ver más» | `{handleLoadMore}` | `!(loading && entries.length === 0) && !(error) && !(entries.length === 0) && entries.length < total` | `{loading}` |  | ChangeHistorySection · l.277 |
+
+**Pieces placed here, with the texts and settings handed to them** (4)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Count` |  | `isNuevo && expanded && total > 0` |  | ChangeHistorySection · l.159 |
+| `Skeleton` |  | `expanded && loading && entries.length === 0 && each [1, 2, 3] && isNuevo` |  | ChangeHistorySection · l.190 |
+| `Skeleton` |  | `expanded && loading && entries.length === 0 && each [1, 2, 3] && isNuevo` |  | ChangeHistorySection · l.195 |
+| `Skeleton` |  | `expanded && loading && entries.length === 0 && each [1, 2, 3] && isNuevo` |  | ChangeHistorySection · l.196 |
 
 **Texts kept in lists and helpers in the code (labels, options, status names)** (4)
 
 | Name | Texts | Where |
 |---|---|---|
-| `DEFAULT_TITLES` | «Historial — Contexto Estructural», «Historial — Plan de Migración», «Historial — Preguntas de Contexto» | l.64 |
-| `formatRelativeTime()` | «hace un momento», «hace {diffMin} {diffMin === 1 ? 'minuto' : …}», «hace {diffHours} {diffHours === 1 ? 'hora' : …}», «hace {diffDays} {diffDays === 1 ? 'día' : 'd…}» | formatRelativeTime · l.34 |
-| `formatValue()` | «Sí / No» | formatValue · l.50 |
-| `actionLabel()` | «Registro inicial», «Actualización», «Eliminación» | actionLabel · l.57 |
+| `DEFAULT_TITLES` | «Historial — Contexto Estructural», «Historial — Plan de Migración», «Historial — Preguntas de Contexto» | l.79 |
+| `formatRelativeTime()` | «hace un momento», «hace {diffMin} {diffMin === 1 ? 'minuto' : …}», «hace {diffHours} {diffHours === 1 ? 'hora' : …}», «hace {diffDays} {diffDays === 1 ? 'día' : 'd…}» | formatRelativeTime · l.49 |
+| `formatValue()` | «Sí / No» | formatValue · l.65 |
+| `actionLabel()` | «Registro inicial», «Actualización», «Eliminación» | actionLabel · l.72 |
 
 **Other texts written in the code (safety net: not tied to an element by the script)** (4)
 
 | Text | Where |
 |---|---|
-| «hace {diffDays} {diffDays === 1 ? 'día' : 'd…}» | formatRelativeTime · l.38 |
-| «Registro inicial» | actionLabel · l.57 |
-| «Actualización» | actionLabel · l.58 |
-| «Eliminación» | actionLabel · l.59 |
+| «hace {diffDays} {diffDays === 1 ? 'día' : 'd…}» | formatRelativeTime · l.53 |
+| «Registro inicial» | actionLabel · l.72 |
+| «Actualización» | actionLabel · l.73 |
+| «Eliminación» | actionLabel · l.74 |
 
 **Values shown from data** (7)
 
-- `{entry.user_name}` — ChangeHistorySection · l.182, when `!(loading && entries.length === 0) && !(error) && !(entries.length === 0) && each entries`
-- `{formatRelativeTime(entry.created_at)}` — ChangeHistorySection · l.185, when `!(loading && entries.length === 0) && !(error) && !(entries.length === 0) && each entries`
-- `{actionLabel(entry.action)}` — ChangeHistorySection · l.191, when `!(loading && entries.length === 0) && !(error) && !(entries.length === 0) && each entries`
-- `{label}` — ChangeHistorySection · l.205, when `!(entries.length === 0) && each entries && entry.changed_fields && entry.changed_fields.length > 0 && each entry.changed_fields`
-- `{formatValue(prevVal)}` — ChangeHistorySection · l.209, when `each entries && entry.changed_fields && entry.changed_fields.length > 0 && each entry.changed_fields && prevVal !== undefined && newVal !== undefined`
-- `{formatValue(newVal)}` — ChangeHistorySection · l.213, when `each entries && entry.changed_fields && entry.changed_fields.length > 0 && each entry.changed_fields && prevVal !== undefined && newVal !== undefined`
-- `{formatValue(newVal)}` — ChangeHistorySection · l.220, when `entry.changed_fields && entry.changed_fields.length > 0 && each entry.changed_fields && !(prevVal !== undefined && newVal !== undefined) && newVal !== undefined`
+- `{entry.user_name}` — ChangeHistorySection · l.222, when `!(loading && entries.length === 0) && !(error) && !(entries.length === 0) && each entries`
+- `{formatRelativeTime(entry.created_at)}` — ChangeHistorySection · l.225, when `!(loading && entries.length === 0) && !(error) && !(entries.length === 0) && each entries`
+- `{actionLabel(entry.action)}` — ChangeHistorySection · l.231, when `!(loading && entries.length === 0) && !(error) && !(entries.length === 0) && each entries`
+- `{label}` — ChangeHistorySection · l.245, when `!(entries.length === 0) && each entries && entry.changed_fields && entry.changed_fields.length > 0 && each entry.changed_fields`
+- `{formatValue(prevVal)}` — ChangeHistorySection · l.249, when `each entries && entry.changed_fields && entry.changed_fields.length > 0 && each entry.changed_fields && prevVal !== undefined && newVal !== undefined`
+- `{formatValue(newVal)}` — ChangeHistorySection · l.253, when `each entries && entry.changed_fields && entry.changed_fields.length > 0 && each entry.changed_fields && prevVal !== undefined && newVal !== undefined`
+- `{formatValue(newVal)}` — ChangeHistorySection · l.260, when `entry.changed_fields && entry.changed_fields.length > 0 && each entry.changed_fields && !(prevVal !== undefined && newVal !== undefined) && newVal !== undefined`
 
 **Other texts on screen** (2)
 
-- «Error al cargar el historial. Intente de nuevo.» — ChangeHistorySection · l.163, when `expanded && !(loading && entries.length === 0) && error`
-- «No hay cambios registrados aún» — ChangeHistorySection · l.167, when `expanded && !(loading && entries.length === 0) && !(error) && entries.length === 0`
+- «Error al cargar el historial. Intente de nuevo.» — ChangeHistorySection · l.203, when `expanded && !(loading && entries.length === 0) && error`
+- «No hay cambios registrados aún» — ChangeHistorySection · l.207, when `expanded && !(loading && entries.length === 0) && !(error) && entries.length === 0`
 
 ### components/school/CompletionStatusBadge.tsx
 
 Used by: `/school/migration-plan`, `/school/transversal-context`
 
+**Pieces placed here, with the texts and settings handed to them** (1)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `AyudaFlotante` |  | `isNuevo` |  | CompletionStatusBadge · l.74 |
+
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
 
 | Kind | What | Where |
 |---|---|---|
-| role | `role=status` | CompletionStatusBadge · l.39 |
+| role | `role=status` | CompletionStatusBadge · l.59 |
 
-**Other texts on screen** (4)
+**Other texts on screen** (6)
 
-- «Pendiente» — CompletionStatusBadge · l.33, when `!isCompleted`
-- «Completado» — CompletionStatusBadge · l.50
-- «Completado por {completedByName} el {formatDate(completedAt)} .» — CompletionStatusBadge · l.55, when `(showTooltip && (completedByName \|\| lastUpdatedByName)) && completedByName && completedAt`
-- «Última modificación por {lastUpdatedByName} el {formatDate(lastUpdatedAt)} .» — CompletionStatusBadge · l.60, when `(showTooltip && (completedByName \|\| lastUpdatedByName)) && lastUpdatedByName && lastUpdatedAt`
+- «Pendiente» — CompletionStatusBadge · l.53, when `!isCompleted`
+- «Completado» — CompletionStatusBadge · l.71
+- «Completado por {completedByName} el {formatDate(completedAt)} .» — CompletionStatusBadge · l.76, when `isNuevo && completedByName && completedAt`
+- «Última modificación por {lastUpdatedByName} el {formatDate(lastUpdatedAt)} .» — CompletionStatusBadge · l.81, when `isNuevo && lastUpdatedByName && lastUpdatedAt`
+- «Completado por {completedByName} el {formatDate(completedAt)} .» — CompletionStatusBadge · l.89, when `!(isNuevo) && (showTooltip && (completedByName \|\| lastUpdatedByName)) && completedByName && completedAt`
+- «Última modificación por {lastUpdatedByName} el {formatDate(lastUpdatedAt)} .» — CompletionStatusBadge · l.94, when `!(isNuevo) && (showTooltip && (completedByName \|\| lastUpdatedByName)) && lastUpdatedByName && lastUpdatedAt`
 
 ### components/school/ViaResponsiblesSection.tsx
 
@@ -4415,97 +5510,115 @@ Used by: `/school/transversal-context`
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
-| «Registros del equipo directivo» | h3 |  | ViaResponsiblesSection · l.171 |
+| «Registros del equipo directivo» | h3 | `!(isNuevo)` | ViaResponsiblesSection · l.211 |
 
-**Buttons** (5)
+**Buttons** (7)
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «Cerrar» | `{() => setNotice(null)}` | `notice` |  |  | ViaResponsiblesSection · l.180 |
-| «Asignar» | `{(e) => openModal(via, 'assign', e.currentTarget)}` | `each vias && canWrite && !via.responsible` | `{saving !== null}` | `testid=via-assign-{via.area}` | ViaResponsiblesSection · l.221 |
-| «Enviando… / Reenviar» | `{() => submit(via, 'assign', via.responsible!.id)}` | `each vias && canWrite && !(!via.responsible)` | `{saving !== null}` | `testid=via-resend-{via.area}` | ViaResponsiblesSection · l.231 |
-| «Reemplazar» | `{(e) => openModal(via, 'replace', e.currentTarget)}` | `each vias && canWrite && !(!via.responsible)` | `{saving !== null}` | `testid=via-replace-{via.area}` | ViaResponsiblesSection · l.239 |
-| «Guardando… / Asignar / Reemplazar» | `{confirmModal}` | `modal` | `{!selected \|\| saving !== null}` | `testid=via-modal-confirm` | ViaResponsiblesSection · l.317 |
+| «Cerrar» | `{() => setNotice(null)}` | `notice` |  |  | ViaResponsiblesSection · l.221 |
+| «Asignar» | `{(e) => openModal(via, 'assign', e.currentTarget)}` | `each vias && canWrite && !via.responsible` | `{saving !== null}` | `testid=via-assign-{via.area}` | ViaResponsiblesSection · l.262 |
+| «Enviando… / Reenviar» | `{() => submit(via, 'assign', via.responsible!.id)}` | `each vias && canWrite && !(!via.responsible)` | `{saving !== null}` | `testid=via-resend-{via.area}` | ViaResponsiblesSection · l.273 |
+| «Reemplazar» | `{(e) => openModal(via, 'replace', e.currentTarget)}` | `each vias && canWrite && !(!via.responsible)` | `{saving !== null}` | `testid=via-replace-{via.area}` | ViaResponsiblesSection · l.282 |
+| «Cancelar» | `{closeModal}` | `isNuevo && modal` |  |  | ViaResponsiblesSection · l.319 |
+| «Guardando… / Asignar / Reemplazar» | `{confirmModal}` | `isNuevo && modal` | `{!selected \|\| saving !== null}` | `testid=via-modal-confirm` | ViaResponsiblesSection · l.322 |
+| «Guardando… / Asignar / Reemplazar» | `{confirmModal}` | `!(isNuevo) && modal` | `{!selected \|\| saving !== null}` | `testid=via-modal-confirm` | ViaResponsiblesSection · l.427 |
 
-**Fields** (1)
+**Fields** (2)
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
-| «Persona del equipo directivo» | select |  | «-- Seleccionar --», «(lista) {c.name} ({c.email})» | `modal && !(modalCandidates.length === 0)` | `testid=via-modal-select id=via-modal-select (id used by code)` | ViaResponsiblesSection · l.290 |
+| «Persona del equipo directivo» | select |  |  | `isNuevo && modal && !(modalCandidates.length === 0)` | `testid=via-modal-select id=via-modal-select (id used by code)` | ViaResponsiblesSection · l.340 |
+| «Persona del equipo directivo» | select |  | «-- Seleccionar --», «(lista) {c.name} ({c.email})» | `!(isNuevo) && modal && !(modalCandidates.length === 0)` | `testid=via-modal-select id=via-modal-select (id used by code)` | ViaResponsiblesSection · l.400 |
+
+**Pop-ups** (1)
+
+| Name or title | How | Opens when | Texts passed to it | Where |
+|---|---|---|---|---|
+| `Dialog` | component | `{modal !== null}` | description: Elija a la persona del equipo directivo que responderá los registros de esta vía. / Solo es posible mientras la persona actual no haya comenzado ningún registro de esta vía. | ViaResponsiblesSection · l.304 |
 
 **Messages set on the page** (4)
 
 | Text | Set by | When | Where |
 |---|---|---|---|
-| «No se pudieron cargar los registros del equipo directivo.» | `setLoadError` | `!response.ok` | ViaResponsiblesSection · l.87 |
-| «No se pudieron cargar los registros del equipo directivo.» | `setLoadError` |  | ViaResponsiblesSection · l.94 |
-| «No se pudo completar la asignación.» | `setActionError` | `!response.ok` | submit · l.118 |
-| «No se pudo completar la asignación.» | `setActionError` |  | submit · l.126 |
+| «No se pudieron cargar los registros del equipo directivo.» | `setLoadError` | `!response.ok` | ViaResponsiblesSection · l.107 |
+| «No se pudieron cargar los registros del equipo directivo.» | `setLoadError` |  | ViaResponsiblesSection · l.114 |
+| «No se pudo completar la asignación.» | `setActionError` | `!response.ok` | submit · l.141 |
+| «No se pudo completar la asignación.» | `setActionError` |  | submit · l.149 |
 
 **Draws nothing when** (1)
 
 | Condition | Where |
 |---|---|
-| `vias.length === 0` | ViaResponsiblesSection · l.162 |
+| `vias.length === 0` | ViaResponsiblesSection · l.189 |
 
-**Pieces placed here, with the texts and settings handed to them** (2)
+**Pieces placed here, with the texts and settings handed to them** (6)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `DialogPrimitive.Close` | aria-label: Cerrar | `modal` | `testid=via-modal-close` | ViaResponsiblesSection · l.269 |
-| `X` | aria-hidden: true | `modal` |  | ViaResponsiblesSection · l.274 |
+| `Spinner` |  | `loading && isNuevo` |  | ViaResponsiblesSection · l.176 |
+| `CardHeader` |  | `isNuevo` |  | ViaResponsiblesSection · l.201 |
+| `CardTitle` |  | `isNuevo` |  | ViaResponsiblesSection · l.203 |
+| `Field` | label: Persona del equipo directivo | `isNuevo && modal && !(modalCandidates.length === 0)` |  | ViaResponsiblesSection · l.339 |
+| `DialogPrimitive.Close` | aria-label: Cerrar | `!(isNuevo) && modal` | `testid=via-modal-close` | ViaResponsiblesSection · l.379 |
+| `X` | aria-hidden: true | `!(isNuevo) && modal` |  | ViaResponsiblesSection · l.384 |
 
 **Texts kept in lists and helpers in the code (labels, options, status names)** (3)
 
 | Name | Texts | Where |
 |---|---|---|
-| `OUTCOME_LABELS` | «ya estaba asignado», «cancelado (no se vuelve a crear)» | l.43 |
-| `verb` | «Responsable reemplazado / Registros reenviados / Responsable asignado» | submit · l.121 |
-| `summarize()` | «No hay templates publicados en esta vía todavía.» | summarize · l.52 |
+| `OUTCOME_LABELS` | «ya estaba asignado», «cancelado (no se vuelve a crear)» | l.45 |
+| `verb` | «Responsable reemplazado / Registros reenviados / Responsable asignado» | submit · l.144 |
+| `summarize()` | «No hay templates publicados en esta vía todavía.» | summarize · l.72 |
 
 **Other texts written in the code (safety net: not tied to an element by the script)** (1)
 
 | Text | Where |
 |---|---|
-| «No hay templates publicados en esta vía todavía.» | summarize · l.52 |
+| «No hay templates publicados en esta vía todavía.» | summarize · l.72 |
 
-**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (10)
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (12)
 
 | Kind | What | Where |
 |---|---|---|
-| focus | `target.focus()` | ViaResponsiblesSection · l.77 |
-| mark | `testid=via-responsibles-error` | ViaResponsiblesSection · l.156 |
-| mark | `testid=via-responsibles-section` | ViaResponsiblesSection · l.169 |
-| mark | `testid=via-responsibles-notice` | ViaResponsiblesSection · l.178 |
-| mark | `testid=via-responsibles-action-error` | ViaResponsiblesSection · l.184 |
-| mark | `testid=via-row-{via.area}` | ViaResponsiblesSection · l.192 |
-| mark | `testid=via-pending-{via.area}` | ViaResponsiblesSection · l.211 |
-| mark | `testid=via-modal` | ViaResponsiblesSection · l.260 |
-| role | `role=alert` | ViaResponsiblesSection · l.307 |
-| mark | `testid=via-modal-error` | ViaResponsiblesSection · l.307 |
+| focus | `target.focus()` | ViaResponsiblesSection · l.97 |
+| mark | `testid=via-responsibles-error` | ViaResponsiblesSection · l.183 |
+| mark | `testid=via-responsibles-section` | ViaResponsiblesSection · l.199 |
+| mark | `testid=via-responsibles-notice` | ViaResponsiblesSection · l.219 |
+| mark | `testid=via-responsibles-action-error` | ViaResponsiblesSection · l.225 |
+| mark | `testid=via-row-{via.area}` | ViaResponsiblesSection · l.233 |
+| mark | `testid=via-pending-{via.area}` | ViaResponsiblesSection · l.252 |
+| role | `role=alert` | ViaResponsiblesSection · l.356 |
+| mark | `testid=via-modal-error` | ViaResponsiblesSection · l.356 |
+| mark | `testid=via-modal` | ViaResponsiblesSection · l.370 |
+| role | `role=alert` | ViaResponsiblesSection · l.417 |
+| mark | `testid=via-modal-error` | ViaResponsiblesSection · l.417 |
 
 **Values shown from data** (4)
 
-- `{loadError}` — ViaResponsiblesSection · l.156, when `loadError`
-- `{notice.label} :` — ViaResponsiblesSection · l.179, when `notice`
-- `{via.label}` — ViaResponsiblesSection · l.194, when `each vias`
-- `· {via.responsible.email}` — ViaResponsiblesSection · l.200, when `each vias && via.responsible && via.responsible.email`
+- `{loadError}` — ViaResponsiblesSection · l.183, when `loadError`
+- `{notice.label} :` — ViaResponsiblesSection · l.220, when `notice`
+- `{via.label}` — ViaResponsiblesSection · l.235, when `each vias`
+- `· {via.responsible.email}` — ViaResponsiblesSection · l.241, when `each vias && via.responsible && via.responsible.email`
 
-**Other texts on screen** (9)
+**Other texts on screen** (12)
 
-- «Estas vías las responde una persona del equipo directivo de la escuela, no el docente de cada curso.» — ViaResponsiblesSection · l.173
-- «Sin responsable asignado» — ViaResponsiblesSection · l.196, when `each vias`
-- «Aún no hay templates publicados en esta vía. / {via.templates.length} template{via.templates.length === 1 …} publicado{via.templates.length === 1 …}» — ViaResponsiblesSection · l.207, when `each vias`
-- «· {via.pendingTemplates.length} pendiente s de entregar» — ViaResponsiblesSection · l.211, when `each vias && via.responsible && via.pendingTemplates.length > 0`
-- «Asignar responsable / Reemplazar responsable · {modal.via.label}» — ViaResponsiblesSection · l.266, when `modal`
-- «Elija a la persona del equipo directivo que responderá los registros de esta vía. / Solo es posible mientras la persona actual no haya comenzado ningún registro de esta vía.» — ViaResponsiblesSection · l.278, when `modal`
-- «No hay otras personas activas en el equipo directivo de esta escuela.» — ViaResponsiblesSection · l.284, when `modal && modalCandidates.length === 0`
-- «Persona del equipo directivo» (label) — ViaResponsiblesSection · l.287, when `modal && !(modalCandidates.length === 0)`
-- «Cancelar» — ViaResponsiblesSection · l.315, when `modal`
+- «Registros del equipo directivo» — ViaResponsiblesSection · l.203, when `isNuevo`
+- «Estas vías las responde una persona del equipo directivo de la escuela, no el docente de cada curso.» — ViaResponsiblesSection · l.205, when `isNuevo`
+- «Estas vías las responde una persona del equipo directivo de la escuela, no el docente de cada curso.» — ViaResponsiblesSection · l.213, when `!(isNuevo)`
+- «Sin responsable asignado» — ViaResponsiblesSection · l.237, when `each vias`
+- «Aún no hay templates publicados en esta vía. / {via.templates.length} template{via.templates.length === 1 …} publicado{via.templates.length === 1 …}» — ViaResponsiblesSection · l.248, when `each vias`
+- «· {via.pendingTemplates.length} pendiente s de entregar» — ViaResponsiblesSection · l.252, when `each vias && via.responsible && via.pendingTemplates.length > 0`
+- «No hay otras personas activas en el equipo directivo de esta escuela.» — ViaResponsiblesSection · l.337, when `isNuevo && modal && modalCandidates.length === 0`
+- «Asignar responsable / Reemplazar responsable · {modal.via.label}» — ViaResponsiblesSection · l.376, when `!(isNuevo) && modal`
+- «Elija a la persona del equipo directivo que responderá los registros de esta vía. / Solo es posible mientras la persona actual no haya comenzado ningún registro de esta vía.» — ViaResponsiblesSection · l.388, when `!(isNuevo) && modal`
+- «No hay otras personas activas en el equipo directivo de esta escuela.» — ViaResponsiblesSection · l.394, when `!(isNuevo) && modal && modalCandidates.length === 0`
+- «Persona del equipo directivo» (label) — ViaResponsiblesSection · l.397, when `!(isNuevo) && modal && !(modalCandidates.length === 0)`
+- «Cancelar» — ViaResponsiblesSection · l.425, when `!(isNuevo) && modal`
 
 ### components/tutorials/HelpButton.tsx
 
-Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`
+Used by: `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`
 
 **Buttons** (1)
 
@@ -4521,7 +5634,7 @@ Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`, 
 
 ### components/tutorials/HelpDrawer.tsx
 
-Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`
+Used by: `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`
 
 **Titles** (2)
 
@@ -4559,7 +5672,7 @@ Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`, 
 
 ### components/tutorials/VimeoEmbed.tsx
 
-Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`
+Used by: `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`
 
 **Embedded media** (1)
 
@@ -4573,15 +5686,24 @@ Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`, 
 
 ### components/ui/dialog.tsx
 
-Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`
+Used by: `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`
 
 **Other texts on screen** (1)
 
 - «Close» — l.47, hidden by its class (`sr-only`); another control opens it or it is for screen readers
 
+### components/ui/kit/Badge.tsx
+
+Used by: `/school/migration-plan`, `/school/transversal-context/edit`, `/school/transversal-context`
+
+**Values shown from data** (2)
+
+- `{value}` — l.68, when `label`
+- `{label}` — l.69, when `label`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
+
 ### components/ui/kit/Button.tsx
 
-Used by: `/demo/assessments/[templateId]`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`
+Used by: `/admin/context-questions`, `/admin/context-questions/overview`, `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/demo/assessments`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`, `/school/migration-plan`, `/school/transversal-context`
 
 **Buttons** (1)
 
@@ -4605,7 +5727,7 @@ Used by: `/demo/assessments/[templateId]`, `/directivo/assessments/dashboard`, `
 
 ### components/ui/kit/Card.tsx
 
-Used by: `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`
+Used by: `/admin/context-questions`, `/admin/context-questions/overview`, `/demo/assessments/[templateId]/results`, `/demo/assessments`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`, `/school/migration-plan`, `/school/transversal-context`
 
 **Buttons** (1)
 
@@ -4658,7 +5780,7 @@ Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`
 
 ### components/ui/kit/Dialog.tsx
 
-Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`
+Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`, `/school/transversal-context`
 
 **Pieces placed here, with the texts and settings handed to them** (2)
 
@@ -4687,7 +5809,7 @@ Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`
 
 ### components/ui/kit/EmptyState.tsx
 
-Used by: `/directivo/assessments/dashboard`
+Used by: `/admin/context-questions`, `/demo/assessments`, `/directivo/assessments/dashboard`, `/docente/assessments`, `/school/migration-plan`, `/school/transversal-context`
 
 **Values shown from data** (3)
 
@@ -4697,9 +5819,9 @@ Used by: `/directivo/assessments/dashboard`
 
 ### components/ui/kit/Field.tsx
 
-Used by: `/demo/assessments/[templateId]`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`
+Used by: `/admin/context-questions`, `/admin/context-questions/overview`, `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/demo/assessments`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`, `/school/migration-plan`, `/school/transversal-context`
 
-**Fields** (4)
+**Fields** (5)
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
@@ -4707,14 +5829,16 @@ Used by: `/demo/assessments/[templateId]`, `/directivo/assessments/dashboard`, `
 |  | textarea |  |  |  |  | l.237 |
 |  | select |  |  |  |  | l.248 |
 |  | {type} |  |  |  |  | l.268 |
+| «{label}» | {kind} | required |  |  |  | Choice · l.304 |
 
-**Pieces placed here, with the texts and settings handed to them** (3)
+**Pieces placed here, with the texts and settings handed to them** (4)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
 | `AlertCircle` | aria-hidden: true | `error` |  | Field · l.133 |
 | `ChevronDown` | aria-hidden: true | hidden by its class (`hidden`); another control opens it or it is for screen readers |  | l.251 |
 | `Search` | aria-hidden: true |  |  | l.264 |
+| `Check` | aria-hidden: true | `kind === 'checkbox'` · hidden by its class (`hidden`); another control opens it or it is for screen readers |  | Choice · l.314 |
 
 **Texts kept in lists and helpers in the code (labels, options, status names)** (1)
 
@@ -4730,34 +5854,42 @@ Used by: `/demo/assessments/[templateId]`, `/directivo/assessments/dashboard`, `
 | listener | `group.addEventListener('change')` | useAtLeastOneTicked · l.203 |
 | listener | `form.addEventListener('reset')` | useAtLeastOneTicked · l.204 |
 
-**Values shown from data** (3)
+**Values shown from data** (4)
 
 - `{help}` — Field · l.127, when `help`
 - `{children}` — Field · l.157, when `group`
 - `{children}` — Field · l.170
+- `{help}` — Choice · l.330, when `help`
 
-**Other texts on screen** (2)
+**Other texts on screen** (3)
 
 - «{label} {mark}» (label) — Field · l.152, when `group`
 - «{label} {mark}» (label) — Field · l.166
+- «{label}» (label) — Choice · l.302
 
 ### components/ui/kit/Loading.tsx
 
-Used by: `/demo/assessments/[templateId]`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`
+Used by: `/admin/context-questions`, `/admin/context-questions/overview`, `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/demo/assessments`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`, `/school/migration-plan`, `/school/transversal-context`
 
-**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (2)
 
 | Kind | What | Where |
 |---|---|---|
+| role | `role=status` | l.46 |
 | role | `role=status` | l.94 |
 
-**Values shown from data** (1)
+**Values shown from data** (2)
 
+- `{label}` — l.53, when `label`
 - `{label}` — l.105
+
+**Other texts on screen** (1)
+
+- «Cargando…» — l.53, when `!(label)`, hidden by its class (`sr-only`); another control opens it or it is for screen readers
 
 ### components/ui/kit/Notice.tsx
 
-Used by: `/demo/assessments/[templateId]`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`
+Used by: `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/demo/assessments`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/school/migration-plan`, `/school/transversal-context`
 
 **Values shown from data** (1)
 
@@ -4765,7 +5897,7 @@ Used by: `/demo/assessments/[templateId]`, `/directivo/assessments/dashboard`, `
 
 ### components/ui/kit/PageHeader.tsx
 
-Used by: `/demo/assessments/[templateId]`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`
+Used by: `/admin/context-questions`, `/admin/context-questions/overview`, `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/demo/assessments`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`, `/school/migration-plan`, `/school/transversal-context`
 
 **Titles** (1)
 
@@ -4802,7 +5934,7 @@ Used by: `/demo/assessments/[templateId]`, `/directivo/assessments/dashboard`, `
 
 ### components/ui/kit/Table.tsx
 
-Used by: `/directivo/assessments/dashboard`
+Used by: `/admin/context-questions`, `/admin/context-questions/overview`, `/demo/assessments/[templateId]/results`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]/results`, `/school/migration-plan`
 
 **Buttons** (1)
 
@@ -5057,7 +6189,7 @@ Used by: `/admin/assessment-builder/create`, `/admin/assessment-builder`
 
 ### lib/tutorials/content.ts
 
-Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`
+Used by: `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`
 
 **Texts kept in lists and helpers in the code (labels, options, status names)** (1)
 
@@ -5141,27 +6273,27 @@ Used by: `/admin/context-questions`, `/admin/context-questions/overview`
 | `/api/admin/assessment-builder/templates/[templateId]/snapshots/[snapshotId]` | `pages/api/admin/assessment-builder/templates/[templateId]/snapshots/[snapshotId].ts` | GET | **no screen** | `__tests__/api/assessment-builder/consultor-reads-by-rule.test.ts` |
 | `/api/admin/assessment-builder/templates/[templateId]/versions` | `pages/api/admin/assessment-builder/templates/[templateId]/versions.ts` | GET | `/admin/assessment-builder/[templateId]` | `__tests__/api/assessment-builder/consultor-reads-by-rule.test.ts`, `pages/admin/assessment-builder/[templateId]/index.tsx` |
 | `/api/admin/assessment-builder/templates` | `pages/api/admin/assessment-builder/templates/index.ts` | GET, POST | `/admin/assessment-builder`, `/admin/assessment-builder/create` | `__tests__/api/assessment-builder/templates.test.ts`, `pages/admin/assessment-builder/create.tsx`, `pages/admin/assessment-builder/index.tsx` |
-| `/api/admin/context-questions/[id]` | `pages/api/admin/context-questions/[id].ts` | DELETE, PUT | `/admin/context-questions` | `pages/admin/context-questions/index.tsx`, `tests/e2e/context-questions/admin-crud.spec.ts`, `tests/e2e/context-questions/api-security.spec.ts` |
-| `/api/admin/context-questions` | `pages/api/admin/context-questions/index.ts` | GET, POST | `/admin/context-questions` | `pages/admin/context-questions/index.tsx`, `tests/e2e/context-questions/admin-crud.spec.ts`, `tests/e2e/context-questions/api-security.spec.ts` |
-| `/api/admin/context-questions/overview` | `pages/api/admin/context-questions/overview.ts` | GET | `/admin/context-questions/overview` | `pages/admin/context-questions/overview.tsx`, `tests/e2e/context-questions/api-security.spec.ts` |
+| `/api/admin/context-questions/[id]` | `pages/api/admin/context-questions/[id].ts` | DELETE, PUT | `/admin/context-questions` | `__tests__/pages/admin/context-questions.clasico.test.tsx`, `__tests__/pages/admin/context-questions.nuevo.test.tsx`, `__tests__/pages/admin/context-questions.sameRequests.test.tsx`, `pages/admin/context-questions/index.tsx`, `tests/e2e/context-questions/admin-crud.spec.ts` +1 |
+| `/api/admin/context-questions` | `pages/api/admin/context-questions/index.ts` | GET, POST | `/admin/context-questions` | `__tests__/helpers/gc3cPreguntas.ts`, `__tests__/pages/admin/context-questions.clasico.test.tsx`, `__tests__/pages/admin/context-questions.nuevo.test.tsx`, `__tests__/pages/admin/context-questions.sameRequests.test.tsx`, `pages/admin/context-questions/index.tsx` +2 |
+| `/api/admin/context-questions/overview` | `pages/api/admin/context-questions/overview.ts` | GET | `/admin/context-questions/overview` | `__tests__/helpers/gc3bOverviewFixtures.ts`, `pages/admin/context-questions/overview.tsx`, `tests/e2e/context-questions/api-security.spec.ts` |
 | `/api/demo/assessments/[templateId]` | `pages/api/demo/assessments/[templateId].ts` | GET | `/demo/assessments/[templateId]` | `__tests__/api/demo/demo-assessments-read-access.test.ts`, `__tests__/pages/demo/demo-registro.clasico.test.tsx`, `__tests__/pages/demo/demo-registro.nuevo.test.tsx`, `pages/demo/assessments/[templateId]/index.tsx` |
-| `/api/demo/assessments` | `pages/api/demo/assessments/index.ts` | GET | `/demo/assessments` | `__tests__/api/demo/demo-assessments-read-access.test.ts`, `pages/demo/assessments/index.tsx` |
+| `/api/demo/assessments` | `pages/api/demo/assessments/index.ts` | GET | `/demo/assessments` | `__tests__/api/demo/demo-assessments-read-access.test.ts`, `__tests__/helpers/gc3cDemos.ts`, `pages/demo/assessments/index.tsx` |
 | `/api/directivo/assessments/course-results` | `pages/api/directivo/assessments/course-results.ts` | GET | `/directivo/assessments/dashboard` | `__tests__/api/assessment-builder/dashboard.test.ts`, `__tests__/api/assessment-builder/results-school-choice.test.ts`, `__tests__/helpers/directivoResultsFakes.tsx`, `__tests__/pages/directivo-dashboard-school-choice.test.tsx`, `__tests__/pages/directivo-dashboard.clasico.test.tsx` +2 |
 | `/api/directivo/assessments/school-results` | `pages/api/directivo/assessments/school-results.ts` | GET | `/directivo/assessments/dashboard` | `__tests__/api/assessment-builder/dashboard.test.ts`, `__tests__/api/assessment-builder/results-school-choice.test.ts`, `__tests__/api/assessment-builder/school-results-same-summary.test.ts`, `__tests__/helpers/directivoResultsFakes.tsx`, `__tests__/pages/directivo-dashboard-school-choice.test.tsx` +3 |
 | `/api/docente/assessments/[instanceId]` | `pages/api/docente/assessments/[instanceId]/index.ts` | GET | `/docente/assessments/[instanceId]` | `__tests__/api/assessment-builder/docente-assessments.test.ts`, `__tests__/api/assessment-builder/response-load-failure.test.ts`, `__tests__/api/docente/assessments/get-progress.test.ts`, `__tests__/api/docente/assessments/instrument-read-access.test.ts`, `__tests__/pages/docente/assessment-form-autosave.test.tsx` +6 |
 | `/api/docente/assessments/[instanceId]/responses` | `pages/api/docente/assessments/[instanceId]/responses.ts` | PUT | `/docente/assessments/[instanceId]` | `__tests__/api/assessment-builder/traspaso.test.ts`, `__tests__/api/docente/assessments/responses.test.ts`, `__tests__/api/docente/assessments/save-send-read-access.test.ts`, `__tests__/pages/docente/assessment-form-autosave.test.tsx`, `__tests__/pages/docente/assessment-form.clasico.test.tsx` +4 |
-| `/api/docente/assessments/[instanceId]/results` | `pages/api/docente/assessments/[instanceId]/results.ts` | GET | `/docente/assessments/[instanceId]/results` | `__tests__/api/docente/assessments/results-read-access.test.ts`, `pages/docente/assessments/[instanceId]/results.tsx`, `tests/e2e/assessment-results.spec.ts` |
+| `/api/docente/assessments/[instanceId]/results` | `pages/api/docente/assessments/[instanceId]/results.ts` | GET | `/docente/assessments/[instanceId]/results` | `__tests__/api/docente/assessments/results-read-access.test.ts`, `__tests__/pages/docente/assessment-results.clasico.test.tsx`, `__tests__/pages/docente/assessment-results.look.test.tsx`, `__tests__/pages/docente/assessment-results.nuevo.test.tsx`, `__tests__/pages/docente/assessment-results.sameRequests.test.tsx` +2 |
 | `/api/docente/assessments/[instanceId]/submit` | `pages/api/docente/assessments/[instanceId]/submit.ts` | POST | `/docente/assessments/[instanceId]` | `__tests__/api/docente/assessments/save-send-read-access.test.ts`, `__tests__/api/docente/assessments/submit.test.ts`, `__tests__/pages/docente/assessment-form-autosave.test.tsx`, `__tests__/pages/docente/assessment-form.clasico.test.tsx`, `hooks/useAssessmentResponseForm.ts` +1 |
-| `/api/docente/assessments` | `pages/api/docente/assessments/index.ts` | GET | `/docente/assessments` | `__tests__/api/assessment-builder/docente-assessments.test.ts`, `__tests__/api/docente/assessments/instrument-read-access.test.ts`, `__tests__/pages/docente/assessments-list-cards.test.tsx`, `pages/docente/assessments/index.tsx`, `tests/e2e/assessment-delivery.spec.ts` |
-| `/api/school/change-history` | `pages/api/school/change-history/index.ts` | GET | `/school/migration-plan`, `/school/transversal-context`, `/school/transversal-context/edit` | `__tests__/api/school/change-history.test.ts`, `__tests__/pages/school/transversal-context-assign.test.tsx`, `components/school/ChangeHistorySection.tsx` |
-| `/api/school/completion-status` | `pages/api/school/completion-status/index.ts` | GET | `/school/migration-plan`, `/school/transversal-context` | `__tests__/api/school/completion-status.test.ts`, `__tests__/pages/school/migration-plan-denied-state.test.tsx`, `__tests__/pages/school/transversal-context-assign.test.tsx`, `__tests__/pages/school/transversal-context-late-answer.test.tsx`, `__tests__/pages/school/transversal-context-replace.test.tsx` +3 |
-| `/api/school/migration-plan` | `pages/api/school/migration-plan/index.ts` | GET, PUT | `/school/migration-plan` | `__tests__/api/school/migration-plan-assignment-auth.test.ts`, `__tests__/pages/school/migration-plan-denied-state.test.tsx`, `pages/school/migration-plan/index.tsx` |
-| `/api/school/transversal-context/assign-docente` | `pages/api/school/transversal-context/assign-docente.ts` | POST | `/school/transversal-context` | `__tests__/api/school/assign-docente.test.ts`, `__tests__/pages/school/transversal-context-assign.test.tsx`, `__tests__/pages/school/transversal-context-resend.test.tsx`, `pages/school/transversal-context/index.tsx` |
-| `/api/school/transversal-context/custom-responses` | `pages/api/school/transversal-context/custom-responses.ts` | GET, POST | `/school/transversal-context`, `/school/transversal-context/edit` | `__tests__/api/school/audit-logging.test.ts`, `__tests__/api/school/custom-responses.test.ts`, `__tests__/pages/school/transversal-context-assign.test.tsx`, `__tests__/pages/school/transversal-context-edit.test.tsx`, `__tests__/pages/school/transversal-context-late-answer.test.tsx` +5 |
-| `/api/school/transversal-context/docentes` | `pages/api/school/transversal-context/docentes.ts` | GET | `/school/transversal-context` | `__tests__/api/school/transversal-context-docentes.test.ts`, `__tests__/pages/school/transversal-context-assign.test.tsx`, `__tests__/pages/school/transversal-context-replace.test.tsx`, `pages/school/transversal-context/index.tsx` |
-| `/api/school/transversal-context` | `pages/api/school/transversal-context/index.ts` | GET, POST | `/school/transversal-context`, `/school/transversal-context/edit` | `__tests__/api/school/custom-responses.test.ts`, `__tests__/api/school/transversal-context-index.test.ts`, `__tests__/pages/school/transversal-context-assign.test.tsx`, `__tests__/pages/school/transversal-context-edit.test.tsx`, `__tests__/pages/school/transversal-context-late-answer.test.tsx` +4 |
-| `/api/school/transversal-context/questions` | `pages/api/school/transversal-context/questions.ts` | GET | `/school/transversal-context`, `/school/transversal-context/edit` | `__tests__/pages/school/transversal-context-assign.test.tsx`, `__tests__/pages/school/transversal-context-edit.test.tsx`, `__tests__/pages/school/transversal-context-late-answer.test.tsx`, `__tests__/pages/school/transversal-context-replace.test.tsx`, `__tests__/pages/school/transversal-context-resend.test.tsx` +3 |
-| `/api/school/transversal-context/replace-docente` | `pages/api/school/transversal-context/replace-docente.ts` | POST | `/school/transversal-context` | `__tests__/api/school/replace-docente.test.ts`, `__tests__/pages/school/transversal-context-assign.test.tsx`, `__tests__/pages/school/transversal-context-replace.test.tsx`, `pages/school/transversal-context/index.tsx` |
-| `/api/school/transversal-context/schools` | `pages/api/school/transversal-context/schools.ts` | GET | `/directivo/assessments/dashboard`, `/school/migration-plan`, `/school/transversal-context` | `__tests__/api/school/transversal-context-schools.test.ts`, `__tests__/helpers/directivoResultsFakes.tsx`, `__tests__/pages/directivo-dashboard-school-choice.test.tsx`, `__tests__/pages/directivo-dashboard.clasico.test.tsx`, `__tests__/pages/school/migration-plan-denied-state.test.tsx` +4 |
-| `/api/school/transversal-context/via-responsibles` | `pages/api/school/transversal-context/via-responsibles.ts` | GET, POST | `/school/transversal-context` | `__tests__/api/school/via-responsibles-consultor-reads-by-rule.test.ts`, `__tests__/api/school/via-responsibles-sanitize.test.ts`, `__tests__/api/school/via-responsibles.test.ts`, `components/school/ViaResponsiblesSection.tsx` |
+| `/api/docente/assessments` | `pages/api/docente/assessments/index.ts` | GET | `/docente/assessments` | `__tests__/api/assessment-builder/docente-assessments.test.ts`, `__tests__/api/docente/assessments/instrument-read-access.test.ts`, `__tests__/helpers/gc3cDocente.ts`, `__tests__/pages/docente/assessments-list-cards.test.tsx`, `__tests__/pages/docente/assessments-list.nuevo.test.tsx` +2 |
+| `/api/school/change-history` | `pages/api/school/change-history/index.ts` | GET | `/school/migration-plan`, `/school/transversal-context`, `/school/transversal-context/edit` | `__tests__/api/school/change-history.test.ts`, `__tests__/components/school/schoolPieces.lookChange.test.tsx`, `__tests__/components/school/schoolPieces.nuevo.test.tsx`, `__tests__/helpers/gc3aFakes.tsx`, `__tests__/helpers/gc3aScripts.tsx` +6 |
+| `/api/school/completion-status` | `pages/api/school/completion-status/index.ts` | GET | `/school/migration-plan`, `/school/transversal-context` | `__tests__/api/school/completion-status.test.ts`, `__tests__/helpers/gc3aFakes.tsx`, `__tests__/helpers/gc3aScripts.tsx`, `__tests__/helpers/gc3bPlanFixtures.ts`, `__tests__/pages/school/migration-plan-denied-state.test.tsx` +7 |
+| `/api/school/migration-plan` | `pages/api/school/migration-plan/index.ts` | GET, PUT | `/school/migration-plan` | `__tests__/api/school/migration-plan-assignment-auth.test.ts`, `__tests__/helpers/gc3bPlanFixtures.ts`, `__tests__/pages/school/migration-plan-denied-state.test.tsx`, `__tests__/pages/school/migration-plan.nuevo.test.tsx`, `pages/school/migration-plan/index.tsx` |
+| `/api/school/transversal-context/assign-docente` | `pages/api/school/transversal-context/assign-docente.ts` | POST | `/school/transversal-context` | `__tests__/api/school/assign-docente.test.ts`, `__tests__/helpers/gc3aFakes.tsx`, `__tests__/helpers/gc3aScripts.tsx`, `__tests__/pages/school/transversal-context-assign.test.tsx`, `__tests__/pages/school/transversal-context-resend.test.tsx` +2 |
+| `/api/school/transversal-context/custom-responses` | `pages/api/school/transversal-context/custom-responses.ts` | GET, POST | `/school/transversal-context`, `/school/transversal-context/edit` | `__tests__/api/school/audit-logging.test.ts`, `__tests__/api/school/custom-responses.test.ts`, `__tests__/helpers/gc3aFakes.tsx`, `__tests__/helpers/gc3bEditFixtures.ts`, `__tests__/pages/school/transversal-context-assign.test.tsx` +7 |
+| `/api/school/transversal-context/docentes` | `pages/api/school/transversal-context/docentes.ts` | GET | `/school/transversal-context` | `__tests__/api/school/transversal-context-docentes.test.ts`, `__tests__/helpers/gc3aFakes.tsx`, `__tests__/helpers/gc3aScripts.tsx`, `__tests__/pages/school/transversal-context-assign.test.tsx`, `__tests__/pages/school/transversal-context-replace.test.tsx` +2 |
+| `/api/school/transversal-context` | `pages/api/school/transversal-context/index.ts` | GET, POST | `/school/transversal-context`, `/school/transversal-context/edit` | `__tests__/api/school/custom-responses.test.ts`, `__tests__/api/school/transversal-context-index.test.ts`, `__tests__/helpers/gc3aFakes.tsx`, `__tests__/helpers/gc3aScripts.tsx`, `__tests__/helpers/gc3bEditFixtures.ts` +8 |
+| `/api/school/transversal-context/questions` | `pages/api/school/transversal-context/questions.ts` | GET | `/school/transversal-context`, `/school/transversal-context/edit` | `__tests__/helpers/gc3aFakes.tsx`, `__tests__/helpers/gc3aScripts.tsx`, `__tests__/helpers/gc3bEditFixtures.ts`, `__tests__/pages/school/transversal-context-assign.test.tsx`, `__tests__/pages/school/transversal-context-edit.test.tsx` +6 |
+| `/api/school/transversal-context/replace-docente` | `pages/api/school/transversal-context/replace-docente.ts` | POST | `/school/transversal-context` | `__tests__/api/school/replace-docente.test.ts`, `__tests__/helpers/gc3aFakes.tsx`, `__tests__/helpers/gc3aScripts.tsx`, `__tests__/pages/school/transversal-context-assign.test.tsx`, `__tests__/pages/school/transversal-context-replace.test.tsx` +2 |
+| `/api/school/transversal-context/schools` | `pages/api/school/transversal-context/schools.ts` | GET | `/directivo/assessments/dashboard`, `/school/migration-plan`, `/school/transversal-context` | `__tests__/api/school/transversal-context-schools.test.ts`, `__tests__/helpers/directivoResultsFakes.tsx`, `__tests__/helpers/gc3aFakes.tsx`, `__tests__/helpers/gc3aScripts.tsx`, `__tests__/helpers/gc3bPlanFixtures.ts` +10 |
+| `/api/school/transversal-context/via-responsibles` | `pages/api/school/transversal-context/via-responsibles.ts` | GET, POST | `/school/transversal-context` | `__tests__/api/school/via-responsibles-consultor-reads-by-rule.test.ts`, `__tests__/api/school/via-responsibles-sanitize.test.ts`, `__tests__/api/school/via-responsibles.test.ts`, `__tests__/components/school/schoolPieces.nuevo.test.tsx`, `__tests__/helpers/gc3aFakes.tsx` +2 |
 

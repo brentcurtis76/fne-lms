@@ -21,6 +21,9 @@ import type {
   SchoolTransversalContext,
 } from '@/types/assessment-builder';
 import { GRADE_LEVEL_LABELS } from '@/types/assessment-builder';
+import { useLook } from '@/contexts/LookContext';
+import { ResumenRespuestasNuevo } from '@/components/gestor-nuevo/resumen/ResumenRespuestasNuevo';
+import { CRUMBS_RESUMEN } from '@/components/gestor-nuevo/resumen/resumenNuevo';
 
 // ---------------------------------------------------------------------------
 // Types for the API response
@@ -145,6 +148,10 @@ export default function ContextQuestionsOverview() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, isAdmin]);
+
+  // Redesign, release GC3: the new look (an account that chose it) draws its own view of this page's state;
+  // while the look is unknown it counts as today's.
+  const isNuevo = useLook().look === 'nuevo';
 
   const initializeAuth = async () => {
     try {
@@ -271,6 +278,35 @@ export default function ContextQuestionsOverview() {
   // -----------------------------------------------------------------------
   // Render
   // -----------------------------------------------------------------------
+
+  // The new look: the same states on the same conditions (loading inside the frame; not an admin: nothing).
+  if (isNuevo) {
+    if (!loading && !isAdmin) {
+      return null;
+    }
+    return (
+      <MainLayout
+        user={user}
+        currentPage="context-overview"
+        pageTitle=""
+        breadcrumbs={CRUMBS_RESUMEN}
+        isAdmin={isAdmin}
+        onLogout={handleLogout}
+        avatarUrl={avatarUrl}
+      >
+        <ResumenRespuestasNuevo
+          loading={loading}
+          data={data}
+          dataLoading={dataLoading}
+          totalSchools={totalSchools}
+          schoolsWithStructural={schoolsWithStructural}
+          schoolsWithCustom={schoolsWithCustom}
+          renderGradeLevels={renderGradeLevels}
+          renderCustomCell={renderCustomCell}
+        />
+      </MainLayout>
+    );
+  }
 
   if (loading) {
     return (

@@ -1,5 +1,9 @@
 import React, { useState } from 'react';
 import { CheckCircle, Clock } from 'lucide-react';
+import { useLook } from '@/contexts/LookContext';
+// The kit's pieces by their own files: the index would also load pieces this badge does not draw.
+import { Badge } from '@/components/ui/kit/Badge';
+import AyudaFlotante from '@/components/gestor-nuevo/AyudaFlotante';
 
 interface CompletionStatusBadgeProps {
   isCompleted: boolean;
@@ -25,6 +29,49 @@ const CompletionStatusBadge: React.FC<CompletionStatusBadgeProps> = ({
   lastUpdatedAt,
 }) => {
   const [showTooltip, setShowTooltip] = useState(false);
+  // Redesign, Gestor de Cambio, release GC3: the new look (an account that chose it) draws the kit's badge;
+  // the words, the role, the focus and the help bubble are today's.
+  const isNuevo = useLook().look === 'nuevo';
+
+  if (isNuevo) {
+    if (!isCompleted) {
+      return (
+        <Badge tone="warning" plain>
+          <Clock className="h-3 w-3" />
+          Pendiente
+        </Badge>
+      );
+    }
+    return (
+      <Badge
+        tone="success"
+        plain
+        className="relative cursor-default"
+        tabIndex={0}
+        onMouseEnter={() => setShowTooltip(true)}
+        onMouseLeave={() => setShowTooltip(false)}
+        onFocus={() => setShowTooltip(true)}
+        onBlur={() => setShowTooltip(false)}
+        role="status"
+        aria-label={`Completado${completedByName ? ` por ${completedByName}` : ''}`}
+      >
+        <CheckCircle className="h-3 w-3" />
+        Completado
+        <AyudaFlotante abierta={showTooltip && Boolean(completedByName || lastUpdatedByName)}>
+          {completedByName && completedAt && (
+            <span className="block">
+              Completado por {completedByName} el {formatDate(completedAt)}.
+            </span>
+          )}
+          {lastUpdatedByName && lastUpdatedAt && (
+            <span className="block mt-0.5">
+              Última modificación por {lastUpdatedByName} el {formatDate(lastUpdatedAt)}.
+            </span>
+          )}
+        </AyudaFlotante>
+      </Badge>
+    );
+  }
 
   if (!isCompleted) {
     return (

@@ -170,7 +170,7 @@ const RegistroNuevo: React.FC<{ modelo: RegistroNuevoModelo }> = ({ modelo }) =>
           {borrador?.show && (
             <Notice tone="warning" role="alert" title="Encontramos un borrador pendiente en este navegador" data-testid="registro-nuevo-borrador">
               <p className="mt-1">Puedes recuperarlo para continuar. Sus respuestas reemplazarán las correspondientes del formulario; las demás se conservarán. Si otra persona o pestaña actualizó el registro, revisa antes de recuperar.</p>
-              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 [&>button]:whitespace-normal">
                 {borrador.recovery.map((draft) => (
                   <Button key={draft.key} size="sm" data-testid="recover-assessment-draft" onClick={() => borrador.onRecover(draft.key)}>
                     Recuperar borrador ({new Date(draft.savedAt).toLocaleString('es-CL')})

@@ -10,7 +10,7 @@ export function NivelMarca({ nivel, nombre }: { nivel: number; nombre?: string }
   return (
     <span
       data-testid="nivel-marca"
-      className="inline-flex items-center gap-2 whitespace-nowrap text-sm font-semibold text-brand_primary"
+      className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-brand_primary"
     >
       <span aria-hidden="true" className="inline-flex flex-none gap-0.5">
         {[1, 2, 3, 4].map((i) => (

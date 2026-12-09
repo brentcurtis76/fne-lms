@@ -1,0 +1,11 @@
+{
+  "DR-P1. no session: /login; a session never answered; a router without instanceId": "d13f123105692d967a52b715a3bf9fef7c98af72dd65136b52f2b6a92cb3e8c0",
+  "DR-P2. the results held: «Cargando...»": "760f439a5c53ada1a25ab20ff1f1da3df45c146ac05b296ade69c33d4a0624f4",
+  "DR-P3. the results refused: toast, back to the list, «No se encontraron resultados»": "3a64c0b3520f2db1a9d88eadc854e4ecfd2acf4ff5e4df6226f0f88226c67972",
+  "DR-P4. objectives, gaps with six critical, three modules (radar), GT, meets": "8e701b4199df4e3391f4e8c73da29c73d6fc5e7a45aa02cbddd9c4ea9cfb7442",
+  "DR-P5. modules only, no gaps, two modules (no radar), GI, in development, one strength only": "b8191eb766dc0bd937527fa72d763b2a44569f206123771c2b59f7ba8513a5a7",
+  "DR-P6. gaps with no critical but behind ones (seven); no strengths at all; no modules": "cf1b8c7442f9ed0b00f39652f0aeace02438ed6b312188b988f2edc71be6bf07",
+  "DR-P7. opening and closing module cards": "b1159aca2c0bd86c4942d8e4bc1a29e6d9081ce13745dfbb30edbf2873de16bb",
+  "DR-P8. no avatar; the frame’s sign-out": "97b00c68b07dfc0d19d12197d440826d4f583dc1484ff468332b0fd509e68338",
+  "DR-P9. the page component’s hooks, in order": "86a3fa8d6e287385c67ddd3eabc945b350990c6cb533a9de25b3b2f7b59f8582"
+}

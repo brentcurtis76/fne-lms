@@ -251,6 +251,20 @@ export const FakeLink = React.forwardRef<HTMLAnchorElement, any>(function FakeLi
   );
 });
 
+/**
+ * A stand-in for a piece the page only places (the school pieces): it prints the props it is given, and writes
+ * down each of its mounts and unmounts in the log, so a test sees where and how often it is mounted.
+ */
+export function pieceMarker(name: string) {
+  return function PieceMarker(props: any) {
+    React.useEffect(() => {
+      log({ mount: name });
+      return () => log({ unmount: name });
+    }, []);
+    return <div data-marker={name} data-props={describeProps(props)} />;
+  };
+}
+
 // ── Per test ──
 
 export function reset(scenario: Scenario) {

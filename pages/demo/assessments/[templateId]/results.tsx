@@ -30,6 +30,8 @@ import {
 import type { ModuleResult } from '@/components/assessment/results';
 import type { ResponseData } from '@/components/assessment';
 import type { FrequencyConfig } from '@/types/assessment-builder';
+import { useLook } from '@/contexts/LookContext';
+import ResultadosNuevo, { ResultadosEstadoNuevo } from '@/components/assessment/results/nuevo/ResultadosNuevo';
 
 interface StoredIndicator {
   id: string;
@@ -252,6 +254,26 @@ const DemoAssessmentResults: React.FC = () => {
     router.push(`/demo/assessments/${templateId}?openYearSelector=1`);
   };
 
+  // Redesign GC3 (part C): an account on the new look gets its own view of this page's state; while the look is
+  // unknown it counts as today's. State, effects, the scores and the handlers stay above, used by both views.
+  const isNuevo = useLook().look === 'nuevo';
+
+  if (isNuevo && (loading || !user || !scoringResults || !storedData)) {
+    return (
+      <MainLayout
+        user={user}
+        currentPage="assessments"
+        pageTitle=""
+        breadcrumbs={[]}
+        isAdmin={false}
+        onLogout={handleLogout}
+        avatarUrl={avatarUrl}
+      >
+        <ResultadosEstadoNuevo cargando={loading || !user} />
+      </MainLayout>
+    );
+  }
+
   // Loading state
   if (loading || !user) {
     return (
@@ -285,6 +307,42 @@ const DemoAssessmentResults: React.FC = () => {
       .map((m) => moduleMap.get(m.moduleId))
       .filter((m): m is ModuleResult => m !== undefined),
   })) ?? null;
+
+  if (isNuevo) {
+    return (
+      <MainLayout
+        user={user}
+        currentPage="assessments"
+        pageTitle=""
+        breadcrumbs={[]}
+        isAdmin={false}
+        onLogout={handleLogout}
+        avatarUrl={avatarUrl}
+      >
+        <ResultadosNuevo
+          subtitulo={`${areaLabel} - ${template.name}`}
+          demo={{ onBack: handleBackToForm, onChangeYear: handleChangeYear, onReset: handleReset }}
+          totalScore={scoringResults.totalScore}
+          overallLevel={scoringResults.overallLevel}
+          overallLevelLabel={scoringResults.overallLevelLabel}
+          expectedLevelLabel={scoringResults.expectedLevelLabel}
+          meetsExpectations={scoringResults.meetsExpectations}
+          transformationYear={storedData.year}
+          generationType={storedData.generationType}
+          indicatorsAboveExpectation={scoringResults.stats.indicatorsAboveExpectation}
+          totalIndicators={scoringResults.stats.totalIndicators}
+          strongestModule={scoringResults.stats.strongestModule}
+          weakestModule={scoringResults.stats.weakestModule}
+          gapAnalysis={scoringResults.gapAnalysis}
+          objectiveScores={enrichedObjectiveScores}
+          moduleScores={scoringResults.moduleScores}
+          expandedModules={expandedModules}
+          onToggleModule={toggleModule}
+          pie={{ tipo: 'demo', year: storedData.year, genLabel }}
+        />
+      </MainLayout>
+    );
+  }
 
   return (
     <MainLayout

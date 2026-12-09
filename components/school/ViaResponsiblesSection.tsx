@@ -176,11 +176,13 @@ export default function ViaResponsiblesSection({ schoolId }: { schoolId: number 
 
     return (
       <Card className="mt-6 overflow-hidden" data-testid="via-responsibles-section">
-        <CardHeader className="block">
-          <CardTitle>Registros del equipo directivo</CardTitle>
-          <p className="mt-1 text-sm text-gray-600 nuevo:text-[0.8125rem]">
-            Estas vías las responde una persona del equipo directivo de la escuela, no el docente de cada curso.
-          </p>
+        <CardHeader>
+          <div className="grid gap-1">
+            <CardTitle>Registros del equipo directivo</CardTitle>
+            <p className="text-sm text-gray-600 nuevo:text-[0.8125rem]">
+              Estas vías las responde una persona del equipo directivo de la escuela, no el docente de cada curso.
+            </p>
+          </div>
         </CardHeader>
 
         {notice && (

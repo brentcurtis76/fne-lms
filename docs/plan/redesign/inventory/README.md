@@ -2,7 +2,7 @@
 
 What every screen of the platform offers today, so the redesign can prove that nothing is lost (PLAN.md, "The no-loss rules": the inventory is the contract).
 
-Read from commit `51afe412fb6bda2ad7e4d22fe4a0dcaaed659afa` (2026-12-09).
+Read from commit `48ac49f5412def0b8a4ab66a31301e8d11c37bc3` (2026-12-10).
 
 ## How to use it
 
@@ -37,7 +37,7 @@ What reading the code cannot see is added by the walk by sight and kept in `anno
 | [Tareas y quizzes (assignments, group work, quiz review)](05-tareas.md) | 9 | 14 | 19 | 579 |
 | [Sesiones y consultorías (sessions, approvals, video meetings)](06-sesiones.md) | 11 | 34 | 75 | 2587 |
 | [Espacio Colaborativo y comunidades](07-espacio-colaborativo.md) | 4 | 21 | 73 | 1729 |
-| [Gestor de Cambio (registros, context, migration plan, results)](08-gestor-de-cambio.md) | 16 | 41 | 86 | 2622 |
+| [Gestor de Cambio (registros, context, migration plan, results)](08-gestor-de-cambio.md) | 16 | 41 | 102 | 3217 |
 | [Vías de Transformación (to be deleted)](09-vias-transformacion.md) | 10 | 17 | 0 | 0 |
 | [Licitaciones (processes, templates, proposals)](10-licitaciones.md) | 11 | 42 | 32 | 1621 |
 | [Gestión (clients, contracts, quotes)](11-gestion.md) | 7 | 16 | 23 | 1308 |
@@ -50,7 +50,7 @@ What reading the code cannot see is added by the walk by sight and kept in `anno
 | [QA (the platform's own test tool)](18-qa.md) | 16 | 21 | 13 | 1237 |
 | [Sistema (configuration, support, roadmap, test and debug pages, scheduled jobs)](19-sistema.md) | 4 | 28 | 8 | 308 |
 | [Sitio público (nuevaeducacion.org pages; not part of the platform redesign)](20-sitio-publico.md) | 11 | 5 | 36 | 936 |
-| **Total** | **173** | **402** | | **22101** |
+| **Total** | **173** | **402** | | **22696** |
 
 The menu has 18 entries at the top level and 62 children (`NAVIGATION_ITEMS` in `components/layout/Sidebar.tsx`).
 

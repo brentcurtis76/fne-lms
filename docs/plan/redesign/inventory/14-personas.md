@@ -1,7 +1,7 @@
 # Personas (users, schools, networks, roles, profile)
 
 Area `14-personas`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `51afe412f` (2026-12-09).
+Read from commit `48ac49f54` (2026-12-10).
 
 7 screen files, 33 API files, 24 pieces.
 
@@ -2787,7 +2787,7 @@ Used by: `/admin/school-users`, `/admin/user-management`, `/profile`
 | `/api/admin/update-user` | `pages/api/admin/update-user.ts` | POST | `/admin/school-users`, `/admin/user-management` | `__tests__/api/admin/update-user.test.ts`, `__tests__/components/UserEditModal.disableSchoolEdit.test.tsx`, `components/admin/UserEditModal.tsx`, `scripts/populate-qa-scenarios.js`, `scripts/seed-qa-phase2-final.js` +2 |
 | `/api/admin/user-roles` | `pages/api/admin/user-roles.ts` | GET | `/admin/school-users`, `/admin/user-management` | `__tests__/api/admin/user-roles.test.ts`, `__tests__/components/RoleAssignmentModal.allowedRoles.test.tsx`, `__tests__/components/RoleAssignmentModal.liderCommunityMode.test.tsx`, `components/RoleAssignmentModal.tsx` |
 | `/api/admin/users` | `pages/api/admin/users.ts` | GET | `/admin/assignment-matrix`, `/admin/school-users`, `/admin/user-management` | `__tests__/api/admin/users-list.test.ts`, `__tests__/middleware.forced-password-change.test.ts`, `__tests__/middleware.test.ts`, `__tests__/pages/admin/school-users.test.tsx`, `components/admin/assignment-matrix/hooks/useAssignmentMatrix.ts` +5 |
-| `/api/admin/users/search` | `pages/api/admin/users/search.ts` | GET | `/admin/assessment-builder/[templateId]` | `pages/admin/assessment-builder/[templateId]/index.tsx` |
+| `/api/admin/users/search` | `pages/api/admin/users/search.ts` | GET | `/admin/assessment-builder/[templateId]` | `__tests__/helpers/gc4C2bFakes.tsx`, `__tests__/pages/admin/assessment-builder-editor.sameRequests.test.tsx`, `pages/admin/assessment-builder/[templateId]/index.tsx` |
 | `/api/user/onboarding-state` | `pages/api/user/onboarding-state.ts` | GET, PUT | `/admin/qa`, `/admin/qa/coverage`, `/admin/qa/feature-checklist`, `/admin/qa/lighthouse`, `/admin/qa/load-tests` | `hooks/useOnboarding.ts` |
 | `/api/users/[userId]/school` | `pages/api/users/[userId]/school.ts` | GET | `/user/[userId]` | `__tests__/api/forged-session-sweep.test.ts`, `__tests__/api/users/school.test.ts`, `__tests__/pages/user-profile-view.test.tsx`, `pages/user/[userId].tsx` |
 

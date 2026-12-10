@@ -1,18 +1,18 @@
 # Gestor de Cambio (registros, context, migration plan, results)
 
 Area `08-gestor-de-cambio`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `51afe412f` (2026-12-09).
+Read from commit `48ac49f54` (2026-12-10).
 
-16 screen files, 41 API files, 86 pieces.
+16 screen files, 41 API files, 102 pieces.
 
 ## Screens
 
 | Address | File | Lines | Menu | Marks |
 |---|---|---|---|---|
-| `/admin/assessment-builder/[templateId]/expectations` | `pages/admin/assessment-builder/[templateId]/expectations.tsx` | 1836 | — |  |
-| `/admin/assessment-builder/[templateId]` | `pages/admin/assessment-builder/[templateId]/index.tsx` | 3256 | — |  |
-| `/admin/assessment-builder/create` | `pages/admin/assessment-builder/create.tsx` | 459 | — |  |
-| `/admin/assessment-builder` | `pages/admin/assessment-builder/index.tsx` | 804 | Gestor de Cambio › Constructor de Registros |  |
+| `/admin/assessment-builder/[templateId]/expectations` | `pages/admin/assessment-builder/[templateId]/expectations.tsx` | 1903 | — |  |
+| `/admin/assessment-builder/[templateId]` | `pages/admin/assessment-builder/[templateId]/index.tsx` | 3409 | — |  |
+| `/admin/assessment-builder/create` | `pages/admin/assessment-builder/create.tsx` | 496 | — |  |
+| `/admin/assessment-builder` | `pages/admin/assessment-builder/index.tsx` | 889 | Gestor de Cambio › Constructor de Registros |  |
 | `/admin/context-questions` | `pages/admin/context-questions/index.tsx` | 798 | Gestor de Cambio › Preguntas de Contexto |  |
 | `/admin/context-questions/overview` | `pages/admin/context-questions/overview.tsx` | 525 | Gestor de Cambio › Resumen Respuestas |  |
 | `/demo/assessments/[templateId]` | `pages/demo/assessments/[templateId]/index.tsx` | 480 | — | Looks like a leftover but is in use |
@@ -28,18 +28,18 @@ Read from commit `51afe412f` (2026-12-09).
 
 ## /admin/assessment-builder/[templateId]/expectations
 
-File `pages/admin/assessment-builder/[templateId]/expectations.tsx` · 1836 lines · frame: MainLayout
+File `pages/admin/assessment-builder/[templateId]/expectations.tsx` · 1903 lines · frame: MainLayout
 
 ### Who reaches it
 
 - Menu: no entry.
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
-  - l.180 `router.push → /login  (when !session?.user)`
-  - l.801 `router.push → /login`
-  - l.1001 `No tienes permiso para editar expectativas.`
-- Linked from: `pages/admin/assessment-builder/[templateId]/index.tsx:1643`, `pages/admin/assessment-builder/[templateId]/index.tsx:1785`, `pages/api/qa/seed-codebase-index.ts:200`
-- Tests: no browser test that CI runs; browser tests CI skips: `tests/e2e/assessment-builder-expectations-editor.spec.ts`; unit tests of the page: `__tests__/pages/admin/assessment-builder-expectations-editor.test.tsx`.
+  - l.183 `router.push → /login  (when !session?.user)`
+  - l.808 `router.push → /login`
+  - l.1068 `No tienes permiso para editar expectativas.`
+- Linked from: `components/gestor-nuevo/constructor/EditorCabeceraNuevo.tsx:123`, `pages/admin/assessment-builder/[templateId]/index.tsx:1796`, `pages/admin/assessment-builder/[templateId]/index.tsx:1938`, `pages/api/qa/seed-codebase-index.ts:200`
+- Tests: no browser test that CI runs; browser tests CI skips: `tests/e2e/assessment-builder-expectations-editor.spec.ts`; unit tests of the page: `__tests__/pages/admin/assessment-builder-expectations-editor.test.tsx`, `__tests__/pages/admin/assessment-builder-expectations.clasico.test.tsx`, `__tests__/pages/admin/assessment-builder-expectations.look.test.tsx`, `__tests__/pages/admin/assessment-builder-expectations.nuevo.test.tsx`, `__tests__/pages/admin/assessment-builder-expectations.sameRequests.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -59,261 +59,277 @@ File `pages/admin/assessment-builder/[templateId]/expectations.tsx` · 1836 line
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
-| «Acceso Denegado» | h1 | `hasPermission === false` | ExpectationsEditor · l.1000 |
-| «Template no encontrado» | h1 | `!template` | ExpectationsEditor · l.1026 |
-| «{template.name}» | h2 |  | ExpectationsEditor · l.1113 |
-| «Procesos Generativos» | h4 | `weightObjectives.length > 0 && isWeightDistributorOpen` | ExpectationsEditor · l.1264 |
-| «Practicas Generativas» | h5 | `weightObjectives.length > 0 && isWeightDistributorOpen && each currentYearObjs && expandedWeightObjective === obj.id && obj.modules.length > 0` | ExpectationsEditor · l.1327 |
-| «Indicadores» | h6 | `each currentYearObjs && expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0` | ExpectationsEditor · l.1395 |
-| «Sin indicadores» | h4 | `moduleExpectations.length === 0` | ExpectationsEditor · l.1558 |
-| «{module.moduleOrder} . {module.moduleName}» | h3 | `!(moduleExpectations.length === 0) && each moduleExpectations` | ExpectationsEditor · l.1573 |
-| «Leyenda:» | h4 | `moduleExpectations.length > 0` | ExpectationsEditor · l.1765 |
+| «Acceso Denegado» | h1 | `hasPermission === false` | ExpectationsEditor · l.1067 |
+| «Template no encontrado» | h1 | `!template` | ExpectationsEditor · l.1093 |
+| «{template.name}» | h2 |  | ExpectationsEditor · l.1180 |
+| «Procesos Generativos» | h4 | `weightObjectives.length > 0 && isWeightDistributorOpen` | ExpectationsEditor · l.1331 |
+| «Practicas Generativas» | h5 | `weightObjectives.length > 0 && isWeightDistributorOpen && each currentYearObjs && expandedWeightObjective === obj.id && obj.modules.length > 0` | ExpectationsEditor · l.1394 |
+| «Indicadores» | h6 | `each currentYearObjs && expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0` | ExpectationsEditor · l.1462 |
+| «Sin indicadores» | h4 | `moduleExpectations.length === 0` | ExpectationsEditor · l.1625 |
+| «{module.moduleOrder} . {module.moduleName}» | h3 | `!(moduleExpectations.length === 0) && each moduleExpectations` | ExpectationsEditor · l.1640 |
+| «Leyenda:» | h4 | `moduleExpectations.length > 0` | ExpectationsEditor · l.1832 |
 
 **Tabs** (1)
 
 | Text | Does | Shown when | Where |
 |---|---|---|---|
-| «Año {yr}» | `{() => setSelectedWeightYear(yr)}` | `weightObjectives.length > 0 && isWeightDistributorOpen && each [1, 2, 3, 4, 5]` | ExpectationsEditor · l.1183 |
+| «Año {yr}» | `{() => setSelectedWeightYear(yr)}` | `weightObjectives.length > 0 && isWeightDistributorOpen && each [1, 2, 3, 4, 5]` | ExpectationsEditor · l.1250 |
 
 **Buttons** (13)
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «Guardando... / Guardar Cambios» | `{handleSaveAll}` | `isDraft && isAdmin` | `{isSaving \|\| !hasChanges}` |  | ExpectationsEditor · l.1072 |
-| «Distribución de Pesos» | `{() => setIsWeightDistributorOpen(prev => !prev)}` | `weightObjectives.length > 0` |  |  | ExpectationsEditor · l.1151 |
-| «[icon ChevronUp]» · aria «{isWeightDistributorOpen ? 'Cerrar distribución de pesos' : 'Abrir distribución …}» | `{() => setIsWeightDistributorOpen(prev => !prev)}` | `weightObjectives.length > 0` |  |  | ExpectationsEditor · l.1166 |
-| «Copiar de...» | `{() => setShowCopyDropdown(prev => !prev)}` | `weightObjectives.length > 0 && isWeightDistributorOpen` | `{!isDraft \|\| !isAdmin}` |  | ExpectationsEditor · l.1207 |
-| «Año {yr} [(predeterminado)]» | `{() => handleCopyFromYear(yr)}` | `weightObjectives.length > 0 && isWeightDistributorOpen && showCopyDropdown && each [1, 2, 3, 4, 5] .filter((yr) => yr !== selectedWe…` |  |  | ExpectationsEditor · l.1221 |
-| «Guardando... / Guardar Año {selectedWeightYear}» | `{() => handleSaveYearWeights()}` | `weightObjectives.length > 0 && isWeightDistributorOpen && isDraft && isAdmin && weightsDirtyByYear[selectedWeightYear]` | `{isSavingWeights}` |  | ExpectationsEditor · l.1237 |
-| «Distribuir equitativamente» | `{() => { const percents = distributeEquitably(currentYearObjs.length); setYearWe…}` | `weightObjectives.length > 0 && isWeightDistributorOpen && isDraft && isAdmin && currentYearObjs.length > 1` |  |  | ExpectationsEditor · l.1270 |
-| «{obj.name} %» | `{() => setExpandedWeightObjective(prev => prev === obj.id ? null : obj.id)}` | `weightObjectives.length > 0 && isWeightDistributorOpen && each currentYearObjs` |  |  | ExpectationsEditor · l.1289 |
-| «Distribuir equitativamente» | `{() => { const percents = distributeEquitably(obj.modules.length); setYearWeight…}` | `isWeightDistributorOpen && each currentYearObjs && expandedWeightObjective === obj.id && obj.modules.length > 0 && isDraft && isAdmin && obj.modules.length > 1` |  |  | ExpectationsEditor · l.1333 |
-| «{mod.name} %» | `{() => setExpandedWeightModule(prev => prev === mod.id ? null : mod.id)}` | `isWeightDistributorOpen && each currentYearObjs && expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules` |  |  | ExpectationsEditor · l.1354 |
-| «Distribuir equitativamente» | `{() => { const percents = distributeEquitably(mod.indicators.length); setYearWei…}` | `expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0 && isDraft && isAdmin && mod.indicators.length > 1` |  |  | ExpectationsEditor · l.1401 |
-| «[icon Info]» · aria «{`Ver descriptores de nivel para ${indicator.indicatorName}`}» | `{() => setExpandedDescriptors(prev => prev === indicator.indicatorId ? null : in…}` | `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && indicator.indicatorCategory === 'profundidad' && indicator.levelDescriptors` |  |  | ExpectationsEditor · l.1633 |
-| «Guardando... / Guardar» | `{handleSaveAll}` | `hasChanges && isAdmin` | `{isSaving}` |  | ExpectationsEditor · l.1822 |
+| «Guardando... / Guardar Cambios» | `{handleSaveAll}` | `isDraft && isAdmin` | `{isSaving \|\| !hasChanges}` |  | ExpectationsEditor · l.1139 |
+| «Distribución de Pesos» | `{() => setIsWeightDistributorOpen(prev => !prev)}` | `weightObjectives.length > 0` |  |  | ExpectationsEditor · l.1218 |
+| «[icon ChevronUp]» · aria «{isWeightDistributorOpen ? 'Cerrar distribución de pesos' : 'Abrir distribución …}» | `{() => setIsWeightDistributorOpen(prev => !prev)}` | `weightObjectives.length > 0` |  |  | ExpectationsEditor · l.1233 |
+| «Copiar de...» | `{() => setShowCopyDropdown(prev => !prev)}` | `weightObjectives.length > 0 && isWeightDistributorOpen` | `{!isDraft \|\| !isAdmin}` |  | ExpectationsEditor · l.1274 |
+| «Año {yr} [(predeterminado)]» | `{() => handleCopyFromYear(yr)}` | `weightObjectives.length > 0 && isWeightDistributorOpen && showCopyDropdown && each [1, 2, 3, 4, 5] .filter((yr) => yr !== selectedWe…` |  |  | ExpectationsEditor · l.1288 |
+| «Guardando... / Guardar Año {selectedWeightYear}» | `{() => handleSaveYearWeights()}` | `weightObjectives.length > 0 && isWeightDistributorOpen && isDraft && isAdmin && weightsDirtyByYear[selectedWeightYear]` | `{isSavingWeights}` |  | ExpectationsEditor · l.1304 |
+| «Distribuir equitativamente» | `{() => { const percents = distributeEquitably(currentYearObjs.length); setYearWe…}` | `weightObjectives.length > 0 && isWeightDistributorOpen && isDraft && isAdmin && currentYearObjs.length > 1` |  |  | ExpectationsEditor · l.1337 |
+| «{obj.name} %» | `{() => setExpandedWeightObjective(prev => prev === obj.id ? null : obj.id)}` | `weightObjectives.length > 0 && isWeightDistributorOpen && each currentYearObjs` |  |  | ExpectationsEditor · l.1356 |
+| «Distribuir equitativamente» | `{() => { const percents = distributeEquitably(obj.modules.length); setYearWeight…}` | `isWeightDistributorOpen && each currentYearObjs && expandedWeightObjective === obj.id && obj.modules.length > 0 && isDraft && isAdmin && obj.modules.length > 1` |  |  | ExpectationsEditor · l.1400 |
+| «{mod.name} %» | `{() => setExpandedWeightModule(prev => prev === mod.id ? null : mod.id)}` | `isWeightDistributorOpen && each currentYearObjs && expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules` |  |  | ExpectationsEditor · l.1421 |
+| «Distribuir equitativamente» | `{() => { const percents = distributeEquitably(mod.indicators.length); setYearWei…}` | `expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0 && isDraft && isAdmin && mod.indicators.length > 1` |  |  | ExpectationsEditor · l.1468 |
+| «[icon Info]» · aria «{`Ver descriptores de nivel para ${indicator.indicatorName}`}» | `{() => setExpandedDescriptors(prev => prev === indicator.indicatorId ? null : in…}` | `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && indicator.indicatorCategory === 'profundidad' && indicator.levelDescriptors` |  |  | ExpectationsEditor · l.1700 |
+| «Guardando... / Guardar» | `{handleSaveAll}` | `hasChanges && isAdmin` | `{isSaving}` |  | ExpectationsEditor · l.1889 |
 
 **Links** (8)
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
-| «Ir al Panel» | `/dashboard` | `hasPermission === false` |  | ExpectationsEditor · l.1002 |
-| «Ir al Panel» |  | `hasPermission === false` |  | ExpectationsEditor · l.1003 |
-| «Volver a la lista» | `/admin/assessment-builder` | `!template` |  | ExpectationsEditor · l.1027 |
-| «Volver a la lista» |  | `!template` |  | ExpectationsEditor · l.1028 |
-| «Volver al template» | `/admin/assessment-builder/[*]` |  |  | ExpectationsEditor · l.1060 |
-| «Volver al template» |  |  |  | ExpectationsEditor · l.1061 |
-| «Ir al editor de template» | `/admin/assessment-builder/[*]` | `moduleExpectations.length === 0` |  | ExpectationsEditor · l.1562 |
-| «Ir al editor de template» |  | `moduleExpectations.length === 0` |  | ExpectationsEditor · l.1563 |
+| «Ir al Panel» | `/dashboard` | `hasPermission === false` |  | ExpectationsEditor · l.1069 |
+| «Ir al Panel» |  | `hasPermission === false` |  | ExpectationsEditor · l.1070 |
+| «Volver a la lista» | `/admin/assessment-builder` | `!template` |  | ExpectationsEditor · l.1094 |
+| «Volver a la lista» |  | `!template` |  | ExpectationsEditor · l.1095 |
+| «Volver al template» | `/admin/assessment-builder/[*]` |  |  | ExpectationsEditor · l.1127 |
+| «Volver al template» |  |  |  | ExpectationsEditor · l.1128 |
+| «Ir al editor de template» | `/admin/assessment-builder/[*]` | `moduleExpectations.length === 0` |  | ExpectationsEditor · l.1629 |
+| «Ir al editor de template» |  | `moduleExpectations.length === 0` |  | ExpectationsEditor · l.1630 |
 
 **Fields** (11)
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
-|  | checkbox | disabled: `{disabled}` |  | `indicator.indicatorCategory === 'cobertura'` |  | renderYearCell · l.821 |
-| «{`Cantidad de frecuencia: ${cellLabel}`}» | text | «-» · disabled: `{disabled}` |  | `indicator.indicatorCategory === 'frecuencia'` | `testid={draftKey}` | renderYearCell · l.845 |
-| «{`Periodo de frecuencia: ${cellLabel}`}» | select | disabled: `{disabled}` | «(lista) día / año / {u.substring(0, 3)}» | `indicator.indicatorCategory === 'frecuencia'` | `testid={draftKey}-unit` | renderYearCell · l.869 |
-|  | checkbox | disabled: `{disabled}` |  | `indicator.indicatorCategory === 'traspaso'` |  | renderYearCell · l.894 |
-|  | checkbox | disabled: `{disabled}` |  | `indicator.indicatorCategory === 'detalle'` |  | renderYearCell · l.909 |
-|  | select | disabled: `{disabled}` | «-», «0», «1», «2», «3», «4» |  |  | renderYearCell · l.923 |
-| «{`Peso de ${obj.name} (%) Año ${selectedWeightYear}`}» | number | disabled: `{!isDraft \|\| !isAdmin \|\| currentYearObjs.length === 1}` · `min=0 max=100 step=1` |  | `weightObjectives.length > 0 && isWeightDistributorOpen && each currentYearObjs` |  | ExpectationsEditor · l.1300 |
-| «{`Peso de ${mod.name} (%) Año ${selectedWeightYear}`}» | number | disabled: `{!isDraft \|\| !isAdmin \|\| obj.modules.length === 1}` · `min=0 max=100 step=1` |  | `isWeightDistributorOpen && each currentYearObjs && expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules` |  | ExpectationsEditor · l.1365 |
-| «{`Peso de ${ind.name} (%) Año ${selectedWeightYear}`}» | number | disabled: `{!isDraft \|\| !isAdmin \|\| mod.indicators.length === 1}` · `min=0 max=100 step=1` |  | `expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0 && each mod.indicators` |  | ExpectationsEditor · l.1466 |
-|  | select | disabled: `{!isDraft \|\| !isAdmin}` | «0», «1», «2» | `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators` |  | ExpectationsEditor · l.1689 |
-|  | select | disabled: `{!isDraft \|\| !isAdmin}` | «0», «1», «2» | `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && requiresDual && indicator.expectationsGI` |  | ExpectationsEditor · l.1727 |
+|  | checkbox | disabled: `{disabled}` |  | `indicator.indicatorCategory === 'cobertura'` |  | renderYearCell · l.828 |
+| «{`Cantidad de frecuencia: ${cellLabel}`}» | text | «-» · disabled: `{disabled}` |  | `indicator.indicatorCategory === 'frecuencia'` | `testid={draftKey}` | renderYearCell · l.852 |
+| «{`Periodo de frecuencia: ${cellLabel}`}» | select | disabled: `{disabled}` | «(lista) día / año / {u.substring(0, 3)}» | `indicator.indicatorCategory === 'frecuencia'` | `testid={draftKey}-unit` | renderYearCell · l.876 |
+|  | checkbox | disabled: `{disabled}` |  | `indicator.indicatorCategory === 'traspaso'` |  | renderYearCell · l.901 |
+|  | checkbox | disabled: `{disabled}` |  | `indicator.indicatorCategory === 'detalle'` |  | renderYearCell · l.916 |
+|  | select | disabled: `{disabled}` | «-», «0», «1», «2», «3», «4» |  |  | renderYearCell · l.930 |
+| «{`Peso de ${obj.name} (%) Año ${selectedWeightYear}`}» | number | disabled: `{!isDraft \|\| !isAdmin \|\| currentYearObjs.length === 1}` · `min=0 max=100 step=1` |  | `weightObjectives.length > 0 && isWeightDistributorOpen && each currentYearObjs` |  | ExpectationsEditor · l.1367 |
+| «{`Peso de ${mod.name} (%) Año ${selectedWeightYear}`}» | number | disabled: `{!isDraft \|\| !isAdmin \|\| obj.modules.length === 1}` · `min=0 max=100 step=1` |  | `isWeightDistributorOpen && each currentYearObjs && expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules` |  | ExpectationsEditor · l.1432 |
+| «{`Peso de ${ind.name} (%) Año ${selectedWeightYear}`}» | number | disabled: `{!isDraft \|\| !isAdmin \|\| mod.indicators.length === 1}` · `min=0 max=100 step=1` |  | `expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0 && each mod.indicators` |  | ExpectationsEditor · l.1533 |
+|  | select | disabled: `{!isDraft \|\| !isAdmin}` | «0», «1», «2» | `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators` |  | ExpectationsEditor · l.1756 |
+|  | select | disabled: `{!isDraft \|\| !isAdmin}` | «0», «1», «2» | `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && requiresDual && indicator.expectationsGI` |  | ExpectationsEditor · l.1794 |
 
 **Table columns** (8)
 
 | Text | Shown when | Where |
 |---|---|---|
-| «Indicador» | `!(moduleExpectations.length === 0) && each moduleExpectations` | ExpectationsEditor · l.1582 |
-| «Tipo» | `!(moduleExpectations.length === 0) && each moduleExpectations` | ExpectationsEditor · l.1585 |
-| «Año 1» | `!(moduleExpectations.length === 0) && each moduleExpectations` | ExpectationsEditor · l.1588 |
-| «Año 2» | `!(moduleExpectations.length === 0) && each moduleExpectations` | ExpectationsEditor · l.1591 |
-| «Año 3» | `!(moduleExpectations.length === 0) && each moduleExpectations` | ExpectationsEditor · l.1594 |
-| «Año 4» | `!(moduleExpectations.length === 0) && each moduleExpectations` | ExpectationsEditor · l.1597 |
-| «Año 5» | `!(moduleExpectations.length === 0) && each moduleExpectations` | ExpectationsEditor · l.1600 |
-| «Toler.» | `!(moduleExpectations.length === 0) && each moduleExpectations` | ExpectationsEditor · l.1603 |
+| «Indicador» | `!(moduleExpectations.length === 0) && each moduleExpectations` | ExpectationsEditor · l.1649 |
+| «Tipo» | `!(moduleExpectations.length === 0) && each moduleExpectations` | ExpectationsEditor · l.1652 |
+| «Año 1» | `!(moduleExpectations.length === 0) && each moduleExpectations` | ExpectationsEditor · l.1655 |
+| «Año 2» | `!(moduleExpectations.length === 0) && each moduleExpectations` | ExpectationsEditor · l.1658 |
+| «Año 3» | `!(moduleExpectations.length === 0) && each moduleExpectations` | ExpectationsEditor · l.1661 |
+| «Año 4» | `!(moduleExpectations.length === 0) && each moduleExpectations` | ExpectationsEditor · l.1664 |
+| «Año 5» | `!(moduleExpectations.length === 0) && each moduleExpectations` | ExpectationsEditor · l.1667 |
+| «Toler.» | `!(moduleExpectations.length === 0) && each moduleExpectations` | ExpectationsEditor · l.1670 |
 
 **Toasts** (18)
 
 | Kind | Text | When | Where |
 |---|---|---|---|
-| error | «Error al cargar datos» |  | ExpectationsEditor · l.468 |
-| error | «{FREQUENCY_COUNT_ERROR}» | `invalidFrequencyCells.length > 0` | handleSaveAll · l.571 |
-| error | «{FREQUENCY_RANGE_ERROR}» | `blockingOutOfRangeCells.length > 0` | handleSaveAll · l.577 |
-| success | «No hay cambios para guardar» | `updates.length === 0` | handleSaveAll · l.606 |
-| success | «{updates.length} expectativa{updates.length !== 1 ? 's' …} guardada{updates.length !== 1 ? 's' …}» |  | handleSaveAll · l.634 |
-| error | «Error al guardar expectativas» |  | handleSaveAll · l.637 |
-| error | «Los pesos de los procesos deben sumar 100% (actual: {s}%)» | `weightObjectives.length > 1 && Math.abs(s - 100) > 0.5` | handleSaveWeights · l.663 |
-| error | «Los pesos de las prácticas de "{obj.name}" deben sumar 100% (actual: {s}%)» | `obj.modules.length > 1 && Math.abs(s - 100) > 0.5` | handleSaveWeights · l.671 |
-| error | «Los pesos de los indicadores de "{mod.name}" deben sumar 100% (actual: {s}%)» | `mod.indicators.length > 1 && Math.abs(s - 100) > 0.5` | handleSaveWeights · l.679 |
-| success | «Distribución de pesos guardada» |  | handleSaveWeights · l.706 |
-| error | «Error al guardar pesos» |  | handleSaveWeights · l.709 |
-| error | «Los pesos de los procesos del Año {selectedWeightYear} deben sumar 100% (actual: {s}%)» | `currentYearObjs.length > 1 && Math.abs(s - 100) > 0.5` | handleSaveYearWeights · l.724 |
-| error | «Los pesos de las prácticas de "{obj.name}" (Año {selectedWeightYear}) deben sumar 100% (actual: {s}%)» | `obj.modules.length > 1 && Math.abs(s - 100) > 0.5` | handleSaveYearWeights · l.732 |
-| error | «Los pesos de los indicadores de "{mod.name}" (Año {selectedWeightYear}) deben sumar 100% (actual: {s}%)» | `mod.indicators.length > 1 && Math.abs(s - 100) > 0.5` | handleSaveYearWeights · l.740 |
-| success | «Pesos del Año {selectedWeightYear} guardados» |  | handleSaveYearWeights · l.769 |
-| error | «Error al guardar pesos por año» |  | handleSaveYearWeights · l.772 |
-| error | «No hay datos de pesos disponibles para Año {sourceYear}» | `!sourceWeights \|\| sourceWeights.length === 0` | handleCopyFromYear · l.782 |
-| success | «Pesos copiados del Año {sourceYear}{sourceLabel} al Año {selectedWeightYear}» |  | handleCopyFromYear · l.794 |
+| error | «Error al cargar datos» |  | ExpectationsEditor · l.471 |
+| error | «{FREQUENCY_COUNT_ERROR}» | `invalidFrequencyCells.length > 0` | handleSaveAll · l.578 |
+| error | «{FREQUENCY_RANGE_ERROR}» | `blockingOutOfRangeCells.length > 0` | handleSaveAll · l.584 |
+| success | «No hay cambios para guardar» | `updates.length === 0` | handleSaveAll · l.613 |
+| success | «{updates.length} expectativa{updates.length !== 1 ? 's' …} guardada{updates.length !== 1 ? 's' …}» |  | handleSaveAll · l.641 |
+| error | «Error al guardar expectativas» |  | handleSaveAll · l.644 |
+| error | «Los pesos de los procesos deben sumar 100% (actual: {s}%)» | `weightObjectives.length > 1 && Math.abs(s - 100) > 0.5` | handleSaveWeights · l.670 |
+| error | «Los pesos de las prácticas de "{obj.name}" deben sumar 100% (actual: {s}%)» | `obj.modules.length > 1 && Math.abs(s - 100) > 0.5` | handleSaveWeights · l.678 |
+| error | «Los pesos de los indicadores de "{mod.name}" deben sumar 100% (actual: {s}%)» | `mod.indicators.length > 1 && Math.abs(s - 100) > 0.5` | handleSaveWeights · l.686 |
+| success | «Distribución de pesos guardada» |  | handleSaveWeights · l.713 |
+| error | «Error al guardar pesos» |  | handleSaveWeights · l.716 |
+| error | «Los pesos de los procesos del Año {selectedWeightYear} deben sumar 100% (actual: {s}%)» | `currentYearObjs.length > 1 && Math.abs(s - 100) > 0.5` | handleSaveYearWeights · l.731 |
+| error | «Los pesos de las prácticas de "{obj.name}" (Año {selectedWeightYear}) deben sumar 100% (actual: {s}%)» | `obj.modules.length > 1 && Math.abs(s - 100) > 0.5` | handleSaveYearWeights · l.739 |
+| error | «Los pesos de los indicadores de "{mod.name}" (Año {selectedWeightYear}) deben sumar 100% (actual: {s}%)» | `mod.indicators.length > 1 && Math.abs(s - 100) > 0.5` | handleSaveYearWeights · l.747 |
+| success | «Pesos del Año {selectedWeightYear} guardados» |  | handleSaveYearWeights · l.776 |
+| error | «Error al guardar pesos por año» |  | handleSaveYearWeights · l.779 |
+| error | «No hay datos de pesos disponibles para Año {sourceYear}» | `!sourceWeights \|\| sourceWeights.length === 0` | handleCopyFromYear · l.789 |
+| success | «Pesos copiados del Año {sourceYear}{sourceLabel} al Año {selectedWeightYear}» |  | handleCopyFromYear · l.801 |
 
 **Messages set on the page** (3)
 
 | Text | Set by | When | Where |
 |---|---|---|---|
-| «Error al cargar expectativas» | `throw (shown by whoever catches it)` | `!expectationsRes.ok` | ExpectationsEditor · l.235 |
-| «Error al guardar pesos» | `throw (shown by whoever catches it)` | `!response.ok` | handleSaveWeights · l.702 |
-| «Error al guardar pesos por año» | `throw (shown by whoever catches it)` | `!response.ok` | handleSaveYearWeights · l.764 |
+| «Error al cargar expectativas» | `throw (shown by whoever catches it)` | `!expectationsRes.ok` | ExpectationsEditor · l.238 |
+| «Error al guardar pesos» | `throw (shown by whoever catches it)` | `!response.ok` | handleSaveWeights · l.709 |
+| «Error al guardar pesos por año» | `throw (shown by whoever catches it)` | `!response.ok` | handleSaveYearWeights · l.771 |
 
 **Moves to another page from code** (3)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/login` | `router.push` | `!session?.user` | checkAuth · l.180 |
-| `/admin/assessment-builder` | `router.push` |  | ExpectationsEditor · l.469 |
-| `/login` | `router.push` |  | handleLogout · l.801 |
+| `/login` | `router.push` | `!session?.user` | checkAuth · l.183 |
+| `/admin/assessment-builder` | `router.push` |  | ExpectationsEditor · l.472 |
+| `/login` | `router.push` |  | handleLogout · l.808 |
 
 **Draws nothing when** (1)
 
 | Condition | Where |
 |---|---|
-| `!templateId \|\| typeof templateId !== 'string' \|\| !user \|\| hasPermission === false` | ExpectationsEditor · l.227 |
+| `!templateId \|\| typeof templateId !== 'string' \|\| !user \|\| hasPermission === false` | ExpectationsEditor · l.230 |
 
-**Pieces placed here, with the texts and settings handed to them** (4)
+**Pieces placed here, with the texts and settings handed to them** (6)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` |  | `hasPermission === false` |  | ExpectationsEditor · l.989 |
-| `MainLayout` |  | `!template` |  | ExpectationsEditor · l.1015 |
-| `MainLayout` |  |  |  | ExpectationsEditor · l.1042 |
-| `ResponsiveFunctionalPageHeader` | title: Calibración |  |  | ExpectationsEditor · l.1051 |
+| `MainLayout` |  | `isNuevo` |  | ExpectationsEditor · l.989 |
+| `ExpectativasNuevo` |  | `isNuevo` |  | ExpectationsEditor · l.998 |
+| `MainLayout` |  | `hasPermission === false` |  | ExpectationsEditor · l.1056 |
+| `MainLayout` |  | `!template` |  | ExpectationsEditor · l.1082 |
+| `MainLayout` |  |  |  | ExpectationsEditor · l.1109 |
+| `ResponsiveFunctionalPageHeader` | title: Calibración |  |  | ExpectationsEditor · l.1118 |
 
-**Texts kept in lists and helpers in the code (labels, options, status names)** (4)
+**Texts kept in lists and helpers in the code (labels, options, status names)** (5)
 
 | Name | Texts | Where |
 |---|---|---|
-| `FREQUENCY_COUNT_ERROR` | «No se guardaron los cambios: la cantidad de frecuencia debe ser un número entero mayor o igual a 0.» | l.110 |
-| `FREQUENCY_RANGE_ERROR` | «No se guardaron los cambios: hay expectativas de frecuencia fuera del rango o de los pasos que permite el indicador.» | l.113 |
-| `details` | «: {data.details.join('; ')}» | handleSaveAll · l.620 |
-| `giRow` | «GI {renderYearCell(module.moduleId, ind…} {renderYearCell(module.moduleId, ind…} {renderYearCell(module.moduleId, ind…} {renderYearCell(module.moduleId, ind…} {renderYearCell(module.moduleId, ind…} 0 1 2» | ExpectationsEditor · l.1710 |
+| `FREQUENCY_COUNT_ERROR` | «No se guardaron los cambios: la cantidad de frecuencia debe ser un número entero mayor o igual a 0.» | l.113 |
+| `FREQUENCY_RANGE_ERROR` | «No se guardaron los cambios: hay expectativas de frecuencia fuera del rango o de los pasos que permite el indicador.» | l.116 |
+| `details` | «: {data.details.join('; ')}» | handleSaveAll · l.627 |
+| `estado` | «cargando / denegado / no-encontrado / principal» | ExpectationsEditor · l.986 |
+| `giRow` | «GI {renderYearCell(module.moduleId, ind…} {renderYearCell(module.moduleId, ind…} {renderYearCell(module.moduleId, ind…} {renderYearCell(module.moduleId, ind…} {renderYearCell(module.moduleId, ind…} 0 1 2» | ExpectationsEditor · l.1777 |
 
 **Other texts written in the code (safety net: not tied to an element by the script)** (4)
 
 | Text | Where |
 |---|---|
-| «{ind.indicatorCode \|\| ind.in…} ({generationType}, Año {yearKey.slice(4)})» | ExpectationsEditor · l.531 |
-| «{ind.indicatorCode \|\| ind.in…} ({generationType}, Año {yearKey.slice(4)}): {violation.message}» | ExpectationsEditor · l.556 |
-| «{indicator.indicatorName}, {generationType}, Año {yearKey.slice(4)}» | ExpectationsEditor · l.840 |
-| «Abrir distribución de pesos» | ExpectationsEditor · l.1170 |
+| «{ind.indicatorCode \|\| ind.in…} ({generationType}, Año {yearKey.slice(4)})» | ExpectationsEditor · l.538 |
+| «{ind.indicatorCode \|\| ind.in…} ({generationType}, Año {yearKey.slice(4)}): {violation.message}» | ExpectationsEditor · l.563 |
+| «{indicator.indicatorName}, {generationType}, Año {yearKey.slice(4)}» | ExpectationsEditor · l.847 |
+| «Abrir distribución de pesos» | ExpectationsEditor · l.1237 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (12)
 
 | Kind | What | Where |
 |---|---|---|
-| focus | `document.getElementById(invalidFrequencyCells[0].….focus()` | handleSaveAll · l.572 |
-| focus | `document.getElementById(blockingOutOfRangeCells[0….focus()` | handleSaveAll · l.578 |
-| storage | `localStorage: rememberMe` | handleLogout · l.799 |
-| storage | `sessionStorage: sessionOnly` | handleLogout · l.800 |
-| role | `role=tabpanel` | ExpectationsEditor · l.1178 |
-| mark | `id=year-weight-panel` | ExpectationsEditor · l.1178 |
-| role | `role=tablist` | ExpectationsEditor · l.1181 |
-| role | `role=alert` | ExpectationsEditor · l.1516 |
-| mark | `testid=frequency-count-error id=frequency-count-error` | ExpectationsEditor · l.1516 |
-| role | `role=alert` | ExpectationsEditor · l.1531 |
-| mark | `testid=frequency-range-error id=frequency-range-error` | ExpectationsEditor · l.1531 |
+| focus | `document.getElementById(invalidFrequencyCells[0].….focus()` | handleSaveAll · l.579 |
+| focus | `document.getElementById(blockingOutOfRangeCells[0….focus()` | handleSaveAll · l.585 |
+| storage | `localStorage: rememberMe` | handleLogout · l.806 |
+| storage | `sessionStorage: sessionOnly` | handleLogout · l.807 |
+| role | `role=tabpanel` | ExpectationsEditor · l.1245 |
+| mark | `id=year-weight-panel` | ExpectationsEditor · l.1245 |
+| role | `role=tablist` | ExpectationsEditor · l.1248 |
+| role | `role=alert` | ExpectationsEditor · l.1583 |
+| mark | `testid=frequency-count-error id=frequency-count-error` | ExpectationsEditor · l.1583 |
+| role | `role=alert` | ExpectationsEditor · l.1598 |
+| mark | `testid=frequency-range-error id=frequency-range-error` | ExpectationsEditor · l.1598 |
 | address value | `[templateId] (part of the address)` | l.1 |
 
 **Values shown from data** (10)
 
-- `{stats.configured}` — ExpectationsEditor · l.1069
-- `{stats.total}` — ExpectationsEditor · l.1069
-- `{ind.name}` — ExpectationsEditor · l.1460, when `expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0 && each mod.indicators`
-- `{FREQUENCY_COUNT_ERROR}` — ExpectationsEditor · l.1524, when `showFrequencyErrors && invalidFrequencyCells.length > 0`
-- `{cell.label}` — ExpectationsEditor · l.1547, when `outOfRangeCells.length > 0 && each outOfRangeCells`
-- `{indicator.indicatorCode}` — ExpectationsEditor · l.1627, when `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && indicator.indicatorCode`
-- `{indicator.indicatorName}` — ExpectationsEditor · l.1631, when `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators`
-- `{level}` — ExpectationsEditor · l.1649, when `each module.indicators && expandedDescriptors === indicator.indicatorId && indicator.levelDescriptors && each (['level0', 'level1', 'level2', 'level3', 'level4… && desc`
-- `{desc}` — ExpectationsEditor · l.1650, when `each module.indicators && expandedDescriptors === indicator.indicatorId && indicator.levelDescriptors && each (['level0', 'level1', 'level2', 'level3', 'level4… && desc`
-- `{gtRow} {giRow}` — ExpectationsEditor · l.1748, when `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators`
+- `{stats.configured}` — ExpectationsEditor · l.1136
+- `{stats.total}` — ExpectationsEditor · l.1136
+- `{ind.name}` — ExpectationsEditor · l.1527, when `expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0 && each mod.indicators`
+- `{FREQUENCY_COUNT_ERROR}` — ExpectationsEditor · l.1591, when `showFrequencyErrors && invalidFrequencyCells.length > 0`
+- `{cell.label}` — ExpectationsEditor · l.1614, when `outOfRangeCells.length > 0 && each outOfRangeCells`
+- `{indicator.indicatorCode}` — ExpectationsEditor · l.1694, when `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && indicator.indicatorCode`
+- `{indicator.indicatorName}` — ExpectationsEditor · l.1698, when `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators`
+- `{level}` — ExpectationsEditor · l.1716, when `each module.indicators && expandedDescriptors === indicator.indicatorId && indicator.levelDescriptors && each (['level0', 'level1', 'level2', 'level3', 'level4… && desc`
+- `{desc}` — ExpectationsEditor · l.1717, when `each module.indicators && expandedDescriptors === indicator.indicatorId && indicator.levelDescriptors && each (['level0', 'level1', 'level2', 'level3', 'level4… && desc`
+- `{gtRow} {giRow}` — ExpectationsEditor · l.1815, when `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators`
 
 **Other texts on screen** (69)
 
-- «Cargando...» — ExpectationsEditor · l.981, when `loading \|\| hasPermission === null`
-- «No tienes permiso para editar expectativas.» — ExpectationsEditor · l.1001, when `hasPermission === false`
-- «de» — ExpectationsEditor · l.1069
-- «indicadores configurados» — ExpectationsEditor · l.1069
-- «Solo lectura (consultor) / Solo lectura (publicado)» — ExpectationsEditor · l.1083, when `!(isDraft && isAdmin)`
-- «Cómo calibrar el template:» — ExpectationsEditor · l.1094
-- «Profundidad (0-4):» — ExpectationsEditor · l.1096
-- «Selecciona el nivel de madurez esperado para cada año de transformación» — ExpectationsEditor · l.1096
-- «Cobertura:» — ExpectationsEditor · l.1097
-- «Marca si se espera que el indicador esté implementado en ese año» — ExpectationsEditor · l.1097
-- «Frecuencia:» — ExpectationsEditor · l.1098
-- «Ingresa el valor mínimo esperado (ej: 4 veces por semestre)» — ExpectationsEditor · l.1098
-- «Traspaso:» — ExpectationsEditor · l.1099
-- «Marca si se espera que el evaluador adjunte evidencia y sugerencias de mejora ese año» — ExpectationsEditor · l.1099
-- «Detalle:» — ExpectationsEditor · l.1100
-- «Marca si se espera que el evaluador responda la selección múltiple ese año» — ExpectationsEditor · l.1100
-- «Tolerancia:» — ExpectationsEditor · l.1101
-- «Define cuántos niveles por debajo de lo esperado se considera &quot;en camino&quot; (0-2)» — ExpectationsEditor · l.1101
-- «Deja en blanco (-) si no hay expectativa definida para ese año» — ExpectationsEditor · l.1102
-- «Pesos:» — ExpectationsEditor · l.1103
-- «Distribuye la importancia relativa (%) de cada proceso, práctica e indicador. Deben sumar 100% en cada nivel.» — ExpectationsEditor · l.1103
-- «Área: {AREA_LABELS[template.area]}» — ExpectationsEditor · l.1115
-- «Nivel: {template.gradeName}» — ExpectationsEditor · l.1116, when `template.gradeName`
-- «Versión: {template.version}» — ExpectationsEditor · l.1117
-- «Borrador / Publicado» — ExpectationsEditor · l.1118
-- «Este nivel requiere» — ExpectationsEditor · l.1132, when `template.requiresDualExpectations`
-- «expectativas duales» — ExpectationsEditor · l.1132, when `template.requiresDualExpectations`
-- «: configure tanto» — ExpectationsEditor · l.1132, when `template.requiresDualExpectations`
-- «GT» — ExpectationsEditor · l.1134, when `template.requiresDualExpectations`
-- «como» — ExpectationsEditor · l.1136, when `template.requiresDualExpectations`
-- «GI» — ExpectationsEditor · l.1138, when `template.requiresDualExpectations`
-- «para cada indicador.» — ExpectationsEditor · l.1140, when `template.requiresDualExpectations`
-- «Cambios sin guardar» (title) — ExpectationsEditor · l.1162, when `weightObjectives.length > 0 && Object.values(weightsDirtyByYear).some(Boolean)`
-- «Cambios sin guardar» (aria-label) — ExpectationsEditor · l.1162, when `weightObjectives.length > 0 && Object.values(weightsDirtyByYear).some(Boolean)`
-- «Año de transformación» (aria-label) — ExpectationsEditor · l.1181, when `weightObjectives.length > 0 && isWeightDistributorOpen`
-- «Cambios sin guardar» (title) — ExpectationsEditor · l.1199, when `weightObjectives.length > 0 && isWeightDistributorOpen && each [1, 2, 3, 4, 5] && weightsDirtyByYear[yr]`
-- «Cambios sin guardar para Año {selectedWeightYear}» — ExpectationsEditor · l.1253, when `weightObjectives.length > 0 && isWeightDistributorOpen && weightsDirtyByYear[selectedWeightYear]`
-- «Total: {weightSum(currentYearObjs)} %» — ExpectationsEditor · l.1266, when `weightObjectives.length > 0 && isWeightDistributorOpen`
-- «Total: {weightSum(obj.modules)} %» — ExpectationsEditor · l.1329, when `weightObjectives.length > 0 && isWeightDistributorOpen && each currentYearObjs && expandedWeightObjective === obj.id && obj.modules.length > 0`
-- «Total: {weightSum(mod.indicators)} %» — ExpectationsEditor · l.1397, when `each currentYearObjs && expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0`
-- «Sin expectativa para Año {selectedWeightYear} — no participará en el registro» (title) — ExpectationsEditor · l.1437, when `expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0 && each mod.indicators`
-- «Cob / Frec / Tras / Det / Prof» — ExpectationsEditor · l.1444, when `expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0 && each mod.indicators`
-- «(sin expectativa)» — ExpectationsEditor · l.1462, when `each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0 && each mod.indicators && isInactive`
-- «Revisa: {invalidFrequencyCells.map(cell => c…}» — ExpectationsEditor · l.1525, when `showFrequencyErrors && invalidFrequencyCells.length > 0`
-- «1 expectativa de frecuencia no calza con las reglas de su indicador / {outOfRangeCells.length} expectativas de frecuencia no calzan con las reglas de sus indicadores (mínimo, máximo o pasos). No se podrá publicar el template hasta corregir…» — ExpectationsEditor · l.1539, when `outOfRangeCells.length > 0`
-- «Agrega módulos e indicadores al template antes de configurar expectativas.» — ExpectationsEditor · l.1560, when `moduleExpectations.length === 0`
-- «Cambios sin guardar» (title) — ExpectationsEditor · l.1622, when `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && hasDirtyRows`
-- «GT» — ExpectationsEditor · l.1662, when `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && requiresDual`
-- «Cob / Frec / Tras / Det / Prof» — ExpectationsEditor · l.1665, when `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && !(requiresDual)`
-- «GI» — ExpectationsEditor · l.1718, when `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && requiresDual && indicator.expectationsGI`
-- «Tipos de generación:» — ExpectationsEditor · l.1770, when `moduleExpectations.length > 0 && template?.requiresDualExpectations`
-- «GT» — ExpectationsEditor · l.1773, when `moduleExpectations.length > 0 && template?.requiresDualExpectations`
-- «Generacion Tractor (expectativas mas altas)» — ExpectationsEditor · l.1774, when `moduleExpectations.length > 0 && template?.requiresDualExpectations`
-- «GI» — ExpectationsEditor · l.1777, when `moduleExpectations.length > 0 && template?.requiresDualExpectations`
-- «Generacion Innova (expectativas adaptadas)» — ExpectationsEditor · l.1778, when `moduleExpectations.length > 0 && template?.requiresDualExpectations`
-- «Tipos de indicador:» — ExpectationsEditor · l.1784, when `moduleExpectations.length > 0`
-- «Cob» — ExpectationsEditor · l.1787, when `moduleExpectations.length > 0`
-- «Cobertura (Si/No implementado)» — ExpectationsEditor · l.1788, when `moduleExpectations.length > 0`
-- «Frec» — ExpectationsEditor · l.1791, when `moduleExpectations.length > 0`
-- «Frecuencia (minimo esperado por periodo)» — ExpectationsEditor · l.1792, when `moduleExpectations.length > 0`
-- «Prof» — ExpectationsEditor · l.1795, when `moduleExpectations.length > 0`
-- «Profundidad (niveles 0-4)» — ExpectationsEditor · l.1796, when `moduleExpectations.length > 0`
-- «Tras» — ExpectationsEditor · l.1799, when `moduleExpectations.length > 0`
-- «Traspaso (Se espera evidencia y mejoras ese ano)» — ExpectationsEditor · l.1800, when `moduleExpectations.length > 0`
-- «Det» — ExpectationsEditor · l.1803, when `moduleExpectations.length > 0`
-- «Detalle (Se espera que el evaluador complete la seleccion multiple ese ano)» — ExpectationsEditor · l.1804, when `moduleExpectations.length > 0`
-- «Tolerancia:» — ExpectationsEditor · l.1809, when `moduleExpectations.length > 0`
-- «Número de niveles por debajo del esperado que se considera &quot;en camino&quot;. Por ejemplo, si el esperado es nivel 3 y tolerancia es 1, alcanzar nivel 2 se considera &quot;en camino&quot;.» — ExpectationsEditor · l.1809, when `moduleExpectations.length > 0`
-- «Hay cambios sin guardar» — ExpectationsEditor · l.1821, when `hasChanges && isAdmin`
+- «Cargando...» — ExpectationsEditor · l.1048, when `loading \|\| hasPermission === null`
+- «No tienes permiso para editar expectativas.» — ExpectationsEditor · l.1068, when `hasPermission === false`
+- «de» — ExpectationsEditor · l.1136
+- «indicadores configurados» — ExpectationsEditor · l.1136
+- «Solo lectura (consultor) / Solo lectura (publicado)» — ExpectationsEditor · l.1150, when `!(isDraft && isAdmin)`
+- «Cómo calibrar el template:» — ExpectationsEditor · l.1161
+- «Profundidad (0-4):» — ExpectationsEditor · l.1163
+- «Selecciona el nivel de madurez esperado para cada año de transformación» — ExpectationsEditor · l.1163
+- «Cobertura:» — ExpectationsEditor · l.1164
+- «Marca si se espera que el indicador esté implementado en ese año» — ExpectationsEditor · l.1164
+- «Frecuencia:» — ExpectationsEditor · l.1165
+- «Ingresa el valor mínimo esperado (ej: 4 veces por semestre)» — ExpectationsEditor · l.1165
+- «Traspaso:» — ExpectationsEditor · l.1166
+- «Marca si se espera que el evaluador adjunte evidencia y sugerencias de mejora ese año» — ExpectationsEditor · l.1166
+- «Detalle:» — ExpectationsEditor · l.1167
+- «Marca si se espera que el evaluador responda la selección múltiple ese año» — ExpectationsEditor · l.1167
+- «Tolerancia:» — ExpectationsEditor · l.1168
+- «Define cuántos niveles por debajo de lo esperado se considera &quot;en camino&quot; (0-2)» — ExpectationsEditor · l.1168
+- «Deja en blanco (-) si no hay expectativa definida para ese año» — ExpectationsEditor · l.1169
+- «Pesos:» — ExpectationsEditor · l.1170
+- «Distribuye la importancia relativa (%) de cada proceso, práctica e indicador. Deben sumar 100% en cada nivel.» — ExpectationsEditor · l.1170
+- «Área: {AREA_LABELS[template.area]}» — ExpectationsEditor · l.1182
+- «Nivel: {template.gradeName}» — ExpectationsEditor · l.1183, when `template.gradeName`
+- «Versión: {template.version}» — ExpectationsEditor · l.1184
+- «Borrador / Publicado» — ExpectationsEditor · l.1185
+- «Este nivel requiere» — ExpectationsEditor · l.1199, when `template.requiresDualExpectations`
+- «expectativas duales» — ExpectationsEditor · l.1199, when `template.requiresDualExpectations`
+- «: configure tanto» — ExpectationsEditor · l.1199, when `template.requiresDualExpectations`
+- «GT» — ExpectationsEditor · l.1201, when `template.requiresDualExpectations`
+- «como» — ExpectationsEditor · l.1203, when `template.requiresDualExpectations`
+- «GI» — ExpectationsEditor · l.1205, when `template.requiresDualExpectations`
+- «para cada indicador.» — ExpectationsEditor · l.1207, when `template.requiresDualExpectations`
+- «Cambios sin guardar» (title) — ExpectationsEditor · l.1229, when `weightObjectives.length > 0 && Object.values(weightsDirtyByYear).some(Boolean)`
+- «Cambios sin guardar» (aria-label) — ExpectationsEditor · l.1229, when `weightObjectives.length > 0 && Object.values(weightsDirtyByYear).some(Boolean)`
+- «Año de transformación» (aria-label) — ExpectationsEditor · l.1248, when `weightObjectives.length > 0 && isWeightDistributorOpen`
+- «Cambios sin guardar» (title) — ExpectationsEditor · l.1266, when `weightObjectives.length > 0 && isWeightDistributorOpen && each [1, 2, 3, 4, 5] && weightsDirtyByYear[yr]`
+- «Cambios sin guardar para Año {selectedWeightYear}» — ExpectationsEditor · l.1320, when `weightObjectives.length > 0 && isWeightDistributorOpen && weightsDirtyByYear[selectedWeightYear]`
+- «Total: {weightSum(currentYearObjs)} %» — ExpectationsEditor · l.1333, when `weightObjectives.length > 0 && isWeightDistributorOpen`
+- «Total: {weightSum(obj.modules)} %» — ExpectationsEditor · l.1396, when `weightObjectives.length > 0 && isWeightDistributorOpen && each currentYearObjs && expandedWeightObjective === obj.id && obj.modules.length > 0`
+- «Total: {weightSum(mod.indicators)} %» — ExpectationsEditor · l.1464, when `each currentYearObjs && expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0`
+- «Sin expectativa para Año {selectedWeightYear} — no participará en el registro» (title) — ExpectationsEditor · l.1504, when `expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0 && each mod.indicators`
+- «Cob / Frec / Tras / Det / Prof» — ExpectationsEditor · l.1511, when `expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0 && each mod.indicators`
+- «(sin expectativa)» — ExpectationsEditor · l.1529, when `each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0 && each mod.indicators && isInactive`
+- «Revisa: {invalidFrequencyCells.map(cell => c…}» — ExpectationsEditor · l.1592, when `showFrequencyErrors && invalidFrequencyCells.length > 0`
+- «1 expectativa de frecuencia no calza con las reglas de su indicador / {outOfRangeCells.length} expectativas de frecuencia no calzan con las reglas de sus indicadores (mínimo, máximo o pasos). No se podrá publicar el template hasta corregir…» — ExpectationsEditor · l.1606, when `outOfRangeCells.length > 0`
+- «Agrega módulos e indicadores al template antes de configurar expectativas.» — ExpectationsEditor · l.1627, when `moduleExpectations.length === 0`
+- «Cambios sin guardar» (title) — ExpectationsEditor · l.1689, when `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && hasDirtyRows`
+- «GT» — ExpectationsEditor · l.1729, when `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && requiresDual`
+- «Cob / Frec / Tras / Det / Prof» — ExpectationsEditor · l.1732, when `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && !(requiresDual)`
+- «GI» — ExpectationsEditor · l.1785, when `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && requiresDual && indicator.expectationsGI`
+- «Tipos de generación:» — ExpectationsEditor · l.1837, when `moduleExpectations.length > 0 && template?.requiresDualExpectations`
+- «GT» — ExpectationsEditor · l.1840, when `moduleExpectations.length > 0 && template?.requiresDualExpectations`
+- «Generacion Tractor (expectativas mas altas)» — ExpectationsEditor · l.1841, when `moduleExpectations.length > 0 && template?.requiresDualExpectations`
+- «GI» — ExpectationsEditor · l.1844, when `moduleExpectations.length > 0 && template?.requiresDualExpectations`
+- «Generacion Innova (expectativas adaptadas)» — ExpectationsEditor · l.1845, when `moduleExpectations.length > 0 && template?.requiresDualExpectations`
+- «Tipos de indicador:» — ExpectationsEditor · l.1851, when `moduleExpectations.length > 0`
+- «Cob» — ExpectationsEditor · l.1854, when `moduleExpectations.length > 0`
+- «Cobertura (Si/No implementado)» — ExpectationsEditor · l.1855, when `moduleExpectations.length > 0`
+- «Frec» — ExpectationsEditor · l.1858, when `moduleExpectations.length > 0`
+- «Frecuencia (minimo esperado por periodo)» — ExpectationsEditor · l.1859, when `moduleExpectations.length > 0`
+- «Prof» — ExpectationsEditor · l.1862, when `moduleExpectations.length > 0`
+- «Profundidad (niveles 0-4)» — ExpectationsEditor · l.1863, when `moduleExpectations.length > 0`
+- «Tras» — ExpectationsEditor · l.1866, when `moduleExpectations.length > 0`
+- «Traspaso (Se espera evidencia y mejoras ese ano)» — ExpectationsEditor · l.1867, when `moduleExpectations.length > 0`
+- «Det» — ExpectationsEditor · l.1870, when `moduleExpectations.length > 0`
+- «Detalle (Se espera que el evaluador complete la seleccion multiple ese ano)» — ExpectationsEditor · l.1871, when `moduleExpectations.length > 0`
+- «Tolerancia:» — ExpectationsEditor · l.1876, when `moduleExpectations.length > 0`
+- «Número de niveles por debajo del esperado que se considera &quot;en camino&quot;. Por ejemplo, si el esperado es nivel 3 y tolerancia es 1, alcanzar nivel 2 se considera &quot;en camino&quot;.» — ExpectationsEditor · l.1876, when `moduleExpectations.length > 0`
+- «Hay cambios sin guardar» — ExpectationsEditor · l.1888, when `hasChanges && isAdmin`
 
 **Reads and writes the database directly:** `table:profiles` (select), `table:user_roles` (select)
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
+- `components/gestor-nuevo/NivelMarca.tsx`
+- `components/gestor-nuevo/constructor/ExpectativasNuevo.tsx`
+- `components/gestor-nuevo/constructor/PesosAnualesNuevo.tsx`
+- `components/gestor-nuevo/constructor/constructorNuevo.ts`
+- `components/gestor-nuevo/constructor/expectativasNuevo.ts`
 - `components/layout/FunctionalPageHeader.tsx`
+- `components/ui/kit/Button.tsx`
+- `components/ui/kit/Card.tsx`
+- `components/ui/kit/EmptyState.tsx`
+- `components/ui/kit/Field.tsx`
+- `components/ui/kit/Loading.tsx`
+- `components/ui/kit/Notice.tsx`
+- `components/ui/kit/PageHeader.tsx`
+- `components/ui/kit/Table.tsx`
 - `lib/services/assessment-builder/frequencyConfig.ts`
 - `types/assessment-builder.ts`
 
@@ -321,22 +337,22 @@ File `pages/admin/assessment-builder/[templateId]/expectations.tsx` · 1836 line
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/admin/assessment-builder/templates/[templateId]/expectations` | GET, PUT | `pages/admin/assessment-builder/[templateId]/expectations.tsx:232`, `pages/admin/assessment-builder/[templateId]/expectations.tsx:612`, `pages/admin/assessment-builder/[templateId]/expectations.tsx:694`, `pages/admin/assessment-builder/[templateId]/expectations.tsx:756` |
+| `/api/admin/assessment-builder/templates/[templateId]/expectations` | GET, PUT | `pages/admin/assessment-builder/[templateId]/expectations.tsx:235`, `pages/admin/assessment-builder/[templateId]/expectations.tsx:619`, `pages/admin/assessment-builder/[templateId]/expectations.tsx:701`, `pages/admin/assessment-builder/[templateId]/expectations.tsx:763` |
 
 ## /admin/assessment-builder/[templateId]
 
-File `pages/admin/assessment-builder/[templateId]/index.tsx` · 3256 lines · frame: MainLayout
+File `pages/admin/assessment-builder/[templateId]/index.tsx` · 3409 lines · frame: MainLayout
 
 ### Who reaches it
 
 - Menu: no entry.
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
-  - l.1381 `router.push → /login`
-  - l.1429 `No tienes permiso para editar templates de registro.`
-  - l.1470 `canEdit = !isArchived && isAdmin`
-- Linked from: `pages/admin/assessment-builder/[templateId]/expectations.tsx:1060`, `pages/admin/assessment-builder/[templateId]/expectations.tsx:1562`, `pages/admin/assessment-builder/create.tsx:218`, `pages/admin/assessment-builder/index.tsx:335`, `pages/admin/assessment-builder/index.tsx:608`, `pages/api/qa/seed-codebase-index.ts:195`
-- Tests: no browser test that CI runs; browser tests CI skips: `tests/e2e/assessment-frequency-validation.spec.ts`; unit tests of the page: `__tests__/api/assessment-builder/duplicate-from-editor.test.ts`, `__tests__/api/assessment-builder/publish-indicator-count.test.ts`, `__tests__/pages/admin/assessment-builder-delivery-preview-text.test.ts`, `__tests__/pages/admin/assessment-builder-frequency.test.tsx`, `__tests__/pages/admin/assessment-builder-publish.test.tsx`.
+  - l.1388 `router.push → /login`
+  - l.1582 `No tienes permiso para editar templates de registro.`
+  - l.1623 `canEdit = !isArchived && isAdmin`
+- Linked from: `components/gestor-nuevo/constructor/ConstructorListaNuevo.tsx:312`, `components/gestor-nuevo/constructor/ExpectativasNuevo.tsx:150`, `components/gestor-nuevo/constructor/ExpectativasNuevo.tsx:253`, `pages/admin/assessment-builder/[templateId]/expectations.tsx:1127`, `pages/admin/assessment-builder/[templateId]/expectations.tsx:1629`, `pages/admin/assessment-builder/create.tsx:225`, `pages/admin/assessment-builder/index.tsx:347`, `pages/admin/assessment-builder/index.tsx:693`, `pages/api/qa/seed-codebase-index.ts:195`
+- Tests: no browser test that CI runs; browser tests CI skips: `tests/e2e/assessment-frequency-validation.spec.ts`; unit tests of the page: `__tests__/api/assessment-builder/duplicate-from-editor.test.ts`, `__tests__/api/assessment-builder/publish-indicator-count.test.ts`, `__tests__/pages/admin/assessment-builder-delivery-preview-text.test.ts`, `__tests__/pages/admin/assessment-builder-editor.clasico.test.tsx`, `__tests__/pages/admin/assessment-builder-editor.look.test.tsx`, `__tests__/pages/admin/assessment-builder-editor.nuevo.test.tsx`, `__tests__/pages/admin/assessment-builder-editor.sameRequests.test.tsx`, `__tests__/pages/admin/assessment-builder-frequency.test.tsx`, `__tests__/pages/admin/assessment-builder-publish.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -356,458 +372,482 @@ File `pages/admin/assessment-builder/[templateId]/index.tsx` · 3256 lines · fr
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
-| «Acceso Denegado» | h1 | `hasPermission === false` | TemplateEditor · l.1428 |
-| «Template no encontrado» | h1 | `!template` | TemplateEditor · l.1454 |
-| «Este template tiene registros en uso» | h4 | `!isDraft && usageStats?.hasResponses` | TemplateEditor · l.1507 |
-| «{template.name}» | h2 | `!(isEditingTemplate)` | TemplateEditor · l.1566 |
-| «{ENTITY_LABELS.objectives}» | h3 |  | TemplateEditor · l.1829 |
-| «Sin {ENTITY_LABELS.objectives.toLowerCas…}» | h4 | `objectives.length === 0` | TemplateEditor · l.1847 |
-| «{ENTITY_LABELS.modules} ( {objectiveModules.length} )» | h4 | `!(objectives.length === 0) && each objectives && objective.isExpanded` | TemplateEditor · l.1945 |
-| «{ENTITY_LABELS.indicators} ( {(module.indicators \|\| []).length} )» | h5 | `objective.isExpanded && !(objectiveModules.length === 0) && each objectiveModules && module.isExpanded` | TemplateEditor · l.2052 |
-| «Acceso Demo» | h3 | `template.status === 'published' && !isArchived && isAdmin` | TemplateEditor · l.2186 |
-| «Editar {ENTITY_LABELS.objective} / Nuevo {ENTITY_LABELS.objective}» | h3 | `isObjectiveModalOpen` | TemplateEditor · l.2373 |
-| «Editar {ENTITY_LABELS.module} / Nueva {ENTITY_LABELS.module}» | h3 | `isModuleModalOpen` | TemplateEditor · l.2438 |
-| «Editar {ENTITY_LABELS.indicator} / Nuevo {ENTITY_LABELS.indicator}» | h3 | `isIndicatorModalOpen` | TemplateEditor · l.2522 |
-| «Historial de Versiones» | h3 | `isVersionHistoryOpen` | TemplateEditor · l.2947 |
-| «Vista Previa del Evaluador» | h3 | `isPreviewOpen && previewModule` | TemplateEditor · l.3031 |
-| «{previewModule.name}» | h4 | `isPreviewOpen && previewModule` | TemplateEditor · l.3047 |
-| «{indicator.name}» | h5 | `isPreviewOpen && previewModule && !(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted` | TemplateEditor · l.3095 |
-| «Confirmar Eliminación» | h3 | `showDeleteConfirm && deleteConfirmData` | TemplateEditor · l.3208 |
+| «Acceso Denegado» | h1 | `hasPermission === false` | TemplateEditor · l.1581 |
+| «Template no encontrado» | h1 | `!template` | TemplateEditor · l.1607 |
+| «Este template tiene registros en uso» | h4 | `!isDraft && usageStats?.hasResponses` | TemplateEditor · l.1660 |
+| «{template.name}» | h2 | `!(isEditingTemplate)` | TemplateEditor · l.1719 |
+| «{ENTITY_LABELS.objectives}» | h3 |  | TemplateEditor · l.1982 |
+| «Sin {ENTITY_LABELS.objectives.toLowerCas…}» | h4 | `objectives.length === 0` | TemplateEditor · l.2000 |
+| «{ENTITY_LABELS.modules} ( {objectiveModules.length} )» | h4 | `!(objectives.length === 0) && each objectives && objective.isExpanded` | TemplateEditor · l.2098 |
+| «{ENTITY_LABELS.indicators} ( {(module.indicators \|\| []).length} )» | h5 | `objective.isExpanded && !(objectiveModules.length === 0) && each objectiveModules && module.isExpanded` | TemplateEditor · l.2205 |
+| «Acceso Demo» | h3 | `template.status === 'published' && !isArchived && isAdmin` | TemplateEditor · l.2339 |
+| «Editar {ENTITY_LABELS.objective} / Nuevo {ENTITY_LABELS.objective}» | h3 | `isObjectiveModalOpen` | TemplateEditor · l.2526 |
+| «Editar {ENTITY_LABELS.module} / Nueva {ENTITY_LABELS.module}» | h3 | `isModuleModalOpen` | TemplateEditor · l.2591 |
+| «Editar {ENTITY_LABELS.indicator} / Nuevo {ENTITY_LABELS.indicator}» | h3 | `isIndicatorModalOpen` | TemplateEditor · l.2675 |
+| «Historial de Versiones» | h3 | `isVersionHistoryOpen` | TemplateEditor · l.3100 |
+| «Vista Previa del Evaluador» | h3 | `isPreviewOpen && previewModule` | TemplateEditor · l.3184 |
+| «{previewModule.name}» | h4 | `isPreviewOpen && previewModule` | TemplateEditor · l.3200 |
+| «{indicator.name}» | h5 | `isPreviewOpen && previewModule && !(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted` | TemplateEditor · l.3248 |
+| «Confirmar Eliminación» | h3 | `showDeleteConfirm && deleteConfirmData` | TemplateEditor · l.3361 |
 
 **Buttons** (59)
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «Guardando... / Guardar» | `{handleUpdateTemplate}` | `isEditingTemplate` | `{isSaving}` |  | TemplateEditor · l.1545 |
-| «Cancelar» | `{() => { setIsEditingTemplate(false); setTemplateForm({ name: template.name, des…}` | `isEditingTemplate` |  |  | TemplateEditor · l.1552 |
-| «[icon Edit2]» · tooltip «Editar información» · aria «Editar información del template» | `{() => setIsEditingTemplate(true)}` | `!isEditingTemplate && canEdit` |  |  | TemplateEditor · l.1584 |
-| «[icon History]» · tooltip «Historial de versiones» · aria «Ver historial de versiones» | `{openVersionHistory}` | `!isEditingTemplate` |  |  | TemplateEditor · l.1593 |
-| «¿Eliminar?» | `{executeConfirm}` | `isDraft && isAdmin && pendingConfirm?.key === 'delete-draft-template'` |  |  | TemplateEditor · l.1618 |
-| «Cancelar» | `{cancelConfirm}` | `isDraft && isAdmin && pendingConfirm?.key === 'delete-draft-template'` |  |  | TemplateEditor · l.1624 |
-| «Eliminando... / Eliminar» · tooltip «Eliminar template» | `{handleDelete}` | `isDraft && isAdmin && !(pendingConfirm?.key === 'delete-draft-template')` | `{isDeleting}` |  | TemplateEditor · l.1632 |
-| «Sí, publicar» | `{() => executePublish()}` | `isDraft && isAdmin && publishStep === 'confirm'` |  | `testid=publish-confirm-btn` | TemplateEditor · l.1658 |
-| «Cancelar» | `{() => setPublishStep(null)}` | `isDraft && isAdmin && publishStep === 'confirm'` |  | `testid=publish-cancel-btn` | TemplateEditor · l.1665 |
-| «Publicando... / Publicar» · tooltip «{modules.length === 0 ? `Agrega ${ENTITY_LABELS.modules.toLowerCase()} e indicad…}» | `{handlePublish}` | `isDraft && isAdmin && !(publishStep === 'confirm')` | `{isPublishing \|\| modules.length === 0}` | `testid=publish-btn` | TemplateEditor · l.1674 |
-| «Eliminando... / Eliminar» · tooltip «Eliminar template» | `{handleDelete}` | `!(isDraft) && isArchived && isAdmin` | `{isDeleting}` |  | TemplateEditor · l.1696 |
-| «Restaurando... / Restaurar» | `{handleRestore}` | `!(isDraft) && isArchived && isAdmin` | `{isArchiving}` |  | TemplateEditor · l.1705 |
-| «¿Confirmar?» | `{executeConfirm}` | `!(isDraft) && isArchived && isAdmin && pendingConfirm?.key === 'duplicate-template'` |  |  | TemplateEditor · l.1715 |
-| «Cancelar» | `{cancelConfirm}` | `!(isDraft) && isArchived && isAdmin && pendingConfirm?.key === 'duplicate-template'` |  |  | TemplateEditor · l.1721 |
-| «Creando borrador... / Editar (Nueva Versión)» | `{confirmDuplicate}` | `!(isDraft) && isArchived && isAdmin && !(pendingConfirm?.key === 'duplicate-template')` | `{isDuplicating}` |  | TemplateEditor · l.1729 |
-| «¿Archivar?» | `{executeConfirm}` | `!(isDraft) && !(isArchived) && isAdmin && pendingConfirm?.key === 'archive-template'` |  |  | TemplateEditor · l.1760 |
-| «Cancelar» | `{cancelConfirm}` | `!(isDraft) && !(isArchived) && isAdmin && pendingConfirm?.key === 'archive-template'` |  |  | TemplateEditor · l.1766 |
-| «Archivando... / Archivar» · tooltip «Archivar template» | `{confirmArchive}` | `!(isDraft) && !(isArchived) && isAdmin && !(pendingConfirm?.key === 'archive-template')` | `{isArchiving}` |  | TemplateEditor · l.1774 |
-| «¿Confirmar?» | `{executeConfirm}` | `!(isDraft) && !(isArchived) && isAdmin && pendingConfirm?.key === 'duplicate-template'` |  |  | TemplateEditor · l.1794 |
-| «Cancelar» | `{cancelConfirm}` | `!(isDraft) && !(isArchived) && isAdmin && pendingConfirm?.key === 'duplicate-template'` |  |  | TemplateEditor · l.1800 |
-| «Duplicando... / Duplicar» · tooltip «Crear copia borrador» | `{confirmDuplicate}` | `!(isDraft) && !(isArchived) && isAdmin && !(pendingConfirm?.key === 'duplicate-template')` | `{isDuplicating}` |  | TemplateEditor · l.1808 |
-| «Agregar {ENTITY_LABELS.objective}» | `{() => openObjectiveModal()}` | `canEdit` |  | `testid=add-objective-btn` | TemplateEditor · l.1833 |
-| «Agregar {ENTITY_LABELS.objective}» | `{() => openObjectiveModal()}` | `objectives.length === 0 && canEdit` |  |  | TemplateEditor · l.1852 |
-| «# {objIndex + 1} {objective.name} {objectiveModules.length} {ENTITY_LABELS.modules.toLowerCase()} / {ENTITY_LABELS.module.toLowerCase()} [{objective.description}]» · aria «{`${objective.isExpanded ? 'Contraer' : 'Expandir'} ${ENTITY_LABELS.objective.to…}» | `{() => setObjectives(prev => prev.map(o => o.id === objective.id ? { ...o, isExp…}` | `!(objectives.length === 0) && each objectives` |  |  | TemplateEditor · l.1875 |
-| «[icon Edit2]» · tooltip «{`Editar ${ENTITY_LABELS.objective.toLowerCase()}`}» · aria «{`Editar ${ENTITY_LABELS.objective.toLowerCase()}: ${objective.name}`}» | `{() => openObjectiveModal(objective)}` | `!(objectives.length === 0) && each objectives && canEdit` |  |  | TemplateEditor · l.1904 |
-| «¿Eliminar?» | `{executeConfirm}` | `!(objectives.length === 0) && each objectives && canEdit && pendingConfirm?.key === 'delete-objective-${objective.id}'` |  |  | TemplateEditor · l.1914 |
-| «Cancelar» | `{cancelConfirm}` | `!(objectives.length === 0) && each objectives && canEdit && pendingConfirm?.key === 'delete-objective-${objective.id}'` |  |  | TemplateEditor · l.1920 |
-| «[icon Trash2]» · tooltip «{`Eliminar ${ENTITY_LABELS.objective.toLowerCase()}`}» · aria «{`Eliminar ${ENTITY_LABELS.objective.toLowerCase()}: ${objective.name}`}» | `{() => confirmDeleteObjective(objective)}` | `!(objectives.length === 0) && each objectives && canEdit && !(pendingConfirm?.key === 'delete-objective-${objective.id}')` |  |  | TemplateEditor · l.1928 |
-| «Agregar {ENTITY_LABELS.module}» | `{() => openModuleModal(objective.id)}` | `!(objectives.length === 0) && each objectives && objective.isExpanded && canEdit` |  | `testid=add-module-btn` | TemplateEditor · l.1949 |
-| «# {modIndex + 1} {module.name} [{module.description}]» | `{() => toggleModuleExpand(module.id)}` | `each objectives && objective.isExpanded && !(objectiveModules.length === 0) && each objectiveModules` |  |  | TemplateEditor · l.1973 |
-| «[icon Eye]» · tooltip «Vista previa del evaluador» · aria «{`Vista previa del evaluador: ${module.name}`}» | `{() => openModulePreview(module)}` | `each objectives && objective.isExpanded && !(objectiveModules.length === 0) && each objectiveModules` |  |  | TemplateEditor · l.1993 |
-| «[icon Edit2]» · tooltip «{`Editar ${ENTITY_LABELS.module.toLowerCase()}`}» · aria «{`Editar ${ENTITY_LABELS.module.toLowerCase()}: ${module.name}`}» | `{() => openModuleModal(objective.id, module)}` | `objective.isExpanded && !(objectiveModules.length === 0) && each objectiveModules && canEdit` |  |  | TemplateEditor · l.2003 |
-| «¿Eliminar?» | `{executeConfirm}` | `!(objectiveModules.length === 0) && each objectiveModules && canEdit && pendingConfirm?.key === 'delete-module-${module.id}'` |  |  | TemplateEditor · l.2013 |
-| «Cancelar» | `{cancelConfirm}` | `!(objectiveModules.length === 0) && each objectiveModules && canEdit && pendingConfirm?.key === 'delete-module-${module.id}'` |  |  | TemplateEditor · l.2019 |
-| «[icon Trash2]» · tooltip «{`Eliminar ${ENTITY_LABELS.module.toLowerCase()}`}» · aria «{`Eliminar ${ENTITY_LABELS.module.toLowerCase()}: ${module.name}`}» | `{() => confirmDeleteModule(module)}` | `!(objectiveModules.length === 0) && each objectiveModules && canEdit && !(pendingConfirm?.key === 'delete-module-${module.id}')` |  |  | TemplateEditor · l.2027 |
-| «Agregar» | `{() => openIndicatorModal(module.id)}` | `!(objectiveModules.length === 0) && each objectiveModules && module.isExpanded && canEdit` |  | `testid=add-indicator-btn` | TemplateEditor · l.2056 |
-| «[icon Edit2]» · tooltip «Editar indicador» · aria «{`Editar indicador: ${indicator.name}`}» | `{() => openIndicatorModal(module.id, indicator)}` | `!(!module.indicatorsLoaded) && (!((module.indicators \|\| []).length === 0)) && (each (module.indicators \|\| [])) && canEdit` |  |  | TemplateEditor · l.2116 |
-| «¿Eliminar?» | `{executeConfirm}` | `(each (module.indicators \|\| [])) && canEdit && !isLockedCobertura && pendingConfirm?.key === 'delete-indicator-${indicator.id}'` |  |  | TemplateEditor · l.2127 |
-| «Cancelar» | `{cancelConfirm}` | `(each (module.indicators \|\| [])) && canEdit && !isLockedCobertura && pendingConfirm?.key === 'delete-indicator-${indicator.id}'` |  |  | TemplateEditor · l.2133 |
-| «[icon Trash2]» · tooltip «Eliminar indicador» · aria «{`Eliminar indicador: ${indicator.name}`}» | `{() => confirmDeleteIndicator(module.id, indicator)}` | `(each (module.indicators \|\| [])) && canEdit && !isLockedCobertura && !(pendingConfirm?.key === 'delete-indicator-${indicator.id}')` |  |  | TemplateEditor · l.2141 |
-| «Acceso Demo {demoUsers.length} usuario s con acceso» | `{handleDemoSectionToggle}` | `template.status === 'published' && !isArchived && isAdmin` |  |  | TemplateEditor · l.2179 |
-| «Copiar enlace demo» | `{copyDemoLink}` | `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen` |  |  | TemplateEditor · l.2203 |
-| «{u.full_name} / {u.email} [{u.email}] [Seleccionado]» | `{() => { if (selectedDemoUsers.includes(u.id)) { setSelectedDemoUsers(prev => pr…}` | `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen && demoSearchResults.length > 0 && each demoSearchResults` |  |  | TemplateEditor · l.2239 |
-| «[icon X]» | `{() => setSelectedDemoUsers(prev => prev.filter(id => id !== uid))}` | `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen && selectedDemoUsers.length > 0 && each selectedDemoUsers` |  |  | TemplateEditor · l.2280 |
-| «Otorgando... / Otorgar Acceso» | `{handleGrantDemoAccess}` | `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen && selectedDemoUsers.length > 0` | `{grantingAccess}` |  | TemplateEditor · l.2289 |
-| «Revocando... / Revocar» | `{() => handleRevokeDemoAccess(du.user_id)}` | `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0) && each demoUsers` | `{revokingUserId === du.user_id}` |  | TemplateEditor · l.2340 |
-| «Cancelar» | `{() => setIsObjectiveModalOpen(false)}` | `isObjectiveModalOpen` |  |  | TemplateEditor · l.2407 |
-| «Guardando... / Actualizar / Crear» | `{handleSaveObjective}` | `isObjectiveModalOpen` | `{isSaving}` |  | TemplateEditor · l.2413 |
-| «Cancelar» | `{() => setIsModuleModalOpen(false)}` | `isModuleModalOpen` |  |  | TemplateEditor · l.2490 |
-| «Guardando... / Actualizar / Crear» | `{handleSaveModule}` | `isModuleModalOpen` | `{isSaving}` |  | TemplateEditor · l.2496 |
-| «[icon X]» · aria «Eliminar opción» | `{() => { const newOptions = indicatorForm.detalleOptions.filter((_, i) => i !== …}` | `isIndicatorModalOpen && indicatorForm.category === 'detalle' && each indicatorForm.detalleOptions && indicatorForm.detalleOptions.length > 2` |  |  | TemplateEditor · l.2800 |
-| «Agregar opción» | `{() => { setIndicatorForm({ ...indicatorForm, detalleOptions: [...indicatorForm.…}` | `isIndicatorModalOpen && indicatorForm.category === 'detalle' && indicatorForm.detalleOptions.length < 15` |  |  | TemplateEditor · l.2816 |
-| «Cancelar» | `{() => setIsIndicatorModalOpen(false)}` | `isIndicatorModalOpen` |  |  | TemplateEditor · l.2914 |
-| «Guardando... / Actualizar / Crear» | `{handleSaveIndicator}` | `isIndicatorModalOpen` | `{isSaving}` | `testid=indicator-save-btn` | TemplateEditor · l.2920 |
-| «×» | `{() => setIsVersionHistoryOpen(false)}` | `isVersionHistoryOpen` |  |  | TemplateEditor · l.2950 |
-| «Cerrar» | `{() => setIsVersionHistoryOpen(false)}` | `isVersionHistoryOpen` |  |  | TemplateEditor · l.3004 |
-| «[icon X]» · aria «Cerrar vista previa» | `{() => setIsPreviewOpen(false)}` | `isPreviewOpen && previewModule` |  |  | TemplateEditor · l.3034 |
-| «Cancelar» | `{() => { setShowDeleteConfirm(false); setDeleteConfirmData(null); }}` | `showDeleteConfirm && deleteConfirmData` |  |  | TemplateEditor · l.3231 |
-| «Eliminando... / Eliminar Permanentemente» | `{() => executeDelete(true)}` | `showDeleteConfirm && deleteConfirmData` | `{isDeleting}` |  | TemplateEditor · l.3240 |
+| «Guardando... / Guardar» | `{handleUpdateTemplate}` | `isEditingTemplate` | `{isSaving}` |  | TemplateEditor · l.1698 |
+| «Cancelar» | `{() => { setIsEditingTemplate(false); setTemplateForm({ name: template.name, des…}` | `isEditingTemplate` |  |  | TemplateEditor · l.1705 |
+| «[icon Edit2]» · tooltip «Editar información» · aria «Editar información del template» | `{() => setIsEditingTemplate(true)}` | `!isEditingTemplate && canEdit` |  |  | TemplateEditor · l.1737 |
+| «[icon History]» · tooltip «Historial de versiones» · aria «Ver historial de versiones» | `{openVersionHistory}` | `!isEditingTemplate` |  |  | TemplateEditor · l.1746 |
+| «¿Eliminar?» | `{executeConfirm}` | `isDraft && isAdmin && pendingConfirm?.key === 'delete-draft-template'` |  |  | TemplateEditor · l.1771 |
+| «Cancelar» | `{cancelConfirm}` | `isDraft && isAdmin && pendingConfirm?.key === 'delete-draft-template'` |  |  | TemplateEditor · l.1777 |
+| «Eliminando... / Eliminar» · tooltip «Eliminar template» | `{handleDelete}` | `isDraft && isAdmin && !(pendingConfirm?.key === 'delete-draft-template')` | `{isDeleting}` |  | TemplateEditor · l.1785 |
+| «Sí, publicar» | `{() => executePublish()}` | `isDraft && isAdmin && publishStep === 'confirm'` |  | `testid=publish-confirm-btn` | TemplateEditor · l.1811 |
+| «Cancelar» | `{() => setPublishStep(null)}` | `isDraft && isAdmin && publishStep === 'confirm'` |  | `testid=publish-cancel-btn` | TemplateEditor · l.1818 |
+| «Publicando... / Publicar» · tooltip «{modules.length === 0 ? `Agrega ${ENTITY_LABELS.modules.toLowerCase()} e indicad…}» | `{handlePublish}` | `isDraft && isAdmin && !(publishStep === 'confirm')` | `{isPublishing \|\| modules.length === 0}` | `testid=publish-btn` | TemplateEditor · l.1827 |
+| «Eliminando... / Eliminar» · tooltip «Eliminar template» | `{handleDelete}` | `!(isDraft) && isArchived && isAdmin` | `{isDeleting}` |  | TemplateEditor · l.1849 |
+| «Restaurando... / Restaurar» | `{handleRestore}` | `!(isDraft) && isArchived && isAdmin` | `{isArchiving}` |  | TemplateEditor · l.1858 |
+| «¿Confirmar?» | `{executeConfirm}` | `!(isDraft) && isArchived && isAdmin && pendingConfirm?.key === 'duplicate-template'` |  |  | TemplateEditor · l.1868 |
+| «Cancelar» | `{cancelConfirm}` | `!(isDraft) && isArchived && isAdmin && pendingConfirm?.key === 'duplicate-template'` |  |  | TemplateEditor · l.1874 |
+| «Creando borrador... / Editar (Nueva Versión)» | `{confirmDuplicate}` | `!(isDraft) && isArchived && isAdmin && !(pendingConfirm?.key === 'duplicate-template')` | `{isDuplicating}` |  | TemplateEditor · l.1882 |
+| «¿Archivar?» | `{executeConfirm}` | `!(isDraft) && !(isArchived) && isAdmin && pendingConfirm?.key === 'archive-template'` |  |  | TemplateEditor · l.1913 |
+| «Cancelar» | `{cancelConfirm}` | `!(isDraft) && !(isArchived) && isAdmin && pendingConfirm?.key === 'archive-template'` |  |  | TemplateEditor · l.1919 |
+| «Archivando... / Archivar» · tooltip «Archivar template» | `{confirmArchive}` | `!(isDraft) && !(isArchived) && isAdmin && !(pendingConfirm?.key === 'archive-template')` | `{isArchiving}` |  | TemplateEditor · l.1927 |
+| «¿Confirmar?» | `{executeConfirm}` | `!(isDraft) && !(isArchived) && isAdmin && pendingConfirm?.key === 'duplicate-template'` |  |  | TemplateEditor · l.1947 |
+| «Cancelar» | `{cancelConfirm}` | `!(isDraft) && !(isArchived) && isAdmin && pendingConfirm?.key === 'duplicate-template'` |  |  | TemplateEditor · l.1953 |
+| «Duplicando... / Duplicar» · tooltip «Crear copia borrador» | `{confirmDuplicate}` | `!(isDraft) && !(isArchived) && isAdmin && !(pendingConfirm?.key === 'duplicate-template')` | `{isDuplicating}` |  | TemplateEditor · l.1961 |
+| «Agregar {ENTITY_LABELS.objective}» | `{() => openObjectiveModal()}` | `canEdit` |  | `testid=add-objective-btn` | TemplateEditor · l.1986 |
+| «Agregar {ENTITY_LABELS.objective}» | `{() => openObjectiveModal()}` | `objectives.length === 0 && canEdit` |  |  | TemplateEditor · l.2005 |
+| «# {objIndex + 1} {objective.name} {objectiveModules.length} {ENTITY_LABELS.modules.toLowerCase()} / {ENTITY_LABELS.module.toLowerCase()} [{objective.description}]» · aria «{`${objective.isExpanded ? 'Contraer' : 'Expandir'} ${ENTITY_LABELS.objective.to…}» | `{() => setObjectives(prev => prev.map(o => o.id === objective.id ? { ...o, isExp…}` | `!(objectives.length === 0) && each objectives` |  |  | TemplateEditor · l.2028 |
+| «[icon Edit2]» · tooltip «{`Editar ${ENTITY_LABELS.objective.toLowerCase()}`}» · aria «{`Editar ${ENTITY_LABELS.objective.toLowerCase()}: ${objective.name}`}» | `{() => openObjectiveModal(objective)}` | `!(objectives.length === 0) && each objectives && canEdit` |  |  | TemplateEditor · l.2057 |
+| «¿Eliminar?» | `{executeConfirm}` | `!(objectives.length === 0) && each objectives && canEdit && pendingConfirm?.key === 'delete-objective-${objective.id}'` |  |  | TemplateEditor · l.2067 |
+| «Cancelar» | `{cancelConfirm}` | `!(objectives.length === 0) && each objectives && canEdit && pendingConfirm?.key === 'delete-objective-${objective.id}'` |  |  | TemplateEditor · l.2073 |
+| «[icon Trash2]» · tooltip «{`Eliminar ${ENTITY_LABELS.objective.toLowerCase()}`}» · aria «{`Eliminar ${ENTITY_LABELS.objective.toLowerCase()}: ${objective.name}`}» | `{() => confirmDeleteObjective(objective)}` | `!(objectives.length === 0) && each objectives && canEdit && !(pendingConfirm?.key === 'delete-objective-${objective.id}')` |  |  | TemplateEditor · l.2081 |
+| «Agregar {ENTITY_LABELS.module}» | `{() => openModuleModal(objective.id)}` | `!(objectives.length === 0) && each objectives && objective.isExpanded && canEdit` |  | `testid=add-module-btn` | TemplateEditor · l.2102 |
+| «# {modIndex + 1} {module.name} [{module.description}]» | `{() => toggleModuleExpand(module.id)}` | `each objectives && objective.isExpanded && !(objectiveModules.length === 0) && each objectiveModules` |  |  | TemplateEditor · l.2126 |
+| «[icon Eye]» · tooltip «Vista previa del evaluador» · aria «{`Vista previa del evaluador: ${module.name}`}» | `{() => openModulePreview(module)}` | `each objectives && objective.isExpanded && !(objectiveModules.length === 0) && each objectiveModules` |  |  | TemplateEditor · l.2146 |
+| «[icon Edit2]» · tooltip «{`Editar ${ENTITY_LABELS.module.toLowerCase()}`}» · aria «{`Editar ${ENTITY_LABELS.module.toLowerCase()}: ${module.name}`}» | `{() => openModuleModal(objective.id, module)}` | `objective.isExpanded && !(objectiveModules.length === 0) && each objectiveModules && canEdit` |  |  | TemplateEditor · l.2156 |
+| «¿Eliminar?» | `{executeConfirm}` | `!(objectiveModules.length === 0) && each objectiveModules && canEdit && pendingConfirm?.key === 'delete-module-${module.id}'` |  |  | TemplateEditor · l.2166 |
+| «Cancelar» | `{cancelConfirm}` | `!(objectiveModules.length === 0) && each objectiveModules && canEdit && pendingConfirm?.key === 'delete-module-${module.id}'` |  |  | TemplateEditor · l.2172 |
+| «[icon Trash2]» · tooltip «{`Eliminar ${ENTITY_LABELS.module.toLowerCase()}`}» · aria «{`Eliminar ${ENTITY_LABELS.module.toLowerCase()}: ${module.name}`}» | `{() => confirmDeleteModule(module)}` | `!(objectiveModules.length === 0) && each objectiveModules && canEdit && !(pendingConfirm?.key === 'delete-module-${module.id}')` |  |  | TemplateEditor · l.2180 |
+| «Agregar» | `{() => openIndicatorModal(module.id)}` | `!(objectiveModules.length === 0) && each objectiveModules && module.isExpanded && canEdit` |  | `testid=add-indicator-btn` | TemplateEditor · l.2209 |
+| «[icon Edit2]» · tooltip «Editar indicador» · aria «{`Editar indicador: ${indicator.name}`}» | `{() => openIndicatorModal(module.id, indicator)}` | `!(!module.indicatorsLoaded) && (!((module.indicators \|\| []).length === 0)) && (each (module.indicators \|\| [])) && canEdit` |  |  | TemplateEditor · l.2269 |
+| «¿Eliminar?» | `{executeConfirm}` | `(each (module.indicators \|\| [])) && canEdit && !isLockedCobertura && pendingConfirm?.key === 'delete-indicator-${indicator.id}'` |  |  | TemplateEditor · l.2280 |
+| «Cancelar» | `{cancelConfirm}` | `(each (module.indicators \|\| [])) && canEdit && !isLockedCobertura && pendingConfirm?.key === 'delete-indicator-${indicator.id}'` |  |  | TemplateEditor · l.2286 |
+| «[icon Trash2]» · tooltip «Eliminar indicador» · aria «{`Eliminar indicador: ${indicator.name}`}» | `{() => confirmDeleteIndicator(module.id, indicator)}` | `(each (module.indicators \|\| [])) && canEdit && !isLockedCobertura && !(pendingConfirm?.key === 'delete-indicator-${indicator.id}')` |  |  | TemplateEditor · l.2294 |
+| «Acceso Demo {demoUsers.length} usuario s con acceso» | `{handleDemoSectionToggle}` | `template.status === 'published' && !isArchived && isAdmin` |  |  | TemplateEditor · l.2332 |
+| «Copiar enlace demo» | `{copyDemoLink}` | `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen` |  |  | TemplateEditor · l.2356 |
+| «{u.full_name} / {u.email} [{u.email}] [Seleccionado]» | `{() => { if (selectedDemoUsers.includes(u.id)) { setSelectedDemoUsers(prev => pr…}` | `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen && demoSearchResults.length > 0 && each demoSearchResults` |  |  | TemplateEditor · l.2392 |
+| «[icon X]» | `{() => setSelectedDemoUsers(prev => prev.filter(id => id !== uid))}` | `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen && selectedDemoUsers.length > 0 && each selectedDemoUsers` |  |  | TemplateEditor · l.2433 |
+| «Otorgando... / Otorgar Acceso» | `{handleGrantDemoAccess}` | `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen && selectedDemoUsers.length > 0` | `{grantingAccess}` |  | TemplateEditor · l.2442 |
+| «Revocando... / Revocar» | `{() => handleRevokeDemoAccess(du.user_id)}` | `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0) && each demoUsers` | `{revokingUserId === du.user_id}` |  | TemplateEditor · l.2493 |
+| «Cancelar» | `{() => setIsObjectiveModalOpen(false)}` | `isObjectiveModalOpen` |  |  | TemplateEditor · l.2560 |
+| «Guardando... / Actualizar / Crear» | `{handleSaveObjective}` | `isObjectiveModalOpen` | `{isSaving}` |  | TemplateEditor · l.2566 |
+| «Cancelar» | `{() => setIsModuleModalOpen(false)}` | `isModuleModalOpen` |  |  | TemplateEditor · l.2643 |
+| «Guardando... / Actualizar / Crear» | `{handleSaveModule}` | `isModuleModalOpen` | `{isSaving}` |  | TemplateEditor · l.2649 |
+| «[icon X]» · aria «Eliminar opción» | `{() => { const newOptions = indicatorForm.detalleOptions.filter((_, i) => i !== …}` | `isIndicatorModalOpen && indicatorForm.category === 'detalle' && each indicatorForm.detalleOptions && indicatorForm.detalleOptions.length > 2` |  |  | TemplateEditor · l.2953 |
+| «Agregar opción» | `{() => { setIndicatorForm({ ...indicatorForm, detalleOptions: [...indicatorForm.…}` | `isIndicatorModalOpen && indicatorForm.category === 'detalle' && indicatorForm.detalleOptions.length < 15` |  |  | TemplateEditor · l.2969 |
+| «Cancelar» | `{() => setIsIndicatorModalOpen(false)}` | `isIndicatorModalOpen` |  |  | TemplateEditor · l.3067 |
+| «Guardando... / Actualizar / Crear» | `{handleSaveIndicator}` | `isIndicatorModalOpen` | `{isSaving}` | `testid=indicator-save-btn` | TemplateEditor · l.3073 |
+| «×» | `{() => setIsVersionHistoryOpen(false)}` | `isVersionHistoryOpen` |  |  | TemplateEditor · l.3103 |
+| «Cerrar» | `{() => setIsVersionHistoryOpen(false)}` | `isVersionHistoryOpen` |  |  | TemplateEditor · l.3157 |
+| «[icon X]» · aria «Cerrar vista previa» | `{() => setIsPreviewOpen(false)}` | `isPreviewOpen && previewModule` |  |  | TemplateEditor · l.3187 |
+| «Cancelar» | `{() => { setShowDeleteConfirm(false); setDeleteConfirmData(null); }}` | `showDeleteConfirm && deleteConfirmData` |  |  | TemplateEditor · l.3384 |
+| «Eliminando... / Eliminar Permanentemente» | `{() => executeDelete(true)}` | `showDeleteConfirm && deleteConfirmData` | `{isDeleting}` |  | TemplateEditor · l.3393 |
 
 **Links** (12)
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
-| «Ir al Panel» | `/dashboard` | `hasPermission === false` |  | TemplateEditor · l.1430 |
-| «Ir al Panel» |  | `hasPermission === false` |  | TemplateEditor · l.1431 |
-| «Volver a la lista» | `/admin/assessment-builder` | `!template` |  | TemplateEditor · l.1455 |
-| «Volver a la lista» |  | `!template` |  | TemplateEditor · l.1456 |
-| «Volver a la lista» | `/admin/assessment-builder` |  |  | TemplateEditor · l.1490 |
-| «Volver a la lista» |  |  |  | TemplateEditor · l.1491 |
-| «Calibración» | `/admin/assessment-builder/[*]/expectations` | `isDraft` |  | TemplateEditor · l.1643 |
-| «Calibración» |  | `isDraft` |  | TemplateEditor · l.1644 |
-| «Probar Demo» | `/demo/assessments/[*]` | `!(isDraft) && !(isArchived)` |  | TemplateEditor · l.1751 |
-| «Probar Demo» |  | `!(isDraft) && !(isArchived)` |  | TemplateEditor · l.1752 |
-| «Calibración» | `/admin/assessment-builder/[*]/expectations` | `!(isDraft) && !(isArchived)` |  | TemplateEditor · l.1785 |
-| «Calibración» |  | `!(isDraft) && !(isArchived)` |  | TemplateEditor · l.1786 |
+| «Ir al Panel» | `/dashboard` | `hasPermission === false` |  | TemplateEditor · l.1583 |
+| «Ir al Panel» |  | `hasPermission === false` |  | TemplateEditor · l.1584 |
+| «Volver a la lista» | `/admin/assessment-builder` | `!template` |  | TemplateEditor · l.1608 |
+| «Volver a la lista» |  | `!template` |  | TemplateEditor · l.1609 |
+| «Volver a la lista» | `/admin/assessment-builder` |  |  | TemplateEditor · l.1643 |
+| «Volver a la lista» |  |  |  | TemplateEditor · l.1644 |
+| «Calibración» | `/admin/assessment-builder/[*]/expectations` | `isDraft` |  | TemplateEditor · l.1796 |
+| «Calibración» |  | `isDraft` |  | TemplateEditor · l.1797 |
+| «Probar Demo» | `/demo/assessments/[*]` | `!(isDraft) && !(isArchived)` |  | TemplateEditor · l.1904 |
+| «Probar Demo» |  | `!(isDraft) && !(isArchived)` |  | TemplateEditor · l.1905 |
+| «Calibración» | `/admin/assessment-builder/[*]/expectations` | `!(isDraft) && !(isArchived)` |  | TemplateEditor · l.1938 |
+| «Calibración» |  | `!(isDraft) && !(isArchived)` |  | TemplateEditor · l.1939 |
 
 **Other things that react to a click** (5)
 
 | Element | Text | Does | Shown when | Where |
 |---|---|---|---|---|
-| `div` |  | `{() => setIsObjectiveModalOpen(false)}` | `isObjectiveModalOpen` | TemplateEditor · l.2365 |
-| `div` |  | `{() => setIsModuleModalOpen(false)}` | `isModuleModalOpen` | TemplateEditor · l.2430 |
-| `div` |  | `{() => setIsIndicatorModalOpen(false)}` | `isIndicatorModalOpen` | TemplateEditor · l.2514 |
-| `div` |  | `{() => setIsVersionHistoryOpen(false)}` | `isVersionHistoryOpen` | TemplateEditor · l.2938 |
-| `div` |  | `{() => setIsPreviewOpen(false)}` | `isPreviewOpen && previewModule` | TemplateEditor · l.3020 |
+| `div` |  | `{() => setIsObjectiveModalOpen(false)}` | `isObjectiveModalOpen` | TemplateEditor · l.2518 |
+| `div` |  | `{() => setIsModuleModalOpen(false)}` | `isModuleModalOpen` | TemplateEditor · l.2583 |
+| `div` |  | `{() => setIsIndicatorModalOpen(false)}` | `isIndicatorModalOpen` | TemplateEditor · l.2667 |
+| `div` |  | `{() => setIsVersionHistoryOpen(false)}` | `isVersionHistoryOpen` | TemplateEditor · l.3091 |
+| `div` |  | `{() => setIsPreviewOpen(false)}` | `isPreviewOpen && previewModule` | TemplateEditor · l.3173 |
 
 **Fields** (33)
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
-| «Nombre» | text |  |  | `isEditingTemplate` |  | TemplateEditor · l.1528 |
-| «Descripción» | textarea |  |  | `isEditingTemplate` |  | TemplateEditor · l.1537 |
-| «Agregar usuarios» | text | «Buscar por nombre o email...» |  | `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen` |  | TemplateEditor · l.2223 |
-| «Nombre *» | text | «{`Ej: ${ENTITY_LABELS.objective} 1`}» |  | `isObjectiveModalOpen` | `id=objective-name (id used by code)` | TemplateEditor · l.2382 |
-| «Descripción» | textarea | «Descripción del objetivo...» |  | `isObjectiveModalOpen` | `id=objective-description (id used by code)` | TemplateEditor · l.2394 |
-| «Nombre *» | text | «Ej: Conocimiento del Estudiante» |  | `isModuleModalOpen` | `id=module-name (id used by code)` | TemplateEditor · l.2447 |
-| «Descripción» | textarea | «Ej: Práctica centrada en conocer el contexto de cada estudiante» |  | `isModuleModalOpen` | `id=module-description (id used by code)` | TemplateEditor · l.2459 |
-| «Instrucciones» | textarea | «Ej: Para evaluar esta práctica, revise los registros de entrevistas individuales y compare con el plan de acompañamiento...» |  | `isModuleModalOpen` | `id=module-instructions (id used by code)` | TemplateEditor · l.2474 |
-| «Nombre *» | text | «Ej: Conocimiento de contextos» |  | `isIndicatorModalOpen` | `id=indicator-name (id used by code)` | TemplateEditor · l.2533 |
-| «Código» | text | «Ej: P1.1» |  | `isIndicatorModalOpen` | `id=indicator-code (id used by code)` | TemplateEditor · l.2544 |
-| «Descripción» | textarea | «Descripción del indicador...» |  | `isIndicatorModalOpen` | `id=indicator-description (id used by code)` | TemplateEditor · l.2557 |
-| «Orientaciones para interpretar el indicador» | textarea | «Instrucciones para el LLM al interpretar este indicador en el informe...» |  | `isIndicatorModalOpen` | `id=indicator-evaluation-guidance (id used by code)` | TemplateEditor · l.2574 |
-| «Categoría *» | select | disabled: `{isFirstIndicatorLocked}` | «Cobertura (Sí/No)», «Frecuencia (Número)», «Profundidad (Niveles 0-4)», «Traspaso (Evidencia + Sugerencias)», «Detalle (Selección múltiple)» | `isIndicatorModalOpen` | `id=indicator-category (id used by code)` | TemplateEditor · l.2592 |
-| «Por {FREQUENCY_UNIT_LABELS[unit]}» | checkbox |  |  | `isIndicatorModalOpen && indicatorForm.category === 'frecuencia' && each FREQUENCY_UNIT_OPTIONS` | `testid=frequency-allowed-unit-{unit}` | TemplateEditor · l.2629 |
-| «Período por defecto *» | select |  | «(lista) Por {FREQUENCY_UNIT_LABELS[unit]}» | `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'` | `testid=frequency-default-unit id=frequency-default-unit (id used by code)` | TemplateEditor · l.2667 |
-| «Valor mínimo» | number |  |  | `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'` | `testid=frequency-min id=frequency-min (id used by code)` | TemplateEditor · l.2694 |
-| «Valor máximo» | number |  |  | `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'` | `testid=frequency-max id=frequency-max (id used by code)` | TemplateEditor · l.2705 |
-| «Paso» | number | `min={0}` |  | `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'` | `testid=frequency-step id=frequency-step (id used by code)` | TemplateEditor · l.2716 |
-| «Enlace de Evidencia (URL)» | text | «https://...» · disabled: `true` |  | `isIndicatorModalOpen && indicatorForm.category === 'traspaso'` |  | TemplateEditor · l.2750 |
-| «Sugerencias de Mejora» | textarea | «Describe las sugerencias de mejora...» · disabled: `true` |  | `isIndicatorModalOpen && indicatorForm.category === 'traspaso'` |  | TemplateEditor · l.2761 |
-| «{`Opción ${idx + 1}`}» | text | «{`Opción ${idx + 1}`}» · `maxLength={200}` |  | `isIndicatorModalOpen && indicatorForm.category === 'detalle' && each indicatorForm.detalleOptions` |  | TemplateEditor · l.2787 |
-| «Nivel 0 - No implementado» | text | «Descriptor para nivel 0...» |  | `isIndicatorModalOpen && indicatorForm.category === 'profundidad'` |  | TemplateEditor · l.2852 |
-| «Nivel 1 - Inicial» | text | «Descriptor para nivel 1...» |  | `isIndicatorModalOpen && indicatorForm.category === 'profundidad'` |  | TemplateEditor · l.2864 |
-| «Nivel 2 - En desarrollo» | text | «Descriptor para nivel 2...» |  | `isIndicatorModalOpen && indicatorForm.category === 'profundidad'` |  | TemplateEditor · l.2876 |
-| «Nivel 3 - Consolidado» | text | «Descriptor para nivel 3...» |  | `isIndicatorModalOpen && indicatorForm.category === 'profundidad'` |  | TemplateEditor · l.2888 |
-| «Nivel 4 - Ejemplar» | text | «Descriptor para nivel 4...» |  | `isIndicatorModalOpen && indicatorForm.category === 'profundidad'` |  | TemplateEditor · l.2900 |
-| «Sí» | radio | `{'preview-${indicator.id}'}` |  | `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'cobertura'` |  | TemplateEditor · l.3105 |
-| «No» | radio | `{'preview-${indicator.id}'}` |  | `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'cobertura'` |  | TemplateEditor · l.3113 |
-| «Valor» | number | «Valor» · disabled: `true` |  | `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'frecuencia'` |  | TemplateEditor · l.3123 |
-| «{level} : {desc}» | radio | `{'preview-prof-${indicator.id}'}` · disabled: `true` |  | `each sorted && indicator.category === 'profundidad' && each ([0, 1, 2, 3, 4] as const) && desc` |  | TemplateEditor · l.3132 |
-| «Adjunte link a carpeta con evidencia de sus respuestas» | url | «https://...» · disabled: `true` |  | `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'traspaso'` |  | TemplateEditor · l.3145 |
-| «Mejoras sugeridas» | textarea | «¿Con la experiencia adquirida, qué mejoras sugieres...?» · disabled: `true` |  | `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'traspaso'` |  | TemplateEditor · l.3152 |
-| «{opt}» | checkbox | disabled: `true` |  | `(!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'detalle' && (each (indicator.detalleOptions \|\| []))` |  | TemplateEditor · l.3161 |
+| «Nombre» | text |  |  | `isEditingTemplate` |  | TemplateEditor · l.1681 |
+| «Descripción» | textarea |  |  | `isEditingTemplate` |  | TemplateEditor · l.1690 |
+| «Agregar usuarios» | text | «Buscar por nombre o email...» |  | `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen` |  | TemplateEditor · l.2376 |
+| «Nombre *» | text | «{`Ej: ${ENTITY_LABELS.objective} 1`}» |  | `isObjectiveModalOpen` | `id=objective-name (id used by code)` | TemplateEditor · l.2535 |
+| «Descripción» | textarea | «Descripción del objetivo...» |  | `isObjectiveModalOpen` | `id=objective-description (id used by code)` | TemplateEditor · l.2547 |
+| «Nombre *» | text | «Ej: Conocimiento del Estudiante» |  | `isModuleModalOpen` | `id=module-name (id used by code)` | TemplateEditor · l.2600 |
+| «Descripción» | textarea | «Ej: Práctica centrada en conocer el contexto de cada estudiante» |  | `isModuleModalOpen` | `id=module-description (id used by code)` | TemplateEditor · l.2612 |
+| «Instrucciones» | textarea | «Ej: Para evaluar esta práctica, revise los registros de entrevistas individuales y compare con el plan de acompañamiento...» |  | `isModuleModalOpen` | `id=module-instructions (id used by code)` | TemplateEditor · l.2627 |
+| «Nombre *» | text | «Ej: Conocimiento de contextos» |  | `isIndicatorModalOpen` | `id=indicator-name (id used by code)` | TemplateEditor · l.2686 |
+| «Código» | text | «Ej: P1.1» |  | `isIndicatorModalOpen` | `id=indicator-code (id used by code)` | TemplateEditor · l.2697 |
+| «Descripción» | textarea | «Descripción del indicador...» |  | `isIndicatorModalOpen` | `id=indicator-description (id used by code)` | TemplateEditor · l.2710 |
+| «Orientaciones para interpretar el indicador» | textarea | «Instrucciones para el LLM al interpretar este indicador en el informe...» |  | `isIndicatorModalOpen` | `id=indicator-evaluation-guidance (id used by code)` | TemplateEditor · l.2727 |
+| «Categoría *» | select | disabled: `{isFirstIndicatorLocked}` | «Cobertura (Sí/No)», «Frecuencia (Número)», «Profundidad (Niveles 0-4)», «Traspaso (Evidencia + Sugerencias)», «Detalle (Selección múltiple)» | `isIndicatorModalOpen` | `id=indicator-category (id used by code)` | TemplateEditor · l.2745 |
+| «Por {FREQUENCY_UNIT_LABELS[unit]}» | checkbox |  |  | `isIndicatorModalOpen && indicatorForm.category === 'frecuencia' && each FREQUENCY_UNIT_OPTIONS` | `testid=frequency-allowed-unit-{unit}` | TemplateEditor · l.2782 |
+| «Período por defecto *» | select |  | «(lista) Por {FREQUENCY_UNIT_LABELS[unit]}» | `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'` | `testid=frequency-default-unit id=frequency-default-unit (id used by code)` | TemplateEditor · l.2820 |
+| «Valor mínimo» | number |  |  | `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'` | `testid=frequency-min id=frequency-min (id used by code)` | TemplateEditor · l.2847 |
+| «Valor máximo» | number |  |  | `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'` | `testid=frequency-max id=frequency-max (id used by code)` | TemplateEditor · l.2858 |
+| «Paso» | number | `min={0}` |  | `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'` | `testid=frequency-step id=frequency-step (id used by code)` | TemplateEditor · l.2869 |
+| «Enlace de Evidencia (URL)» | text | «https://...» · disabled: `true` |  | `isIndicatorModalOpen && indicatorForm.category === 'traspaso'` |  | TemplateEditor · l.2903 |
+| «Sugerencias de Mejora» | textarea | «Describe las sugerencias de mejora...» · disabled: `true` |  | `isIndicatorModalOpen && indicatorForm.category === 'traspaso'` |  | TemplateEditor · l.2914 |
+| «{`Opción ${idx + 1}`}» | text | «{`Opción ${idx + 1}`}» · `maxLength={200}` |  | `isIndicatorModalOpen && indicatorForm.category === 'detalle' && each indicatorForm.detalleOptions` |  | TemplateEditor · l.2940 |
+| «Nivel 0 - No implementado» | text | «Descriptor para nivel 0...» |  | `isIndicatorModalOpen && indicatorForm.category === 'profundidad'` |  | TemplateEditor · l.3005 |
+| «Nivel 1 - Inicial» | text | «Descriptor para nivel 1...» |  | `isIndicatorModalOpen && indicatorForm.category === 'profundidad'` |  | TemplateEditor · l.3017 |
+| «Nivel 2 - En desarrollo» | text | «Descriptor para nivel 2...» |  | `isIndicatorModalOpen && indicatorForm.category === 'profundidad'` |  | TemplateEditor · l.3029 |
+| «Nivel 3 - Consolidado» | text | «Descriptor para nivel 3...» |  | `isIndicatorModalOpen && indicatorForm.category === 'profundidad'` |  | TemplateEditor · l.3041 |
+| «Nivel 4 - Ejemplar» | text | «Descriptor para nivel 4...» |  | `isIndicatorModalOpen && indicatorForm.category === 'profundidad'` |  | TemplateEditor · l.3053 |
+| «Sí» | radio | `{'preview-${indicator.id}'}` |  | `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'cobertura'` |  | TemplateEditor · l.3258 |
+| «No» | radio | `{'preview-${indicator.id}'}` |  | `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'cobertura'` |  | TemplateEditor · l.3266 |
+| «Valor» | number | «Valor» · disabled: `true` |  | `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'frecuencia'` |  | TemplateEditor · l.3276 |
+| «{level} : {desc}» | radio | `{'preview-prof-${indicator.id}'}` · disabled: `true` |  | `each sorted && indicator.category === 'profundidad' && each ([0, 1, 2, 3, 4] as const) && desc` |  | TemplateEditor · l.3285 |
+| «Adjunte link a carpeta con evidencia de sus respuestas» | url | «https://...» · disabled: `true` |  | `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'traspaso'` |  | TemplateEditor · l.3298 |
+| «Mejoras sugeridas» | textarea | «¿Con la experiencia adquirida, qué mejoras sugieres...?» · disabled: `true` |  | `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'traspaso'` |  | TemplateEditor · l.3305 |
+| «{opt}» | checkbox | disabled: `true` |  | `(!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'detalle' && (each (indicator.detalleOptions \|\| []))` |  | TemplateEditor · l.3314 |
 
 **Table columns** (4)
 
 | Text | Shown when | Where |
 |---|---|---|
-| «Nombre» | `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0)` | TemplateEditor · l.2313 |
-| «Email» | `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0)` | TemplateEditor · l.2316 |
-| «Acceso otorgado» | `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0)` | TemplateEditor · l.2319 |
-| «Acción» | `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0)` | TemplateEditor · l.2322 |
+| «Nombre» | `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0)` | TemplateEditor · l.2466 |
+| «Email» | `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0)` | TemplateEditor · l.2469 |
+| «Acceso otorgado» | `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0)` | TemplateEditor · l.2472 |
+| «Acción» | `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0)` | TemplateEditor · l.2475 |
 
 **Pop-ups** (11)
 
 | Name or title | How | Opens when | Texts passed to it | Where |
 |---|---|---|---|---|
-| «Editar {ENTITY_LABELS.objective} / Nuevo {ENTITY_LABELS.objective}» | written in this file | `isObjectiveModalOpen` |  | TemplateEditor · l.2363 |
-| «Editar {ENTITY_LABELS.objective} / Nuevo {ENTITY_LABELS.objective}» | written in this file | `isObjectiveModalOpen` |  | TemplateEditor · l.2367 |
-| «Editar {ENTITY_LABELS.module} / Nueva {ENTITY_LABELS.module}» | written in this file | `isModuleModalOpen` |  | TemplateEditor · l.2428 |
-| «Editar {ENTITY_LABELS.module} / Nueva {ENTITY_LABELS.module}» | written in this file | `isModuleModalOpen` |  | TemplateEditor · l.2432 |
-| «Editar {ENTITY_LABELS.indicator} / Nuevo {ENTITY_LABELS.indicator}» | written in this file | `isIndicatorModalOpen` |  | TemplateEditor · l.2512 |
-| «Editar {ENTITY_LABELS.indicator} / Nuevo {ENTITY_LABELS.indicator}» | written in this file | `isIndicatorModalOpen` |  | TemplateEditor · l.2516 |
-| «Historial de Versiones» | written in this file | `isVersionHistoryOpen` |  | TemplateEditor · l.2936 |
-| «Historial de Versiones» | written in this file | `isVersionHistoryOpen` |  | TemplateEditor · l.2940 |
-| «Vista Previa del Evaluador» | written in this file | `isPreviewOpen && previewModule` |  | TemplateEditor · l.3018 |
-| «Vista Previa del Evaluador» | written in this file | `isPreviewOpen && previewModule` |  | TemplateEditor · l.3022 |
-| «Confirmar Eliminación» | written in this file | `showDeleteConfirm && deleteConfirmData` |  | TemplateEditor · l.3206 |
+| «Editar {ENTITY_LABELS.objective} / Nuevo {ENTITY_LABELS.objective}» | written in this file | `isObjectiveModalOpen` |  | TemplateEditor · l.2516 |
+| «Editar {ENTITY_LABELS.objective} / Nuevo {ENTITY_LABELS.objective}» | written in this file | `isObjectiveModalOpen` |  | TemplateEditor · l.2520 |
+| «Editar {ENTITY_LABELS.module} / Nueva {ENTITY_LABELS.module}» | written in this file | `isModuleModalOpen` |  | TemplateEditor · l.2581 |
+| «Editar {ENTITY_LABELS.module} / Nueva {ENTITY_LABELS.module}» | written in this file | `isModuleModalOpen` |  | TemplateEditor · l.2585 |
+| «Editar {ENTITY_LABELS.indicator} / Nuevo {ENTITY_LABELS.indicator}» | written in this file | `isIndicatorModalOpen` |  | TemplateEditor · l.2665 |
+| «Editar {ENTITY_LABELS.indicator} / Nuevo {ENTITY_LABELS.indicator}» | written in this file | `isIndicatorModalOpen` |  | TemplateEditor · l.2669 |
+| «Historial de Versiones» | written in this file | `isVersionHistoryOpen` |  | TemplateEditor · l.3089 |
+| «Historial de Versiones» | written in this file | `isVersionHistoryOpen` |  | TemplateEditor · l.3093 |
+| «Vista Previa del Evaluador» | written in this file | `isPreviewOpen && previewModule` |  | TemplateEditor · l.3171 |
+| «Vista Previa del Evaluador» | written in this file | `isPreviewOpen && previewModule` |  | TemplateEditor · l.3175 |
+| «Confirmar Eliminación» | written in this file | `showDeleteConfirm && deleteConfirmData` |  | TemplateEditor · l.3359 |
 
 **Toasts** (49)
 
 | Kind | Text | When | Where |
 |---|---|---|---|
-| error | «Error al cargar el template» |  | TemplateEditor · l.403 |
-| success | «Template actualizado» |  | handleUpdateTemplate · l.439 |
-| error | «Error al actualizar el template» |  | handleUpdateTemplate · l.442 |
-| error | «El nombre del objetivo es requerido» | `!objectiveForm.name.trim()` | handleSaveObjective · l.466 |
-| success | «{ENTITY_LABELS.objective} actualizado» | `editingObjective` | handleSaveObjective · l.494 |
-| success | «{ENTITY_LABELS.objective} creado» | `!(editingObjective)` | handleSaveObjective · l.513 |
-| error | «{msg}» |  | handleSaveObjective · l.519 |
-| success | «{ENTITY_LABELS.objective} eliminado» |  | handleDeleteObjective · l.542 |
-| error | «{msg}» |  | handleDeleteObjective · l.545 |
-| error | «El nombre de la {ENTITY_LABELS.module} es requerido» | `!moduleForm.name.trim()` | handleSaveModule · l.569 |
-| success | «{ENTITY_LABELS.module} actualizada» | `editingModule` | handleSaveModule · l.599 |
-| success | «{ENTITY_LABELS.module} creada» | `!(editingModule)` | handleSaveModule · l.621 |
-| error | «Error al guardar la {ENTITY_LABELS.module.toLowe…}» |  | handleSaveModule · l.627 |
-| success | «{ENTITY_LABELS.module} eliminada» |  | handleDeleteModule · l.648 |
-| error | «{msg}» |  | handleDeleteModule · l.651 |
-| error | «El nombre del indicador es requerido» | `!indicatorForm.name.trim()` | handleSaveIndicator · l.776 |
-| error | «{result.error!}» | `indicatorForm.category === 'profundidad' && !result.valid` | handleSaveIndicator · l.790 |
-| error | «Los indicadores de frecuencia requieren al menos un período permitido» | `indicatorForm.category === 'frecuencia' && indicatorForm.frequencyUnitOptions.length === 0` | handleSaveIndicator · l.799 |
-| error | «Configuración de frecuencia incompleta: {check.errors[0]}» | `indicatorForm.category === 'frecuencia' && !check.valid` | handleSaveIndicator · l.804 |
-| error | «Los indicadores de detalle requieren al menos 2 opciones» | `indicatorForm.category === 'detalle' && filledOptions.length < 2` | handleSaveIndicator · l.813 |
-| error | «Las opciones de detalle no pueden repetirse» | `indicatorForm.category === 'detalle' && unique.size !== filledOptions.length` | handleSaveIndicator · l.818 |
-| success | «Indicador actualizado» | `editingIndicator` | handleSaveIndicator · l.885 |
-| plain | «Atención: {data.expectationWarnings.le…} expectativa(s) ya no calzan con las nuevas reglas / y deben corregirse en Expectativas antes de publicar. {data.expectationWarnings.jo…}» | `editingIndicator && Array.isArray(data.expectationWarnings) && data.expectationWarnings.length > 0` | handleSaveIndicator · l.889 |
-| success | «Indicador creado» | `!(editingIndicator)` | handleSaveIndicator · l.919 |
-| error | «{msg}» |  | handleSaveIndicator · l.925 |
-| success | «Indicador eliminado» |  | handleDeleteIndicator · l.952 |
-| plain | «Los códigos de indicadores pueden no coincidir con el orden actual» |  | handleDeleteIndicator · l.953 |
-| error | «{msg}» |  | handleDeleteIndicator · l.956 |
-| error | «El template debe tener al menos una {ENTITY_LABELS.module.toLowe…} para ser publicado» | `modules.length === 0` | handlePublish · l.965 |
-| error | «{indicatorBlocker}» | `indicatorBlocker` | handlePublish · l.971 |
-| success | «Template publicado correctamente» |  | executePublish · l.1023 |
-| error | «Error al publicar template» |  | executePublish · l.1026 |
-| success | «Nueva versión borrador creada. Ahora puedes editar.» |  | handleDuplicate · l.1048 |
-| error | «Error al duplicar template» |  | handleDuplicate · l.1053 |
-| success | «Template archivado correctamente» |  | handleArchive · l.1092 |
-| error | «Error al archivar template» |  | handleArchive · l.1096 |
-| success | «Template restaurado correctamente» |  | handleRestore · l.1117 |
-| error | «Error al restaurar template» |  | handleRestore · l.1122 |
-| error | «Los templates publicados deben ser archivados antes de eliminarse» | `!template.is_archived` | handleDelete · l.1140 |
-| success | «Template eliminado correctamente» |  | handleDelete · l.1165 |
-| error | «Error al eliminar template» |  | handleDelete · l.1169 |
-| success | «Template eliminado correctamente» |  | executeDelete · l.1194 |
-| error | «Error al eliminar template» |  | executeDelete · l.1198 |
-| success | «Acceso demo otorgado» |  | handleGrantDemoAccess · l.1329 |
-| error | «Error al otorgar acceso demo» |  | handleGrantDemoAccess · l.1335 |
-| success | «Acceso demo revocado» |  | handleRevokeDemoAccess · l.1357 |
-| error | «Error al revocar acceso demo» |  | handleRevokeDemoAccess · l.1360 |
-| success | «Enlace copiado al portapapeles» |  | copyDemoLink · l.1371 |
-| error | «No se pudo copiar el enlace» |  | copyDemoLink · l.1373 |
+| error | «Error al cargar el template» |  | TemplateEditor · l.406 |
+| success | «Template actualizado» |  | handleUpdateTemplate · l.442 |
+| error | «Error al actualizar el template» |  | handleUpdateTemplate · l.445 |
+| error | «El nombre del objetivo es requerido» | `!objectiveForm.name.trim()` | handleSaveObjective · l.469 |
+| success | «{ENTITY_LABELS.objective} actualizado» | `editingObjective` | handleSaveObjective · l.497 |
+| success | «{ENTITY_LABELS.objective} creado» | `!(editingObjective)` | handleSaveObjective · l.516 |
+| error | «{msg}» |  | handleSaveObjective · l.522 |
+| success | «{ENTITY_LABELS.objective} eliminado» |  | handleDeleteObjective · l.545 |
+| error | «{msg}» |  | handleDeleteObjective · l.548 |
+| error | «El nombre de la {ENTITY_LABELS.module} es requerido» | `!moduleForm.name.trim()` | handleSaveModule · l.572 |
+| success | «{ENTITY_LABELS.module} actualizada» | `editingModule` | handleSaveModule · l.602 |
+| success | «{ENTITY_LABELS.module} creada» | `!(editingModule)` | handleSaveModule · l.624 |
+| error | «Error al guardar la {ENTITY_LABELS.module.toLowe…}» |  | handleSaveModule · l.630 |
+| success | «{ENTITY_LABELS.module} eliminada» |  | handleDeleteModule · l.651 |
+| error | «{msg}» |  | handleDeleteModule · l.654 |
+| error | «El nombre del indicador es requerido» | `!indicatorForm.name.trim()` | handleSaveIndicator · l.779 |
+| error | «{result.error!}» | `indicatorForm.category === 'profundidad' && !result.valid` | handleSaveIndicator · l.793 |
+| error | «Los indicadores de frecuencia requieren al menos un período permitido» | `indicatorForm.category === 'frecuencia' && indicatorForm.frequencyUnitOptions.length === 0` | handleSaveIndicator · l.802 |
+| error | «Configuración de frecuencia incompleta: {check.errors[0]}» | `indicatorForm.category === 'frecuencia' && !check.valid` | handleSaveIndicator · l.807 |
+| error | «Los indicadores de detalle requieren al menos 2 opciones» | `indicatorForm.category === 'detalle' && filledOptions.length < 2` | handleSaveIndicator · l.816 |
+| error | «Las opciones de detalle no pueden repetirse» | `indicatorForm.category === 'detalle' && unique.size !== filledOptions.length` | handleSaveIndicator · l.821 |
+| success | «Indicador actualizado» | `editingIndicator` | handleSaveIndicator · l.888 |
+| plain | «Atención: {data.expectationWarnings.le…} expectativa(s) ya no calzan con las nuevas reglas / y deben corregirse en Expectativas antes de publicar. {data.expectationWarnings.jo…}» | `editingIndicator && Array.isArray(data.expectationWarnings) && data.expectationWarnings.length > 0` | handleSaveIndicator · l.892 |
+| success | «Indicador creado» | `!(editingIndicator)` | handleSaveIndicator · l.922 |
+| error | «{msg}» |  | handleSaveIndicator · l.928 |
+| success | «Indicador eliminado» |  | handleDeleteIndicator · l.955 |
+| plain | «Los códigos de indicadores pueden no coincidir con el orden actual» |  | handleDeleteIndicator · l.956 |
+| error | «{msg}» |  | handleDeleteIndicator · l.959 |
+| error | «El template debe tener al menos una {ENTITY_LABELS.module.toLowe…} para ser publicado» | `modules.length === 0` | handlePublish · l.968 |
+| error | «{indicatorBlocker}» | `indicatorBlocker` | handlePublish · l.974 |
+| success | «Template publicado correctamente» |  | executePublish · l.1026 |
+| error | «Error al publicar template» |  | executePublish · l.1029 |
+| success | «Nueva versión borrador creada. Ahora puedes editar.» |  | handleDuplicate · l.1051 |
+| error | «Error al duplicar template» |  | handleDuplicate · l.1056 |
+| success | «Template archivado correctamente» |  | handleArchive · l.1095 |
+| error | «Error al archivar template» |  | handleArchive · l.1099 |
+| success | «Template restaurado correctamente» |  | handleRestore · l.1120 |
+| error | «Error al restaurar template» |  | handleRestore · l.1125 |
+| error | «Los templates publicados deben ser archivados antes de eliminarse» | `!template.is_archived` | handleDelete · l.1143 |
+| success | «Template eliminado correctamente» |  | handleDelete · l.1168 |
+| error | «Error al eliminar template» |  | handleDelete · l.1172 |
+| success | «Template eliminado correctamente» |  | executeDelete · l.1197 |
+| error | «Error al eliminar template» |  | executeDelete · l.1201 |
+| success | «Acceso demo otorgado» |  | handleGrantDemoAccess · l.1336 |
+| error | «Error al otorgar acceso demo» |  | handleGrantDemoAccess · l.1342 |
+| success | «Acceso demo revocado» |  | handleRevokeDemoAccess · l.1364 |
+| error | «Error al revocar acceso demo» |  | handleRevokeDemoAccess · l.1367 |
+| success | «Enlace copiado al portapapeles» |  | copyDemoLink · l.1378 |
+| error | «No se pudo copiar el enlace» |  | copyDemoLink · l.1380 |
 
 **Messages set on the page** (19)
 
 | Text | Set by | When | Where |
 |---|---|---|---|
-| «Error al cargar el template» | `throw (shown by whoever catches it)` | `!templateRes.ok` | TemplateEditor · l.375 |
-| «Error al actualizar el template» | `throw (shown by whoever catches it)` | `!response.ok` | handleUpdateTemplate · l.433 |
-| «Error al actualizar el objetivo» | `throw (shown by whoever catches it)` | `editingObjective && !response.ok` | handleSaveObjective · l.487 |
-| «Error al crear el objetivo» | `throw (shown by whoever catches it)` | `!(editingObjective) && !response.ok` | handleSaveObjective · l.508 |
-| «Error al eliminar el objetivo» | `throw (shown by whoever catches it)` | `!response.ok` | handleDeleteObjective · l.536 |
-| «Error al actualizar la {ENTITY_LABELS.module}» | `throw (shown by whoever catches it)` | `editingModule && !response.ok` | handleSaveModule · l.592 |
-| «Error al crear la {ENTITY_LABELS.module}» | `throw (shown by whoever catches it)` | `!(editingModule) && !response.ok` | handleSaveModule · l.616 |
-| «Error al eliminar la {ENTITY_LABELS.module}» | `throw (shown by whoever catches it)` | `!response.ok` | handleDeleteModule · l.644 |
-| «Error al crear el indicador» | `throw (shown by whoever catches it)` | `!(editingIndicator) && !response.ok` | handleSaveIndicator · l.908 |
-| «Error al eliminar el indicador» | `throw (shown by whoever catches it)` | `!response.ok` | handleDeleteIndicator · l.942 |
-| «preview failed» | `throw (shown by whoever catches it)` | `!response.ok` | loadDeliveryPreview · l.987 |
-| «Error al publicar» | `throw (shown by whoever catches it)` | `!response.ok` | executePublish · l.1017 |
-| «Error al duplicar» | `throw (shown by whoever catches it)` | `!response.ok` | handleDuplicate · l.1044 |
-| «Error al archivar template» | `throw (shown by whoever catches it)` | `!response.ok` | handleArchive · l.1089 |
-| «Error al restaurar template» | `throw (shown by whoever catches it)` | `!response.ok` | handleRestore · l.1114 |
-| «Error al eliminar template» | `throw (shown by whoever catches it)` | `!response.ok` | handleDelete · l.1162 |
-| «Error al eliminar template» | `throw (shown by whoever catches it)` | `!response.ok` | executeDelete · l.1191 |
-| «Error al otorgar acceso demo» | `throw (shown by whoever catches it)` | `!response.ok` | handleGrantDemoAccess · l.1327 |
-| «Error al revocar acceso demo» | `throw (shown by whoever catches it)` | `!response.ok` | handleRevokeDemoAccess · l.1355 |
+| «Error al cargar el template» | `throw (shown by whoever catches it)` | `!templateRes.ok` | TemplateEditor · l.378 |
+| «Error al actualizar el template» | `throw (shown by whoever catches it)` | `!response.ok` | handleUpdateTemplate · l.436 |
+| «Error al actualizar el objetivo» | `throw (shown by whoever catches it)` | `editingObjective && !response.ok` | handleSaveObjective · l.490 |
+| «Error al crear el objetivo» | `throw (shown by whoever catches it)` | `!(editingObjective) && !response.ok` | handleSaveObjective · l.511 |
+| «Error al eliminar el objetivo» | `throw (shown by whoever catches it)` | `!response.ok` | handleDeleteObjective · l.539 |
+| «Error al actualizar la {ENTITY_LABELS.module}» | `throw (shown by whoever catches it)` | `editingModule && !response.ok` | handleSaveModule · l.595 |
+| «Error al crear la {ENTITY_LABELS.module}» | `throw (shown by whoever catches it)` | `!(editingModule) && !response.ok` | handleSaveModule · l.619 |
+| «Error al eliminar la {ENTITY_LABELS.module}» | `throw (shown by whoever catches it)` | `!response.ok` | handleDeleteModule · l.647 |
+| «Error al crear el indicador» | `throw (shown by whoever catches it)` | `!(editingIndicator) && !response.ok` | handleSaveIndicator · l.911 |
+| «Error al eliminar el indicador» | `throw (shown by whoever catches it)` | `!response.ok` | handleDeleteIndicator · l.945 |
+| «preview failed» | `throw (shown by whoever catches it)` | `!response.ok` | loadDeliveryPreview · l.990 |
+| «Error al publicar» | `throw (shown by whoever catches it)` | `!response.ok` | executePublish · l.1020 |
+| «Error al duplicar» | `throw (shown by whoever catches it)` | `!response.ok` | handleDuplicate · l.1047 |
+| «Error al archivar template» | `throw (shown by whoever catches it)` | `!response.ok` | handleArchive · l.1092 |
+| «Error al restaurar template» | `throw (shown by whoever catches it)` | `!response.ok` | handleRestore · l.1117 |
+| «Error al eliminar template» | `throw (shown by whoever catches it)` | `!response.ok` | handleDelete · l.1165 |
+| «Error al eliminar template» | `throw (shown by whoever catches it)` | `!response.ok` | executeDelete · l.1194 |
+| «Error al otorgar acceso demo» | `throw (shown by whoever catches it)` | `!response.ok` | handleGrantDemoAccess · l.1334 |
+| «Error al revocar acceso demo» | `throw (shown by whoever catches it)` | `!response.ok` | handleRevokeDemoAccess · l.1362 |
 
 **Moves to another page from code** (5)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/admin/assessment-builder/[*]` | `router.push` |  | handleDuplicate · l.1050 |
-| `/admin/assessment-builder` | `router.push` |  | handleArchive · l.1093 |
-| `/admin/assessment-builder` | `router.push` |  | handleDelete · l.1166 |
-| `/admin/assessment-builder` | `router.push` |  | executeDelete · l.1195 |
-| `/login` | `router.push` |  | handleLogout · l.1381 |
+| `/admin/assessment-builder/[*]` | `router.push` |  | handleDuplicate · l.1053 |
+| `/admin/assessment-builder` | `router.push` |  | handleArchive · l.1096 |
+| `/admin/assessment-builder` | `router.push` |  | handleDelete · l.1169 |
+| `/admin/assessment-builder` | `router.push` |  | executeDelete · l.1198 |
+| `/login` | `router.push` |  | handleLogout · l.1388 |
 
 **Access checks in the code** (1)
 
 | Line of code | Where |
 |---|---|
-| `canEdit = !isArchived && isAdmin` | TemplateEditor · l.1470 |
+| `canEdit = !isArchived && isAdmin` | TemplateEditor · l.1623 |
 
 **Draws nothing when** (4)
 
 | Condition | Where |
 |---|---|
-| `!templateId \|\| typeof templateId !== 'string' \|\| !userId \|\| hasPermission === false` | TemplateEditor · l.367 |
-| `!template` | TemplateEditor · l.1260 |
-| `previewCoberturaAnswer === null` | TemplateEditor · l.3075 |
-| `previewCoberturaAnswer === false` | TemplateEditor · l.3076 |
+| `!templateId \|\| typeof templateId !== 'string' \|\| !userId \|\| hasPermission === false` | TemplateEditor · l.370 |
+| `!template` | TemplateEditor · l.1263 |
+| `previewCoberturaAnswer === null` | TemplateEditor · l.3228 |
+| `previewCoberturaAnswer === false` | TemplateEditor · l.3229 |
 
-**Pieces placed here, with the texts and settings handed to them** (4)
+**Pieces placed here, with the texts and settings handed to them** (6)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` |  | `hasPermission === false` |  | TemplateEditor · l.1417 |
-| `MainLayout` |  | `!template` |  | TemplateEditor · l.1443 |
-| `MainLayout` |  |  |  | TemplateEditor · l.1473 |
-| `ResponsiveFunctionalPageHeader` | title: Constructor de Registros |  |  | TemplateEditor · l.1482 |
+| `MainLayout` |  | `isNuevo` |  | TemplateEditor · l.1422 |
+| `EditorNuevo` |  | `isNuevo` |  | TemplateEditor · l.1431 |
+| `MainLayout` |  | `hasPermission === false` |  | TemplateEditor · l.1570 |
+| `MainLayout` |  | `!template` |  | TemplateEditor · l.1596 |
+| `MainLayout` |  |  |  | TemplateEditor · l.1626 |
+| `ResponsiveFunctionalPageHeader` | title: Constructor de Registros |  |  | TemplateEditor · l.1635 |
 
-**Texts kept in lists and helpers in the code (labels, options, status names)** (9)
+**Texts kept in lists and helpers in the code (labels, options, status names)** (10)
 
 | Name | Texts | Where |
 |---|---|---|
-| `STATUS_LABELS` | «Borrador», «Publicado», «Archivado» | l.58 |
-| `msg` | «Error al guardar el objetivo» | handleSaveObjective · l.518 |
-| `msg` | «Error al eliminar el objetivo» | handleDeleteObjective · l.544 |
-| `msg` | «Error al eliminar la {ENTITY_LABELS.module}» | handleDeleteModule · l.650 |
-| `msg` | «Error al guardar el indicador» | handleSaveIndicator · l.924 |
-| `msg` | «Error al eliminar el indicador» | handleDeleteIndicator · l.955 |
-| `publishIndicatorBlocker()` | «El template debe tener al menos un indicador para ser publicado» | publishIndicatorBlocker · l.95 |
-| `publishDeliveryPreviewText()` | «Calculando cuántos cursos lo recibirán…», «No se pudo calcular cuántos cursos lo recibirán. Puede publicar igualmente.», «Al publicar, {preview.courses} curso(s) con docente asignado recibirán este registro.», «Al publicar, {preview.schools} escuela(s) con responsable asignado recibirán este registro.», «Por ahora ningún curso recibirá este registro; llegará cuando se asigne un docente o responsable.» | publishDeliveryPreviewText · l.106 |
-| `TemplateEditor()` | «Para publicar: {check.errors[0]}» | TemplateEditor · l.2729 |
+| `STATUS_LABELS` | «Borrador», «Publicado», «Archivado» | l.61 |
+| `msg` | «Error al guardar el objetivo» | handleSaveObjective · l.521 |
+| `msg` | «Error al eliminar el objetivo» | handleDeleteObjective · l.547 |
+| `msg` | «Error al eliminar la {ENTITY_LABELS.module}» | handleDeleteModule · l.653 |
+| `msg` | «Error al guardar el indicador» | handleSaveIndicator · l.927 |
+| `msg` | «Error al eliminar el indicador» | handleDeleteIndicator · l.958 |
+| `estado` | «cargando / denegado / no-encontrado / principal» | TemplateEditor · l.1415 |
+| `publishIndicatorBlocker()` | «El template debe tener al menos un indicador para ser publicado» | publishIndicatorBlocker · l.98 |
+| `publishDeliveryPreviewText()` | «Calculando cuántos cursos lo recibirán…», «No se pudo calcular cuántos cursos lo recibirán. Puede publicar igualmente.», «Al publicar, {preview.courses} curso(s) con docente asignado recibirán este registro.», «Al publicar, {preview.schools} escuela(s) con responsable asignado recibirán este registro.», «Por ahora ningún curso recibirá este registro; llegará cuando se asigne un docente o responsable.» | publishDeliveryPreviewText · l.109 |
+| `TemplateEditor()` | «Para publicar: {check.errors[0]}» | TemplateEditor · l.2882 |
 
 **Other texts written in the code (safety net: not tied to an element by the script)** (8)
 
 | Text | Where |
 |---|---|
-| «Calculando cuántos cursos lo recibirán…» | publishDeliveryPreviewText · l.106 |
-| «No se pudo calcular cuántos cursos lo recibirán. Puede publicar igualmente.» | publishDeliveryPreviewText · l.107 |
-| «Al publicar, {preview.courses} curso(s) con docente asignado recibirán este registro.» | publishDeliveryPreviewText · l.109 |
-| «Al publicar, {preview.schools} escuela(s) con responsable asignado recibirán este registro.» | publishDeliveryPreviewText · l.112 |
-| «Por ahora ningún curso recibirá este registro; llegará cuando se asigne un docente o responsable.» | publishDeliveryPreviewText · l.114 |
-| «Error al actualizar el indicador» | TemplateEditor · l.869 |
-| «Agrega {ENTITY_LABELS.modules.toLow…} e indicadores antes de publicar» | TemplateEditor · l.1679 |
-| «Publicar template» | TemplateEditor · l.1679 |
+| «Calculando cuántos cursos lo recibirán…» | publishDeliveryPreviewText · l.109 |
+| «No se pudo calcular cuántos cursos lo recibirán. Puede publicar igualmente.» | publishDeliveryPreviewText · l.110 |
+| «Al publicar, {preview.courses} curso(s) con docente asignado recibirán este registro.» | publishDeliveryPreviewText · l.112 |
+| «Al publicar, {preview.schools} escuela(s) con responsable asignado recibirán este registro.» | publishDeliveryPreviewText · l.115 |
+| «Por ahora ningún curso recibirá este registro; llegará cuando se asigne un docente o responsable.» | publishDeliveryPreviewText · l.117 |
+| «Error al actualizar el indicador» | TemplateEditor · l.872 |
+| «Agrega {ENTITY_LABELS.modules.toLow…} e indicadores antes de publicar» | TemplateEditor · l.1832 |
+| «Publicar template» | TemplateEditor · l.1832 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (9)
 
 | Kind | What | Where |
 |---|---|---|
-| listener | `document.addEventListener('keydown')` | TemplateEditor · l.326 |
-| storage | `localStorage: rememberMe` | handleLogout · l.1379 |
-| storage | `sessionStorage: sessionOnly` | handleLogout · l.1380 |
-| mark | `testid=publish-delivery-preview` | TemplateEditor · l.1654 |
-| mark | `testid=objective-card` | TemplateEditor · l.1868 |
-| mark | `testid=module-card` | TemplateEditor · l.1967 |
-| mark | `testid=indicator-row` | TemplateEditor · l.2078 |
-| mark | `testid=frequency-config-hint` | TemplateEditor · l.2730 |
+| listener | `document.addEventListener('keydown')` | TemplateEditor · l.329 |
+| storage | `localStorage: rememberMe` | handleLogout · l.1386 |
+| storage | `sessionStorage: sessionOnly` | handleLogout · l.1387 |
+| mark | `testid=publish-delivery-preview` | TemplateEditor · l.1807 |
+| mark | `testid=objective-card` | TemplateEditor · l.2021 |
+| mark | `testid=module-card` | TemplateEditor · l.2120 |
+| mark | `testid=indicator-row` | TemplateEditor · l.2231 |
+| mark | `testid=frequency-config-hint` | TemplateEditor · l.2883 |
 | address value | `[templateId] (part of the address)` | l.1 |
 
 **Values shown from data** (19)
 
-- `{statusStyle.label}` — TemplateEditor · l.1567, when `!(isEditingTemplate)`
-- `{template.description}` — TemplateEditor · l.1572, when `!(isEditingTemplate) && template.description`
-- `{publishDeliveryPreviewText(delivery…}` — TemplateEditor · l.1654, when `isDraft && isAdmin && publishStep === 'confirm'`
-- `{module.instructions}` — TemplateEditor · l.2046, when `!(objectiveModules.length === 0) && each objectiveModules && module.isExpanded && module.instructions`
-- `# {indIndex + 1}` — TemplateEditor · l.2085, when `module.isExpanded && !(!module.indicatorsLoaded) && (!((module.indicators \|\| []).length === 0)) && (each (module.indicators \|\| []))`
-- `{indicator.code}` — TemplateEditor · l.2090, when `!(!module.indicatorsLoaded) && (!((module.indicators \|\| []).length === 0)) && (each (module.indicators \|\| [])) && indicator.code`
-- `{indicator.name}` — TemplateEditor · l.2094, when `module.isExpanded && !(!module.indicatorsLoaded) && (!((module.indicators \|\| []).length === 0)) && (each (module.indicators \|\| []))`
-- `{CATEGORY_LABELS[indicator.category]}` — TemplateEditor · l.2097, when `module.isExpanded && !(!module.indicatorsLoaded) && (!((module.indicators \|\| []).length === 0)) && (each (module.indicators \|\| []))`
-- `{du.full_name} / —` — TemplateEditor · l.2330, when `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0) && each demoUsers`
-- `{du.email}` — TemplateEditor · l.2333, when `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0) && each demoUsers`
-- `{new Date(du.granted_at).toLocaleDat…}` — TemplateEditor · l.2336, when `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0) && each demoUsers`
-- `{new Date(version.createdAt).toLocal…}` — TemplateEditor · l.2983, when `isVersionHistoryOpen && !(loadingVersions) && !(versions.length === 0) && each versions`
-- `{version.stats.modules} {ENTITY_LABELS.modules.toLowerCase()}` — TemplateEditor · l.2995, when `isVersionHistoryOpen && !(loadingVersions) && !(versions.length === 0) && each versions`
-- `{previewModule.description}` — TemplateEditor · l.3049, when `isPreviewOpen && previewModule && previewModule.description`
-- `{previewModule.instructions}` — TemplateEditor · l.3054, when `isPreviewOpen && previewModule && previewModule.instructions`
-- `{CATEGORY_LABELS[indicator.category]}` — TemplateEditor · l.3082, when `isPreviewOpen && previewModule && !(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted`
-- `{indicator.code}` — TemplateEditor · l.3092, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.code`
-- `{indicator.description}` — TemplateEditor · l.3097, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.description`
-- `• {deleteConfirmData.counts.modules} {ENTITY_LABELS.modules.toLowerCase()}` — TemplateEditor · l.3223, when `showDeleteConfirm && deleteConfirmData && deleteConfirmData.counts`
+- `{statusStyle.label}` — TemplateEditor · l.1720, when `!(isEditingTemplate)`
+- `{template.description}` — TemplateEditor · l.1725, when `!(isEditingTemplate) && template.description`
+- `{publishDeliveryPreviewText(delivery…}` — TemplateEditor · l.1807, when `isDraft && isAdmin && publishStep === 'confirm'`
+- `{module.instructions}` — TemplateEditor · l.2199, when `!(objectiveModules.length === 0) && each objectiveModules && module.isExpanded && module.instructions`
+- `# {indIndex + 1}` — TemplateEditor · l.2238, when `module.isExpanded && !(!module.indicatorsLoaded) && (!((module.indicators \|\| []).length === 0)) && (each (module.indicators \|\| []))`
+- `{indicator.code}` — TemplateEditor · l.2243, when `!(!module.indicatorsLoaded) && (!((module.indicators \|\| []).length === 0)) && (each (module.indicators \|\| [])) && indicator.code`
+- `{indicator.name}` — TemplateEditor · l.2247, when `module.isExpanded && !(!module.indicatorsLoaded) && (!((module.indicators \|\| []).length === 0)) && (each (module.indicators \|\| []))`
+- `{CATEGORY_LABELS[indicator.category]}` — TemplateEditor · l.2250, when `module.isExpanded && !(!module.indicatorsLoaded) && (!((module.indicators \|\| []).length === 0)) && (each (module.indicators \|\| []))`
+- `{du.full_name} / —` — TemplateEditor · l.2483, when `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0) && each demoUsers`
+- `{du.email}` — TemplateEditor · l.2486, when `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0) && each demoUsers`
+- `{new Date(du.granted_at).toLocaleDat…}` — TemplateEditor · l.2489, when `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0) && each demoUsers`
+- `{new Date(version.createdAt).toLocal…}` — TemplateEditor · l.3136, when `isVersionHistoryOpen && !(loadingVersions) && !(versions.length === 0) && each versions`
+- `{version.stats.modules} {ENTITY_LABELS.modules.toLowerCase()}` — TemplateEditor · l.3148, when `isVersionHistoryOpen && !(loadingVersions) && !(versions.length === 0) && each versions`
+- `{previewModule.description}` — TemplateEditor · l.3202, when `isPreviewOpen && previewModule && previewModule.description`
+- `{previewModule.instructions}` — TemplateEditor · l.3207, when `isPreviewOpen && previewModule && previewModule.instructions`
+- `{CATEGORY_LABELS[indicator.category]}` — TemplateEditor · l.3235, when `isPreviewOpen && previewModule && !(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted`
+- `{indicator.code}` — TemplateEditor · l.3245, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.code`
+- `{indicator.description}` — TemplateEditor · l.3250, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.description`
+- `• {deleteConfirmData.counts.modules} {ENTITY_LABELS.modules.toLowerCase()}` — TemplateEditor · l.3376, when `showDeleteConfirm && deleteConfirmData && deleteConfirmData.counts`
 
 **Other texts on screen** (97)
 
-- «Cargando...» — TemplateEditor · l.1409, when `loading \|\| hasPermission === null`
-- «No tienes permiso para editar templates de registro.» — TemplateEditor · l.1429, when `hasPermission === false`
-- «Hay {usageStats.instanceCount} registro s asignado s con {usageStats.responseCount} respuesta s registrada s . Los cambios que realices afectarán a los nuevos registros. Las respuestas existentes mantendrán su snapshot actual.» — TemplateEditor · l.1510, when `!isDraft && usageStats?.hasResponses`
-- «Nombre» (label) — TemplateEditor · l.1527, when `isEditingTemplate`
-- «Descripción» (label) — TemplateEditor · l.1536, when `isEditingTemplate`
-- «Vía de Evolución: {AREA_LABELS[template.area]}» — TemplateEditor · l.1575, when `!(isEditingTemplate)`
-- «Versión: {template.version}» — TemplateEditor · l.1576, when `!(isEditingTemplate)`
-- «Modo edición - Puedes modificar el template / Modo lectura - Solo visualización» — TemplateEditor · l.1612, when `isDraft`
-- «¿Publicar este template?» — TemplateEditor · l.1653, when `isDraft && isAdmin && publishStep === 'confirm'`
-- «Template archivado v {template.version} - No disponible para nuevos registros» — TemplateEditor · l.1692, when `!(isDraft) && isArchived`
-- «Template publicado v{template.version} - Puedes editar / Template publicado v{template.version} - Solo lectura» — TemplateEditor · l.1745, when `!(isDraft) && !(isArchived)`
-- «(con {usageStats.responseCount} respuestas)» — TemplateEditor · l.1747, when `!(isDraft) && !(isArchived) && usageStats?.hasResponses`
-- «{objectives.length} objetivo s» — TemplateEditor · l.1830
-- «Agrega {ENTITY_LABELS.objectives.toLowerCas…} para organizar las {ENTITY_LABELS.modules.toLowerCase()} e indicadores que componen el registro» — TemplateEditor · l.1848, when `objectives.length === 0`
-- «Sin {ENTITY_LABELS.modules.toLowerCase()} . Agrega {ENTITY_LABELS.modules.toLow…} usando el botón de arriba.» — TemplateEditor · l.1961, when `!(objectives.length === 0) && each objectives && objective.isExpanded && objectiveModules.length === 0`
-- «Instrucciones:» — TemplateEditor · l.2045, when `!(objectiveModules.length === 0) && each objectiveModules && module.isExpanded && module.instructions`
-- «Cargando indicadores...» — TemplateEditor · l.2068, when `!(objectiveModules.length === 0) && each objectiveModules && module.isExpanded && !module.indicatorsLoaded`
-- «Sin indicadores. Agrega indicadores usando el botón de arriba.» — TemplateEditor · l.2070, when `each objectiveModules && module.isExpanded && !(!module.indicatorsLoaded) && ((module.indicators \|\| []).length === 0)`
-- «{ENTITY_LABELS.indicator} de cobertura bloqueado (primer {ENTITY_LABELS.indicator.toL…})» (title) — TemplateEditor · l.2087, when `!(!module.indicatorsLoaded) && (!((module.indicators \|\| []).length === 0)) && (each (module.indicators \|\| [])) && isLockedCobertura`
-- «/demo/assessments/ {template.id}» — TemplateEditor · l.2210, when `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen`
-- «Agregar usuarios» (label) — TemplateEditor · l.2217, when `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen`
-- «Buscando...» — TemplateEditor · l.2231, when `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen && demoSearching`
-- «Cargando usuarios...» — TemplateEditor · l.2303, when `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen && loadingDemoUsers`
-- «Ningún usuario tiene acceso demo a este template.» — TemplateEditor · l.2306, when `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen && !(loadingDemoUsers) && demoUsers.length === 0`
-- «Nombre *» (label) — TemplateEditor · l.2379, when `isObjectiveModalOpen`
-- «Descripción» (label) — TemplateEditor · l.2393, when `isObjectiveModalOpen`
-- «Nombre *» (label) — TemplateEditor · l.2444, when `isModuleModalOpen`
-- «Descripción» (label) — TemplateEditor · l.2458, when `isModuleModalOpen`
-- «Breve resumen de esta práctica. Aparece como subtítulo bajo el nombre — siempre visible para el evaluador. (1-2 oraciones)» — TemplateEditor · l.2468, when `isModuleModalOpen`
-- «Instrucciones» (label) — TemplateEditor · l.2473, when `isModuleModalOpen`
-- «Guía detallada para el evaluador. Aparece en un recuadro azul al expandir la sección. Explica qué evidencia buscar y cómo evaluar los indicadores.» — TemplateEditor · l.2483, when `isModuleModalOpen`
-- «Nombre *» (label) — TemplateEditor · l.2530, when `isIndicatorModalOpen`
-- «Código» (label) — TemplateEditor · l.2543, when `isIndicatorModalOpen`
-- «Descripción» (label) — TemplateEditor · l.2556, when `isIndicatorModalOpen`
-- «Aparece como texto de ayuda junto al indicador cuando el evaluador lo completa. Aclara qué se está midiendo.» — TemplateEditor · l.2566, when `isIndicatorModalOpen`
-- «Orientaciones para interpretar el indicador» (label) — TemplateEditor · l.2571, when `isIndicatorModalOpen`
-- «Instrucciones para la IA al generar el informe a partir de las respuestas del registro. Ejemplo: &quot;Realizar esto más de una vez al año no es necesario — no señalar baja frecuencia como problema.&quot;» — TemplateEditor · l.2583, when `isIndicatorModalOpen`
-- «Categoría *» (label) — TemplateEditor · l.2589, when `isIndicatorModalOpen`
-- «El primer indicador de cada práctica siempre es de tipo Cobertura» — TemplateEditor · l.2609, when `isIndicatorModalOpen && isFirstIndicatorLocked`
-- «Períodos permitidos» — TemplateEditor · l.2618, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'`
-- «(selecciona al menos uno)» — TemplateEditor · l.2620, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'`
-- «El docente podrá elegir entre estas opciones al responder» — TemplateEditor · l.2624, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'`
-- «Por {FREQUENCY_UNIT_LABELS[unit]}» (label) — TemplateEditor · l.2628, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia' && each FREQUENCY_UNIT_OPTIONS`
-- «Debes seleccionar al menos un período» — TemplateEditor · l.2659, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia' && indicatorForm.frequencyUnitOptions.length === 0`
-- «Período por defecto *» (label) — TemplateEditor · l.2664, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'`
-- «Se muestra seleccionado al docente hasta que elija otro período permitido» — TemplateEditor · l.2681, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'`
-- «Rango de puntuación» — TemplateEditor · l.2686, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'`
-- «El puntaje del indicador se normaliza entre el mínimo y el máximo. Requerido para publicar.» — TemplateEditor · l.2689, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'`
-- «Valor mínimo» (label) — TemplateEditor · l.2693, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'`
-- «Valor máximo» (label) — TemplateEditor · l.2704, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'`
-- «Paso» (label) — TemplateEditor · l.2715, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'`
-- «Para publicar: {check.errors[0]}» — TemplateEditor · l.2730, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia' && !(check.valid)`
-- «Vista previa de campos Traspaso» — TemplateEditor · l.2741, when `isIndicatorModalOpen && indicatorForm.category === 'traspaso'`
-- «Los docentes verán estos dos campos al responder este indicador» — TemplateEditor · l.2743, when `isIndicatorModalOpen && indicatorForm.category === 'traspaso'`
-- «Enlace de Evidencia (URL)» (label) — TemplateEditor · l.2747, when `isIndicatorModalOpen && indicatorForm.category === 'traspaso'`
-- «Sugerencias de Mejora» (label) — TemplateEditor · l.2758, when `isIndicatorModalOpen && indicatorForm.category === 'traspaso'`
-- «Opciones de selección» — TemplateEditor · l.2776, when `isIndicatorModalOpen && indicatorForm.category === 'detalle'`
-- «(mínimo 2, máximo 15)» — TemplateEditor · l.2778, when `isIndicatorModalOpen && indicatorForm.category === 'detalle'`
-- «El evaluador podrá marcar todas las que aplican» — TemplateEditor · l.2782, when `isIndicatorModalOpen && indicatorForm.category === 'detalle'`
-- «Debes ingresar al menos 2 opciones» — TemplateEditor · l.2832, when `isIndicatorModalOpen && indicatorForm.category === 'detalle' && indicatorForm.detalleOptions.map(o => o.trim()).filter(o => o.length > 0).length < 2`
-- «Descriptores de nivel» — TemplateEditor · l.2842, when `isIndicatorModalOpen && indicatorForm.category === 'profundidad'`
-- «(al menos uno requerido)» — TemplateEditor · l.2844, when `isIndicatorModalOpen && indicatorForm.category === 'profundidad'`
-- «Nivel 0 - No implementado» (label) — TemplateEditor · l.2849, when `isIndicatorModalOpen && indicatorForm.category === 'profundidad'`
-- «Nivel 1 - Inicial» (label) — TemplateEditor · l.2861, when `isIndicatorModalOpen && indicatorForm.category === 'profundidad'`
-- «Nivel 2 - En desarrollo» (label) — TemplateEditor · l.2873, when `isIndicatorModalOpen && indicatorForm.category === 'profundidad'`
-- «Nivel 3 - Consolidado» (label) — TemplateEditor · l.2885, when `isIndicatorModalOpen && indicatorForm.category === 'profundidad'`
-- «Nivel 4 - Ejemplar» (label) — TemplateEditor · l.2897, when `isIndicatorModalOpen && indicatorForm.category === 'profundidad'`
-- «Cargando versiones...» — TemplateEditor · l.2960, when `isVersionHistoryOpen && loadingVersions`
-- «No hay versiones publicadas aún.» — TemplateEditor · l.2966, when `isVersionHistoryOpen && !(loadingVersions) && versions.length === 0`
-- «Publica el template para crear la primera versión.» — TemplateEditor · l.2969, when `isVersionHistoryOpen && !(loadingVersions) && versions.length === 0`
-- «Versión {version.version}» — TemplateEditor · l.2980, when `isVersionHistoryOpen && !(loadingVersions) && !(versions.length === 0) && each versions`
-- «{version.stats.objectives} objetivos» — TemplateEditor · l.2994, when `!(loadingVersions) && !(versions.length === 0) && each versions && version.stats.objectives > 0`
-- «{version.stats.indicators} indicadores» — TemplateEditor · l.2996, when `isVersionHistoryOpen && !(loadingVersions) && !(versions.length === 0) && each versions`
-- «Así verá esta práctica quien complete el registro» — TemplateEditor · l.3032, when `isPreviewOpen && previewModule`
-- «Cargando indicadores...» — TemplateEditor · l.3062, when `isPreviewOpen && previewModule && !previewModule.indicatorsLoaded`
-- «Esta práctica aún no tiene indicadores.» — TemplateEditor · l.3064, when `isPreviewOpen && previewModule && !(!previewModule.indicatorsLoaded) && ((previewModule.indicators \|\| []).length === 0)`
-- «Sí» (label) — TemplateEditor · l.3104, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'cobertura'`
-- «No» (label) — TemplateEditor · l.3112, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'cobertura'`
-- «{level} : {desc}» (label) — TemplateEditor · l.3131, when `each sorted && indicator.category === 'profundidad' && each ([0, 1, 2, 3, 4] as const) && desc`
-- «Adjunte link a carpeta con evidencia de sus respuestas» (label) — TemplateEditor · l.3142, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'traspaso'`
-- «El archivo enlazado debe ser accesible para cualquier persona con el link» — TemplateEditor · l.3146, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'traspaso'`
-- «Mejoras sugeridas» (label) — TemplateEditor · l.3149, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'traspaso'`
-- «Selecciona todas las que aplican:» — TemplateEditor · l.3158, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'detalle'`
-- «{opt}» (label) — TemplateEditor · l.3160, when `(!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'detalle' && (each (indicator.detalleOptions \|\| []))`
-- «Sin opciones definidas» — TemplateEditor · l.3166, when `(!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'detalle' && ((!indicator.detalleOptions \|\| indicator.detalleOptions.length === 0))`
-- «Seleccione Sí o No para ver cómo se comporta el registro» — TemplateEditor · l.3178, when `isPreviewOpen && previewModule && !(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && previewCoberturaAnswer === null && sorted.length > 1`
-- «Esta práctica no se implementa en este establecimiento» — TemplateEditor · l.3183, when `isPreviewOpen && previewModule && !(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && previewCoberturaAnswer === false`
-- «Los demás indicadores no se mostrarán al evaluador» — TemplateEditor · l.3184, when `isPreviewOpen && previewModule && !(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && previewCoberturaAnswer === false`
-- «Comportamiento real:» — TemplateEditor · l.3195, when `isPreviewOpen && previewModule`
-- «El primer indicador (Cobertura) actúa como filtro. Pruebe seleccionando Sí o No arriba para ver cómo cambia la vista del evaluador.» — TemplateEditor · l.3195, when `isPreviewOpen && previewModule`
-- «¿Estás seguro de eliminar el template» — TemplateEditor · l.3212, when `showDeleteConfirm && deleteConfirmData`
-- «&quot; {template.name} &quot;» — TemplateEditor · l.3212, when `showDeleteConfirm && deleteConfirmData`
-- «⚠️ Este template tiene datos asociados:» — TemplateEditor · l.3217, when `showDeleteConfirm && deleteConfirmData && deleteConfirmData.counts`
-- «• {deleteConfirmData.counts.instances} registros» — TemplateEditor · l.3220, when `showDeleteConfirm && deleteConfirmData && deleteConfirmData.counts`
-- «• {deleteConfirmData.counts.responses} respuestas» — TemplateEditor · l.3221, when `showDeleteConfirm && deleteConfirmData && deleteConfirmData.counts`
-- «• {deleteConfirmData.counts.snapshots} versiones guardadas» — TemplateEditor · l.3222, when `showDeleteConfirm && deleteConfirmData && deleteConfirmData.counts`
-- «Esta acción es permanente y no se puede deshacer.» — TemplateEditor · l.3226, when `showDeleteConfirm && deleteConfirmData && deleteConfirmData.counts`
+- «Cargando...» — TemplateEditor · l.1562, when `loading \|\| hasPermission === null`
+- «No tienes permiso para editar templates de registro.» — TemplateEditor · l.1582, when `hasPermission === false`
+- «Hay {usageStats.instanceCount} registro s asignado s con {usageStats.responseCount} respuesta s registrada s . Los cambios que realices afectarán a los nuevos registros. Las respuestas existentes mantendrán su snapshot actual.» — TemplateEditor · l.1663, when `!isDraft && usageStats?.hasResponses`
+- «Nombre» (label) — TemplateEditor · l.1680, when `isEditingTemplate`
+- «Descripción» (label) — TemplateEditor · l.1689, when `isEditingTemplate`
+- «Vía de Evolución: {AREA_LABELS[template.area]}» — TemplateEditor · l.1728, when `!(isEditingTemplate)`
+- «Versión: {template.version}» — TemplateEditor · l.1729, when `!(isEditingTemplate)`
+- «Modo edición - Puedes modificar el template / Modo lectura - Solo visualización» — TemplateEditor · l.1765, when `isDraft`
+- «¿Publicar este template?» — TemplateEditor · l.1806, when `isDraft && isAdmin && publishStep === 'confirm'`
+- «Template archivado v {template.version} - No disponible para nuevos registros» — TemplateEditor · l.1845, when `!(isDraft) && isArchived`
+- «Template publicado v{template.version} - Puedes editar / Template publicado v{template.version} - Solo lectura» — TemplateEditor · l.1898, when `!(isDraft) && !(isArchived)`
+- «(con {usageStats.responseCount} respuestas)» — TemplateEditor · l.1900, when `!(isDraft) && !(isArchived) && usageStats?.hasResponses`
+- «{objectives.length} objetivo s» — TemplateEditor · l.1983
+- «Agrega {ENTITY_LABELS.objectives.toLowerCas…} para organizar las {ENTITY_LABELS.modules.toLowerCase()} e indicadores que componen el registro» — TemplateEditor · l.2001, when `objectives.length === 0`
+- «Sin {ENTITY_LABELS.modules.toLowerCase()} . Agrega {ENTITY_LABELS.modules.toLow…} usando el botón de arriba.» — TemplateEditor · l.2114, when `!(objectives.length === 0) && each objectives && objective.isExpanded && objectiveModules.length === 0`
+- «Instrucciones:» — TemplateEditor · l.2198, when `!(objectiveModules.length === 0) && each objectiveModules && module.isExpanded && module.instructions`
+- «Cargando indicadores...» — TemplateEditor · l.2221, when `!(objectiveModules.length === 0) && each objectiveModules && module.isExpanded && !module.indicatorsLoaded`
+- «Sin indicadores. Agrega indicadores usando el botón de arriba.» — TemplateEditor · l.2223, when `each objectiveModules && module.isExpanded && !(!module.indicatorsLoaded) && ((module.indicators \|\| []).length === 0)`
+- «{ENTITY_LABELS.indicator} de cobertura bloqueado (primer {ENTITY_LABELS.indicator.toL…})» (title) — TemplateEditor · l.2240, when `!(!module.indicatorsLoaded) && (!((module.indicators \|\| []).length === 0)) && (each (module.indicators \|\| [])) && isLockedCobertura`
+- «/demo/assessments/ {template.id}» — TemplateEditor · l.2363, when `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen`
+- «Agregar usuarios» (label) — TemplateEditor · l.2370, when `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen`
+- «Buscando...» — TemplateEditor · l.2384, when `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen && demoSearching`
+- «Cargando usuarios...» — TemplateEditor · l.2456, when `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen && loadingDemoUsers`
+- «Ningún usuario tiene acceso demo a este template.» — TemplateEditor · l.2459, when `template.status === 'published' && !isArchived && isAdmin && isDemoSectionOpen && !(loadingDemoUsers) && demoUsers.length === 0`
+- «Nombre *» (label) — TemplateEditor · l.2532, when `isObjectiveModalOpen`
+- «Descripción» (label) — TemplateEditor · l.2546, when `isObjectiveModalOpen`
+- «Nombre *» (label) — TemplateEditor · l.2597, when `isModuleModalOpen`
+- «Descripción» (label) — TemplateEditor · l.2611, when `isModuleModalOpen`
+- «Breve resumen de esta práctica. Aparece como subtítulo bajo el nombre — siempre visible para el evaluador. (1-2 oraciones)» — TemplateEditor · l.2621, when `isModuleModalOpen`
+- «Instrucciones» (label) — TemplateEditor · l.2626, when `isModuleModalOpen`
+- «Guía detallada para el evaluador. Aparece en un recuadro azul al expandir la sección. Explica qué evidencia buscar y cómo evaluar los indicadores.» — TemplateEditor · l.2636, when `isModuleModalOpen`
+- «Nombre *» (label) — TemplateEditor · l.2683, when `isIndicatorModalOpen`
+- «Código» (label) — TemplateEditor · l.2696, when `isIndicatorModalOpen`
+- «Descripción» (label) — TemplateEditor · l.2709, when `isIndicatorModalOpen`
+- «Aparece como texto de ayuda junto al indicador cuando el evaluador lo completa. Aclara qué se está midiendo.» — TemplateEditor · l.2719, when `isIndicatorModalOpen`
+- «Orientaciones para interpretar el indicador» (label) — TemplateEditor · l.2724, when `isIndicatorModalOpen`
+- «Instrucciones para la IA al generar el informe a partir de las respuestas del registro. Ejemplo: &quot;Realizar esto más de una vez al año no es necesario — no señalar baja frecuencia como problema.&quot;» — TemplateEditor · l.2736, when `isIndicatorModalOpen`
+- «Categoría *» (label) — TemplateEditor · l.2742, when `isIndicatorModalOpen`
+- «El primer indicador de cada práctica siempre es de tipo Cobertura» — TemplateEditor · l.2762, when `isIndicatorModalOpen && isFirstIndicatorLocked`
+- «Períodos permitidos» — TemplateEditor · l.2771, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'`
+- «(selecciona al menos uno)» — TemplateEditor · l.2773, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'`
+- «El docente podrá elegir entre estas opciones al responder» — TemplateEditor · l.2777, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'`
+- «Por {FREQUENCY_UNIT_LABELS[unit]}» (label) — TemplateEditor · l.2781, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia' && each FREQUENCY_UNIT_OPTIONS`
+- «Debes seleccionar al menos un período» — TemplateEditor · l.2812, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia' && indicatorForm.frequencyUnitOptions.length === 0`
+- «Período por defecto *» (label) — TemplateEditor · l.2817, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'`
+- «Se muestra seleccionado al docente hasta que elija otro período permitido» — TemplateEditor · l.2834, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'`
+- «Rango de puntuación» — TemplateEditor · l.2839, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'`
+- «El puntaje del indicador se normaliza entre el mínimo y el máximo. Requerido para publicar.» — TemplateEditor · l.2842, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'`
+- «Valor mínimo» (label) — TemplateEditor · l.2846, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'`
+- «Valor máximo» (label) — TemplateEditor · l.2857, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'`
+- «Paso» (label) — TemplateEditor · l.2868, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia'`
+- «Para publicar: {check.errors[0]}» — TemplateEditor · l.2883, when `isIndicatorModalOpen && indicatorForm.category === 'frecuencia' && !(check.valid)`
+- «Vista previa de campos Traspaso» — TemplateEditor · l.2894, when `isIndicatorModalOpen && indicatorForm.category === 'traspaso'`
+- «Los docentes verán estos dos campos al responder este indicador» — TemplateEditor · l.2896, when `isIndicatorModalOpen && indicatorForm.category === 'traspaso'`
+- «Enlace de Evidencia (URL)» (label) — TemplateEditor · l.2900, when `isIndicatorModalOpen && indicatorForm.category === 'traspaso'`
+- «Sugerencias de Mejora» (label) — TemplateEditor · l.2911, when `isIndicatorModalOpen && indicatorForm.category === 'traspaso'`
+- «Opciones de selección» — TemplateEditor · l.2929, when `isIndicatorModalOpen && indicatorForm.category === 'detalle'`
+- «(mínimo 2, máximo 15)» — TemplateEditor · l.2931, when `isIndicatorModalOpen && indicatorForm.category === 'detalle'`
+- «El evaluador podrá marcar todas las que aplican» — TemplateEditor · l.2935, when `isIndicatorModalOpen && indicatorForm.category === 'detalle'`
+- «Debes ingresar al menos 2 opciones» — TemplateEditor · l.2985, when `isIndicatorModalOpen && indicatorForm.category === 'detalle' && indicatorForm.detalleOptions.map(o => o.trim()).filter(o => o.length > 0).length < 2`
+- «Descriptores de nivel» — TemplateEditor · l.2995, when `isIndicatorModalOpen && indicatorForm.category === 'profundidad'`
+- «(al menos uno requerido)» — TemplateEditor · l.2997, when `isIndicatorModalOpen && indicatorForm.category === 'profundidad'`
+- «Nivel 0 - No implementado» (label) — TemplateEditor · l.3002, when `isIndicatorModalOpen && indicatorForm.category === 'profundidad'`
+- «Nivel 1 - Inicial» (label) — TemplateEditor · l.3014, when `isIndicatorModalOpen && indicatorForm.category === 'profundidad'`
+- «Nivel 2 - En desarrollo» (label) — TemplateEditor · l.3026, when `isIndicatorModalOpen && indicatorForm.category === 'profundidad'`
+- «Nivel 3 - Consolidado» (label) — TemplateEditor · l.3038, when `isIndicatorModalOpen && indicatorForm.category === 'profundidad'`
+- «Nivel 4 - Ejemplar» (label) — TemplateEditor · l.3050, when `isIndicatorModalOpen && indicatorForm.category === 'profundidad'`
+- «Cargando versiones...» — TemplateEditor · l.3113, when `isVersionHistoryOpen && loadingVersions`
+- «No hay versiones publicadas aún.» — TemplateEditor · l.3119, when `isVersionHistoryOpen && !(loadingVersions) && versions.length === 0`
+- «Publica el template para crear la primera versión.» — TemplateEditor · l.3122, when `isVersionHistoryOpen && !(loadingVersions) && versions.length === 0`
+- «Versión {version.version}» — TemplateEditor · l.3133, when `isVersionHistoryOpen && !(loadingVersions) && !(versions.length === 0) && each versions`
+- «{version.stats.objectives} objetivos» — TemplateEditor · l.3147, when `!(loadingVersions) && !(versions.length === 0) && each versions && version.stats.objectives > 0`
+- «{version.stats.indicators} indicadores» — TemplateEditor · l.3149, when `isVersionHistoryOpen && !(loadingVersions) && !(versions.length === 0) && each versions`
+- «Así verá esta práctica quien complete el registro» — TemplateEditor · l.3185, when `isPreviewOpen && previewModule`
+- «Cargando indicadores...» — TemplateEditor · l.3215, when `isPreviewOpen && previewModule && !previewModule.indicatorsLoaded`
+- «Esta práctica aún no tiene indicadores.» — TemplateEditor · l.3217, when `isPreviewOpen && previewModule && !(!previewModule.indicatorsLoaded) && ((previewModule.indicators \|\| []).length === 0)`
+- «Sí» (label) — TemplateEditor · l.3257, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'cobertura'`
+- «No» (label) — TemplateEditor · l.3265, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'cobertura'`
+- «{level} : {desc}» (label) — TemplateEditor · l.3284, when `each sorted && indicator.category === 'profundidad' && each ([0, 1, 2, 3, 4] as const) && desc`
+- «Adjunte link a carpeta con evidencia de sus respuestas» (label) — TemplateEditor · l.3295, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'traspaso'`
+- «El archivo enlazado debe ser accesible para cualquier persona con el link» — TemplateEditor · l.3299, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'traspaso'`
+- «Mejoras sugeridas» (label) — TemplateEditor · l.3302, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'traspaso'`
+- «Selecciona todas las que aplican:» — TemplateEditor · l.3311, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'detalle'`
+- «{opt}» (label) — TemplateEditor · l.3313, when `(!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'detalle' && (each (indicator.detalleOptions \|\| []))`
+- «Sin opciones definidas» — TemplateEditor · l.3319, when `(!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'detalle' && ((!indicator.detalleOptions \|\| indicator.detalleOptions.length === 0))`
+- «Seleccione Sí o No para ver cómo se comporta el registro» — TemplateEditor · l.3331, when `isPreviewOpen && previewModule && !(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && previewCoberturaAnswer === null && sorted.length > 1`
+- «Esta práctica no se implementa en este establecimiento» — TemplateEditor · l.3336, when `isPreviewOpen && previewModule && !(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && previewCoberturaAnswer === false`
+- «Los demás indicadores no se mostrarán al evaluador» — TemplateEditor · l.3337, when `isPreviewOpen && previewModule && !(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && previewCoberturaAnswer === false`
+- «Comportamiento real:» — TemplateEditor · l.3348, when `isPreviewOpen && previewModule`
+- «El primer indicador (Cobertura) actúa como filtro. Pruebe seleccionando Sí o No arriba para ver cómo cambia la vista del evaluador.» — TemplateEditor · l.3348, when `isPreviewOpen && previewModule`
+- «¿Estás seguro de eliminar el template» — TemplateEditor · l.3365, when `showDeleteConfirm && deleteConfirmData`
+- «&quot; {template.name} &quot;» — TemplateEditor · l.3365, when `showDeleteConfirm && deleteConfirmData`
+- «⚠️ Este template tiene datos asociados:» — TemplateEditor · l.3370, when `showDeleteConfirm && deleteConfirmData && deleteConfirmData.counts`
+- «• {deleteConfirmData.counts.instances} registros» — TemplateEditor · l.3373, when `showDeleteConfirm && deleteConfirmData && deleteConfirmData.counts`
+- «• {deleteConfirmData.counts.responses} respuestas» — TemplateEditor · l.3374, when `showDeleteConfirm && deleteConfirmData && deleteConfirmData.counts`
+- «• {deleteConfirmData.counts.snapshots} versiones guardadas» — TemplateEditor · l.3375, when `showDeleteConfirm && deleteConfirmData && deleteConfirmData.counts`
+- «Esta acción es permanente y no se puede deshacer.» — TemplateEditor · l.3379, when `showDeleteConfirm && deleteConfirmData && deleteConfirmData.counts`
 
 **Reads and writes the database directly:** `table:profiles` (select), `table:user_roles` (select)
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
+- `components/gestor-nuevo/NivelMarca.tsx`
+- `components/gestor-nuevo/constructor/ConfirmarEliminarDialogoNuevo.tsx`
+- `components/gestor-nuevo/constructor/EditorCabeceraNuevo.tsx`
+- `components/gestor-nuevo/constructor/EditorDemoNuevo.tsx`
+- `components/gestor-nuevo/constructor/EditorNuevo.tsx`
+- `components/gestor-nuevo/constructor/EditorObjetivosNuevo.tsx`
+- `components/gestor-nuevo/constructor/IndicadorDialogoNuevo.tsx`
+- `components/gestor-nuevo/constructor/ModuloDialogoNuevo.tsx`
+- `components/gestor-nuevo/constructor/ObjetivoDialogoNuevo.tsx`
+- `components/gestor-nuevo/constructor/VersionesDialogoNuevo.tsx`
+- `components/gestor-nuevo/constructor/VistaPreviaNuevo.tsx`
+- `components/gestor-nuevo/constructor/constructorNuevo.ts`
 - `components/layout/FunctionalPageHeader.tsx`
+- `components/ui/kit/Button.tsx`
+- `components/ui/kit/Card.tsx`
+- `components/ui/kit/Dialog.tsx`
+- `components/ui/kit/EmptyState.tsx`
+- `components/ui/kit/Field.tsx`
+- `components/ui/kit/Loading.tsx`
+- `components/ui/kit/Notice.tsx`
+- `components/ui/kit/PageHeader.tsx`
+- `components/ui/kit/Table.tsx`
 - `lib/services/assessment-builder/frequencyConfig.ts`
 - `lib/validation/profundidadValidator.ts`
 - `types/assessment-builder.ts`
@@ -816,36 +856,36 @@ File `pages/admin/assessment-builder/[templateId]/index.tsx` · 3256 lines · fr
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/admin/assessment-builder/templates/[templateId]` | DELETE, GET, PUT | `pages/admin/assessment-builder/[templateId]/index.tsx:1147`, `pages/admin/assessment-builder/[templateId]/index.tsx:1181`, `pages/admin/assessment-builder/[templateId]/index.tsx:1182`, `pages/admin/assessment-builder/[templateId]/index.tsx:372` +1 |
-| `/api/admin/assessment-builder/templates/[templateId]/archive` | POST | `pages/admin/assessment-builder/[templateId]/index.tsx:1083`, `pages/admin/assessment-builder/[templateId]/index.tsx:1108` |
-| `/api/admin/assessment-builder/templates/[templateId]/delivery-preview` | GET | `pages/admin/assessment-builder/[templateId]/index.tsx:986` |
-| `/api/admin/assessment-builder/templates/[templateId]/demo-access` | DELETE, GET, POST | `pages/admin/assessment-builder/[templateId]/index.tsx:1264`, `pages/admin/assessment-builder/[templateId]/index.tsx:1318`, `pages/admin/assessment-builder/[templateId]/index.tsx:1346` |
-| `/api/admin/assessment-builder/templates/[templateId]/duplicate` | POST | `pages/admin/assessment-builder/[templateId]/index.tsx:1036` |
-| `/api/admin/assessment-builder/templates/[templateId]/modules` | GET, POST | `pages/admin/assessment-builder/[templateId]/index.tsx:396`, `pages/admin/assessment-builder/[templateId]/index.tsx:602` |
-| `/api/admin/assessment-builder/templates/[templateId]/modules/[moduleId]` | DELETE, PUT | `pages/admin/assessment-builder/[templateId]/index.tsx:578`, `pages/admin/assessment-builder/[templateId]/index.tsx:638` |
-| `/api/admin/assessment-builder/templates/[templateId]/modules/[moduleId]/indicators` | GET, POST | `pages/admin/assessment-builder/[templateId]/index.tsx:1213`, `pages/admin/assessment-builder/[templateId]/index.tsx:1242`, `pages/admin/assessment-builder/[templateId]/index.tsx:898` |
-| `/api/admin/assessment-builder/templates/[templateId]/modules/[moduleId]/indicators/[indicatorId]` | DELETE, PUT | `pages/admin/assessment-builder/[templateId]/index.tsx:858`, `pages/admin/assessment-builder/[templateId]/index.tsx:936` |
-| `/api/admin/assessment-builder/templates/[templateId]/objectives` | GET, POST | `pages/admin/assessment-builder/[templateId]/index.tsx:389`, `pages/admin/assessment-builder/[templateId]/index.tsx:496` |
-| `/api/admin/assessment-builder/templates/[templateId]/objectives/[objectiveId]` | DELETE, PUT | `pages/admin/assessment-builder/[templateId]/index.tsx:474`, `pages/admin/assessment-builder/[templateId]/index.tsx:530` |
-| `/api/admin/assessment-builder/templates/[templateId]/publish` | POST | `pages/admin/assessment-builder/[templateId]/index.tsx:1009` |
-| `/api/admin/assessment-builder/templates/[templateId]/versions` | GET | `pages/admin/assessment-builder/[templateId]/index.tsx:1065` |
-| `/api/admin/users/search` | GET | `pages/admin/assessment-builder/[templateId]/index.tsx:1294` |
+| `/api/admin/assessment-builder/templates/[templateId]` | DELETE, GET, PUT | `pages/admin/assessment-builder/[templateId]/index.tsx:1150`, `pages/admin/assessment-builder/[templateId]/index.tsx:1184`, `pages/admin/assessment-builder/[templateId]/index.tsx:1185`, `pages/admin/assessment-builder/[templateId]/index.tsx:375` +1 |
+| `/api/admin/assessment-builder/templates/[templateId]/archive` | POST | `pages/admin/assessment-builder/[templateId]/index.tsx:1086`, `pages/admin/assessment-builder/[templateId]/index.tsx:1111` |
+| `/api/admin/assessment-builder/templates/[templateId]/delivery-preview` | GET | `pages/admin/assessment-builder/[templateId]/index.tsx:989` |
+| `/api/admin/assessment-builder/templates/[templateId]/demo-access` | DELETE, GET, POST | `pages/admin/assessment-builder/[templateId]/index.tsx:1267`, `pages/admin/assessment-builder/[templateId]/index.tsx:1325`, `pages/admin/assessment-builder/[templateId]/index.tsx:1353` |
+| `/api/admin/assessment-builder/templates/[templateId]/duplicate` | POST | `pages/admin/assessment-builder/[templateId]/index.tsx:1039` |
+| `/api/admin/assessment-builder/templates/[templateId]/modules` | GET, POST | `pages/admin/assessment-builder/[templateId]/index.tsx:399`, `pages/admin/assessment-builder/[templateId]/index.tsx:605` |
+| `/api/admin/assessment-builder/templates/[templateId]/modules/[moduleId]` | DELETE, PUT | `pages/admin/assessment-builder/[templateId]/index.tsx:581`, `pages/admin/assessment-builder/[templateId]/index.tsx:641` |
+| `/api/admin/assessment-builder/templates/[templateId]/modules/[moduleId]/indicators` | GET, POST | `pages/admin/assessment-builder/[templateId]/index.tsx:1216`, `pages/admin/assessment-builder/[templateId]/index.tsx:1245`, `pages/admin/assessment-builder/[templateId]/index.tsx:901` |
+| `/api/admin/assessment-builder/templates/[templateId]/modules/[moduleId]/indicators/[indicatorId]` | DELETE, PUT | `pages/admin/assessment-builder/[templateId]/index.tsx:861`, `pages/admin/assessment-builder/[templateId]/index.tsx:939` |
+| `/api/admin/assessment-builder/templates/[templateId]/objectives` | GET, POST | `pages/admin/assessment-builder/[templateId]/index.tsx:392`, `pages/admin/assessment-builder/[templateId]/index.tsx:499` |
+| `/api/admin/assessment-builder/templates/[templateId]/objectives/[objectiveId]` | DELETE, PUT | `pages/admin/assessment-builder/[templateId]/index.tsx:477`, `pages/admin/assessment-builder/[templateId]/index.tsx:533` |
+| `/api/admin/assessment-builder/templates/[templateId]/publish` | POST | `pages/admin/assessment-builder/[templateId]/index.tsx:1012` |
+| `/api/admin/assessment-builder/templates/[templateId]/versions` | GET | `pages/admin/assessment-builder/[templateId]/index.tsx:1068` |
+| `/api/admin/users/search` | GET | `pages/admin/assessment-builder/[templateId]/index.tsx:1297` |
 
 ## /admin/assessment-builder/create
 
-File `pages/admin/assessment-builder/create.tsx` · 459 lines · frame: MainLayout
+File `pages/admin/assessment-builder/create.tsx` · 496 lines · frame: MainLayout
 
 ### Who reaches it
 
 - Menu: no entry.
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
-  - l.46 `router.push → /login  (when !session?.user)`
-  - l.69 `isAdmin = roles?.some((r: any) => r.role_type === 'admin') \|\| false`
-  - l.231 `router.push → /login`
-  - l.258 `No tienes permiso para crear templates de registro.`
-- Linked from: `pages/admin/assessment-builder/index.tsx:494`, `pages/admin/assessment-builder/index.tsx:533`, `pages/api/qa/seed-codebase-index.ts:190`
-- Tests: no browser test that CI runs; unit tests of the page: `__tests__/pages/admin/assessment-builder-create-via.test.tsx`.
+  - l.49 `router.push → /login  (when !session?.user)`
+  - l.72 `isAdmin = roles?.some((r: any) => r.role_type === 'admin') \|\| false`
+  - l.238 `router.push → /login`
+  - l.295 `No tienes permiso para crear templates de registro.`
+- Linked from: `components/gestor-nuevo/constructor/ConstructorListaNuevo.tsx:230`, `components/gestor-nuevo/constructor/ConstructorListaNuevo.tsx:261`, `pages/admin/assessment-builder/index.tsx:579`, `pages/admin/assessment-builder/index.tsx:618`, `pages/api/qa/seed-codebase-index.ts:190`
+- Tests: no browser test that CI runs; unit tests of the page: `__tests__/pages/admin/assessment-builder-create-via.test.tsx`, `__tests__/pages/admin/assessment-builder-create.clasico.test.tsx`, `__tests__/pages/admin/assessment-builder-create.look.test.tsx`, `__tests__/pages/admin/assessment-builder-create.nuevo.test.tsx`, `__tests__/pages/admin/assessment-builder-create.sameRequests.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -865,127 +905,143 @@ File `pages/admin/assessment-builder/create.tsx` · 459 lines · frame: MainLayo
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
-| «Acceso Denegado» | h1 | `hasPermission === false` | CreateTemplate · l.257 |
-| «Nuevo Template de Registro» | h2 |  | CreateTemplate · l.298 |
+| «Acceso Denegado» | h1 | `hasPermission === false` | CreateTemplate · l.294 |
+| «Nuevo Template de Registro» | h2 |  | CreateTemplate · l.335 |
 
 **Buttons** (1)
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «&#9696; Guardando... / Crear Template» (submits the form) |  |  | `{isSaving}` |  | CreateTemplate · l.433 |
+| «&#9696; Guardando... / Crear Template» (submits the form) |  |  | `{isSaving}` |  | CreateTemplate · l.470 |
 
 **Links** (6)
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
-| «Ir al Panel» | `/dashboard` | `hasPermission === false` |  | CreateTemplate · l.259 |
-| «Ir al Panel» |  | `hasPermission === false` |  | CreateTemplate · l.260 |
-| «Volver a la lista» | `/admin/assessment-builder` |  |  | CreateTemplate · l.288 |
-| «Volver a la lista» |  |  |  | CreateTemplate · l.289 |
-| «Cancelar» | `/admin/assessment-builder` |  |  | CreateTemplate · l.428 |
-| «Cancelar» |  |  |  | CreateTemplate · l.429 |
+| «Ir al Panel» | `/dashboard` | `hasPermission === false` |  | CreateTemplate · l.296 |
+| «Ir al Panel» |  | `hasPermission === false` |  | CreateTemplate · l.297 |
+| «Volver a la lista» | `/admin/assessment-builder` |  |  | CreateTemplate · l.325 |
+| «Volver a la lista» |  |  |  | CreateTemplate · l.326 |
+| «Cancelar» | `/admin/assessment-builder` |  |  | CreateTemplate · l.465 |
+| «Cancelar» |  |  |  | CreateTemplate · l.466 |
 
 **Fields** (4)
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
-| «Vía de Evolución *» | select |  | «(lista) {label} (Próximamente)» |  | `id=area (id used by code)` | CreateTemplate · l.310 |
-| «Nivel *» | select | disabled: `{loadingGrades}` | «Selecciona un nivel», «(lista) {grade.name} (GT)» | `!(isSchoolVia)` | `id=grade_id (id used by code)` | CreateTemplate · l.344 |
-| «Nombre del Template *» | text | «Ej: Registro de Personalización 2026» · also `onMouseDown={(e) => { focusedAtMouseDownRef.current = document.activeElement === e.currentTa…} · onFocus={(e) => { if (e.target.value && e.target.value === autoGeneratedNameRef.current)…}` |  |  | `testid=template-name-input id=name (id used by code)` | CreateTemplate · l.372 |
-| «Descripción» | textarea | «Descripción opcional del template...» |  |  | `id=description (id used by code)` | CreateTemplate · l.413 |
+| «Vía de Evolución *» | select |  | «(lista) {label} (Próximamente)» |  | `id=area (id used by code)` | CreateTemplate · l.347 |
+| «Nivel *» | select | disabled: `{loadingGrades}` | «Selecciona un nivel», «(lista) {grade.name} (GT)» | `!(isSchoolVia)` | `id=grade_id (id used by code)` | CreateTemplate · l.381 |
+| «Nombre del Template *» | text | «Ej: Registro de Personalización 2026» · also `onMouseDown={(e) => { focusedAtMouseDownRef.current = document.activeElement === e.currentTa…} · onFocus={(e) => { if (e.target.value && e.target.value === autoGeneratedNameRef.current)…}` |  |  | `testid=template-name-input id=name (id used by code)` | CreateTemplate · l.409 |
+| «Descripción» | textarea | «Descripción opcional del template...» |  |  | `id=description (id used by code)` | CreateTemplate · l.450 |
 
 **Forms** (1)
 
 | On submit | Shown when | Where |
 |---|---|---|
-| `{handleSubmit}` |  | CreateTemplate · l.304 |
+| `{handleSubmit}` |  | CreateTemplate · l.341 |
 
 **Toasts** (3)
 
 | Kind | Text | When | Where |
 |---|---|---|---|
-| error | «Los consultores solo tienen acceso de lectura al constructor de registros.» | `isConsultor && !isAdmin` | checkAuth · l.73 |
-| success | «Template creado exitosamente» |  | handleSubmit · l.217 |
-| error | «Error al crear el template» |  | handleSubmit · l.221 |
+| error | «Los consultores solo tienen acceso de lectura al constructor de registros.» | `isConsultor && !isAdmin` | checkAuth · l.76 |
+| success | «Template creado exitosamente» |  | handleSubmit · l.224 |
+| error | «Error al crear el template» |  | handleSubmit · l.228 |
 
 **Messages set on the page** (1)
 
 | Text | Set by | When | Where |
 |---|---|---|---|
-| «Error al crear el template» | `throw (shown by whoever catches it)` | `!response.ok` | handleSubmit · l.214 |
+| «Error al crear el template» | `throw (shown by whoever catches it)` | `!response.ok` | handleSubmit · l.221 |
 
 **Moves to another page from code** (4)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/login` | `router.push` | `!session?.user` | checkAuth · l.46 |
-| `/admin/assessment-builder` | `router.push` | `isConsultor && !isAdmin` | checkAuth · l.74 |
-| `/admin/assessment-builder/[*]` | `router.push` |  | handleSubmit · l.218 |
-| `/login` | `router.push` |  | handleLogout · l.231 |
+| `/login` | `router.push` | `!session?.user` | checkAuth · l.49 |
+| `/admin/assessment-builder` | `router.push` | `isConsultor && !isAdmin` | checkAuth · l.77 |
+| `/admin/assessment-builder/[*]` | `router.push` |  | handleSubmit · l.225 |
+| `/login` | `router.push` |  | handleLogout · l.238 |
 
 **Access checks in the code** (1)
 
 | Line of code | Where |
 |---|---|
-| `isAdmin = roles?.some((r: any) => r.role_type === 'admin') \|\| false` | checkAuth · l.69 |
+| `isAdmin = roles?.some((r: any) => r.role_type === 'admin') \|\| false` | checkAuth · l.72 |
 
 **Draws nothing when** (3)
 
 | Condition | Where |
 |---|---|
-| `!formData.area \|\| !viaRules` | CreateTemplate · l.119 |
-| `!isSchoolVia && !formData.grade_id` | CreateTemplate · l.120 |
-| `!isSchoolVia && !grade` | CreateTemplate · l.123 |
+| `!formData.area \|\| !viaRules` | CreateTemplate · l.122 |
+| `!isSchoolVia && !formData.grade_id` | CreateTemplate · l.123 |
+| `!isSchoolVia && !grade` | CreateTemplate · l.126 |
 
-**Pieces placed here, with the texts and settings handed to them** (3)
+**Pieces placed here, with the texts and settings handed to them** (5)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` |  | `hasPermission === false` |  | CreateTemplate · l.246 |
-| `MainLayout` |  |  |  | CreateTemplate · l.271 |
-| `ResponsiveFunctionalPageHeader` | title: Constructor de Registros · subtitle: Crear nuevo template |  |  | CreateTemplate · l.280 |
+| `MainLayout` |  | `isNuevo` |  | CreateTemplate · l.245 |
+| `ConstructorCrearNuevo` |  | `isNuevo` |  | CreateTemplate · l.254 |
+| `MainLayout` |  | `hasPermission === false` |  | CreateTemplate · l.283 |
+| `MainLayout` |  |  |  | CreateTemplate · l.308 |
+| `ResponsiveFunctionalPageHeader` | title: Constructor de Registros · subtitle: Crear nuevo template |  |  | CreateTemplate · l.317 |
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `estado` | «cargando / denegado / principal» | CreateTemplate · l.243 |
 
 **Other texts written in the code (safety net: not tied to an element by the script)** (2)
 
 | Text | Where |
 |---|---|
-| «El área de transformación es requerida» | CreateTemplate · l.180 |
-| «Cargando las reglas de asignación por vía…» | CreateTemplate · l.184 |
+| «El área de transformación es requerida» | CreateTemplate · l.187 |
+| «Cargando las reglas de asignación por vía…» | CreateTemplate · l.191 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
 
 | Kind | What | Where |
 |---|---|---|
-| storage | `localStorage: rememberMe` | handleLogout · l.229 |
-| storage | `sessionStorage: sessionOnly` | handleLogout · l.230 |
-| mark | `testid=template-school-via-note` | CreateTemplate · l.335 |
+| storage | `localStorage: rememberMe` | handleLogout · l.236 |
+| storage | `sessionStorage: sessionOnly` | handleLogout · l.237 |
+| mark | `testid=template-school-via-note` | CreateTemplate · l.372 |
 
 **Values shown from data** (3)
 
-- `{errors.area}` — CreateTemplate · l.327, when `errors.area`
-- `{errors.grade_id}` — CreateTemplate · l.360, when `!(isSchoolVia) && errors.grade_id`
-- `{errors.name}` — CreateTemplate · l.400, when `errors.name`
+- `{errors.area}` — CreateTemplate · l.364, when `errors.area`
+- `{errors.grade_id}` — CreateTemplate · l.397, when `!(isSchoolVia) && errors.grade_id`
+- `{errors.name}` — CreateTemplate · l.437, when `errors.name`
 
 **Other texts on screen** (12)
 
-- «Cargando...» — CreateTemplate · l.238, when `hasPermission === null`
-- «No tienes permiso para crear templates de registro.» — CreateTemplate · l.258, when `hasPermission === false`
-- «Crea un nuevo template de registro para una vía de evolución» — CreateTemplate · l.300
-- «Vía de Evolución *» (label) — CreateTemplate · l.307
-- «Selecciona la vía de evolución para este template» — CreateTemplate · l.329
-- «Esta vía se asigna a una persona del equipo directivo de cada escuela, elegida en Contexto Transversal. El template no lleva nivel.» — CreateTemplate · l.336, when `isSchoolVia`
-- «Nivel *» (label) — CreateTemplate · l.341, when `!(isSchoolVia)`
-- «Selecciona el nivel educativo para este template. (GT) indica niveles de Generación Tractor.» — CreateTemplate · l.362, when `!(isSchoolVia)`
-- «Nombre del Template *» (label) — CreateTemplate · l.369
-- «Nombre generado automáticamente. Puedes modificarlo.» — CreateTemplate · l.403, when `formData.name && formData.name === autoGeneratedNameRef.current`
-- «Descripción» (label) — CreateTemplate · l.410
-- «Una breve descripción del propósito de este template» — CreateTemplate · l.422
+- «Cargando...» — CreateTemplate · l.275, when `hasPermission === null`
+- «No tienes permiso para crear templates de registro.» — CreateTemplate · l.295, when `hasPermission === false`
+- «Crea un nuevo template de registro para una vía de evolución» — CreateTemplate · l.337
+- «Vía de Evolución *» (label) — CreateTemplate · l.344
+- «Selecciona la vía de evolución para este template» — CreateTemplate · l.366
+- «Esta vía se asigna a una persona del equipo directivo de cada escuela, elegida en Contexto Transversal. El template no lleva nivel.» — CreateTemplate · l.373, when `isSchoolVia`
+- «Nivel *» (label) — CreateTemplate · l.378, when `!(isSchoolVia)`
+- «Selecciona el nivel educativo para este template. (GT) indica niveles de Generación Tractor.» — CreateTemplate · l.399, when `!(isSchoolVia)`
+- «Nombre del Template *» (label) — CreateTemplate · l.406
+- «Nombre generado automáticamente. Puedes modificarlo.» — CreateTemplate · l.440, when `formData.name && formData.name === autoGeneratedNameRef.current`
+- «Descripción» (label) — CreateTemplate · l.447
+- «Una breve descripción del propósito de este template» — CreateTemplate · l.459
 
 **Reads and writes the database directly:** `table:profiles` (select), `table:user_roles` (select)
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
+- `components/gestor-nuevo/constructor/ConstructorCrearNuevo.tsx`
+- `components/gestor-nuevo/constructor/constructorNuevo.ts`
 - `components/layout/FunctionalPageHeader.tsx`
+- `components/ui/kit/Button.tsx`
+- `components/ui/kit/Card.tsx`
+- `components/ui/kit/Field.tsx`
+- `components/ui/kit/Loading.tsx`
+- `components/ui/kit/Notice.tsx`
+- `components/ui/kit/PageHeader.tsx`
 - `lib/services/assessment-builder/viaRules.ts`
 - `types/assessment-builder.ts`
 
@@ -993,23 +1049,23 @@ File `pages/admin/assessment-builder/create.tsx` · 459 lines · frame: MainLayo
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/admin/assessment-builder/grades` | GET | `pages/admin/assessment-builder/create.tsx:88` |
-| `/api/admin/assessment-builder/templates` | GET, POST | `pages/admin/assessment-builder/create.tsx:137`, `pages/admin/assessment-builder/create.tsx:200` |
+| `/api/admin/assessment-builder/grades` | GET | `pages/admin/assessment-builder/create.tsx:91` |
+| `/api/admin/assessment-builder/templates` | GET, POST | `pages/admin/assessment-builder/create.tsx:140`, `pages/admin/assessment-builder/create.tsx:207` |
 
 ## /admin/assessment-builder
 
-File `pages/admin/assessment-builder/index.tsx` · 804 lines · frame: MainLayout
+File `pages/admin/assessment-builder/index.tsx` · 889 lines · frame: MainLayout
 
 ### Who reaches it
 
 - Menu: Gestor de Cambio › «Constructor de Registros» → `/admin/assessment-builder` — admin or consultor; the group: everyone signed in (`Sidebar.tsx` l.277)
 - Middleware: the /admin rule. Signed-out visitor: sent to /login. Forced password change holds this page: yes.
 - In the page:
-  - l.64 `router.push → /login  (when !session?.user)`
-  - l.348 `router.push → /login`
-  - l.375 `No tienes permiso para acceder al Constructor de Registros.`
-- Linked from: `components/layout/Sidebar.tsx:279`, `middleware.ts:224`, `pages/admin/assessment-builder/[templateId]/expectations.tsx:1027`, `pages/admin/assessment-builder/[templateId]/expectations.tsx:469`, `pages/admin/assessment-builder/[templateId]/index.tsx:1093`, `pages/admin/assessment-builder/[templateId]/index.tsx:1166`, `pages/admin/assessment-builder/[templateId]/index.tsx:1195`, `pages/admin/assessment-builder/[templateId]/index.tsx:1455`, `pages/admin/assessment-builder/[templateId]/index.tsx:1490`, `pages/admin/assessment-builder/[templateId]/index.tsx:404`, `pages/admin/assessment-builder/create.tsx:288`, `pages/admin/assessment-builder/create.tsx:428` and 2 more
-- Tests: no browser test that CI runs.
+  - l.68 `router.push → /login  (when !session?.user)`
+  - l.360 `router.push → /login`
+  - l.460 `No tienes permiso para acceder al Constructor de Registros.`
+- Linked from: `components/gestor-nuevo/constructor/ConstructorCrearNuevo.tsx:197`, `components/gestor-nuevo/constructor/ConstructorCrearNuevo.tsx:84`, `components/gestor-nuevo/constructor/EditorCabeceraNuevo.tsx:140`, `components/gestor-nuevo/constructor/EditorNuevo.tsx:100`, `components/gestor-nuevo/constructor/ExpectativasNuevo.tsx:132`, `components/gestor-nuevo/constructor/constructorNuevo.ts:16`, `components/layout/Sidebar.tsx:279`, `middleware.ts:224`, `pages/admin/assessment-builder/[templateId]/expectations.tsx:1094`, `pages/admin/assessment-builder/[templateId]/expectations.tsx:472`, `pages/admin/assessment-builder/[templateId]/index.tsx:1096`, `pages/admin/assessment-builder/[templateId]/index.tsx:1169` and 8 more
+- Tests: no browser test that CI runs; unit tests of the page: `__tests__/pages/admin/assessment-builder-list.clasico.test.tsx`, `__tests__/pages/admin/assessment-builder-list.look.test.tsx`, `__tests__/pages/admin/assessment-builder-list.nuevo.test.tsx`, `__tests__/pages/admin/assessment-builder-list.sameRequests.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
 |---|---|---|
@@ -1029,182 +1085,206 @@ File `pages/admin/assessment-builder/index.tsx` · 804 lines · frame: MainLayou
 
 | Text | Level | Shown when | Where |
 |---|---|---|---|
-| «Acceso Denegado» | h1 | `hasPermission === false` | AssessmentBuilderIndex · l.374 |
-| «Quién responde cada vía» | h2 | `activeTab === 'active' && viaRules` | AssessmentBuilderIndex · l.448 |
-| «No hay templates archivados» | h3 | `!(loading) && filteredTemplates.length === 0 && activeTab === 'archived'` | AssessmentBuilderIndex · l.513 |
-| «No hay templates todavía / No se encontraron templates» | h3 | `!(loading) && filteredTemplates.length === 0 && !(activeTab === 'archived')` | AssessmentBuilderIndex · l.523 |
-| «Confirmar Eliminación» | h3 | `deleteConfirmation` | AssessmentBuilderIndex · l.682 |
-| «Duplicar Template» | h3 | `duplicateModal` | AssessmentBuilderIndex · l.727 |
+| «Acceso Denegado» | h1 | `hasPermission === false` | AssessmentBuilderIndex · l.459 |
+| «Quién responde cada vía» | h2 | `activeTab === 'active' && viaRules` | AssessmentBuilderIndex · l.533 |
+| «No hay templates archivados» | h3 | `!(loading) && filteredTemplates.length === 0 && activeTab === 'archived'` | AssessmentBuilderIndex · l.598 |
+| «No hay templates todavía / No se encontraron templates» | h3 | `!(loading) && filteredTemplates.length === 0 && !(activeTab === 'archived')` | AssessmentBuilderIndex · l.608 |
+| «Confirmar Eliminación» | h3 | `deleteConfirmation` | AssessmentBuilderIndex · l.767 |
+| «Duplicar Template» | h3 | `duplicateModal` | AssessmentBuilderIndex · l.812 |
 
 **Buttons** (10)
 
 | Text | Does | Shown when | Disabled when | Hook | Where |
 |---|---|---|---|---|---|
-| «Activos» | `{() => setActiveTab('active')}` |  |  |  | AssessmentBuilderIndex · l.421 |
-| «Archivados» | `{() => setActiveTab('archived')}` |  |  |  | AssessmentBuilderIndex · l.431 |
-| «[icon Copy]» · tooltip «Duplicar» | `{() => openDuplicateModal(template)}` | `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates && isAdmin && !template.is_archived` |  |  | AssessmentBuilderIndex · l.623 |
-| «[icon Archive]» · tooltip «Archivar» | `{() => handleArchive(template)}` | `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates && isAdmin && template.status === 'published' && !template.is_archived` | `{isArchiving === template.id}` |  | AssessmentBuilderIndex · l.634 |
-| «[icon RotateCcw]» · tooltip «Restaurar» | `{() => handleRestore(template)}` | `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates && isAdmin && template.is_archived` | `{isArchiving === template.id}` |  | AssessmentBuilderIndex · l.646 |
-| «[icon Trash2]» · tooltip «Eliminar» | `{() => handleDelete(template)}` | `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates && (isAdmin && (template.status === 'draft' \|\| template.is_archived))` | `{isDeleting === template.id}` |  | AssessmentBuilderIndex · l.658 |
-| «Cancelar» | `{() => setDeleteConfirmation(null)}` | `deleteConfirmation` |  |  | AssessmentBuilderIndex · l.705 |
-| «Eliminando... / Eliminar Permanentemente» | `{() => executeDelete(deleteConfirmation.template.id, true)}` | `deleteConfirmation` | `{isDeleting === deleteConfirmation.template.id}` |  | AssessmentBuilderIndex · l.711 |
-| «Cancelar» | `{closeDuplicateModal}` | `duplicateModal` | `{isDuplicating}` |  | AssessmentBuilderIndex · l.781 |
-| «Duplicando... / Duplicar Template» | `{handleDuplicate}` | `duplicateModal` | `{isDuplicating \|\| !duplicateReady}` |  | AssessmentBuilderIndex · l.788 |
+| «Activos» | `{() => setActiveTab('active')}` |  |  |  | AssessmentBuilderIndex · l.506 |
+| «Archivados» | `{() => setActiveTab('archived')}` |  |  |  | AssessmentBuilderIndex · l.516 |
+| «[icon Copy]» · tooltip «Duplicar» | `{() => openDuplicateModal(template)}` | `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates && isAdmin && !template.is_archived` |  |  | AssessmentBuilderIndex · l.708 |
+| «[icon Archive]» · tooltip «Archivar» | `{() => handleArchive(template)}` | `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates && isAdmin && template.status === 'published' && !template.is_archived` | `{isArchiving === template.id}` |  | AssessmentBuilderIndex · l.719 |
+| «[icon RotateCcw]» · tooltip «Restaurar» | `{() => handleRestore(template)}` | `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates && isAdmin && template.is_archived` | `{isArchiving === template.id}` |  | AssessmentBuilderIndex · l.731 |
+| «[icon Trash2]» · tooltip «Eliminar» | `{() => handleDelete(template)}` | `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates && (isAdmin && (template.status === 'draft' \|\| template.is_archived))` | `{isDeleting === template.id}` |  | AssessmentBuilderIndex · l.743 |
+| «Cancelar» | `{() => setDeleteConfirmation(null)}` | `deleteConfirmation` |  |  | AssessmentBuilderIndex · l.790 |
+| «Eliminando... / Eliminar Permanentemente» | `{() => executeDelete(deleteConfirmation.template.id, true)}` | `deleteConfirmation` | `{isDeleting === deleteConfirmation.template.id}` |  | AssessmentBuilderIndex · l.796 |
+| «Cancelar» | `{closeDuplicateModal}` | `duplicateModal` | `{isDuplicating}` |  | AssessmentBuilderIndex · l.866 |
+| «Duplicando... / Duplicar Template» | `{handleDuplicate}` | `duplicateModal` | `{isDuplicating \|\| !duplicateReady}` |  | AssessmentBuilderIndex · l.873 |
 
 **Links** (8)
 
 | Text | Goes to | Shown when | Hook | Where |
 |---|---|---|---|---|
-| «Ir al Panel» | `/dashboard` | `hasPermission === false` |  | AssessmentBuilderIndex · l.376 |
-| «Ir al Panel» |  | `hasPermission === false` |  | AssessmentBuilderIndex · l.377 |
-| «Nuevo Template» | `/admin/assessment-builder/create` | `activeTab === 'active' && isAdmin` |  | AssessmentBuilderIndex · l.494 |
-| «Nuevo Template» |  | `activeTab === 'active' && isAdmin` | `testid=create-template-btn` | AssessmentBuilderIndex · l.495 |
-| «Crear Template» | `/admin/assessment-builder/create` | `!(loading) && filteredTemplates.length === 0 && !(activeTab === 'archived') && templates.length === 0 && isAdmin` |  | AssessmentBuilderIndex · l.533 |
-| «Crear Template» |  | `!(loading) && filteredTemplates.length === 0 && !(activeTab === 'archived') && templates.length === 0 && isAdmin` |  | AssessmentBuilderIndex · l.534 |
-| «[icon Eye]» | `/admin/assessment-builder/[*]` | `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates` |  | AssessmentBuilderIndex · l.608 |
-| «[icon Eye]» · tooltip «{template.is_archived \|\| !isAdmin ? 'Ver' : 'Editar'}» |  | `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates` |  | AssessmentBuilderIndex · l.609 |
+| «Ir al Panel» | `/dashboard` | `hasPermission === false` |  | AssessmentBuilderIndex · l.461 |
+| «Ir al Panel» |  | `hasPermission === false` |  | AssessmentBuilderIndex · l.462 |
+| «Nuevo Template» | `/admin/assessment-builder/create` | `activeTab === 'active' && isAdmin` |  | AssessmentBuilderIndex · l.579 |
+| «Nuevo Template» |  | `activeTab === 'active' && isAdmin` | `testid=create-template-btn` | AssessmentBuilderIndex · l.580 |
+| «Crear Template» | `/admin/assessment-builder/create` | `!(loading) && filteredTemplates.length === 0 && !(activeTab === 'archived') && templates.length === 0 && isAdmin` |  | AssessmentBuilderIndex · l.618 |
+| «Crear Template» |  | `!(loading) && filteredTemplates.length === 0 && !(activeTab === 'archived') && templates.length === 0 && isAdmin` |  | AssessmentBuilderIndex · l.619 |
+| «[icon Eye]» | `/admin/assessment-builder/[*]` | `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates` |  | AssessmentBuilderIndex · l.693 |
+| «[icon Eye]» · tooltip «{template.is_archived \|\| !isAdmin ? 'Ver' : 'Editar'}» |  | `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates` |  | AssessmentBuilderIndex · l.694 |
 
 **Fields** (4)
 
 | Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
 |---|---|---|---|---|---|---|
-|  | select |  | «Todos los estados», «Borrador», «Publicado» |  |  | AssessmentBuilderIndex · l.471 |
-|  | select |  | «Todas las áreas», «(lista) {label}» |  |  | AssessmentBuilderIndex · l.481 |
-| «Nombre del nuevo template *» | text | «Nombre del template» |  | `duplicateModal` | `id=duplicate-name (id used by code)` | AssessmentBuilderIndex · l.740 |
-| «Nivel *» | select |  | «Selecciona un nivel», «(lista) {grade.name} (GT)» | `duplicateModal && !(duplicateIsSchoolVia)` | `id=duplicate-grade (id used by code)` | AssessmentBuilderIndex · l.760 |
+|  | select |  | «Todos los estados», «Borrador», «Publicado» |  |  | AssessmentBuilderIndex · l.556 |
+|  | select |  | «Todas las áreas», «(lista) {label}» |  |  | AssessmentBuilderIndex · l.566 |
+| «Nombre del nuevo template *» | text | «Nombre del template» |  | `duplicateModal` | `id=duplicate-name (id used by code)` | AssessmentBuilderIndex · l.825 |
+| «Nivel *» | select |  | «Selecciona un nivel», «(lista) {grade.name} (GT)» | `duplicateModal && !(duplicateIsSchoolVia)` | `id=duplicate-grade (id used by code)` | AssessmentBuilderIndex · l.845 |
 
 **Table columns** (6)
 
 | Text | Shown when | Where |
 |---|---|---|
-| «Nombre» | `!(loading) && !(filteredTemplates.length === 0)` | AssessmentBuilderIndex · l.549 |
-| «Área» | `!(loading) && !(filteredTemplates.length === 0)` | AssessmentBuilderIndex · l.552 |
-| «Versión» | `!(loading) && !(filteredTemplates.length === 0)` | AssessmentBuilderIndex · l.555 |
-| «Estado» | `!(loading) && !(filteredTemplates.length === 0)` | AssessmentBuilderIndex · l.558 |
-| «Actualizado» | `!(loading) && !(filteredTemplates.length === 0)` | AssessmentBuilderIndex · l.561 |
-| «Acciones» | `!(loading) && !(filteredTemplates.length === 0)` | AssessmentBuilderIndex · l.564 |
+| «Nombre» | `!(loading) && !(filteredTemplates.length === 0)` | AssessmentBuilderIndex · l.634 |
+| «Área» | `!(loading) && !(filteredTemplates.length === 0)` | AssessmentBuilderIndex · l.637 |
+| «Versión» | `!(loading) && !(filteredTemplates.length === 0)` | AssessmentBuilderIndex · l.640 |
+| «Estado» | `!(loading) && !(filteredTemplates.length === 0)` | AssessmentBuilderIndex · l.643 |
+| «Actualizado» | `!(loading) && !(filteredTemplates.length === 0)` | AssessmentBuilderIndex · l.646 |
+| «Acciones» | `!(loading) && !(filteredTemplates.length === 0)` | AssessmentBuilderIndex · l.649 |
 
 **Pop-ups** (2)
 
 | Name or title | How | Opens when | Texts passed to it | Where |
 |---|---|---|---|---|
-| «Confirmar Eliminación» | written in this file | `deleteConfirmation` |  | AssessmentBuilderIndex · l.680 |
-| «Duplicar Template» | written in this file | `duplicateModal` |  | AssessmentBuilderIndex · l.725 |
+| «Confirmar Eliminación» | written in this file | `deleteConfirmation` |  | AssessmentBuilderIndex · l.765 |
+| «Duplicar Template» | written in this file | `duplicateModal` |  | AssessmentBuilderIndex · l.810 |
 
 **Browser confirm()** (2)
 
 | Question | When | Where |
 |---|---|---|
-| «¿Estás seguro de eliminar el template "{template.name}"? Esta acción no se puede deshacer.» | `template.status === 'draft'` | handleDelete · l.158 |
-| «¿Estás seguro de archivar el template "{template.name}"? No podrá ser usado para nuevos registros.» |  | handleArchive · l.239 |
+| «{question}» | `template.status === 'draft' && !(isNuevo)` | handleDelete · l.169 |
+| «{question}» | `!(isNuevo)` | handleArchive · l.251 |
 
 **Toasts** (13)
 
 | Kind | Text | When | Where |
 |---|---|---|---|
-| error | «Error al cargar templates» |  | AssessmentBuilderIndex · l.142 |
-| error | «Los templates publicados deben ser archivados antes de eliminarse» | `!template.is_archived` | handleDelete · l.167 |
-| success | «Template eliminado correctamente» |  | handleDelete · l.194 |
-| error | «Error al eliminar template» |  | handleDelete · l.198 |
-| success | «Template eliminado correctamente» |  | executeDelete · l.222 |
-| error | «Error al eliminar template» |  | executeDelete · l.227 |
-| success | «Template archivado correctamente» |  | handleArchive · l.254 |
-| error | «Error al archivar template» |  | handleArchive · l.259 |
-| success | «Template restaurado correctamente» |  | handleRestore · l.282 |
-| error | «Error al restaurar template» |  | handleRestore · l.287 |
-| error | «Por favor completa todos los campos» | `!duplicateModal \|\| !duplicateReady` | handleDuplicate · l.310 |
-| success | «Template duplicado exitosamente: {data.stats.modules} módulos, {data.stats.indicators} indicadores, {data.stats.expectations} expectativas copiadas» |  | handleDuplicate · l.331 |
-| error | «Error al duplicar template» |  | handleDuplicate · l.338 |
+| error | «Error al cargar templates» |  | AssessmentBuilderIndex · l.146 |
+| error | «Los templates publicados deben ser archivados antes de eliminarse» | `!template.is_archived` | handleDelete · l.178 |
+| success | «Template eliminado correctamente» |  | handleDelete · l.205 |
+| error | «Error al eliminar template» |  | handleDelete · l.209 |
+| success | «Template eliminado correctamente» |  | executeDelete · l.233 |
+| error | «Error al eliminar template» |  | executeDelete · l.238 |
+| success | «Template archivado correctamente» |  | handleArchive · l.266 |
+| error | «Error al archivar template» |  | handleArchive · l.271 |
+| success | «Template restaurado correctamente» |  | handleRestore · l.294 |
+| error | «Error al restaurar template» |  | handleRestore · l.299 |
+| error | «Por favor completa todos los campos» | `!duplicateModal \|\| !duplicateReady` | handleDuplicate · l.322 |
+| success | «Template duplicado exitosamente: {data.stats.modules} módulos, {data.stats.indicators} indicadores, {data.stats.expectations} expectativas copiadas» |  | handleDuplicate · l.343 |
+| error | «Error al duplicar template» |  | handleDuplicate · l.350 |
 
 **Messages set on the page** (6)
 
 | Text | Set by | When | Where |
 |---|---|---|---|
-| «Error al cargar templates» | `throw (shown by whoever catches it)` | `!response.ok` | AssessmentBuilderIndex · l.135 |
-| «Error al eliminar template» | `throw (shown by whoever catches it)` | `!response.ok` | handleDelete · l.191 |
-| «Error al eliminar template» | `throw (shown by whoever catches it)` | `!response.ok` | executeDelete · l.219 |
-| «Error al archivar template» | `throw (shown by whoever catches it)` | `!response.ok` | handleArchive · l.251 |
-| «Error al restaurar template» | `throw (shown by whoever catches it)` | `!response.ok` | handleRestore · l.279 |
-| «Error al duplicar template» | `throw (shown by whoever catches it)` | `!response.ok` | handleDuplicate · l.328 |
+| «Error al cargar templates» | `throw (shown by whoever catches it)` | `!response.ok` | AssessmentBuilderIndex · l.139 |
+| «Error al eliminar template» | `throw (shown by whoever catches it)` | `!response.ok` | handleDelete · l.202 |
+| «Error al eliminar template» | `throw (shown by whoever catches it)` | `!response.ok` | executeDelete · l.230 |
+| «Error al archivar template» | `throw (shown by whoever catches it)` | `!response.ok` | handleArchive · l.263 |
+| «Error al restaurar template» | `throw (shown by whoever catches it)` | `!response.ok` | handleRestore · l.291 |
+| «Error al duplicar template» | `throw (shown by whoever catches it)` | `!response.ok` | handleDuplicate · l.340 |
 
 **Moves to another page from code** (3)
 
 | Goes to | How | When | Where |
 |---|---|---|---|
-| `/login` | `router.push` | `!session?.user` | checkAuth · l.64 |
-| `/admin/assessment-builder/[*]` | `router.push` |  | handleDuplicate · l.335 |
-| `/login` | `router.push` |  | handleLogout · l.348 |
+| `/login` | `router.push` | `!session?.user` | checkAuth · l.68 |
+| `/admin/assessment-builder/[*]` | `router.push` |  | handleDuplicate · l.347 |
+| `/login` | `router.push` |  | handleLogout · l.360 |
 
 **Draws nothing when** (1)
 
 | Condition | Where |
 |---|---|
-| `!user \|\| hasPermission === false` | AssessmentBuilderIndex · l.121 |
+| `!user \|\| hasPermission === false` | AssessmentBuilderIndex · l.125 |
 
-**Pieces placed here, with the texts and settings handed to them** (3)
+**Pieces placed here, with the texts and settings handed to them** (5)
 
 | Piece | Texts and settings | Shown when | Hook | Where |
 |---|---|---|---|---|
-| `MainLayout` |  | `hasPermission === false` |  | AssessmentBuilderIndex · l.363 |
-| `MainLayout` |  |  |  | AssessmentBuilderIndex · l.399 |
-| `ResponsiveFunctionalPageHeader` | title: Constructor de Registros · subtitle: {templates.length} template{templates.length !== 1 ? 's…} · searchPlaceholder: Buscar templates... |  |  | AssessmentBuilderIndex · l.408 |
+| `MainLayout` |  | `isNuevo` |  | AssessmentBuilderIndex · l.386 |
+| `ConstructorListaNuevo` |  | `isNuevo` |  | AssessmentBuilderIndex · l.395 |
+| `MainLayout` |  | `hasPermission === false` |  | AssessmentBuilderIndex · l.448 |
+| `MainLayout` |  |  |  | AssessmentBuilderIndex · l.484 |
+| `ResponsiveFunctionalPageHeader` | title: Constructor de Registros · subtitle: {templates.length} template{templates.length !== 1 ? 's…} · searchPlaceholder: Buscar templates... |  |  | AssessmentBuilderIndex · l.493 |
 
-**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+**Texts kept in lists and helpers in the code (labels, options, status names)** (4)
 
 | Name | Texts | Where |
 |---|---|---|
-| `STATUS_LABELS` | «Borrador», «Publicado», «Archivado» | l.13 |
+| `STATUS_LABELS` | «Borrador», «Publicado», «Archivado» | l.17 |
+| `question` | «¿Estás seguro de eliminar el template "{template.name}"? Esta acción no se puede deshacer.» | handleDelete · l.168 |
+| `question` | «¿Estás seguro de archivar el template "{template.name}"? No podrá ser usado para nuevos registros.» | handleArchive · l.250 |
+| `estado` | «cargando / denegado / principal» | AssessmentBuilderIndex · l.365 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (1)
+
+| Text | Where |
+|---|---|
+| «Aceptar» | AssessmentBuilderIndex · l.169 |
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (4)
 
 | Kind | What | Where |
 |---|---|---|
-| storage | `localStorage: rememberMe` | handleLogout · l.346 |
-| storage | `sessionStorage: sessionOnly` | handleLogout · l.347 |
-| mark | `testid=via-rules-card` | AssessmentBuilderIndex · l.447 |
-| mark | `testid=template-status-badge` | AssessmentBuilderIndex · l.598 |
+| storage | `localStorage: rememberMe` | handleLogout · l.358 |
+| storage | `sessionStorage: sessionOnly` | handleLogout · l.359 |
+| mark | `testid=via-rules-card` | AssessmentBuilderIndex · l.532 |
+| mark | `testid=template-status-badge` | AssessmentBuilderIndex · l.683 |
 
 **Values shown from data** (8)
 
-- `{label}` — AssessmentBuilderIndex · l.454, when `activeTab === 'active' && viaRules && each Object.entries(AREA_LABELS)`
-- `{template.name}` — AssessmentBuilderIndex · l.576, when `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates`
-- `{template.grade.name}` — AssessmentBuilderIndex · l.578, when `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates && template.grade`
-- `{template.description}` — AssessmentBuilderIndex · l.588, when `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates && template.description`
-- `{AREA_LABELS[template.area]}` — AssessmentBuilderIndex · l.592, when `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates`
-- `{template.version}` — AssessmentBuilderIndex · l.595, when `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates`
-- `{statusStyle.label}` — AssessmentBuilderIndex · l.598, when `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates`
-- `{new Date(template.updated_at).toLoc…}` — AssessmentBuilderIndex · l.602, when `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates`
+- `{label}` — AssessmentBuilderIndex · l.539, when `activeTab === 'active' && viaRules && each Object.entries(AREA_LABELS)`
+- `{template.name}` — AssessmentBuilderIndex · l.661, when `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates`
+- `{template.grade.name}` — AssessmentBuilderIndex · l.663, when `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates && template.grade`
+- `{template.description}` — AssessmentBuilderIndex · l.673, when `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates && template.description`
+- `{AREA_LABELS[template.area]}` — AssessmentBuilderIndex · l.677, when `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates`
+- `{template.version}` — AssessmentBuilderIndex · l.680, when `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates`
+- `{statusStyle.label}` — AssessmentBuilderIndex · l.683, when `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates`
+- `{new Date(template.updated_at).toLoc…}` — AssessmentBuilderIndex · l.687, when `!(loading) && !(filteredTemplates.length === 0) && each filteredTemplates`
 
 **Other texts on screen** (22)
 
-- «Cargando...» — AssessmentBuilderIndex · l.355, when `loading && hasPermission === null`
-- «No tienes permiso para acceder al Constructor de Registros.» — AssessmentBuilderIndex · l.375, when `hasPermission === false`
-- «{VIA_TARGET_LABELS[target]} / Sin regla» — AssessmentBuilderIndex · l.455, when `activeTab === 'active' && viaRules && each Object.entries(AREA_LABELS)`
-- «El responsable del equipo directivo se elige por escuela en Contexto Transversal. Para cambiar quién responde una vía, contacte al equipo técnico: solo es posible mientras la vía no tenga templates publicados.» — AssessmentBuilderIndex · l.461, when `activeTab === 'active' && viaRules`
-- «Cargando templates...» — AssessmentBuilderIndex · l.506, when `loading`
-- «Los templates archivados aparecerán aquí» — AssessmentBuilderIndex · l.517, when `!(loading) && filteredTemplates.length === 0 && activeTab === 'archived'`
-- «¡Comienza creando tu primer template de registro! / Intenta con otros términos de búsqueda o filtros» — AssessmentBuilderIndex · l.526, when `!(loading) && filteredTemplates.length === 0 && !(activeTab === 'archived')`
-- «¿Estás seguro de eliminar el template» — AssessmentBuilderIndex · l.686, when `deleteConfirmation`
-- «&quot; {deleteConfirmation.template.name} &quot;» — AssessmentBuilderIndex · l.686, when `deleteConfirmation`
-- «⚠️ Este template tiene datos asociados:» — AssessmentBuilderIndex · l.691, when `deleteConfirmation && deleteConfirmation.counts`
-- «• {deleteConfirmation.counts.instances} registros» — AssessmentBuilderIndex · l.694, when `deleteConfirmation && deleteConfirmation.counts`
-- «• {deleteConfirmation.counts.responses} respuestas» — AssessmentBuilderIndex · l.695, when `deleteConfirmation && deleteConfirmation.counts`
-- «• {deleteConfirmation.counts.snapshots} versiones guardadas» — AssessmentBuilderIndex · l.696, when `deleteConfirmation && deleteConfirmation.counts`
-- «• {deleteConfirmation.counts.modules} módulos» — AssessmentBuilderIndex · l.697, when `deleteConfirmation && deleteConfirmation.counts`
-- «Esta acción es permanente y no se puede deshacer.» — AssessmentBuilderIndex · l.700, when `deleteConfirmation && deleteConfirmation.counts`
-- «Se creará una copia del template» — AssessmentBuilderIndex · l.731, when `duplicateModal`
-- «&quot; {duplicateModal.template.name} &quot;» — AssessmentBuilderIndex · l.731, when `duplicateModal`
-- «con todos sus módulos, indicadores y expectativas.» — AssessmentBuilderIndex · l.731, when `duplicateModal`
-- «Nombre del nuevo template *» (label) — AssessmentBuilderIndex · l.737, when `duplicateModal`
-- «Esta vía se asigna a una persona del equipo directivo de cada escuela: la copia no lleva nivel.» — AssessmentBuilderIndex · l.753, when `duplicateModal && duplicateIsSchoolVia`
-- «Nivel *» (label) — AssessmentBuilderIndex · l.757, when `duplicateModal && !(duplicateIsSchoolVia)`
-- «Puede ser el mismo nivel que el original o diferente.» — AssessmentBuilderIndex · l.774, when `duplicateModal && !(duplicateIsSchoolVia)`
+- «Cargando...» — AssessmentBuilderIndex · l.440, when `loading && hasPermission === null`
+- «No tienes permiso para acceder al Constructor de Registros.» — AssessmentBuilderIndex · l.460, when `hasPermission === false`
+- «{VIA_TARGET_LABELS[target]} / Sin regla» — AssessmentBuilderIndex · l.540, when `activeTab === 'active' && viaRules && each Object.entries(AREA_LABELS)`
+- «El responsable del equipo directivo se elige por escuela en Contexto Transversal. Para cambiar quién responde una vía, contacte al equipo técnico: solo es posible mientras la vía no tenga templates publicados.» — AssessmentBuilderIndex · l.546, when `activeTab === 'active' && viaRules`
+- «Cargando templates...» — AssessmentBuilderIndex · l.591, when `loading`
+- «Los templates archivados aparecerán aquí» — AssessmentBuilderIndex · l.602, when `!(loading) && filteredTemplates.length === 0 && activeTab === 'archived'`
+- «¡Comienza creando tu primer template de registro! / Intenta con otros términos de búsqueda o filtros» — AssessmentBuilderIndex · l.611, when `!(loading) && filteredTemplates.length === 0 && !(activeTab === 'archived')`
+- «¿Estás seguro de eliminar el template» — AssessmentBuilderIndex · l.771, when `deleteConfirmation`
+- «&quot; {deleteConfirmation.template.name} &quot;» — AssessmentBuilderIndex · l.771, when `deleteConfirmation`
+- «⚠️ Este template tiene datos asociados:» — AssessmentBuilderIndex · l.776, when `deleteConfirmation && deleteConfirmation.counts`
+- «• {deleteConfirmation.counts.instances} registros» — AssessmentBuilderIndex · l.779, when `deleteConfirmation && deleteConfirmation.counts`
+- «• {deleteConfirmation.counts.responses} respuestas» — AssessmentBuilderIndex · l.780, when `deleteConfirmation && deleteConfirmation.counts`
+- «• {deleteConfirmation.counts.snapshots} versiones guardadas» — AssessmentBuilderIndex · l.781, when `deleteConfirmation && deleteConfirmation.counts`
+- «• {deleteConfirmation.counts.modules} módulos» — AssessmentBuilderIndex · l.782, when `deleteConfirmation && deleteConfirmation.counts`
+- «Esta acción es permanente y no se puede deshacer.» — AssessmentBuilderIndex · l.785, when `deleteConfirmation && deleteConfirmation.counts`
+- «Se creará una copia del template» — AssessmentBuilderIndex · l.816, when `duplicateModal`
+- «&quot; {duplicateModal.template.name} &quot;» — AssessmentBuilderIndex · l.816, when `duplicateModal`
+- «con todos sus módulos, indicadores y expectativas.» — AssessmentBuilderIndex · l.816, when `duplicateModal`
+- «Nombre del nuevo template *» (label) — AssessmentBuilderIndex · l.822, when `duplicateModal`
+- «Esta vía se asigna a una persona del equipo directivo de cada escuela: la copia no lleva nivel.» — AssessmentBuilderIndex · l.838, when `duplicateModal && duplicateIsSchoolVia`
+- «Nivel *» (label) — AssessmentBuilderIndex · l.842, when `duplicateModal && !(duplicateIsSchoolVia)`
+- «Puede ser el mismo nivel que el original o diferente.» — AssessmentBuilderIndex · l.859, when `duplicateModal && !(duplicateIsSchoolVia)`
 
 **Reads and writes the database directly:** `table:profiles` (select), `table:user_roles` (select)
 
 ### Pieces it uses (each is listed once, under "Pieces" below)
 
+- `components/gestor-nuevo/constructor/ConfirmarEliminarDialogoNuevo.tsx`
+- `components/gestor-nuevo/constructor/ConstructorListaNuevo.tsx`
+- `components/gestor-nuevo/constructor/constructorNuevo.ts`
 - `components/layout/FunctionalPageHeader.tsx`
+- `components/ui/kit/Button.tsx`
+- `components/ui/kit/Card.tsx`
+- `components/ui/kit/ConfirmDialog.tsx`
+- `components/ui/kit/Dialog.tsx`
+- `components/ui/kit/EmptyState.tsx`
+- `components/ui/kit/Field.tsx`
+- `components/ui/kit/Loading.tsx`
+- `components/ui/kit/Notice.tsx`
+- `components/ui/kit/PageHeader.tsx`
+- `components/ui/kit/Table.tsx`
 - `lib/services/assessment-builder/viaRules.ts`
 - `types/assessment-builder.ts`
 
@@ -1212,11 +1292,11 @@ File `pages/admin/assessment-builder/index.tsx` · 804 lines · frame: MainLayou
 
 | Address | Method | Called from |
 |---|---|---|
-| `/api/admin/assessment-builder/grades` | GET | `pages/admin/assessment-builder/index.tsx:106` |
-| `/api/admin/assessment-builder/templates` | GET | `pages/admin/assessment-builder/index.tsx:132` |
-| `/api/admin/assessment-builder/templates/[templateId]` | DELETE | `pages/admin/assessment-builder/index.tsx:174`, `pages/admin/assessment-builder/index.tsx:209`, `pages/admin/assessment-builder/index.tsx:210` |
-| `/api/admin/assessment-builder/templates/[templateId]/archive` | POST | `pages/admin/assessment-builder/index.tsx:245`, `pages/admin/assessment-builder/index.tsx:273` |
-| `/api/admin/assessment-builder/templates/[templateId]/duplicate` | POST | `pages/admin/assessment-builder/index.tsx:316` |
+| `/api/admin/assessment-builder/grades` | GET | `pages/admin/assessment-builder/index.tsx:110` |
+| `/api/admin/assessment-builder/templates` | GET | `pages/admin/assessment-builder/index.tsx:136` |
+| `/api/admin/assessment-builder/templates/[templateId]` | DELETE | `pages/admin/assessment-builder/index.tsx:185`, `pages/admin/assessment-builder/index.tsx:220`, `pages/admin/assessment-builder/index.tsx:221` |
+| `/api/admin/assessment-builder/templates/[templateId]/archive` | POST | `pages/admin/assessment-builder/index.tsx:257`, `pages/admin/assessment-builder/index.tsx:285` |
+| `/api/admin/assessment-builder/templates/[templateId]/duplicate` | POST | `pages/admin/assessment-builder/index.tsx:328` |
 
 ## /admin/context-questions
 
@@ -1571,7 +1651,7 @@ File `pages/demo/assessments/[templateId]/index.tsx` · 480 lines · frame: Main
 - In the page:
   - l.64 `router.push → /login  (when !session?.user)`
   - l.239 `router.push → /login`
-- Linked from: `components/gestor-nuevo/demo/DemosNuevo.tsx:63`, `pages/admin/assessment-builder/[templateId]/index.tsx:1751`, `pages/demo/assessments/[templateId]/results.tsx:183`, `pages/demo/assessments/[templateId]/results.tsx:194`, `pages/demo/assessments/[templateId]/results.tsx:242`, `pages/demo/assessments/[templateId]/results.tsx:250`, `pages/demo/assessments/[templateId]/results.tsx:254`, `pages/demo/assessments/index.tsx:214`
+- Linked from: `components/gestor-nuevo/constructor/EditorCabeceraNuevo.tsx:334`, `components/gestor-nuevo/demo/DemosNuevo.tsx:63`, `pages/admin/assessment-builder/[templateId]/index.tsx:1904`, `pages/demo/assessments/[templateId]/results.tsx:183`, `pages/demo/assessments/[templateId]/results.tsx:194`, `pages/demo/assessments/[templateId]/results.tsx:242`, `pages/demo/assessments/[templateId]/results.tsx:250`, `pages/demo/assessments/[templateId]/results.tsx:254`, `pages/demo/assessments/index.tsx:214`
 - Tests: no browser test that CI runs; unit tests of the page: `__tests__/pages/demo/demo-registro.clasico.test.tsx`, `__tests__/pages/demo/demo-registro.nuevo.test.tsx`.
 
 | Role | Sees it in the menu | Middleware |
@@ -4623,7 +4703,7 @@ Used by: `/directivo/assessments/dashboard`
 
 ### components/gestor-nuevo/NivelMarca.tsx
 
-Used by: `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`
+Used by: `/admin/assessment-builder/[templateId]/expectations`, `/admin/assessment-builder/[templateId]`, `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
 
@@ -4670,6 +4750,1122 @@ Used by: `/demo/assessments/[templateId]/results`, `/docente/assessments/[instan
 **Values shown from data** (1)
 
 - `{children}` — TarjetaPlegable · l.33, when `abierta`
+
+### components/gestor-nuevo/constructor/ConfirmarEliminarDialogoNuevo.tsx
+
+Used by: `/admin/assessment-builder/[templateId]`, `/admin/assessment-builder`
+
+**Buttons** (2)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Cancelar» | `{onCancel}` |  |  |  | ConfirmarEliminarDialogoNuevo · l.50 |
+| «Eliminando... / Eliminar Permanentemente» | `{onConfirm}` |  | `{busy}` |  | ConfirmarEliminarDialogoNuevo · l.53 |
+
+**Pop-ups** (1)
+
+| Name or title | How | Opens when | Texts passed to it | Where |
+|---|---|---|---|---|
+| `Dialog` | component | `{open}` | title: Confirmar Eliminación | ConfirmarEliminarDialogoNuevo · l.42 |
+
+**Pieces placed here, with the texts and settings handed to them** (1)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Notice` | tone: error | `counts` |  | ConfirmarEliminarDialogoNuevo · l.61 |
+
+**Values shown from data** (2)
+
+- `{question}` — ConfirmarEliminarDialogoNuevo · l.59
+- `• {counts.modules} {modulesLabel}` — ConfirmarEliminarDialogoNuevo · l.67, when `counts`
+
+**Other texts on screen** (5)
+
+- «⚠️ Este template tiene datos asociados:» — ConfirmarEliminarDialogoNuevo · l.62, when `counts`
+- «• {counts.instances} registros» — ConfirmarEliminarDialogoNuevo · l.64, when `counts`
+- «• {counts.responses} respuestas» — ConfirmarEliminarDialogoNuevo · l.65, when `counts`
+- «• {counts.snapshots} versiones guardadas» — ConfirmarEliminarDialogoNuevo · l.66, when `counts`
+- «Esta acción es permanente y no se puede deshacer.» — ConfirmarEliminarDialogoNuevo · l.69, when `counts`
+
+### components/gestor-nuevo/constructor/ConstructorCrearNuevo.tsx
+
+Used by: `/admin/assessment-builder/create`
+
+**Titles** (2)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «Acceso Denegado» | h1 | `estado === 'denegado'` | ConstructorCrearNuevo · l.69 |
+| «Nuevo Template de Registro» | h2 |  | ConstructorCrearNuevo · l.92 |
+
+**Buttons** (3)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Ir al Panel» |  | `estado === 'denegado'` |  |  | ConstructorCrearNuevo · l.71 |
+| «Cancelar» |  |  |  |  | ConstructorCrearNuevo · l.197 |
+| «Guardando... / Crear Template» (submits the form) |  |  |  |  | ConstructorCrearNuevo · l.200 |
+
+**Links** (1)
+
+| Text | Goes to | Shown when | Hook | Where |
+|---|---|---|---|---|
+| «Volver a la lista» | `/admin/assessment-builder` |  |  | ConstructorCrearNuevo · l.84 |
+
+**Fields** (4)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+|  | select |  |  |  | `id=area` | ConstructorCrearNuevo · l.103 |
+|  | select | disabled: `{loadingGrades}` |  | `!(isSchoolVia)` | `id=grade_id` | ConstructorCrearNuevo · l.131 |
+| «Ej: Registro de Personalización 2026» | text | «Ej: Registro de Personalización 2026» · also `onMouseDown={(e) => { focusedAtMouseDownRef.current = document.activeElement === e.currentTa…} · onFocus={(e) => { if (e.target.value && e.target.value === autoGeneratedNameRef.current)…}` |  |  | `testid=template-name-input id=name` | ConstructorCrearNuevo · l.157 |
+| «Descripción opcional del template...» | textarea | «Descripción opcional del template...» |  |  | `id=description` | ConstructorCrearNuevo · l.186 |
+
+**Forms** (1)
+
+| On submit | Shown when | Where |
+|---|---|---|
+| `{handleSubmit}` |  | ConstructorCrearNuevo · l.96 |
+
+**Pieces placed here, with the texts and settings handed to them** (8)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `LoadingBlock` | label: Cargando... | `estado === 'cargando'` |  | ConstructorCrearNuevo · l.59 |
+| `PageHeader` | title: Constructor de Registros · description: Crear nuevo template |  |  | ConstructorCrearNuevo · l.81 |
+| `Card` |  |  |  | ConstructorCrearNuevo · l.90 |
+| `Field` | help: Selecciona la vía de evolución para este template |  |  | ConstructorCrearNuevo · l.98 |
+| `Notice` | tone: neutral | `isSchoolVia` | `testid=template-school-via-note` | ConstructorCrearNuevo · l.121 |
+| `Field` | help: Selecciona el nivel educativo para este template. (GT) indica niveles de Generación Tractor. | `!(isSchoolVia)` |  | ConstructorCrearNuevo · l.126 |
+| `Field` | help: Nombre generado automáticamente. Puedes modificarlo. |  |  | ConstructorCrearNuevo · l.148 |
+| `Field` | label: Descripción · help: Una breve descripción del propósito de este template |  |  | ConstructorCrearNuevo · l.185 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=constructor-crear-cargando` | ConstructorCrearNuevo · l.58 |
+| mark | `testid=constructor-crear-denegado` | ConstructorCrearNuevo · l.68 |
+| mark | `testid=constructor-crear-nuevo` | ConstructorCrearNuevo · l.80 |
+
+**Other texts on screen** (6)
+
+- «No tienes permiso para crear templates de registro.» — ConstructorCrearNuevo · l.70, when `estado === 'denegado'`
+- «Crea un nuevo template de registro para una vía de evolución» — ConstructorCrearNuevo · l.93
+- «Vía de Evolución» — ConstructorCrearNuevo · l.99
+- «Esta vía se asigna a una persona del equipo directivo de cada escuela, elegida en Contexto Transversal. El template no lleva nivel.» — ConstructorCrearNuevo · l.122, when `isSchoolVia`
+- «Nivel» — ConstructorCrearNuevo · l.127, when `!(isSchoolVia)`
+- «Nombre del Template» — ConstructorCrearNuevo · l.149
+
+### components/gestor-nuevo/constructor/ConstructorListaNuevo.tsx
+
+Used by: `/admin/assessment-builder`
+
+**Titles** (2)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «Acceso Denegado» | h1 | `p.estado === 'denegado'` | ConstructorListaNuevo · l.152 |
+| «Quién responde cada vía» | h2 | `activeTab === 'active' && p.viaRows` | ConstructorListaNuevo · l.195 |
+
+**Buttons** (11)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Ir al Panel» |  | `p.estado === 'denegado'` |  |  | ConstructorListaNuevo · l.154 |
+| «Activos» | `{() => p.setActiveTab('active')}` |  |  |  | ConstructorListaNuevo · l.177 |
+| «Archivados» | `{() => p.setActiveTab('archived')}` |  |  |  | ConstructorListaNuevo · l.183 |
+| «Nuevo Template» |  | `activeTab === 'active' && isAdmin` |  | `testid=create-template-btn` | ConstructorListaNuevo · l.230 |
+| «Crear Template» |  | `!(p.loading) && filteredTemplates.length === 0 && !(activeTab === 'archived') && templates.length === 0 && isAdmin` |  |  | ConstructorListaNuevo · l.261 |
+| «[icon Copy]» · tooltip «Duplicar» | `{() => p.openDuplicateModal(template)}` | `!(p.loading) && !(filteredTemplates.length === 0) && each filteredTemplates && isAdmin && !template.is_archived` |  |  | ConstructorListaNuevo · l.318 |
+| «[icon Archive]» · tooltip «Archivar» | `{() => p.handleArchive(template)}` | `!(p.loading) && !(filteredTemplates.length === 0) && each filteredTemplates && isAdmin && template.status === 'published' && !template.is_archived` | `{p.isArchiving === template.id}` |  | ConstructorListaNuevo · l.325 |
+| «[icon RotateCcw]» · tooltip «Restaurar» | `{() => p.handleRestore(template)}` | `!(p.loading) && !(filteredTemplates.length === 0) && each filteredTemplates && isAdmin && template.is_archived` | `{p.isArchiving === template.id}` |  | ConstructorListaNuevo · l.337 |
+| «[icon Trash2]» · tooltip «Eliminar» | `{() => p.handleDelete(template)}` | `!(p.loading) && !(filteredTemplates.length === 0) && each filteredTemplates && (isAdmin && (template.status === 'draft' \|\| template.is_archived))` | `{p.isDeleting === template.id}` |  | ConstructorListaNuevo · l.349 |
+| «Cancelar» | `{p.closeDuplicateModal}` |  | `{p.isDuplicating}` |  | ConstructorListaNuevo · l.393 |
+| «Duplicando... / Duplicar Template» | `{p.handleDuplicate}` |  | `{p.isDuplicating \|\| !p.duplicateReady}` |  | ConstructorListaNuevo · l.396 |
+
+**Links** (1)
+
+| Text | Goes to | Shown when | Hook | Where |
+|---|---|---|---|---|
+| «[icon Eye]» | `/admin/assessment-builder/[*]` | `!(p.loading) && !(filteredTemplates.length === 0) && each filteredTemplates` |  | ConstructorListaNuevo · l.312 |
+
+**Fields** (4)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+|  | select |  |  |  |  | ConstructorListaNuevo · l.215 |
+|  | select |  |  |  |  | ConstructorListaNuevo · l.221 |
+| «Nombre del template» | text | «Nombre del template» |  |  | `id=duplicate-name` | ConstructorListaNuevo · l.407 |
+|  | select |  |  | `!(p.duplicateIsSchoolVia)` | `id=duplicate-grade` | ConstructorListaNuevo · l.425 |
+
+**Pop-ups** (2)
+
+| Name or title | How | Opens when | Texts passed to it | Where |
+|---|---|---|---|---|
+| `ConfirmarEliminarDialogoNuevo` | component | `{p.deleteConfirmation !== null}` |  | ConstructorListaNuevo · l.368 |
+| `Dialog` | component | `{p.duplicateModal !== null}` | title: Duplicar Template | ConstructorListaNuevo · l.385 |
+
+**Pieces placed here, with the texts and settings handed to them** (29)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `LoadingBlock` | label: Cargando... | `p.estado === 'cargando'` |  | ConstructorListaNuevo · l.142 |
+| `PageHeader` | title: Constructor de Registros · description: {templates.length} template{templates.length !== 1 ? 's…} · searchPlaceholder: Buscar templates... |  |  | ConstructorListaNuevo · l.166 |
+| `Card` |  | `activeTab === 'active' && p.viaRows` | `testid=via-rules-card` | ConstructorListaNuevo · l.194 |
+| `Card` |  | `p.loading` |  | ConstructorListaNuevo · l.239 |
+| `LoadingBlock` | label: Cargando templates... | `p.loading` |  | ConstructorListaNuevo · l.240 |
+| `Card` |  | `!(p.loading) && filteredTemplates.length === 0` |  | ConstructorListaNuevo · l.243 |
+| `EmptyState` | title: No hay templates archivados · description: Los templates archivados aparecerán aquí | `!(p.loading) && filteredTemplates.length === 0 && activeTab === 'archived'` |  | ConstructorListaNuevo · l.245 |
+| `EmptyState` | title: No hay templates todavía / No se encontraron templates · description: ¡Comienza creando tu primer template de registro! / Intenta con otros términos de búsqueda o filtros | `!(p.loading) && filteredTemplates.length === 0 && !(activeTab === 'archived')` |  | ConstructorListaNuevo · l.251 |
+| `Table` |  | `!(p.loading) && !(filteredTemplates.length === 0)` |  | ConstructorListaNuevo · l.271 |
+| `TableHead` |  | `!(p.loading) && !(filteredTemplates.length === 0)` |  | ConstructorListaNuevo · l.272 |
+| `TableRow` |  | `!(p.loading) && !(filteredTemplates.length === 0)` |  | ConstructorListaNuevo · l.273 |
+| `TableHeaderCell` |  | `!(p.loading) && !(filteredTemplates.length === 0)` |  | ConstructorListaNuevo · l.274 |
+| `TableHeaderCell` |  | `!(p.loading) && !(filteredTemplates.length === 0)` |  | ConstructorListaNuevo · l.275 |
+| `TableHeaderCell` |  | `!(p.loading) && !(filteredTemplates.length === 0)` |  | ConstructorListaNuevo · l.276 |
+| `TableHeaderCell` |  | `!(p.loading) && !(filteredTemplates.length === 0)` |  | ConstructorListaNuevo · l.277 |
+| `TableHeaderCell` |  | `!(p.loading) && !(filteredTemplates.length === 0)` |  | ConstructorListaNuevo · l.278 |
+| `TableHeaderCell` |  | `!(p.loading) && !(filteredTemplates.length === 0)` |  | ConstructorListaNuevo · l.279 |
+| `TableBody` |  | `!(p.loading) && !(filteredTemplates.length === 0)` |  | ConstructorListaNuevo · l.282 |
+| `TableRow` |  | `!(p.loading) && !(filteredTemplates.length === 0) && each filteredTemplates` |  | ConstructorListaNuevo · l.287 |
+| `TableCell` |  | `!(p.loading) && !(filteredTemplates.length === 0) && each filteredTemplates` |  | ConstructorListaNuevo · l.288 |
+| `Badge` | tone: neutral | `!(p.loading) && !(filteredTemplates.length === 0) && each filteredTemplates && template.grade` |  | ConstructorListaNuevo · l.291 |
+| `TableCell` | label: Área | `!(p.loading) && !(filteredTemplates.length === 0) && each filteredTemplates` |  | ConstructorListaNuevo · l.297 |
+| `TableCell` | label: Versión | `!(p.loading) && !(filteredTemplates.length === 0) && each filteredTemplates` |  | ConstructorListaNuevo · l.298 |
+| `TableCell` | label: Estado | `!(p.loading) && !(filteredTemplates.length === 0) && each filteredTemplates` |  | ConstructorListaNuevo · l.301 |
+| `Badge` |  | `!(p.loading) && !(filteredTemplates.length === 0) && each filteredTemplates` | `testid=template-status-badge` | ConstructorListaNuevo · l.302 |
+| `TableCell` | label: Actualizado | `!(p.loading) && !(filteredTemplates.length === 0) && each filteredTemplates` |  | ConstructorListaNuevo · l.306 |
+| `TableCell` | label: Acciones | `!(p.loading) && !(filteredTemplates.length === 0) && each filteredTemplates` |  | ConstructorListaNuevo · l.309 |
+| `Field` |  |  |  | ConstructorListaNuevo · l.406 |
+| `Field` | help: Puede ser el mismo nivel que el original o diferente. | `!(p.duplicateIsSchoolVia)` |  | ConstructorListaNuevo · l.421 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (1)
+
+| Text | Where |
+|---|---|
+| «Editar» | ConstructorListaNuevo · l.312 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=constructor-lista-cargando` | ConstructorListaNuevo · l.141 |
+| mark | `testid=constructor-lista-denegado` | ConstructorListaNuevo · l.151 |
+| mark | `testid=constructor-lista-nuevo` | ConstructorListaNuevo · l.165 |
+
+**Values shown from data** (9)
+
+- `{row.label}` — ConstructorListaNuevo · l.199, when `activeTab === 'active' && p.viaRows && each p.viaRows`
+- `{row.target}` — ConstructorListaNuevo · l.200, when `activeTab === 'active' && p.viaRows && each p.viaRows`
+- `{template.name}` — ConstructorListaNuevo · l.290, when `!(p.loading) && !(filteredTemplates.length === 0) && each filteredTemplates`
+- `{template.grade.name}` — ConstructorListaNuevo · l.291, when `!(p.loading) && !(filteredTemplates.length === 0) && each filteredTemplates && template.grade`
+- `{template.description}` — ConstructorListaNuevo · l.294, when `!(p.loading) && !(filteredTemplates.length === 0) && each filteredTemplates && template.description`
+- `{AREA_LABELS[template.area]}` — ConstructorListaNuevo · l.297, when `!(p.loading) && !(filteredTemplates.length === 0) && each filteredTemplates`
+- `{template.version}` — ConstructorListaNuevo · l.299, when `!(p.loading) && !(filteredTemplates.length === 0) && each filteredTemplates`
+- `{statusStyle.label}` — ConstructorListaNuevo · l.302, when `!(p.loading) && !(filteredTemplates.length === 0) && each filteredTemplates`
+- `{new Date(template.updated_at).toLoc…}` — ConstructorListaNuevo · l.307, when `!(p.loading) && !(filteredTemplates.length === 0) && each filteredTemplates`
+
+**Other texts on screen** (16)
+
+- «No tienes permiso para acceder al Constructor de Registros.» — ConstructorListaNuevo · l.153, when `p.estado === 'denegado'`
+- «El responsable del equipo directivo se elige por escuela en Contexto Transversal. Para cambiar quién responde una vía, contacte al equipo técnico: solo es posible mientras la vía no tenga templates publicados.» — ConstructorListaNuevo · l.205, when `activeTab === 'active' && p.viaRows`
+- «Nombre» — ConstructorListaNuevo · l.274, when `!(p.loading) && !(filteredTemplates.length === 0)`
+- «Área» — ConstructorListaNuevo · l.275, when `!(p.loading) && !(filteredTemplates.length === 0)`
+- «Versión» — ConstructorListaNuevo · l.276, when `!(p.loading) && !(filteredTemplates.length === 0)`
+- «Estado» — ConstructorListaNuevo · l.277, when `!(p.loading) && !(filteredTemplates.length === 0)`
+- «Actualizado» — ConstructorListaNuevo · l.278, when `!(p.loading) && !(filteredTemplates.length === 0)`
+- «Acciones» — ConstructorListaNuevo · l.279, when `!(p.loading) && !(filteredTemplates.length === 0)`
+- «¿Estás seguro de eliminar el template» — ConstructorListaNuevo · l.372
+- «&quot; {p.deleteConfirmation?.template.name} &quot;» — ConstructorListaNuevo · l.372
+- «Se creará una copia del template» — ConstructorListaNuevo · l.403
+- «&quot; {p.duplicateModal?.template.name} &quot;» — ConstructorListaNuevo · l.403
+- «con todos sus módulos, indicadores y expectativas.» — ConstructorListaNuevo · l.403
+- «Nombre del nuevo template» — ConstructorListaNuevo · l.406
+- «Esta vía se asigna a una persona del equipo directivo de cada escuela: la copia no lleva nivel.» — ConstructorListaNuevo · l.418, when `p.duplicateIsSchoolVia`
+- «Nivel» — ConstructorListaNuevo · l.422, when `!(p.duplicateIsSchoolVia)`
+
+### components/gestor-nuevo/constructor/EditorCabeceraNuevo.tsx
+
+Used by: `/admin/assessment-builder/[templateId]`
+
+**Titles** (2)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «Este template tiene registros en uso» | h4 | `!isDraft && usageStats?.hasResponses` | EditorCabeceraNuevo · l.149 |
+| «{template.name}» | h2 | `!(isEditingTemplate)` | EditorCabeceraNuevo · l.200 |
+
+**Buttons** (17)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «{pregunta}» | `{executeConfirm}` |  |  |  | PreguntaEnLinea · l.79 |
+| «Cancelar» | `{cancelConfirm}` |  |  |  | PreguntaEnLinea · l.82 |
+| «Eliminando... / Eliminar» · tooltip «Eliminar template» | `{handleDelete}` |  | `{isDeleting}` |  | EditorCabeceraNuevo · l.126 |
+| «Guardando... / Guardar» | `{handleUpdateTemplate}` | `isEditingTemplate` | `{isSaving}` |  | EditorCabeceraNuevo · l.182 |
+| «Cancelar» | `{() => { setIsEditingTemplate(false); setTemplateForm({ name: template.name, des…}` | `isEditingTemplate` |  |  | EditorCabeceraNuevo · l.185 |
+| «[icon Edit2]» · tooltip «Editar información» · aria «Editar información del template» | `{() => setIsEditingTemplate(true)}` | `!isEditingTemplate && canEdit` |  |  | EditorCabeceraNuevo · l.218 |
+| «[icon History]» · tooltip «Historial de versiones» · aria «Ver historial de versiones» | `{openVersionHistory}` | `!isEditingTemplate` |  |  | EditorCabeceraNuevo · l.227 |
+| «Calibración» |  | `isDraft` |  |  | EditorCabeceraNuevo · l.255 |
+| «Sí, publicar» | `{() => executePublish()}` | `isDraft && isAdmin && publishStep === 'confirm'` |  | `testid=publish-confirm-btn` | EditorCabeceraNuevo · l.268 |
+| «Cancelar» | `{() => setPublishStep(null)}` | `isDraft && isAdmin && publishStep === 'confirm'` |  | `testid=publish-cancel-btn` | EditorCabeceraNuevo · l.276 |
+| «Publicando... / Publicar» · tooltip «{modules.length === 0 ? `Agrega ${ENTITY_LABELS.modules.toLowerCase()} e indicad…}» | `{handlePublish}` | `isDraft && isAdmin && !(publishStep === 'confirm')` | `{isPublishing \|\| modules.length === 0}` | `testid=publish-btn` | EditorCabeceraNuevo · l.286 |
+| «Restaurando... / Restaurar» | `{handleRestore}` | `!(isDraft) && isArchived && isAdmin` | `{isArchiving}` |  | EditorCabeceraNuevo · l.309 |
+| «Creando borrador... / Editar (Nueva Versión)» | `{confirmDuplicate}` | `!(isDraft) && isArchived && isAdmin && !(pendingConfirm?.key === 'duplicate-template')` | `{isDuplicating}` |  | EditorCabeceraNuevo · l.316 |
+| «Probar Demo» |  | `!(isDraft) && !(isArchived)` |  |  | EditorCabeceraNuevo · l.334 |
+| «Archivando... / Archivar» · tooltip «Archivar template» | `{confirmArchive}` | `!(isDraft) && !(isArchived) && isAdmin && !(pendingConfirm?.key === 'archive-template')` | `{isArchiving}` |  | EditorCabeceraNuevo · l.342 |
+| «Calibración» |  | `!(isDraft) && !(isArchived)` |  |  | EditorCabeceraNuevo · l.348 |
+| «Duplicando... / Duplicar» · tooltip «Crear copia borrador» | `{confirmDuplicate}` | `!(isDraft) && !(isArchived) && isAdmin && !(pendingConfirm?.key === 'duplicate-template')` | `{isDuplicating}` |  | EditorCabeceraNuevo · l.356 |
+
+**Links** (1)
+
+| Text | Goes to | Shown when | Hook | Where |
+|---|---|---|---|---|
+| «Volver a la lista» | `/admin/assessment-builder` |  |  | EditorCabeceraNuevo · l.140 |
+
+**Fields** (2)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+| «Nombre» | text |  |  | `isEditingTemplate` |  | EditorCabeceraNuevo · l.167 |
+| «Descripción» | textarea |  |  | `isEditingTemplate` |  | EditorCabeceraNuevo · l.175 |
+
+**Pieces placed here, with the texts and settings handed to them** (6)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `PreguntaEnLinea` | pregunta: ¿Confirmar? |  |  | EditorCabeceraNuevo · l.133 |
+| `Notice` | tone: warning | `!isDraft && usageStats?.hasResponses` |  | EditorCabeceraNuevo · l.148 |
+| `Card` |  |  |  | EditorCabeceraNuevo · l.160 |
+| `Badge` |  | `!(isEditingTemplate)` | `testid=template-status-badge` | EditorCabeceraNuevo · l.201 |
+| `PreguntaEnLinea` | pregunta: ¿Eliminar? | `isDraft && isAdmin && pendingConfirm?.key === 'delete-draft-template'` |  | EditorCabeceraNuevo · l.250 |
+| `PreguntaEnLinea` | pregunta: ¿Archivar? | `!(isDraft) && !(isArchived) && isAdmin && pendingConfirm?.key === 'archive-template'` |  | EditorCabeceraNuevo · l.340 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (2)
+
+| Text | Where |
+|---|---|
+| «Agrega {ENTITY_LABELS.modules.toLow…} e indicadores antes de publicar» | EditorCabeceraNuevo · l.291 |
+| «Publicar template» | EditorCabeceraNuevo · l.291 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (2)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=editor-cabecera-nuevo` | EditorCabeceraNuevo · l.137 |
+| mark | `testid=publish-delivery-preview` | EditorCabeceraNuevo · l.264 |
+
+**Values shown from data** (3)
+
+- `{statusStyle.label}` — EditorCabeceraNuevo · l.201, when `!(isEditingTemplate)`
+- `{template.description}` — EditorCabeceraNuevo · l.206, when `!(isEditingTemplate) && template.description`
+- `{deliveryPreviewText}` — EditorCabeceraNuevo · l.264, when `isDraft && isAdmin && publishStep === 'confirm'`
+
+**Other texts on screen** (10)
+
+- «Hay {usageStats.instanceCount} registro s asignado s con {usageStats.responseCount} respuesta s registrada s . Los cambios que realices afectarán a los nuevos registros. Las respuestas existentes mantendrán su snapshot actual.» — EditorCabeceraNuevo · l.152, when `!isDraft && usageStats?.hasResponses`
+- «Nombre» (label) — EditorCabeceraNuevo · l.166, when `isEditingTemplate`
+- «Descripción» (label) — EditorCabeceraNuevo · l.174, when `isEditingTemplate`
+- «Vía de Evolución: {AREA_LABELS[template.area]}» — EditorCabeceraNuevo · l.209, when `!(isEditingTemplate)`
+- «Versión: {template.version}» — EditorCabeceraNuevo · l.210, when `!(isEditingTemplate)`
+- «Modo edición - Puedes modificar el template / Modo lectura - Solo visualización» — EditorCabeceraNuevo · l.245, when `isDraft`
+- «¿Publicar este template?» — EditorCabeceraNuevo · l.263, when `isDraft && isAdmin && publishStep === 'confirm'`
+- «Template archivado v {template.version} - No disponible para nuevos registros» — EditorCabeceraNuevo · l.304, when `!(isDraft) && isArchived`
+- «Template publicado v{template.version} - Puedes editar / Template publicado v{template.version} - Solo lectura» — EditorCabeceraNuevo · l.328, when `!(isDraft) && !(isArchived)`
+- «(con {usageStats.responseCount} respuestas)» — EditorCabeceraNuevo · l.330, when `!(isDraft) && !(isArchived) && usageStats?.hasResponses`
+
+### components/gestor-nuevo/constructor/EditorDemoNuevo.tsx
+
+Used by: `/admin/assessment-builder/[templateId]`
+
+**Titles** (1)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «Acceso Demo» | h3 |  | EditorDemoNuevo · l.79 |
+
+**Buttons** (6)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Acceso Demo {demoUsers.length} usuario s con acceso» | `{handleDemoSectionToggle}` |  |  |  | EditorDemoNuevo · l.72 |
+| «Copiar enlace demo» | `{copyDemoLink}` | `isDemoSectionOpen` |  |  | EditorDemoNuevo · l.96 |
+| «{u.full_name} / {u.email} [{u.email}] [Seleccionado]» | `{() => { if (selectedDemoUsers.includes(u.id)) { setSelectedDemoUsers(prev => pr…}` | `isDemoSectionOpen && demoSearchResults.length > 0 && each demoSearchResults` |  |  | EditorDemoNuevo · l.129 |
+| «[icon X]» | `{() => setSelectedDemoUsers(prev => prev.filter(id => id !== uid))}` | `isDemoSectionOpen && selectedDemoUsers.length > 0 && each selectedDemoUsers` |  |  | EditorDemoNuevo · l.167 |
+| «Otorgando... / Otorgar Acceso» | `{handleGrantDemoAccess}` | `isDemoSectionOpen && selectedDemoUsers.length > 0` | `{grantingAccess}` |  | EditorDemoNuevo · l.176 |
+| «Revocando... / Revocar» | `{() => handleRevokeDemoAccess(du.user_id)}` | `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0) && each demoUsers` | `{revokingUserId === du.user_id}` |  | EditorDemoNuevo · l.212 |
+
+**Fields** (1)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+| «Agregar usuarios» | text | «Buscar por nombre o email...» |  | `isDemoSectionOpen` |  | EditorDemoNuevo · l.113 |
+
+**Draws nothing when** (1)
+
+| Condition | Where |
+|---|---|
+| `!(template.status === 'published' && !isArchived && isAdmin)` | EditorDemoNuevo · l.68 |
+
+**Pieces placed here, with the texts and settings handed to them** (14)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Card` |  |  | `testid=editor-demo-nuevo` | EditorDemoNuevo · l.71 |
+| `Table` |  | `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0)` |  | EditorDemoNuevo · l.192 |
+| `TableHead` |  | `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0)` |  | EditorDemoNuevo · l.193 |
+| `TableRow` |  | `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0)` |  | EditorDemoNuevo · l.194 |
+| `TableHeaderCell` |  | `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0)` |  | EditorDemoNuevo · l.195 |
+| `TableHeaderCell` |  | `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0)` |  | EditorDemoNuevo · l.196 |
+| `TableHeaderCell` |  | `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0)` |  | EditorDemoNuevo · l.197 |
+| `TableHeaderCell` |  | `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0)` |  | EditorDemoNuevo · l.198 |
+| `TableBody` |  | `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0)` |  | EditorDemoNuevo · l.201 |
+| `TableRow` |  | `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0) && each demoUsers` |  | EditorDemoNuevo · l.203 |
+| `TableCell` |  | `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0) && each demoUsers` |  | EditorDemoNuevo · l.204 |
+| `TableCell` | label: Email | `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0) && each demoUsers` |  | EditorDemoNuevo · l.205 |
+| `TableCell` | label: Acceso otorgado | `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0) && each demoUsers` |  | EditorDemoNuevo · l.208 |
+| `TableCell` | label: Acción | `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0) && each demoUsers` |  | EditorDemoNuevo · l.211 |
+
+**Values shown from data** (3)
+
+- `{du.full_name} / —` — EditorDemoNuevo · l.204, when `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0) && each demoUsers`
+- `{du.email}` — EditorDemoNuevo · l.206, when `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0) && each demoUsers`
+- `{new Date(du.granted_at).toLocaleDat…}` — EditorDemoNuevo · l.209, when `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0) && each demoUsers`
+
+**Other texts on screen** (9)
+
+- «/demo/assessments/ {template.id}» — EditorDemoNuevo · l.100, when `isDemoSectionOpen`
+- «Agregar usuarios» (label) — EditorDemoNuevo · l.107, when `isDemoSectionOpen`
+- «Buscando...» — EditorDemoNuevo · l.121, when `isDemoSectionOpen && demoSearching`
+- «Cargando usuarios...» — EditorDemoNuevo · l.186, when `isDemoSectionOpen && loadingDemoUsers`
+- «Ningún usuario tiene acceso demo a este template.» — EditorDemoNuevo · l.189, when `isDemoSectionOpen && !(loadingDemoUsers) && demoUsers.length === 0`
+- «Nombre» — EditorDemoNuevo · l.195, when `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0)`
+- «Email» — EditorDemoNuevo · l.196, when `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0)`
+- «Acceso otorgado» — EditorDemoNuevo · l.197, when `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0)`
+- «Acción» — EditorDemoNuevo · l.198, when `isDemoSectionOpen && !(loadingDemoUsers) && !(demoUsers.length === 0)`
+
+### components/gestor-nuevo/constructor/EditorNuevo.tsx
+
+Used by: `/admin/assessment-builder/[templateId]`
+
+**Titles** (2)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «Acceso Denegado» | h1 | `estado === 'denegado'` | EditorNuevo · l.84 |
+| «Template no encontrado» | h1 | `estado === 'no-encontrado' \|\| !template` | EditorNuevo · l.99 |
+
+**Buttons** (2)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Ir al Panel» |  | `estado === 'denegado'` |  |  | EditorNuevo · l.86 |
+| «Volver a la lista» |  | `estado === 'no-encontrado' \|\| !template` |  |  | EditorNuevo · l.100 |
+
+**Pop-ups** (1)
+
+| Name or title | How | Opens when | Texts passed to it | Where |
+|---|---|---|---|---|
+| `ConfirmarEliminarDialogoNuevo` | component | `{eliminar.open}` |  | EditorNuevo · l.134 |
+
+**Pieces placed here, with the texts and settings handed to them** (10)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `LoadingBlock` | label: Cargando... | `estado === 'cargando'` |  | EditorNuevo · l.74 |
+| `PageHeader` | title: Constructor de Registros |  |  | EditorNuevo · l.116 |
+| `EditorCabeceraNuevo` |  |  |  | EditorNuevo · l.119 |
+| `EditorObjetivosNuevo` |  |  |  | EditorNuevo · l.122 |
+| `EditorDemoNuevo` |  |  |  | EditorNuevo · l.125 |
+| `ObjetivoDialogoNuevo` |  |  |  | EditorNuevo · l.129 |
+| `ModuloDialogoNuevo` |  |  |  | EditorNuevo · l.130 |
+| `IndicadorDialogoNuevo` |  |  |  | EditorNuevo · l.131 |
+| `VersionesDialogoNuevo` |  |  |  | EditorNuevo · l.132 |
+| `VistaPreviaNuevo` |  |  |  | EditorNuevo · l.133 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (4)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=editor-cargando` | EditorNuevo · l.73 |
+| mark | `testid=editor-denegado` | EditorNuevo · l.83 |
+| mark | `testid=editor-no-encontrado` | EditorNuevo · l.98 |
+| mark | `testid=editor-nuevo` | EditorNuevo · l.115 |
+
+**Other texts on screen** (3)
+
+- «No tienes permiso para editar templates de registro.» — EditorNuevo · l.85, when `estado === 'denegado'`
+- «¿Estás seguro de eliminar el template» — EditorNuevo · l.138
+- «&quot; {template.name} &quot;» — EditorNuevo · l.138
+
+### components/gestor-nuevo/constructor/EditorObjetivosNuevo.tsx
+
+Used by: `/admin/assessment-builder/[templateId]`
+
+**Titles** (3)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «{ENTITY_LABELS.objectives}» | h3 |  | EditorObjetivosNuevo · l.86 |
+| «{ENTITY_LABELS.modules} ( {objectiveModules.length} )» | h4 | `!(objectives.length === 0) && each objectives && objective.isExpanded` | EditorObjetivosNuevo · l.183 |
+| «{ENTITY_LABELS.indicators} ( {(module.indicators \|\| []).length} )» | h5 | `objective.isExpanded && !(objectiveModules.length === 0) && each objectiveModules && module.isExpanded` | EditorObjetivosNuevo · l.281 |
+
+**Buttons** (15)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «¿Eliminar?» | `{executeConfirm}` |  |  |  | PreguntaEliminar · l.53 |
+| «Cancelar» | `{cancelConfirm}` |  |  |  | PreguntaEliminar · l.56 |
+| «Agregar {ENTITY_LABELS.objective}» | `{() => openObjectiveModal()}` | `canEdit` |  | `testid=add-objective-btn` | EditorObjetivosNuevo · l.90 |
+| «Agregar {ENTITY_LABELS.objective}» | `{() => openObjectiveModal()}` | `objectives.length === 0 && canEdit` |  |  | EditorObjetivosNuevo · l.105 |
+| «# {objIndex + 1} {objective.name} {objectiveModules.length} {ENTITY_LABELS.modules.toLowerCase()} / {ENTITY_LABELS.module.toLowerCase()} [{objective.description}]» · aria «{`${objective.isExpanded ? 'Contraer' : 'Expandir'} ${ENTITY_LABELS.objective.to…}» | `{() => setObjectives(prev => prev.map(o => o.id === objective.id ? { ...o, isExp…}` | `!(objectives.length === 0) && each objectives` |  |  | EditorObjetivosNuevo · l.126 |
+| «[icon Edit2]» · tooltip «{`Editar ${ENTITY_LABELS.objective.toLowerCase()}`}» · aria «{`Editar ${ENTITY_LABELS.objective.toLowerCase()}: ${objective.name}`}» | `{() => openObjectiveModal(objective)}` | `!(objectives.length === 0) && each objectives && canEdit` |  |  | EditorObjetivosNuevo · l.155 |
+| «[icon Trash2]» · tooltip «{`Eliminar ${ENTITY_LABELS.objective.toLowerCase()}`}» · aria «{`Eliminar ${ENTITY_LABELS.objective.toLowerCase()}: ${objective.name}`}» | `{() => confirmDeleteObjective(objective)}` | `!(objectives.length === 0) && each objectives && canEdit && !(pendingConfirm?.key === 'delete-objective-${objective.id}')` |  |  | EditorObjetivosNuevo · l.166 |
+| «Agregar {ENTITY_LABELS.module}» | `{() => openModuleModal(objective.id)}` | `!(objectives.length === 0) && each objectives && objective.isExpanded && canEdit` |  | `testid=add-module-btn` | EditorObjetivosNuevo · l.187 |
+| «# {modIndex + 1} {module.name} [{module.description}]» | `{() => toggleModuleExpand(module.id)}` | `each objectives && objective.isExpanded && !(objectiveModules.length === 0) && each objectiveModules` |  |  | EditorObjetivosNuevo · l.213 |
+| «[icon Eye]» · tooltip «Vista previa del evaluador» · aria «{`Vista previa del evaluador: ${module.name}`}» | `{() => openModulePreview(module)}` | `each objectives && objective.isExpanded && !(objectiveModules.length === 0) && each objectiveModules` |  |  | EditorObjetivosNuevo · l.234 |
+| «[icon Edit2]» · tooltip «{`Editar ${ENTITY_LABELS.module.toLowerCase()}`}» · aria «{`Editar ${ENTITY_LABELS.module.toLowerCase()}: ${module.name}`}» | `{() => openModuleModal(objective.id, module)}` | `objective.isExpanded && !(objectiveModules.length === 0) && each objectiveModules && canEdit` |  |  | EditorObjetivosNuevo · l.244 |
+| «[icon Trash2]» · tooltip «{`Eliminar ${ENTITY_LABELS.module.toLowerCase()}`}» · aria «{`Eliminar ${ENTITY_LABELS.module.toLowerCase()}: ${module.name}`}» | `{() => confirmDeleteModule(module)}` | `!(objectiveModules.length === 0) && each objectiveModules && canEdit && !(pendingConfirm?.key === 'delete-module-${module.id}')` |  |  | EditorObjetivosNuevo · l.255 |
+| «Agregar» | `{() => openIndicatorModal(module.id)}` | `!(objectiveModules.length === 0) && each objectiveModules && module.isExpanded && canEdit` |  | `testid=add-indicator-btn` | EditorObjetivosNuevo · l.285 |
+| «[icon Edit2]» · tooltip «Editar indicador» · aria «{`Editar indicador: ${indicator.name}`}» | `{() => openIndicatorModal(module.id, indicator)}` | `!(!module.indicatorsLoaded) && (!((module.indicators \|\| []).length === 0)) && (each (module.indicators \|\| [])) && canEdit` |  |  | EditorObjetivosNuevo · l.335 |
+| «[icon Trash2]» · tooltip «Eliminar indicador» · aria «{`Eliminar indicador: ${indicator.name}`}» | `{() => confirmDeleteIndicator(module.id, indicator)}` | `(each (module.indicators \|\| [])) && canEdit && !isLockedCobertura && !(pendingConfirm?.key === 'delete-indicator-${indicator.id}')` |  |  | EditorObjetivosNuevo · l.347 |
+
+**Pieces placed here, with the texts and settings handed to them** (4)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Card` |  |  | `testid=editor-objetivos-nuevo` | EditorObjetivosNuevo · l.83 |
+| `EmptyState` | title: Sin {ENTITY_LABELS.objectives.to…} · description: Agrega {ENTITY_LABELS.objectives.to…} para organizar las {ENTITY_LABELS.modules.toLow…} e indicadores que componen el registro | `objectives.length === 0` |  | EditorObjetivosNuevo · l.98 |
+| `Badge` | tone: neutral | `!(objectives.length === 0) && each objectives` |  | EditorObjetivosNuevo · l.143 |
+| `Badge` | tone: neutral | `module.isExpanded && !(!module.indicatorsLoaded) && (!((module.indicators \|\| []).length === 0)) && (each (module.indicators \|\| []))` |  | EditorObjetivosNuevo · l.328 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (3)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=objective-card` | EditorObjetivosNuevo · l.119 |
+| mark | `testid=module-card` | EditorObjetivosNuevo · l.207 |
+| mark | `testid=indicator-row` | EditorObjetivosNuevo · l.309 |
+
+**Values shown from data** (5)
+
+- `{module.instructions}` — EditorObjetivosNuevo · l.275, when `!(objectiveModules.length === 0) && each objectiveModules && module.isExpanded && module.instructions`
+- `# {indIndex + 1}` — EditorObjetivosNuevo · l.316, when `module.isExpanded && !(!module.indicatorsLoaded) && (!((module.indicators \|\| []).length === 0)) && (each (module.indicators \|\| []))`
+- `{indicator.code}` — EditorObjetivosNuevo · l.321, when `!(!module.indicatorsLoaded) && (!((module.indicators \|\| []).length === 0)) && (each (module.indicators \|\| [])) && indicator.code`
+- `{indicator.name}` — EditorObjetivosNuevo · l.325, when `module.isExpanded && !(!module.indicatorsLoaded) && (!((module.indicators \|\| []).length === 0)) && (each (module.indicators \|\| []))`
+- `{CATEGORY_LABELS[indicator.category]}` — EditorObjetivosNuevo · l.328, when `module.isExpanded && !(!module.indicatorsLoaded) && (!((module.indicators \|\| []).length === 0)) && (each (module.indicators \|\| []))`
+
+**Other texts on screen** (6)
+
+- «{objectives.length} objetivo s» — EditorObjetivosNuevo · l.87
+- «Sin {ENTITY_LABELS.modules.toLowerCase()} . Agrega {ENTITY_LABELS.modules.toLow…} usando el botón de arriba.» — EditorObjetivosNuevo · l.201, when `!(objectives.length === 0) && each objectives && objective.isExpanded && objectiveModules.length === 0`
+- «Instrucciones:» — EditorObjetivosNuevo · l.274, when `!(objectiveModules.length === 0) && each objectiveModules && module.isExpanded && module.instructions`
+- «Cargando indicadores...» — EditorObjetivosNuevo · l.299, when `!(objectiveModules.length === 0) && each objectiveModules && module.isExpanded && !module.indicatorsLoaded`
+- «Sin indicadores. Agrega indicadores usando el botón de arriba.» — EditorObjetivosNuevo · l.301, when `each objectiveModules && module.isExpanded && !(!module.indicatorsLoaded) && ((module.indicators \|\| []).length === 0)`
+- «{ENTITY_LABELS.indicator} de cobertura bloqueado (primer {ENTITY_LABELS.indicator.toL…})» (title) — EditorObjetivosNuevo · l.318, when `!(!module.indicatorsLoaded) && (!((module.indicators \|\| []).length === 0)) && (each (module.indicators \|\| [])) && isLockedCobertura`
+
+### components/gestor-nuevo/constructor/ExpectativasNuevo.tsx
+
+Used by: `/admin/assessment-builder/[templateId]/expectations`
+
+**Titles** (5)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «Acceso Denegado» | h1 | `estado === 'denegado'` | ExpectativasNuevo · l.116 |
+| «Template no encontrado» | h1 | `estado === 'no-encontrado' \|\| !template` | ExpectativasNuevo · l.131 |
+| «{template.name}» | h2 |  | ExpectativasNuevo · l.191 |
+| «{module.moduleOrder} . {module.moduleName}» | h3 | `!(moduleExpectations.length === 0) && each moduleExpectations` | ExpectativasNuevo · l.263 |
+| «Leyenda:» | h4 | `moduleExpectations.length > 0` | ExpectativasNuevo · l.402 |
+
+**Buttons** (6)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Ir al Panel» |  | `estado === 'denegado'` |  |  | ExpectativasNuevo · l.118 |
+| «Volver a la lista» |  | `estado === 'no-encontrado' \|\| !template` |  |  | ExpectativasNuevo · l.132 |
+| «Guardando... / Guardar Cambios» | `{handleSaveAll}` | `isDraft && isAdmin` | `{isSaving \|\| !hasChanges}` |  | ExpectativasNuevo · l.160 |
+| «Ir al editor de template» |  | `moduleExpectations.length === 0` |  |  | ExpectativasNuevo · l.253 |
+| «[icon Info]» · aria «{`Ver descriptores de nivel para ${indicator.indicatorName}`}» | `{() => setExpandedDescriptors(prev => prev === indicator.indicatorId ? null : in…}` | `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && indicator.indicatorCategory === 'profundidad' && indicator.levelDescriptors` |  |  | ExpectativasNuevo · l.300 |
+| «Guardando... / Guardar» | `{handleSaveAll}` | `hasChanges && isAdmin` | `{isSaving}` |  | ExpectativasNuevo · l.458 |
+
+**Links** (1)
+
+| Text | Goes to | Shown when | Hook | Where |
+|---|---|---|---|---|
+| «Volver al template» | `/admin/assessment-builder/[*]` |  |  | ExpectativasNuevo · l.150 |
+
+**Fields** (2)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+|  | select | disabled: `{!isDraft \|\| !isAdmin}` | «0», «1», «2» | `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators` |  | ExpectativasNuevo · l.337 |
+|  | select | disabled: `{!isDraft \|\| !isAdmin}` | «0», «1», «2» | `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && requiresDual && indicator.expectationsGI` |  | ExpectativasNuevo · l.365 |
+
+**Pieces placed here, with the texts and settings handed to them** (44)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `LoadingBlock` | label: Cargando... | `estado === 'cargando'` |  | ExpectativasNuevo · l.106 |
+| `PageHeader` | title: Calibración |  |  | ExpectativasNuevo · l.146 |
+| `Notice` | tone: neutral |  |  | ExpectativasNuevo · l.174 |
+| `Card` |  |  |  | ExpectativasNuevo · l.189 |
+| `Badge` |  |  |  | ExpectativasNuevo · l.196 |
+| `Notice` | tone: neutral | `template.requiresDualExpectations` |  | ExpectativasNuevo · l.201 |
+| `Badge` | tone: accent | `template.requiresDualExpectations` |  | ExpectativasNuevo · l.204 |
+| `Badge` | tone: neutral | `template.requiresDualExpectations` |  | ExpectativasNuevo · l.208 |
+| `PesosAnualesNuevo` |  | `weightObjectivesCount > 0` |  | ExpectativasNuevo · l.217 |
+| `Notice` | tone: error | `showFrequencyErrors && invalidFrequencyCells.length > 0` | `testid=frequency-count-error id=frequency-count-error` | ExpectativasNuevo · l.222 |
+| `Notice` | tone: error | `outOfRangeCells.length > 0` | `testid=frequency-range-error id=frequency-range-error` | ExpectativasNuevo · l.229 |
+| `Card` |  | `moduleExpectations.length === 0` |  | ExpectativasNuevo · l.246 |
+| `EmptyState` | title: Sin indicadores · description: Agrega módulos e indicadores al template antes de configurar expectativas. | `moduleExpectations.length === 0` |  | ExpectativasNuevo · l.247 |
+| `Table` |  | `!(moduleExpectations.length === 0) && each moduleExpectations` |  | ExpectativasNuevo · l.266 |
+| `TableHead` |  | `!(moduleExpectations.length === 0) && each moduleExpectations` |  | ExpectativasNuevo · l.267 |
+| `TableRow` |  | `!(moduleExpectations.length === 0) && each moduleExpectations` |  | ExpectativasNuevo · l.268 |
+| `TableHeaderCell` |  | `!(moduleExpectations.length === 0) && each moduleExpectations` |  | ExpectativasNuevo · l.269 |
+| `TableHeaderCell` |  | `!(moduleExpectations.length === 0) && each moduleExpectations` |  | ExpectativasNuevo · l.270 |
+| `TableHeaderCell` |  | `!(moduleExpectations.length === 0) && each moduleExpectations` |  | ExpectativasNuevo · l.271 |
+| `TableHeaderCell` |  | `!(moduleExpectations.length === 0) && each moduleExpectations` |  | ExpectativasNuevo · l.272 |
+| `TableHeaderCell` |  | `!(moduleExpectations.length === 0) && each moduleExpectations` |  | ExpectativasNuevo · l.273 |
+| `TableHeaderCell` |  | `!(moduleExpectations.length === 0) && each moduleExpectations` |  | ExpectativasNuevo · l.274 |
+| `TableHeaderCell` |  | `!(moduleExpectations.length === 0) && each moduleExpectations` |  | ExpectativasNuevo · l.275 |
+| `TableHeaderCell` |  | `!(moduleExpectations.length === 0) && each moduleExpectations` |  | ExpectativasNuevo · l.276 |
+| `TableBody` |  | `!(moduleExpectations.length === 0) && each moduleExpectations` |  | ExpectativasNuevo · l.279 |
+| `TableRow` |  | `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators` |  | ExpectativasNuevo · l.287 |
+| `TableCell` |  | `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators` |  | ExpectativasNuevo · l.288 |
+| `NivelMarca` |  | `each module.indicators && expandedDescriptors === indicator.indicatorId && indicator.levelDescriptors && each (['level0', 'level1', 'level2', 'level3', 'level4… && desc` |  | ExpectativasNuevo · l.318 |
+| `TableCell` |  | `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators` |  | ExpectativasNuevo · l.328 |
+| `Badge` | tone: accent | `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && requiresDual` |  | ExpectativasNuevo · l.330 |
+| `Badge` | tone: neutral | `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && !(requiresDual)` |  | ExpectativasNuevo · l.332 |
+| `TableCell` |  | `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators` |  | ExpectativasNuevo · l.336 |
+| `TableRow` |  | `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && requiresDual && indicator.expectationsGI` |  | ExpectativasNuevo · l.359 |
+| `TableCell` |  | `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && requiresDual && indicator.expectationsGI` |  | ExpectativasNuevo · l.360 |
+| `Badge` | tone: neutral | `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && requiresDual && indicator.expectationsGI` |  | ExpectativasNuevo · l.361 |
+| `TableCell` |  | `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && requiresDual && indicator.expectationsGI` |  | ExpectativasNuevo · l.364 |
+| `Badge` | tone: accent | `moduleExpectations.length > 0 && template?.requiresDualExpectations` |  | ExpectativasNuevo · l.409 |
+| `Badge` | tone: neutral | `moduleExpectations.length > 0 && template?.requiresDualExpectations` |  | ExpectativasNuevo · l.413 |
+| `Badge` | tone: neutral | `moduleExpectations.length > 0` |  | ExpectativasNuevo · l.423 |
+| `Badge` | tone: neutral | `moduleExpectations.length > 0` |  | ExpectativasNuevo · l.427 |
+| `Badge` | tone: neutral | `moduleExpectations.length > 0` |  | ExpectativasNuevo · l.431 |
+| `Badge` | tone: neutral | `moduleExpectations.length > 0` |  | ExpectativasNuevo · l.435 |
+| `Badge` | tone: neutral | `moduleExpectations.length > 0` |  | ExpectativasNuevo · l.439 |
+| `Notice` | tone: warning | `hasChanges && isAdmin` | `testid=expectativas-cambios-sin-guardar` | ExpectativasNuevo · l.455 |
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `giRow` | «GI {YEARS.map((yearKey) => renderYearCe…} 0 1 2» | ExpectativasNuevo · l.358 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (5)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=expectativas-cargando` | ExpectativasNuevo · l.105 |
+| mark | `testid=expectativas-denegado` | ExpectativasNuevo · l.115 |
+| mark | `testid=expectativas-no-encontrado` | ExpectativasNuevo · l.130 |
+| mark | `testid=expectativas-nuevo` | ExpectativasNuevo · l.145 |
+| mark | `testid=expectativas-leyenda` | ExpectativasNuevo · l.401 |
+
+**Values shown from data** (11)
+
+- `{stats.configured}` — ExpectativasNuevo · l.157
+- `{stats.total}` — ExpectativasNuevo · l.157
+- `{status.label}` — ExpectativasNuevo · l.196
+- `{frequencyCountError}` — ExpectativasNuevo · l.223, when `showFrequencyErrors && invalidFrequencyCells.length > 0`
+- `{cell.label}` — ExpectativasNuevo · l.238, when `outOfRangeCells.length > 0 && each outOfRangeCells`
+- `{indicator.indicatorCode}` — ExpectativasNuevo · l.294, when `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && indicator.indicatorCode`
+- `{indicator.indicatorName}` — ExpectativasNuevo · l.298, when `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators`
+- `{level}` — ExpectativasNuevo · l.317, when `each module.indicators && expandedDescriptors === indicator.indicatorId && indicator.levelDescriptors && each (['level0', 'level1', 'level2', 'level3', 'level4… && desc`
+- `{desc}` — ExpectativasNuevo · l.319, when `each module.indicators && expandedDescriptors === indicator.indicatorId && indicator.levelDescriptors && each (['level0', 'level1', 'level2', 'level3', 'level4… && desc`
+- `{palabraCategoria(indicator.indicato…}` — ExpectativasNuevo · l.332, when `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && !(requiresDual)`
+- `{gtRow} {giRow}` — ExpectativasNuevo · l.386, when `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators`
+
+**Other texts on screen** (62)
+
+- «No tienes permiso para editar expectativas.» — ExpectativasNuevo · l.117, when `estado === 'denegado'`
+- «de» — ExpectativasNuevo · l.157
+- «indicadores configurados» — ExpectativasNuevo · l.157
+- «Solo lectura (consultor) / Solo lectura (publicado)» — ExpectativasNuevo · l.167, when `!(isDraft && isAdmin)`
+- «Cómo calibrar el template:» — ExpectativasNuevo · l.175
+- «Profundidad (0-4):» — ExpectativasNuevo · l.177
+- «Selecciona el nivel de madurez esperado para cada año de transformación» — ExpectativasNuevo · l.177
+- «Cobertura:» — ExpectativasNuevo · l.178
+- «Marca si se espera que el indicador esté implementado en ese año» — ExpectativasNuevo · l.178
+- «Frecuencia:» — ExpectativasNuevo · l.179
+- «Ingresa el valor mínimo esperado (ej: 4 veces por semestre)» — ExpectativasNuevo · l.179
+- «Traspaso:» — ExpectativasNuevo · l.180
+- «Marca si se espera que el evaluador adjunte evidencia y sugerencias de mejora ese año» — ExpectativasNuevo · l.180
+- «Detalle:» — ExpectativasNuevo · l.181
+- «Marca si se espera que el evaluador responda la selección múltiple ese año» — ExpectativasNuevo · l.181
+- «Tolerancia:» — ExpectativasNuevo · l.182
+- «Define cuántos niveles por debajo de lo esperado se considera &quot;en camino&quot; (0-2)» — ExpectativasNuevo · l.182
+- «Deja en blanco (-) si no hay expectativa definida para ese año» — ExpectativasNuevo · l.183
+- «Pesos:» — ExpectativasNuevo · l.184
+- «Distribuye la importancia relativa (%) de cada proceso, práctica e indicador. Deben sumar 100% en cada nivel.» — ExpectativasNuevo · l.184
+- «Área: {AREA_LABELS[template.area]}» — ExpectativasNuevo · l.193
+- «Nivel: {template.gradeName}» — ExpectativasNuevo · l.194, when `template.gradeName`
+- «Versión: {template.version}» — ExpectativasNuevo · l.195
+- «Este nivel requiere» — ExpectativasNuevo · l.202, when `template.requiresDualExpectations`
+- «expectativas duales» — ExpectativasNuevo · l.202, when `template.requiresDualExpectations`
+- «: configure tanto» — ExpectativasNuevo · l.202, when `template.requiresDualExpectations`
+- «GT» — ExpectativasNuevo · l.204, when `template.requiresDualExpectations`
+- «como» — ExpectativasNuevo · l.206, when `template.requiresDualExpectations`
+- «GI» — ExpectativasNuevo · l.208, when `template.requiresDualExpectations`
+- «para cada indicador.» — ExpectativasNuevo · l.210, when `template.requiresDualExpectations`
+- «Revisa: {invalidFrequencyCells.map(cell => c…}» — ExpectativasNuevo · l.224, when `showFrequencyErrors && invalidFrequencyCells.length > 0`
+- «1 expectativa de frecuencia no calza con las reglas de su indicador / {outOfRangeCells.length} expectativas de frecuencia no calzan con las reglas de sus indicadores (mínimo, máximo o pasos). No se podrá publicar el template hasta corregir…» — ExpectativasNuevo · l.230, when `outOfRangeCells.length > 0`
+- «Indicador» — ExpectativasNuevo · l.269, when `!(moduleExpectations.length === 0) && each moduleExpectations`
+- «Tipo» — ExpectativasNuevo · l.270, when `!(moduleExpectations.length === 0) && each moduleExpectations`
+- «Año 1» — ExpectativasNuevo · l.271, when `!(moduleExpectations.length === 0) && each moduleExpectations`
+- «Año 2» — ExpectativasNuevo · l.272, when `!(moduleExpectations.length === 0) && each moduleExpectations`
+- «Año 3» — ExpectativasNuevo · l.273, when `!(moduleExpectations.length === 0) && each moduleExpectations`
+- «Año 4» — ExpectativasNuevo · l.274, when `!(moduleExpectations.length === 0) && each moduleExpectations`
+- «Año 5» — ExpectativasNuevo · l.275, when `!(moduleExpectations.length === 0) && each moduleExpectations`
+- «Toler.» — ExpectativasNuevo · l.276, when `!(moduleExpectations.length === 0) && each moduleExpectations`
+- «Cambios sin guardar» (title) — ExpectativasNuevo · l.290, when `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && hasDirtyRows`
+- «GT» — ExpectativasNuevo · l.330, when `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && requiresDual`
+- «GI» — ExpectativasNuevo · l.361, when `!(moduleExpectations.length === 0) && each moduleExpectations && each module.indicators && requiresDual && indicator.expectationsGI`
+- «Tipos de generación:» — ExpectativasNuevo · l.406, when `moduleExpectations.length > 0 && template?.requiresDualExpectations`
+- «GT» — ExpectativasNuevo · l.409, when `moduleExpectations.length > 0 && template?.requiresDualExpectations`
+- «Generacion Tractor (expectativas mas altas)» — ExpectativasNuevo · l.410, when `moduleExpectations.length > 0 && template?.requiresDualExpectations`
+- «GI» — ExpectativasNuevo · l.413, when `moduleExpectations.length > 0 && template?.requiresDualExpectations`
+- «Generacion Innova (expectativas adaptadas)» — ExpectativasNuevo · l.414, when `moduleExpectations.length > 0 && template?.requiresDualExpectations`
+- «Tipos de indicador:» — ExpectativasNuevo · l.420, when `moduleExpectations.length > 0`
+- «Cob» — ExpectativasNuevo · l.423, when `moduleExpectations.length > 0`
+- «Cobertura (Si/No implementado)» — ExpectativasNuevo · l.424, when `moduleExpectations.length > 0`
+- «Frec» — ExpectativasNuevo · l.427, when `moduleExpectations.length > 0`
+- «Frecuencia (minimo esperado por periodo)» — ExpectativasNuevo · l.428, when `moduleExpectations.length > 0`
+- «Prof» — ExpectativasNuevo · l.431, when `moduleExpectations.length > 0`
+- «Profundidad (niveles 0-4)» — ExpectativasNuevo · l.432, when `moduleExpectations.length > 0`
+- «Tras» — ExpectativasNuevo · l.435, when `moduleExpectations.length > 0`
+- «Traspaso (Se espera evidencia y mejoras ese ano)» — ExpectativasNuevo · l.436, when `moduleExpectations.length > 0`
+- «Det» — ExpectativasNuevo · l.439, when `moduleExpectations.length > 0`
+- «Detalle (Se espera que el evaluador complete la seleccion multiple ese ano)» — ExpectativasNuevo · l.440, when `moduleExpectations.length > 0`
+- «Tolerancia:» — ExpectativasNuevo · l.445, when `moduleExpectations.length > 0`
+- «Número de niveles por debajo del esperado que se considera &quot;en camino&quot;. Por ejemplo, si el esperado es nivel 3 y tolerancia es 1, alcanzar nivel 2 se considera &quot;en camino&quot;.» — ExpectativasNuevo · l.445, when `moduleExpectations.length > 0`
+- «Hay cambios sin guardar» — ExpectativasNuevo · l.457, when `hasChanges && isAdmin`
+
+### components/gestor-nuevo/constructor/IndicadorDialogoNuevo.tsx
+
+Used by: `/admin/assessment-builder/[templateId]`
+
+**Buttons** (4)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Cancelar» | `{() => setIsIndicatorModalOpen(false)}` |  |  |  | IndicadorDialogoNuevo · l.103 |
+| «Guardando... / Actualizar / Crear» | `{handleSaveIndicator}` |  | `{isSaving}` | `testid=indicator-save-btn` | IndicadorDialogoNuevo · l.106 |
+| «[icon X]» · aria «Eliminar opción» | `{() => { const newOptions = indicatorForm.detalleOptions.filter((_, i) => i !== …}` | `indicatorForm.category === 'detalle' && each indicatorForm.detalleOptions && indicatorForm.detalleOptions.length > 2` |  |  | IndicadorDialogoNuevo · l.360 |
+| «Agregar opción» | `{() => { setIndicatorForm({ ...indicatorForm, detalleOptions: [...indicatorForm.…}` | `indicatorForm.category === 'detalle' && indicatorForm.detalleOptions.length < 15` |  |  | IndicadorDialogoNuevo · l.377 |
+
+**Fields** (18)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+| «Ej: Conocimiento de contextos» | text | «Ej: Conocimiento de contextos» |  |  | `id=indicator-name` | IndicadorDialogoNuevo · l.114 |
+| «Ej: P1.1» | text | «Ej: P1.1» |  |  | `id=indicator-code` | IndicadorDialogoNuevo · l.123 |
+| «Descripción del indicador...» | textarea | «Descripción del indicador...» |  |  | `id=indicator-description` | IndicadorDialogoNuevo · l.135 |
+| «Instrucciones para el LLM al interpretar este indicador en el informe...» | textarea | «Instrucciones para el LLM al interpretar este indicador en el informe...» |  |  | `id=indicator-evaluation-guidance` | IndicadorDialogoNuevo · l.150 |
+|  | select | disabled: `{isFirstIndicatorLocked}` |  |  | `id=indicator-category` | IndicadorDialogoNuevo · l.165 |
+| «Por {FREQUENCY_UNIT_LABELS[unit]}» | checkbox |  |  | `indicatorForm.category === 'frecuencia' && each FREQUENCY_UNIT_OPTIONS` | `testid=frequency-allowed-unit-{unit}` | IndicadorDialogoNuevo · l.203 |
+|  | select |  |  | `indicatorForm.category === 'frecuencia'` | `testid=frequency-default-unit id=frequency-default-unit` | IndicadorDialogoNuevo · l.239 |
+|  | number |  |  | `indicatorForm.category === 'frecuencia'` | `testid=frequency-min id=frequency-min` | IndicadorDialogoNuevo · l.267 |
+|  | number |  |  | `indicatorForm.category === 'frecuencia'` | `testid=frequency-max id=frequency-max` | IndicadorDialogoNuevo · l.276 |
+|  | number | `min={0}` |  | `indicatorForm.category === 'frecuencia'` | `testid=frequency-step id=frequency-step` | IndicadorDialogoNuevo · l.285 |
+| «Enlace de Evidencia (URL)» | text | «https://...» · disabled: `true` |  | `indicatorForm.category === 'traspaso'` |  | IndicadorDialogoNuevo · l.319 |
+| «Sugerencias de Mejora» | textarea | «Describe las sugerencias de mejora...» · disabled: `true` |  | `indicatorForm.category === 'traspaso'` |  | IndicadorDialogoNuevo · l.325 |
+| «{`Opción ${idx + 1}`}» | text | «{`Opción ${idx + 1}`}» · `maxLength={200}` |  | `indicatorForm.category === 'detalle' && each indicatorForm.detalleOptions` |  | IndicadorDialogoNuevo · l.347 |
+| «Descriptor para nivel 0...» | text | «Descriptor para nivel 0...» |  | `indicatorForm.category === 'profundidad'` |  | IndicadorDialogoNuevo · l.416 |
+| «Descriptor para nivel 1...» | text | «Descriptor para nivel 1...» |  | `indicatorForm.category === 'profundidad'` |  | IndicadorDialogoNuevo · l.430 |
+| «Descriptor para nivel 2...» | text | «Descriptor para nivel 2...» |  | `indicatorForm.category === 'profundidad'` |  | IndicadorDialogoNuevo · l.444 |
+| «Descriptor para nivel 3...» | text | «Descriptor para nivel 3...» |  | `indicatorForm.category === 'profundidad'` |  | IndicadorDialogoNuevo · l.458 |
+| «Descriptor para nivel 4...» | text | «Descriptor para nivel 4...» |  | `indicatorForm.category === 'profundidad'` |  | IndicadorDialogoNuevo · l.472 |
+
+**Pop-ups** (1)
+
+| Name or title | How | Opens when | Texts passed to it | Where |
+|---|---|---|---|---|
+| `Dialog` | component | `{isIndicatorModalOpen}` | title: Editar {ENTITY_LABELS.indicator} / Nuevo {ENTITY_LABELS.indicator} | IndicadorDialogoNuevo · l.94 |
+
+**Pieces placed here, with the texts and settings handed to them** (14)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Field` |  |  |  | IndicadorDialogoNuevo · l.113 |
+| `Field` | label: Código |  |  | IndicadorDialogoNuevo · l.122 |
+| `Field` | label: Descripción |  |  | IndicadorDialogoNuevo · l.134 |
+| `Field` | label: Orientaciones para interpretar el indicador |  |  | IndicadorDialogoNuevo · l.149 |
+| `Field` |  |  |  | IndicadorDialogoNuevo · l.164 |
+| `Field` |  | `indicatorForm.category === 'frecuencia'` |  | IndicadorDialogoNuevo · l.238 |
+| `Field` | label: Valor mínimo | `indicatorForm.category === 'frecuencia'` |  | IndicadorDialogoNuevo · l.266 |
+| `Field` | label: Valor máximo | `indicatorForm.category === 'frecuencia'` |  | IndicadorDialogoNuevo · l.275 |
+| `Field` | label: Paso | `indicatorForm.category === 'frecuencia'` |  | IndicadorDialogoNuevo · l.284 |
+| `NivelMarca` |  | `indicatorForm.category === 'profundidad'` |  | IndicadorDialogoNuevo · l.411 |
+| `NivelMarca` |  | `indicatorForm.category === 'profundidad'` |  | IndicadorDialogoNuevo · l.425 |
+| `NivelMarca` |  | `indicatorForm.category === 'profundidad'` |  | IndicadorDialogoNuevo · l.439 |
+| `NivelMarca` |  | `indicatorForm.category === 'profundidad'` |  | IndicadorDialogoNuevo · l.453 |
+| `NivelMarca` |  | `indicatorForm.category === 'profundidad'` |  | IndicadorDialogoNuevo · l.467 |
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `IndicadorDialogoNuevo()` | «Para publicar: {check.errors[0]}» | IndicadorDialogoNuevo · l.297 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=frequency-config-hint` | IndicadorDialogoNuevo · l.298 |
+
+**Other texts on screen** (30)
+
+- «Nombre» — IndicadorDialogoNuevo · l.113
+- «Aparece como texto de ayuda junto al indicador cuando el evaluador lo completa. Aclara qué se está midiendo.» — IndicadorDialogoNuevo · l.144
+- «Instrucciones para la IA al generar el informe a partir de las respuestas del registro. Ejemplo: &quot;Realizar esto más de una vez al año no es necesario — no señalar baja frecuencia como problema.&quot;» — IndicadorDialogoNuevo · l.159
+- «Categoría» — IndicadorDialogoNuevo · l.164
+- «El primer indicador de cada práctica siempre es de tipo Cobertura» — IndicadorDialogoNuevo · l.182, when `isFirstIndicatorLocked`
+- «Períodos permitidos» — IndicadorDialogoNuevo · l.191, when `indicatorForm.category === 'frecuencia'`
+- «(selecciona al menos uno)» — IndicadorDialogoNuevo · l.193, when `indicatorForm.category === 'frecuencia'`
+- «El docente podrá elegir entre estas opciones al responder» — IndicadorDialogoNuevo · l.197, when `indicatorForm.category === 'frecuencia'`
+- «Por {FREQUENCY_UNIT_LABELS[unit]}» (label) — IndicadorDialogoNuevo · l.202, when `indicatorForm.category === 'frecuencia' && each FREQUENCY_UNIT_OPTIONS`
+- «Debes seleccionar al menos un período» — IndicadorDialogoNuevo · l.233, when `indicatorForm.category === 'frecuencia' && indicatorForm.frequencyUnitOptions.length === 0`
+- «Período por defecto» — IndicadorDialogoNuevo · l.238, when `indicatorForm.category === 'frecuencia'`
+- «Se muestra seleccionado al docente hasta que elija otro período permitido» — IndicadorDialogoNuevo · l.253, when `indicatorForm.category === 'frecuencia'`
+- «Rango de puntuación» — IndicadorDialogoNuevo · l.259, when `indicatorForm.category === 'frecuencia'`
+- «El puntaje del indicador se normaliza entre el mínimo y el máximo. Requerido para publicar.» — IndicadorDialogoNuevo · l.262, when `indicatorForm.category === 'frecuencia'`
+- «Para publicar: {check.errors[0]}» — IndicadorDialogoNuevo · l.298, when `indicatorForm.category === 'frecuencia' && !(check.valid)`
+- «Vista previa de campos Traspaso» — IndicadorDialogoNuevo · l.309, when `indicatorForm.category === 'traspaso'`
+- «Los docentes verán estos dos campos al responder este indicador» — IndicadorDialogoNuevo · l.311, when `indicatorForm.category === 'traspaso'`
+- «Enlace de Evidencia (URL)» (label) — IndicadorDialogoNuevo · l.316, when `indicatorForm.category === 'traspaso'`
+- «Sugerencias de Mejora» (label) — IndicadorDialogoNuevo · l.322, when `indicatorForm.category === 'traspaso'`
+- «Opciones de selección» — IndicadorDialogoNuevo · l.335, when `indicatorForm.category === 'detalle'`
+- «(mínimo 2, máximo 15)» — IndicadorDialogoNuevo · l.337, when `indicatorForm.category === 'detalle'`
+- «El evaluador podrá marcar todas las que aplican» — IndicadorDialogoNuevo · l.341, when `indicatorForm.category === 'detalle'`
+- «Debes ingresar al menos 2 opciones» — IndicadorDialogoNuevo · l.394, when `indicatorForm.category === 'detalle' && indicatorForm.detalleOptions.map(o => o.trim()).filter(o => o.length > 0).length < 2`
+- «Descriptores de nivel» — IndicadorDialogoNuevo · l.403, when `indicatorForm.category === 'profundidad'`
+- «(al menos uno requerido)» — IndicadorDialogoNuevo · l.405, when `indicatorForm.category === 'profundidad'`
+- «Nivel 0 - No implementado» (label) — IndicadorDialogoNuevo · l.412, when `indicatorForm.category === 'profundidad'`
+- «Nivel 1 - Inicial» (label) — IndicadorDialogoNuevo · l.426, when `indicatorForm.category === 'profundidad'`
+- «Nivel 2 - En desarrollo» (label) — IndicadorDialogoNuevo · l.440, when `indicatorForm.category === 'profundidad'`
+- «Nivel 3 - Consolidado» (label) — IndicadorDialogoNuevo · l.454, when `indicatorForm.category === 'profundidad'`
+- «Nivel 4 - Ejemplar» (label) — IndicadorDialogoNuevo · l.468, when `indicatorForm.category === 'profundidad'`
+
+### components/gestor-nuevo/constructor/ModuloDialogoNuevo.tsx
+
+Used by: `/admin/assessment-builder/[templateId]`
+
+**Buttons** (2)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Cancelar» | `{() => setIsModuleModalOpen(false)}` |  |  |  | ModuloDialogoNuevo · l.53 |
+| «Guardando... / Actualizar / Crear» | `{handleSaveModule}` |  | `{isSaving}` |  | ModuloDialogoNuevo · l.56 |
+
+**Fields** (3)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+| «Ej: Conocimiento del Estudiante» | text | «Ej: Conocimiento del Estudiante» |  |  | `id=module-name` | ModuloDialogoNuevo · l.63 |
+| «Ej: Práctica centrada en conocer el contexto de cada estudiante» | textarea | «Ej: Práctica centrada en conocer el contexto de cada estudiante» |  |  | `id=module-description` | ModuloDialogoNuevo · l.74 |
+| «Ej: Para evaluar esta práctica, revise los registros de entrevistas individuales y compare con el plan de acompañamiento...» | textarea | «Ej: Para evaluar esta práctica, revise los registros de entrevistas individuales y compare con el plan de acompañamiento...» |  |  | `id=module-instructions` | ModuloDialogoNuevo · l.89 |
+
+**Pop-ups** (1)
+
+| Name or title | How | Opens when | Texts passed to it | Where |
+|---|---|---|---|---|
+| `Dialog` | component | `{isModuleModalOpen}` | title: Editar {ENTITY_LABELS.module} / Nueva {ENTITY_LABELS.module} | ModuloDialogoNuevo · l.44 |
+
+**Pieces placed here, with the texts and settings handed to them** (3)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Field` |  |  |  | ModuloDialogoNuevo · l.62 |
+| `Field` | label: Descripción |  |  | ModuloDialogoNuevo · l.73 |
+| `Field` | label: Instrucciones |  |  | ModuloDialogoNuevo · l.88 |
+
+**Other texts on screen** (3)
+
+- «Nombre» — ModuloDialogoNuevo · l.62
+- «Breve resumen de esta práctica. Aparece como subtítulo bajo el nombre — siempre visible para el evaluador. (1-2 oraciones)» — ModuloDialogoNuevo · l.83
+- «Guía detallada para el evaluador. Aparece en un recuadro azul al expandir la sección. Explica qué evidencia buscar y cómo evaluar los indicadores.» — ModuloDialogoNuevo · l.98
+
+### components/gestor-nuevo/constructor/ObjetivoDialogoNuevo.tsx
+
+Used by: `/admin/assessment-builder/[templateId]`
+
+**Buttons** (2)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Cancelar» | `{() => setIsObjectiveModalOpen(false)}` |  |  |  | ObjetivoDialogoNuevo · l.52 |
+| «Guardando... / Actualizar / Crear» | `{handleSaveObjective}` |  | `{isSaving}` |  | ObjetivoDialogoNuevo · l.55 |
+
+**Fields** (2)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+| «{`Ej: ${ENTITY_LABELS.objective} 1`}» | text | «{`Ej: ${ENTITY_LABELS.objective} 1`}» |  |  | `id=objective-name` | ObjetivoDialogoNuevo · l.62 |
+| «Descripción del objetivo...» | textarea | «Descripción del objetivo...» |  |  | `id=objective-description` | ObjetivoDialogoNuevo · l.72 |
+
+**Pop-ups** (1)
+
+| Name or title | How | Opens when | Texts passed to it | Where |
+|---|---|---|---|---|
+| `Dialog` | component | `{isObjectiveModalOpen}` | title: Editar {ENTITY_LABELS.objective} / Nuevo {ENTITY_LABELS.objective} | ObjetivoDialogoNuevo · l.43 |
+
+**Pieces placed here, with the texts and settings handed to them** (2)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Field` |  |  |  | ObjetivoDialogoNuevo · l.61 |
+| `Field` | label: Descripción |  |  | ObjetivoDialogoNuevo · l.71 |
+
+**Other texts on screen** (1)
+
+- «Nombre» — ObjetivoDialogoNuevo · l.61
+
+### components/gestor-nuevo/constructor/PesosAnualesNuevo.tsx
+
+Used by: `/admin/assessment-builder/[templateId]/expectations`
+
+**Titles** (3)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «Procesos Generativos» | h4 | `isWeightDistributorOpen` | PesosAnualesNuevo · l.196 |
+| «Practicas Generativas» | h5 | `isWeightDistributorOpen && each currentYearObjs && expandedWeightObjective === obj.id && obj.modules.length > 0` | PesosAnualesNuevo · l.258 |
+| «Indicadores» | h6 | `each currentYearObjs && expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0` | PesosAnualesNuevo · l.325 |
+
+**Tabs** (1)
+
+| Text | Does | Shown when | Where |
+|---|---|---|---|
+| «Año {yr}» | `{() => setSelectedWeightYear(yr)}` | `isWeightDistributorOpen && each [1, 2, 3, 4, 5]` | PesosAnualesNuevo · l.125 |
+
+**Buttons** (10)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Distribución de Pesos» | `{() => setIsWeightDistributorOpen(prev => !prev)}` |  |  |  | PesosAnualesNuevo · l.95 |
+| «[icon ChevronUp]» · aria «{isWeightDistributorOpen ? 'Cerrar distribución de pesos' : 'Abrir distribución …}» | `{() => setIsWeightDistributorOpen(prev => !prev)}` |  |  |  | PesosAnualesNuevo · l.108 |
+| «Copiar de...» | `{() => setShowCopyDropdown(prev => !prev)}` | `isWeightDistributorOpen` | `{!isDraft \|\| !isAdmin}` |  | PesosAnualesNuevo · l.148 |
+| «Año {yr} [(predeterminado)]» | `{() => handleCopyFromYear(yr)}` | `isWeightDistributorOpen && showCopyDropdown && each [1, 2, 3, 4, 5] .filter((yr) => yr !== selectedWe…` |  |  | PesosAnualesNuevo · l.162 |
+| «Guardando... / Guardar Año {selectedWeightYear}» | `{() => handleSaveYearWeights()}` | `isWeightDistributorOpen && isDraft && isAdmin && weightsDirtyByYear[selectedWeightYear]` | `{isSavingWeights}` |  | PesosAnualesNuevo · l.178 |
+| «Distribuir equitativamente» | `{() => { const percents = distributeEquitably(currentYearObjs.length); setYearWe…}` | `isWeightDistributorOpen && isDraft && isAdmin && currentYearObjs.length > 1` |  |  | PesosAnualesNuevo · l.200 |
+| «{obj.name} %» | `{() => setExpandedWeightObjective(prev => prev === obj.id ? null : obj.id)}` | `isWeightDistributorOpen && each currentYearObjs` |  |  | PesosAnualesNuevo · l.220 |
+| «Distribuir equitativamente» | `{() => { const percents = distributeEquitably(obj.modules.length); setYearWeight…}` | `isWeightDistributorOpen && each currentYearObjs && expandedWeightObjective === obj.id && obj.modules.length > 0 && isDraft && isAdmin && obj.modules.length > 1` |  |  | PesosAnualesNuevo · l.262 |
+| «{mod.name} %» | `{() => setExpandedWeightModule(prev => prev === mod.id ? null : mod.id)}` | `isWeightDistributorOpen && each currentYearObjs && expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules` |  |  | PesosAnualesNuevo · l.284 |
+| «Distribuir equitativamente» | `{() => { const percents = distributeEquitably(mod.indicators.length); setYearWei…}` | `expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0 && isDraft && isAdmin && mod.indicators.length > 1` |  |  | PesosAnualesNuevo · l.329 |
+
+**Fields** (3)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+| «{`Peso de ${obj.name} (%) Año ${selectedWeightYear}`}» | number | disabled: `{!isDraft \|\| !isAdmin \|\| currentYearObjs.length === 1}` · `min=0 max=100 step=1` |  | `isWeightDistributorOpen && each currentYearObjs` |  | PesosAnualesNuevo · l.231 |
+| «{`Peso de ${mod.name} (%) Año ${selectedWeightYear}`}» | number | disabled: `{!isDraft \|\| !isAdmin \|\| obj.modules.length === 1}` · `min=0 max=100 step=1` |  | `isWeightDistributorOpen && each currentYearObjs && expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules` |  | PesosAnualesNuevo · l.295 |
+| «{`Peso de ${ind.name} (%) Año ${selectedWeightYear}`}» | number | disabled: `{!isDraft \|\| !isAdmin \|\| mod.indicators.length === 1}` · `min=0 max=100 step=1` |  | `expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0 && each mod.indicators` |  | PesosAnualesNuevo · l.381 |
+
+**Pieces placed here, with the texts and settings handed to them** (2)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Badge` |  |  |  | Total · l.55 |
+| `Badge` | tone: neutral | `expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0 && each mod.indicators` |  | PesosAnualesNuevo · l.372 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (1)
+
+| Text | Where |
+|---|---|
+| «Abrir distribución de pesos» | PesosAnualesNuevo · l.112 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (4)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=pesos-anuales-nuevo` | PesosAnualesNuevo · l.93 |
+| role | `role=tabpanel` | PesosAnualesNuevo · l.120 |
+| mark | `id=year-weight-panel` | PesosAnualesNuevo · l.120 |
+| role | `role=tablist` | PesosAnualesNuevo · l.123 |
+
+**Values shown from data** (2)
+
+- `{palabraCategoria(ind.category)}` — PesosAnualesNuevo · l.372, when `expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0 && each mod.indicators`
+- `{ind.name}` — PesosAnualesNuevo · l.375, when `expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0 && each mod.indicators`
+
+**Other texts on screen** (8)
+
+- «Total: {sum} %» — Total · l.55
+- «Cambios sin guardar» (title) — PesosAnualesNuevo · l.104, when `Object.values(weightsDirtyByYear).some(Boolean)`
+- «Cambios sin guardar» (aria-label) — PesosAnualesNuevo · l.104, when `Object.values(weightsDirtyByYear).some(Boolean)`
+- «Año de transformación» (aria-label) — PesosAnualesNuevo · l.123, when `isWeightDistributorOpen`
+- «Cambios sin guardar» (title) — PesosAnualesNuevo · l.137, when `isWeightDistributorOpen && each [1, 2, 3, 4, 5] && weightsDirtyByYear[yr]`
+- «Cambios sin guardar para Año {selectedWeightYear}» — PesosAnualesNuevo · l.189, when `isWeightDistributorOpen && weightsDirtyByYear[selectedWeightYear]`
+- «Sin expectativa para Año {selectedWeightYear} — no participará en el registro» (title) — PesosAnualesNuevo · l.366, when `expandedWeightObjective === obj.id && obj.modules.length > 0 && each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0 && each mod.indicators`
+- «(sin expectativa)» — PesosAnualesNuevo · l.377, when `each obj.modules && expandedWeightModule === mod.id && mod.indicators.length > 0 && each mod.indicators && isInactive`
+
+### components/gestor-nuevo/constructor/VersionesDialogoNuevo.tsx
+
+Used by: `/admin/assessment-builder/[templateId]`
+
+**Buttons** (1)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «Cerrar» | `{() => setIsVersionHistoryOpen(false)}` |  |  |  | VersionesDialogoNuevo · l.52 |
+
+**Pop-ups** (1)
+
+| Name or title | How | Opens when | Texts passed to it | Where |
+|---|---|---|---|---|
+| `Dialog` | component | `{isVersionHistoryOpen}` | title: Historial de Versiones | VersionesDialogoNuevo · l.44 |
+
+**Values shown from data** (2)
+
+- `{new Date(version.createdAt).toLocal…}` — VersionesDialogoNuevo · l.82, when `!(loadingVersions) && !(versions.length === 0) && each versions`
+- `{version.stats.modules} {ENTITY_LABELS.modules.toLowerCase()}` — VersionesDialogoNuevo · l.94, when `!(loadingVersions) && !(versions.length === 0) && each versions`
+
+**Other texts on screen** (6)
+
+- «Cargando versiones...» — VersionesDialogoNuevo · l.59, when `loadingVersions`
+- «No hay versiones publicadas aún.» — VersionesDialogoNuevo · l.65, when `!(loadingVersions) && versions.length === 0`
+- «Publica el template para crear la primera versión.» — VersionesDialogoNuevo · l.68, when `!(loadingVersions) && versions.length === 0`
+- «Versión {version.version}» — VersionesDialogoNuevo · l.79, when `!(loadingVersions) && !(versions.length === 0) && each versions`
+- «{version.stats.objectives} objetivos» — VersionesDialogoNuevo · l.93, when `!(loadingVersions) && !(versions.length === 0) && each versions && version.stats.objectives > 0`
+- «{version.stats.indicators} indicadores» — VersionesDialogoNuevo · l.95, when `!(loadingVersions) && !(versions.length === 0) && each versions`
+
+### components/gestor-nuevo/constructor/VistaPreviaNuevo.tsx
+
+Used by: `/admin/assessment-builder/[templateId]`
+
+**Titles** (3)
+
+| Text | Level | Shown when | Where |
+|---|---|---|---|
+| «Vista Previa del Evaluador» | h3 |  | VistaPreviaNuevo · l.67 |
+| «{previewModule.name}» | h4 |  | VistaPreviaNuevo · l.82 |
+| «{indicator.name}» | h5 | `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted` | VistaPreviaNuevo · l.123 |
+
+**Buttons** (1)
+
+| Text | Does | Shown when | Disabled when | Hook | Where |
+|---|---|---|---|---|---|
+| «[icon X]» · aria «Cerrar vista previa» | `{() => setIsPreviewOpen(false)}` |  |  |  | VistaPreviaNuevo · l.70 |
+
+**Other things that react to a click** (1)
+
+| Element | Text | Does | Shown when | Where |
+|---|---|---|---|---|
+| `div` |  | `{() => setIsPreviewOpen(false)}` |  | VistaPreviaNuevo · l.57 |
+
+**Fields** (7)
+
+| Label | Kind | Name / placeholder | Choices | Shown when | Hook | Where |
+|---|---|---|---|---|---|---|
+| «Sí» | radio | `{'preview-${indicator.id}'}` |  | `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'cobertura'` |  | VistaPreviaNuevo · l.132 |
+| «No» | radio | `{'preview-${indicator.id}'}` |  | `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'cobertura'` |  | VistaPreviaNuevo · l.140 |
+| «Valor» | number | «Valor» · disabled: `true` |  | `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'frecuencia'` |  | VistaPreviaNuevo · l.150 |
+| «{level} : {desc}» | radio | `{'preview-prof-${indicator.id}'}` · disabled: `true` |  | `each sorted && indicator.category === 'profundidad' && each ([0, 1, 2, 3, 4] as const) && desc` |  | VistaPreviaNuevo · l.159 |
+| «Adjunte link a carpeta con evidencia de sus respuestas» | url | «https://...» · disabled: `true` |  | `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'traspaso'` |  | VistaPreviaNuevo · l.173 |
+| «Mejoras sugeridas» | textarea | «¿Con la experiencia adquirida, qué mejoras sugieres...?» · disabled: `true` |  | `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'traspaso'` |  | VistaPreviaNuevo · l.180 |
+| «{opt}» | checkbox | disabled: `true` |  | `(!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'detalle' && (each (indicator.detalleOptions \|\| []))` |  | VistaPreviaNuevo · l.189 |
+
+**Pop-ups** (1)
+
+| Name or title | How | Opens when | Texts passed to it | Where |
+|---|---|---|---|---|
+| «Vista Previa del Evaluador» | written in this file |  |  | VistaPreviaNuevo · l.59 |
+
+**Draws nothing when** (3)
+
+| Condition | Where |
+|---|---|
+| `!(isPreviewOpen && previewModule)` | VistaPreviaNuevo · l.53 |
+| `previewCoberturaAnswer === null` | VistaPreviaNuevo · l.109 |
+| `previewCoberturaAnswer === false` | VistaPreviaNuevo · l.110 |
+
+**Pieces placed here, with the texts and settings handed to them** (4)
+
+| Piece | Texts and settings | Shown when | Hook | Where |
+|---|---|---|---|---|
+| `Notice` | tone: neutral | `previewModule.instructions` |  | VistaPreviaNuevo · l.89 |
+| `Badge` | tone: neutral | `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted` |  | VistaPreviaNuevo · l.116 |
+| `NivelMarca` |  | `each sorted && indicator.category === 'profundidad' && each ([0, 1, 2, 3, 4] as const) && desc` |  | VistaPreviaNuevo · l.160 |
+| `Notice` | tone: neutral |  |  | VistaPreviaNuevo · l.220 |
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `INDICADOR` | «grid gap-2 rounded border border-brand_primary/[0.12] p-4» | l.40 |
+
+**Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (1)
+
+| Kind | What | Where |
+|---|---|---|
+| mark | `testid=vista-previa-nuevo` | VistaPreviaNuevo · l.55 |
+
+**Values shown from data** (5)
+
+- `{previewModule.description}` — VistaPreviaNuevo · l.84, when `previewModule.description`
+- `{previewModule.instructions}` — VistaPreviaNuevo · l.89, when `previewModule.instructions`
+- `{CATEGORY_LABELS[indicator.category]}` — VistaPreviaNuevo · l.116, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted`
+- `{indicator.code}` — VistaPreviaNuevo · l.120, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.code`
+- `{indicator.description}` — VistaPreviaNuevo · l.125, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.description`
+
+**Other texts on screen** (17)
+
+- «Así verá esta práctica quien complete el registro» — VistaPreviaNuevo · l.68
+- «Cargando indicadores...» — VistaPreviaNuevo · l.96, when `!previewModule.indicatorsLoaded`
+- «Esta práctica aún no tiene indicadores.» — VistaPreviaNuevo · l.98, when `!(!previewModule.indicatorsLoaded) && ((previewModule.indicators \|\| []).length === 0)`
+- «Sí» (label) — VistaPreviaNuevo · l.131, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'cobertura'`
+- «No» (label) — VistaPreviaNuevo · l.139, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'cobertura'`
+- «{level} : {desc}» (label) — VistaPreviaNuevo · l.158, when `each sorted && indicator.category === 'profundidad' && each ([0, 1, 2, 3, 4] as const) && desc`
+- «Adjunte link a carpeta con evidencia de sus respuestas» (label) — VistaPreviaNuevo · l.170, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'traspaso'`
+- «El archivo enlazado debe ser accesible para cualquier persona con el link» — VistaPreviaNuevo · l.174, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'traspaso'`
+- «Mejoras sugeridas» (label) — VistaPreviaNuevo · l.177, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'traspaso'`
+- «Selecciona todas las que aplican:» — VistaPreviaNuevo · l.186, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'detalle'`
+- «{opt}» (label) — VistaPreviaNuevo · l.188, when `(!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'detalle' && (each (indicator.detalleOptions \|\| []))`
+- «Sin opciones definidas» — VistaPreviaNuevo · l.194, when `(!((previewModule.indicators \|\| []).length === 0)) && each sorted && indicator.category === 'detalle' && ((!indicator.detalleOptions \|\| indicator.detalleOptions.length === 0))`
+- «Seleccione Sí o No para ver cómo se comporta el registro» — VistaPreviaNuevo · l.205, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && previewCoberturaAnswer === null && sorted.length > 1`
+- «Esta práctica no se implementa en este establecimiento» — VistaPreviaNuevo · l.210, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && previewCoberturaAnswer === false`
+- «Los demás indicadores no se mostrarán al evaluador» — VistaPreviaNuevo · l.211, when `!(!previewModule.indicatorsLoaded) && (!((previewModule.indicators \|\| []).length === 0)) && previewCoberturaAnswer === false`
+- «Comportamiento real:» — VistaPreviaNuevo · l.221
+- «El primer indicador (Cobertura) actúa como filtro. Pruebe seleccionando Sí o No arriba para ver cómo cambia la vista del evaluador.» — VistaPreviaNuevo · l.221
+
+### components/gestor-nuevo/constructor/constructorNuevo.ts
+
+Used by: `/admin/assessment-builder/[templateId]/expectations`, `/admin/assessment-builder/[templateId]`, `/admin/assessment-builder/create`, `/admin/assessment-builder`
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (3)
+
+| Name | Texts | Where |
+|---|---|---|
+| `CRUMBS_CONSTRUCTOR` | «Gestor de Cambio», «Constructor de Registros» | l.11 |
+| `CRUMBS_CONSTRUCTOR_HIJO` | «Gestor de Cambio», «Constructor de Registros» | l.14 |
+| `ESTADO_TEMPLATE` | «Borrador», «Publicado», «Archivado» | l.26 |
+
+### components/gestor-nuevo/constructor/expectativasNuevo.ts
+
+Used by: `/admin/assessment-builder/[templateId]/expectations`
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `palabraCategoria()` | «Cob / Frec / Tras / Det / Prof» | palabraCategoria · l.122 |
+
+**Other texts written in the code (safety net: not tied to an element by the script)** (5)
+
+| Text | Where |
+|---|---|
+| «Cob» | palabraCategoria · l.122 |
+| «Frec» | palabraCategoria · l.123 |
+| «Tras» | palabraCategoria · l.124 |
+| «Det» | palabraCategoria · l.125 |
+| «Prof» | palabraCategoria · l.125 |
 
 ### components/gestor-nuevo/contexto-editar/contextoEditarClases.ts
 
@@ -5703,7 +6899,7 @@ Used by: `/school/migration-plan`, `/school/transversal-context/edit`, `/school/
 
 ### components/ui/kit/Button.tsx
 
-Used by: `/admin/context-questions`, `/admin/context-questions/overview`, `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/demo/assessments`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`, `/school/migration-plan`, `/school/transversal-context`
+Used by: `/admin/assessment-builder/[templateId]/expectations`, `/admin/assessment-builder/[templateId]`, `/admin/assessment-builder/create`, `/admin/assessment-builder`, `/admin/context-questions`, `/admin/context-questions/overview`, `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/demo/assessments`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`, `/school/migration-plan`, `/school/transversal-context`
 
 **Buttons** (1)
 
@@ -5727,7 +6923,7 @@ Used by: `/admin/context-questions`, `/admin/context-questions/overview`, `/demo
 
 ### components/ui/kit/Card.tsx
 
-Used by: `/admin/context-questions`, `/admin/context-questions/overview`, `/demo/assessments/[templateId]/results`, `/demo/assessments`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`, `/school/migration-plan`, `/school/transversal-context`
+Used by: `/admin/assessment-builder/[templateId]/expectations`, `/admin/assessment-builder/[templateId]`, `/admin/assessment-builder/create`, `/admin/assessment-builder`, `/admin/context-questions`, `/admin/context-questions/overview`, `/demo/assessments/[templateId]/results`, `/demo/assessments`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`, `/school/migration-plan`, `/school/transversal-context`
 
 **Buttons** (1)
 
@@ -5747,7 +6943,7 @@ Used by: `/admin/context-questions`, `/admin/context-questions/overview`, `/demo
 
 ### components/ui/kit/ConfirmDialog.tsx
 
-Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`
+Used by: `/admin/assessment-builder`, `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`
 
 **Buttons** (2)
 
@@ -5756,11 +6952,18 @@ Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`
 | «{cancelLabel}» | `{onCancel}` |  | `{loading}` | `testid={testId ? '${testId}-cancel' : undefined}` | ConfirmDialog · l.80 |
 | «{confirmLabel}» | `{onConfirm}` |  |  | `testid={testId ? '${testId}-confirm' : undefined}` | ConfirmDialog · l.89 |
 
-**Pop-ups** (1)
+**Pop-ups** (2)
 
 | Name or title | How | Opens when | Texts passed to it | Where |
 |---|---|---|---|---|
 | `Dialog` | component | `{open}` |  | ConfirmDialog · l.68 |
+| `ConfirmDialog` | component | `{pending !== null}` |  | useConfirm · l.167 |
+
+**Texts kept in lists and helpers in the code (labels, options, status names)** (1)
+
+| Name | Texts | Where |
+|---|---|---|
+| `DEFAULT_CONFIRM_TITLE` | «Confirmar acción» | l.115 |
 
 **Other texts written in the code (safety net: not tied to an element by the script)** (1)
 
@@ -5780,7 +6983,7 @@ Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`
 
 ### components/ui/kit/Dialog.tsx
 
-Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`, `/school/transversal-context`
+Used by: `/admin/assessment-builder/[templateId]`, `/admin/assessment-builder`, `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`, `/school/transversal-context`
 
 **Pieces placed here, with the texts and settings handed to them** (2)
 
@@ -5809,7 +7012,7 @@ Used by: `/demo/assessments/[templateId]`, `/docente/assessments/[instanceId]`, 
 
 ### components/ui/kit/EmptyState.tsx
 
-Used by: `/admin/context-questions`, `/demo/assessments`, `/directivo/assessments/dashboard`, `/docente/assessments`, `/school/migration-plan`, `/school/transversal-context`
+Used by: `/admin/assessment-builder/[templateId]/expectations`, `/admin/assessment-builder/[templateId]`, `/admin/assessment-builder`, `/admin/context-questions`, `/demo/assessments`, `/directivo/assessments/dashboard`, `/docente/assessments`, `/school/migration-plan`, `/school/transversal-context`
 
 **Values shown from data** (3)
 
@@ -5819,7 +7022,7 @@ Used by: `/admin/context-questions`, `/demo/assessments`, `/directivo/assessment
 
 ### components/ui/kit/Field.tsx
 
-Used by: `/admin/context-questions`, `/admin/context-questions/overview`, `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/demo/assessments`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`, `/school/migration-plan`, `/school/transversal-context`
+Used by: `/admin/assessment-builder/[templateId]/expectations`, `/admin/assessment-builder/[templateId]`, `/admin/assessment-builder/create`, `/admin/assessment-builder`, `/admin/context-questions`, `/admin/context-questions/overview`, `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/demo/assessments`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`, `/school/migration-plan`, `/school/transversal-context`
 
 **Fields** (5)
 
@@ -5869,7 +7072,7 @@ Used by: `/admin/context-questions`, `/admin/context-questions/overview`, `/demo
 
 ### components/ui/kit/Loading.tsx
 
-Used by: `/admin/context-questions`, `/admin/context-questions/overview`, `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/demo/assessments`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`, `/school/migration-plan`, `/school/transversal-context`
+Used by: `/admin/assessment-builder/[templateId]/expectations`, `/admin/assessment-builder/[templateId]`, `/admin/assessment-builder/create`, `/admin/assessment-builder`, `/admin/context-questions`, `/admin/context-questions/overview`, `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/demo/assessments`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`, `/school/migration-plan`, `/school/transversal-context`
 
 **Fragile hooks (ids, test marks, tour marks, focus, scroll, listeners, timers, saved state, values read from the address)** (2)
 
@@ -5889,7 +7092,7 @@ Used by: `/admin/context-questions`, `/admin/context-questions/overview`, `/demo
 
 ### components/ui/kit/Notice.tsx
 
-Used by: `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/demo/assessments`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/school/migration-plan`, `/school/transversal-context`
+Used by: `/admin/assessment-builder/[templateId]/expectations`, `/admin/assessment-builder/[templateId]`, `/admin/assessment-builder/create`, `/admin/assessment-builder`, `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/demo/assessments`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/school/migration-plan`, `/school/transversal-context`
 
 **Values shown from data** (1)
 
@@ -5897,7 +7100,7 @@ Used by: `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/resul
 
 ### components/ui/kit/PageHeader.tsx
 
-Used by: `/admin/context-questions`, `/admin/context-questions/overview`, `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/demo/assessments`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`, `/school/migration-plan`, `/school/transversal-context`
+Used by: `/admin/assessment-builder/[templateId]/expectations`, `/admin/assessment-builder/[templateId]`, `/admin/assessment-builder/create`, `/admin/assessment-builder`, `/admin/context-questions`, `/admin/context-questions/overview`, `/demo/assessments/[templateId]`, `/demo/assessments/[templateId]/results`, `/demo/assessments`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]`, `/docente/assessments/[instanceId]/results`, `/docente/assessments`, `/school/migration-plan`, `/school/transversal-context`
 
 **Titles** (1)
 
@@ -5934,7 +7137,7 @@ Used by: `/admin/context-questions`, `/admin/context-questions/overview`, `/demo
 
 ### components/ui/kit/Table.tsx
 
-Used by: `/admin/context-questions`, `/admin/context-questions/overview`, `/demo/assessments/[templateId]/results`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]/results`, `/school/migration-plan`
+Used by: `/admin/assessment-builder/[templateId]/expectations`, `/admin/assessment-builder/[templateId]`, `/admin/assessment-builder`, `/admin/context-questions`, `/admin/context-questions/overview`, `/demo/assessments/[templateId]/results`, `/directivo/assessments/dashboard`, `/docente/assessments/[instanceId]/results`, `/school/migration-plan`
 
 **Buttons** (1)
 
@@ -6256,13 +7459,13 @@ Used by: `/admin/context-questions`, `/admin/context-questions/overview`
 | Address | File | Methods | Screens that call it | Also named in |
 |---|---|---|---|---|
 | `/api/admin/assessment-builder/grades` | `pages/api/admin/assessment-builder/grades/index.ts` | GET | `/admin/assessment-builder`, `/admin/assessment-builder/create` | `pages/admin/assessment-builder/create.tsx`, `pages/admin/assessment-builder/index.tsx` |
-| `/api/admin/assessment-builder/templates/[templateId]` | `pages/api/admin/assessment-builder/templates/[templateId].ts` | DELETE, GET, PUT | `/admin/assessment-builder`, `/admin/assessment-builder/[templateId]` | `__tests__/api/assessment-builder/consultor-reads-by-rule.test.ts`, `__tests__/api/assessment-builder/create-duplicate-row-back.test.ts`, `__tests__/api/assessment-builder/templates.test.ts`, `pages/admin/assessment-builder/[templateId]/index.tsx`, `pages/admin/assessment-builder/index.tsx` +1 |
-| `/api/admin/assessment-builder/templates/[templateId]/archive` | `pages/api/admin/assessment-builder/templates/[templateId]/archive.ts` | POST | `/admin/assessment-builder`, `/admin/assessment-builder/[templateId]` | `__tests__/api/assessment-builder/archive-action.test.ts`, `__tests__/api/assessment-builder/lifecycle.test.ts`, `pages/admin/assessment-builder/[templateId]/index.tsx`, `pages/admin/assessment-builder/index.tsx` |
+| `/api/admin/assessment-builder/templates/[templateId]` | `pages/api/admin/assessment-builder/templates/[templateId].ts` | DELETE, GET, PUT | `/admin/assessment-builder`, `/admin/assessment-builder/[templateId]` | `__tests__/api/assessment-builder/consultor-reads-by-rule.test.ts`, `__tests__/api/assessment-builder/create-duplicate-row-back.test.ts`, `__tests__/api/assessment-builder/templates.test.ts`, `__tests__/helpers/gc4C2bFakes.tsx`, `__tests__/pages/admin/assessment-builder-list.nuevo.test.tsx` +3 |
+| `/api/admin/assessment-builder/templates/[templateId]/archive` | `pages/api/admin/assessment-builder/templates/[templateId]/archive.ts` | POST | `/admin/assessment-builder`, `/admin/assessment-builder/[templateId]` | `__tests__/api/assessment-builder/archive-action.test.ts`, `__tests__/api/assessment-builder/lifecycle.test.ts`, `__tests__/pages/admin/assessment-builder-list.nuevo.test.tsx`, `pages/admin/assessment-builder/[templateId]/index.tsx`, `pages/admin/assessment-builder/index.tsx` |
 | `/api/admin/assessment-builder/templates/[templateId]/delivery-preview` | `pages/api/admin/assessment-builder/templates/[templateId]/delivery-preview.ts` | GET | `/admin/assessment-builder/[templateId]` | `__tests__/api/assessment-builder/delivery-preview.test.ts`, `pages/admin/assessment-builder/[templateId]/index.tsx` |
 | `/api/admin/assessment-builder/templates/[templateId]/demo-access` | `pages/api/admin/assessment-builder/templates/[templateId]/demo-access.ts` | DELETE, GET, POST | `/admin/assessment-builder/[templateId]` | `pages/admin/assessment-builder/[templateId]/index.tsx` |
 | `/api/admin/assessment-builder/templates/[templateId]/duplicate` | `pages/api/admin/assessment-builder/templates/[templateId]/duplicate.ts` | POST | `/admin/assessment-builder`, `/admin/assessment-builder/[templateId]` | `__tests__/api/assessment-builder/create-duplicate-row-back.test.ts`, `__tests__/api/assessment-builder/duplicate-content-columns.test.ts`, `__tests__/api/assessment-builder/duplicate-from-editor.test.ts`, `__tests__/api/assessment-builder/lifecycle.test.ts`, `pages/admin/assessment-builder/[templateId]/index.tsx` +1 |
 | `/api/admin/assessment-builder/templates/[templateId]/expectations/[indicatorId]` | `pages/api/admin/assessment-builder/templates/[templateId]/expectations/[indicatorId].ts` | DELETE, GET, PUT | **no screen** | `__tests__/api/assessment-builder/consultor-reads-by-rule.test.ts`, `__tests__/api/assessment-builder/expectations-concurrent-rules.test.ts`, `__tests__/api/assessment-builder/expectations-level-descriptors.test.ts`, `__tests__/api/assessment-builder/expectations-put-validation.test.ts`, `__tests__/api/assessment-builder/expectations.test.ts` +2 |
-| `/api/admin/assessment-builder/templates/[templateId]/expectations` | `pages/api/admin/assessment-builder/templates/[templateId]/expectations/index.ts` | GET, PUT | `/admin/assessment-builder/[templateId]/expectations` | `__tests__/api/assessment-builder/per-year-weights.test.ts`, `pages/admin/assessment-builder/[templateId]/expectations.tsx`, `tests/e2e/assessment-builder-expectations-editor.spec.ts` |
+| `/api/admin/assessment-builder/templates/[templateId]/expectations` | `pages/api/admin/assessment-builder/templates/[templateId]/expectations/index.ts` | GET, PUT | `/admin/assessment-builder/[templateId]/expectations` | `__tests__/api/assessment-builder/per-year-weights.test.ts`, `__tests__/helpers/gc4BFakes.tsx`, `pages/admin/assessment-builder/[templateId]/expectations.tsx`, `tests/e2e/assessment-builder-expectations-editor.spec.ts` |
 | `/api/admin/assessment-builder/templates/[templateId]/modules/[moduleId]` | `pages/api/admin/assessment-builder/templates/[templateId]/modules/[moduleId].ts` | DELETE, GET, PUT | `/admin/assessment-builder/[templateId]` | `__tests__/api/assessment-builder/modules.test.ts`, `pages/admin/assessment-builder/[templateId]/index.tsx` |
 | `/api/admin/assessment-builder/templates/[templateId]/modules/[moduleId]/indicators/[indicatorId]` | `pages/api/admin/assessment-builder/templates/[templateId]/modules/[moduleId]/indicators/[indicatorId].ts` | DELETE, GET, PUT | `/admin/assessment-builder/[templateId]` | `__tests__/api/assessment-builder/cobertura-gate.test.ts`, `__tests__/api/assessment-builder/detalle.test.ts`, `__tests__/api/assessment-builder/indicator-by-id-read-rule.test.ts`, `__tests__/api/assessment-builder/indicator-put-expectation-check.test.ts`, `__tests__/api/assessment-builder/indicator-put-mapping.test.ts` +3 |
 | `/api/admin/assessment-builder/templates/[templateId]/modules/[moduleId]/indicators` | `pages/api/admin/assessment-builder/templates/[templateId]/modules/[moduleId]/indicators/index.ts` | GET, POST | `/admin/assessment-builder/[templateId]` | `pages/admin/assessment-builder/[templateId]/index.tsx` |
@@ -6272,7 +7475,7 @@ Used by: `/admin/context-questions`, `/admin/context-questions/overview`
 | `/api/admin/assessment-builder/templates/[templateId]/publish` | `pages/api/admin/assessment-builder/templates/[templateId]/publish.ts` | POST | `/admin/assessment-builder/[templateId]` | `__tests__/api/assessment-builder/publish-indicator-count.test.ts`, `__tests__/api/assessment-builder/publish-snapshot-retry.localdb.test.ts`, `__tests__/api/assessment-builder/publish.test.ts`, `pages/admin/assessment-builder/[templateId]/index.tsx` |
 | `/api/admin/assessment-builder/templates/[templateId]/snapshots/[snapshotId]` | `pages/api/admin/assessment-builder/templates/[templateId]/snapshots/[snapshotId].ts` | GET | **no screen** | `__tests__/api/assessment-builder/consultor-reads-by-rule.test.ts` |
 | `/api/admin/assessment-builder/templates/[templateId]/versions` | `pages/api/admin/assessment-builder/templates/[templateId]/versions.ts` | GET | `/admin/assessment-builder/[templateId]` | `__tests__/api/assessment-builder/consultor-reads-by-rule.test.ts`, `pages/admin/assessment-builder/[templateId]/index.tsx` |
-| `/api/admin/assessment-builder/templates` | `pages/api/admin/assessment-builder/templates/index.ts` | GET, POST | `/admin/assessment-builder`, `/admin/assessment-builder/create` | `__tests__/api/assessment-builder/templates.test.ts`, `pages/admin/assessment-builder/create.tsx`, `pages/admin/assessment-builder/index.tsx` |
+| `/api/admin/assessment-builder/templates` | `pages/api/admin/assessment-builder/templates/index.ts` | GET, POST | `/admin/assessment-builder`, `/admin/assessment-builder/create` | `__tests__/api/assessment-builder/templates.test.ts`, `__tests__/pages/admin/assessment-builder-create.nuevo.test.tsx`, `__tests__/pages/admin/assessment-builder-list.nuevo.test.tsx`, `pages/admin/assessment-builder/create.tsx`, `pages/admin/assessment-builder/index.tsx` |
 | `/api/admin/context-questions/[id]` | `pages/api/admin/context-questions/[id].ts` | DELETE, PUT | `/admin/context-questions` | `__tests__/pages/admin/context-questions.clasico.test.tsx`, `__tests__/pages/admin/context-questions.nuevo.test.tsx`, `__tests__/pages/admin/context-questions.sameRequests.test.tsx`, `pages/admin/context-questions/index.tsx`, `tests/e2e/context-questions/admin-crud.spec.ts` +1 |
 | `/api/admin/context-questions` | `pages/api/admin/context-questions/index.ts` | GET, POST | `/admin/context-questions` | `__tests__/helpers/gc3cPreguntas.ts`, `__tests__/pages/admin/context-questions.clasico.test.tsx`, `__tests__/pages/admin/context-questions.nuevo.test.tsx`, `__tests__/pages/admin/context-questions.sameRequests.test.tsx`, `pages/admin/context-questions/index.tsx` +2 |
 | `/api/admin/context-questions/overview` | `pages/api/admin/context-questions/overview.ts` | GET | `/admin/context-questions/overview` | `__tests__/helpers/gc3bOverviewFixtures.ts`, `pages/admin/context-questions/overview.tsx`, `tests/e2e/context-questions/api-security.spec.ts` |

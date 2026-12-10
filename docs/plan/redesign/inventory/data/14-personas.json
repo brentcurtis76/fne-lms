@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "51afe412fb6bda2ad7e4d22fe4a0dcaaed659afa",
-  "date": "2026-12-09T21:32:02-03:00"
+  "commit": "48ac49f5412def0b8a4ab66a31301e8d11c37bc3",
+  "date": "2026-12-10T12:29:52-03:00"
  },
  "screens": [
   {
@@ -12086,6 +12086,8 @@
     "/admin/assessment-builder/[templateId]"
    ],
    "referencedIn": [
+    "__tests__/helpers/gc4C2bFakes.tsx",
+    "__tests__/pages/admin/assessment-builder-editor.sameRequests.test.tsx",
     "pages/admin/assessment-builder/[templateId]/index.tsx"
    ]
   },

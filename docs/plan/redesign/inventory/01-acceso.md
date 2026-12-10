@@ -1,7 +1,7 @@
 # Acceso (sign-in, sign-up, passwords)
 
 Area `01-acceso`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `51afe412f` (2026-12-09).
+Read from commit `585424e8e` (2026-12-10).
 
 7 screen files, 13 API files, 7 pieces.
 

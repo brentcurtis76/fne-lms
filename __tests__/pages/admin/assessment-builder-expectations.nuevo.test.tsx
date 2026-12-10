@@ -89,7 +89,7 @@ describe('«Calibración» in the new look', () => {
     expect(screen.queryByTestId('expectativas-nuevo')).toBeNull();
   });
 
-  it('X-2: neither admin nor consultor: today the page stays on «Cargando...» (its loading flag never ends), as the new look', async () => {
+  it('X-2: neither admin nor consultor: on the page, both looks draw the same state for this account («Cargando...»)', async () => {
     await open(expectativasScenario({ roles: ['docente'] }));
     expect(screen.getByTestId('expectativas-cargando')).toBeInTheDocument();
     expect(logText()).not.toContain('/expectations');
@@ -198,7 +198,7 @@ describe('«Calibración» in the new look', () => {
     expect(inactive?.className).toContain('opacity-50');
     expect(within(inactive as HTMLElement).getByText('(sin expectativa)')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Distribuir equitativamente' })).toHaveLength(3);
-    // The weights-wide save of the page is never offered (D9).
+    // The weights-wide save of the page is not offered in the new look, as in today's (D9).
     expect(screen.queryByText('Guardar Pesos')).toBeNull();
   });
 

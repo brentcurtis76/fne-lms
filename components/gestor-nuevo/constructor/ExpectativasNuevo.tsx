@@ -48,8 +48,8 @@ import PesosAnualesNuevo, { type PesosAnualesNuevoProps } from './PesosAnualesNu
  * Cambio, release GC4, part B), drawn only for an account that chose it. It draws the page's own state with the
  * page's own setters and handlers (passed in, not rewritten) and fetches nothing: the same words, conditions,
  * ids, test ids, `aria-*` and `title`s as today. The matrix's year cells are the page's own `renderYearCell`
- * (gc4.md ruling 7.6), so each frequency cell keeps the id the page's save focuses. The page's unused
- * weights-wide save (`handleSaveWeights`) is not reached from here (D9).
+ * (gc4.md ruling 7.6), so each frequency cell keeps the id the page's save focuses. The page's weights-wide
+ * save (`handleSaveWeights`) is not offered here, as in today's look (D9).
  */
 export interface ExpectativasNuevoProps {
   estado: EstadoExpectativas;

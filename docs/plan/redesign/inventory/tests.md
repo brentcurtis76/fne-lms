@@ -1,11 +1,11 @@
 # Screens and their tests
 
-Written by `scripts/redesign/inventory.mjs` from commit `51afe412f`. For phase 3 (the safety net). A browser test is counted for a screen when the test file names the screen's address; that is weaker than "the test checks the screen". CI runs 37 of 79 browser test files (`scripts/ci/e2e-mandatory.mjs`).
+Written by `scripts/redesign/inventory.mjs` from commit `585424e8e`. For phase 3 (the safety net). A browser test is counted for a screen when the test file names the screen's address; that is weaker than "the test checks the screen". CI runs 37 of 79 browser test files (`scripts/ci/e2e-mandatory.mjs`).
 
 - 170 screens with an address.
 - 54 are named by a browser test that CI runs.
-- 60 are named only by tests CI skips, or have only unit tests.
-- 56 have no test at all.
+- 61 are named only by tests CI skips, or have only unit tests.
+- 55 have no test at all.
 
 ## No test at all
 
@@ -32,7 +32,6 @@ Written by `scripts/redesign/inventory.mjs` from commit `51afe412f`. For phase 3
 | 05-tareas | `/admin/assignment-review/[id]` | `pages/admin/assignment-review/[id].tsx` |
 | 05-tareas | `/assignments/[id]/submissions` | `pages/assignments/[id]/submissions.tsx` |
 | 05-tareas | `/community/workspace/assignments/[id]/groups` | `pages/community/workspace/assignments/[id]/groups.tsx` |
-| 08-gestor-de-cambio | `/admin/assessment-builder` | `pages/admin/assessment-builder/index.tsx` |
 | 09-vias-transformacion | `/admin/transformation` | `pages/admin/transformation.tsx` (To be deleted) |
 | 09-vias-transformacion | `/admin/transformation/assessments` | `pages/admin/transformation/assessments.tsx` (To be deleted) |
 | 09-vias-transformacion | `/community/transformation/assessment` | `pages/community/transformation/assessment.tsx` (To be deleted) |
@@ -90,9 +89,10 @@ Written by `scripts/redesign/inventory.mjs` from commit `51afe412f`. For phase 3
 | 06-sesiones | `/meet/diag` | — | 5 |
 | 07-espacio-colaborativo | `/admin/growth-communities/[id]/members` | — | 2 |
 | 07-espacio-colaborativo | `/admin/growth-communities` | — | 2 |
-| 08-gestor-de-cambio | `/admin/assessment-builder/[templateId]/expectations` | `e2e/assessment-builder-expectations-editor.spec.ts` | 1 |
-| 08-gestor-de-cambio | `/admin/assessment-builder/[templateId]` | `e2e/assessment-frequency-validation.spec.ts` | 5 |
-| 08-gestor-de-cambio | `/admin/assessment-builder/create` | — | 1 |
+| 08-gestor-de-cambio | `/admin/assessment-builder/[templateId]/expectations` | `e2e/assessment-builder-expectations-editor.spec.ts` | 5 |
+| 08-gestor-de-cambio | `/admin/assessment-builder/[templateId]` | `e2e/assessment-frequency-validation.spec.ts` | 9 |
+| 08-gestor-de-cambio | `/admin/assessment-builder/create` | — | 5 |
+| 08-gestor-de-cambio | `/admin/assessment-builder` | — | 4 |
 | 08-gestor-de-cambio | `/admin/context-questions` | `e2e/context-questions/admin-ui.spec.ts` | 4 |
 | 08-gestor-de-cambio | `/admin/context-questions/overview` | `e2e/context-questions/admin-ui.spec.ts` | 4 |
 | 08-gestor-de-cambio | `/demo/assessments/[templateId]` | — | 2 |

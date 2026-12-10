@@ -4,9 +4,12 @@ import { Badge, Button, Card, EmptyState } from '../../ui/kit';
 import { CATEGORY_LABELS, ENTITY_LABELS } from '../../../types/assessment-builder';
 import { TEXTO_SUAVE, TITULO_TARJETA } from './constructorNuevo';
 import {
+  ACCIONES_FILA,
   AGARRE,
   BOTON_AGREGAR,
   FILA_ARBOL,
+  NOMBRE_FILA,
+  TITULO_FILA,
   ICONO_EDITOR,
   ICONO_EDITOR_PELIGRO,
   PREGUNTA_EN_LINEA,
@@ -119,7 +122,7 @@ export default function EditorObjetivosNuevo(props: EditorObjetivosNuevoProps) {
                   <div className={AGARRE}>
                     <GripVertical className="h-5 w-5" />
                   </div>
-                  <div className="min-w-0 flex-1">
+                  <div className={TITULO_FILA}>
                     <button
                       onClick={() => setObjectives(prev =>
                         prev.map(o => o.id === objective.id ? { ...o, isExpanded: !o.isExpanded } : o)
@@ -136,7 +139,7 @@ export default function EditorObjetivosNuevo(props: EditorObjetivosNuevoProps) {
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs font-semibold text-gray-600">#{objIndex + 1}</span>
-                          <span className="font-bold text-brand_primary">{objective.name}</span>
+                          <span className={`${NOMBRE_FILA} font-bold text-brand_primary`}>{objective.name}</span>
                           <Badge tone="neutral" plain>
                             {objectiveModules.length} {objectiveModules.length !== 1 ? ENTITY_LABELS.modules.toLowerCase() : ENTITY_LABELS.module.toLowerCase()}
                           </Badge>
@@ -148,7 +151,7 @@ export default function EditorObjetivosNuevo(props: EditorObjetivosNuevoProps) {
                     </button>
                   </div>
                   {canEdit && (
-                    <div className="flex items-center gap-1.5">
+                    <div className={ACCIONES_FILA}>
                       <button
                         onClick={() => openObjectiveModal(objective)}
                         aria-label={`Editar ${ENTITY_LABELS.objective.toLowerCase()}: ${objective.name}`}
@@ -206,7 +209,7 @@ export default function EditorObjetivosNuevo(props: EditorObjetivosNuevoProps) {
                               <div className={AGARRE}>
                                 <GripVertical className="h-4 w-4" />
                               </div>
-                              <div className="min-w-0 flex-1">
+                              <div className={TITULO_FILA}>
                                 <button
                                   onClick={() => toggleModuleExpand(module.id)}
                                   className="flex w-full items-center gap-2 rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-brand_accent"
@@ -219,7 +222,7 @@ export default function EditorObjetivosNuevo(props: EditorObjetivosNuevoProps) {
                                   <div className="min-w-0">
                                     <div className="flex items-center gap-2">
                                       <span className="text-xs font-semibold text-gray-600">#{modIndex + 1}</span>
-                                      <span className="text-sm font-semibold text-brand_primary">{module.name}</span>
+                                      <span className={`${NOMBRE_FILA} text-sm font-semibold text-brand_primary`}>{module.name}</span>
                                     </div>
                                     {module.description && (
                                       <p className="truncate text-xs text-gray-600">{module.description}</p>
@@ -227,38 +230,40 @@ export default function EditorObjetivosNuevo(props: EditorObjetivosNuevoProps) {
                                   </div>
                                 </button>
                               </div>
-                              <button
-                                onClick={() => openModulePreview(module)}
-                                aria-label={`Vista previa del evaluador: ${module.name}`}
-                                className={ICONO_EDITOR}
-                                title="Vista previa del evaluador"
-                              >
-                                <Eye className="h-4 w-4" />
-                              </button>
-                              {canEdit && (
-                                <div className="flex items-center gap-1.5">
-                                  <button
-                                    onClick={() => openModuleModal(objective.id, module)}
-                                    aria-label={`Editar ${ENTITY_LABELS.module.toLowerCase()}: ${module.name}`}
-                                    className={ICONO_EDITOR}
-                                    title={`Editar ${ENTITY_LABELS.module.toLowerCase()}`}
-                                  >
-                                    <Edit2 className="h-4 w-4" />
-                                  </button>
-                                  {pendingConfirm?.key === `delete-module-${module.id}` ? (
-                                    <PreguntaEliminar executeConfirm={executeConfirm} cancelConfirm={cancelConfirm} />
-                                  ) : (
+                              <div className={ACCIONES_FILA}>
+                                <button
+                                  onClick={() => openModulePreview(module)}
+                                  aria-label={`Vista previa del evaluador: ${module.name}`}
+                                  className={ICONO_EDITOR}
+                                  title="Vista previa del evaluador"
+                                >
+                                  <Eye className="h-4 w-4" />
+                                </button>
+                                {canEdit && (
+                                  <div className="flex items-center gap-1.5">
                                     <button
-                                      onClick={() => confirmDeleteModule(module)}
-                                      aria-label={`Eliminar ${ENTITY_LABELS.module.toLowerCase()}: ${module.name}`}
-                                      className={ICONO_EDITOR_PELIGRO}
-                                      title={`Eliminar ${ENTITY_LABELS.module.toLowerCase()}`}
+                                      onClick={() => openModuleModal(objective.id, module)}
+                                      aria-label={`Editar ${ENTITY_LABELS.module.toLowerCase()}: ${module.name}`}
+                                      className={ICONO_EDITOR}
+                                      title={`Editar ${ENTITY_LABELS.module.toLowerCase()}`}
                                     >
-                                      <Trash2 className="h-4 w-4" />
+                                      <Edit2 className="h-4 w-4" />
                                     </button>
-                                  )}
-                                </div>
-                              )}
+                                    {pendingConfirm?.key === `delete-module-${module.id}` ? (
+                                      <PreguntaEliminar executeConfirm={executeConfirm} cancelConfirm={cancelConfirm} />
+                                    ) : (
+                                      <button
+                                        onClick={() => confirmDeleteModule(module)}
+                                        aria-label={`Eliminar ${ENTITY_LABELS.module.toLowerCase()}: ${module.name}`}
+                                        className={ICONO_EDITOR_PELIGRO}
+                                        title={`Eliminar ${ENTITY_LABELS.module.toLowerCase()}`}
+                                      >
+                                        <Trash2 className="h-4 w-4" />
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
                             </div>
 
                             {/* Expanded accion content - indicators */}
@@ -317,7 +322,7 @@ export default function EditorObjetivosNuevo(props: EditorObjetivosNuevoProps) {
                                                     {indicator.code}
                                                   </span>
                                                 )}
-                                                <span className="text-xs font-semibold text-brand_primary">
+                                                <span className={`${NOMBRE_FILA} text-xs font-semibold text-brand_primary`}>
                                                   {indicator.name}
                                                 </span>
                                                 <Badge tone="neutral" plain>

@@ -73,8 +73,20 @@ export const PREGUNTA_EN_LINEA = 'inline-flex flex-wrap items-center gap-2';
 /** A neutral pill drawn by hand (a chosen demo user, with its own remove button). */
 export const PILDORA = 'inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-1 text-xs text-gray-800';
 
-/** A row of the tree (an objective's head, a module's head, an indicator). */
-export const FILA_ARBOL = 'flex items-center gap-3';
+/**
+ * A row of the tree (an objective's head, a module's head). When the row is too narrow for the title and the icon
+ * buttons side by side, the icon buttons move to a line of their own under the title instead of lying over it.
+ */
+export const FILA_ARBOL = 'flex flex-wrap items-center gap-x-3 gap-y-2';
+
+/** The title of a tree row: it takes the free width, and the icons wrap before it would get less than 11rem. */
+export const TITULO_FILA = 'min-w-0 flex-1 basis-44';
+
+/** The icon buttons of a tree row, kept together and set to the right, on the title's line or on their own. */
+export const ACCIONES_FILA = 'ml-auto flex items-center gap-1.5';
+
+/** A name in a tree row: it may shrink and break a long word rather than run past its row. */
+export const NOMBRE_FILA = 'min-w-0 break-words';
 
 /**
  * An «Agregar …» button of the tree: in the new look its label may wrap so the button stays inside its card on a

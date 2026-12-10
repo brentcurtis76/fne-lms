@@ -1,0 +1,22 @@
+{
+  "X1. no session: sent to /login": "1196523ad83bbacacfaa10b9e4e7b274f0a02ea964ea7e94ab42df5e65664921",
+  "X10. no modules: «Sin indicadores», no weights, no legend (X-6, X-9)": "649c5a3c2d0262b97f4c3751a62d65d5823a0a635cb9155cb18241b757120112",
+  "X11. the weights box closed and opened again; descriptors opened and closed (X-6, X-8)": "aee3738dd54e88ba92e68fad64bb105256af5c9887b97da2f861ab50ee178f94",
+  "X12. the weight tree: open a process and a practice, edit weights (totals not 100, refused), even them, save the year (X-6)": "148e9feb6038e53e45ce41cdb156d8c3969c1b04c83b0db6939ddbcf7cd8670a",
+  "X13. the year tabs, the copy menu and copying a year (X-6)": "9ed8fafd11da8d5e468942e85c60b3ddf2ea2d7eb43fea8b54f81db06f187481",
+  "X14. saving a year: refused by the sum, then the server’s words (X-6)": "a4bc494d2a9687ccd8f6dc7ea73c8069a861b8a3e70c99212b2324c8b35f040e",
+  "X15. edits in every kind of cell, the dirty bar, saved from the header (X-8, X-10)": "2a9acd80ffdf2f04ea720ae2bd3306fa32f4ae76dfa9f8281a4e57cb63646421",
+  "X16. a whole-number check fails: the count error, the focus, the bar’s save (X-7, X-10)": "83f94977aae4713e4db7afdd2a17570a526912b32c6ebe159928897f21354a94",
+  "X17. frequency rules: a stored count out of range, then a typed one, blocked (X-7)": "bb25ee5d8fa73fd77778b113d9a4663e82293afccb7db850ef2b109f308bf3a1",
+  "X18. the PUT fails: toast with the server’s details (X-10)": "b825fb50384a9169c4a22b72e1dd62434f9ddb0b2b1b252646feedcb84668479",
+  "X19. the PUT pending: «Guardando...» in the header and the bar (X-4, X-10)": "6e1b707fa70501b8431ff24d073f159710376758d7490d5ff3333f35f233f661",
+  "X2. getSession pending: «Cargando...» (X-1)": "9322680659ffe31151a652993f406ec036c44fd1d83567827c1f5848c5e7b111",
+  "X20. the page component’s hooks, in order": "f2b1af64b450663df7ae4a0521a083bb0200a81d8ec0917a6ac301482f3766e5",
+  "X3. the GET pending: «Cargando...» (X-1)": "298e0b261f21478d52d05cd9c4fe93d12fef293fb344cc0e9cfa5e4513860768",
+  "X4. neither admin nor consultor: «No tienes permiso…» (X-2)": "b241e420b7aaaaa4b0cef2f8df1ed89c3a0adea19de3b14487549906cb82c5ba",
+  "X5. the GET fails: toast, back to the list, «Template no encontrado» (X-3)": "e755466daee3675f16393917f37d60d77e96789287fbb78419fae43211f27206",
+  "X6. admin, draft, dual: header, dual notice, weights, matrix, legend (X-4, X-5, X-6, X-8)": "dbd68fbc2a283523a4a433bc2e7870a395791d090f75a98c6990bc32c61a8a60",
+  "X7. consultor: read-only line, everything disabled (X-4, X-8)": "9f5806686161af2729021e05e8b0439afea9c692649026a53ad4d481a839809f",
+  "X8. admin, published: «Solo lectura (publicado)» (X-4, X-8)": "c6486eef2ba2ede78edda0711b7940a53bafef557c7bf0fad9224dcdf977abd4",
+  "X9. always GT: no dual notice, one row per indicator, no GT/GI legend (X-5, X-8)": "43048c89ae4812e29ae8331c3da1fbf01dc47a3d2de3f521c89065665c68a52e"
+}

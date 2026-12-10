@@ -1,7 +1,7 @@
 # Gestor de Cambio (registros, context, migration plan, results)
 
 Area `08-gestor-de-cambio`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `da0dc8694` (2026-12-09).
+Read from commit `51afe412f` (2026-12-09).
 
 16 screen files, 41 API files, 86 pieces.
 

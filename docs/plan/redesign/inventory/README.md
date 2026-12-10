@@ -2,7 +2,7 @@
 
 What every screen of the platform offers today, so the redesign can prove that nothing is lost (PLAN.md, "The no-loss rules": the inventory is the contract).
 
-Read from commit `da0dc8694413b7dc2dc6454680ea835c395ca6aa` (2026-12-09).
+Read from commit `51afe412fb6bda2ad7e4d22fe4a0dcaaed659afa` (2026-12-09).
 
 ## How to use it
 

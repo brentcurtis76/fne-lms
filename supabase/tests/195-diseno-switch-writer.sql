@@ -152,7 +152,7 @@ SELECT ok(
   AND (SELECT proacl FROM pg_proc WHERE oid = f.sig::regprocedure) IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM aclexplode((SELECT proacl FROM pg_proc WHERE oid = f.sig::regprocedure)) a WHERE a.grantee = 0)
   AND (SELECT prosecdef FROM pg_proc WHERE oid = f.sig::regprocedure)
-  AND 'search_path=public, pg_temp' = ANY ((SELECT proconfig FROM pg_proc WHERE oid = f.sig::regprocedure)),
+  AND 'search_path=public, pg_temp' = ANY ((SELECT proconfig FROM pg_proc WHERE oid = f.sig::regprocedure)::text[]),
   format('%s: SECURITY DEFINER, search path pinned, EXECUTE authenticated=%s and nobody else', f.sig, f.auth_x))
 FROM fn f ORDER BY f.sig;
 SELECT has_trigger('public', 'diseno_school_switch', 'diseno_school_switch_on_insert', 'the insert trigger is on the switch table');

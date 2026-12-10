@@ -20,11 +20,12 @@
 --      assigning, replacing, the same person again, eligibility, the vía
 --      responsible, one active person per course and per vía; then the calls
 --      that would have raced, in that order (a) to (e), and the source checks
---      of the locking order (f). After every act the year's grade_levels and
---      courses_per_level equal the expressions over its course rows, and the
---      rows of today's tables (contexto, courses, docente assignments, vía
---      responsibles, registros and their assignees) are unchanged and
---      course_docente_changes gains no row (md5 before and after)
+--      of the locking order (f). After the main steps the year's grade_levels
+--      and courses_per_level equal the expressions over its course rows; at
+--      the milestones S1b and S2 (after the races) the rows of today's tables
+--      (contexto, courses, docente assignments, vía responsibles, registros
+--      and their assignees) and the count of course_docente_changes are
+--      compared with the md5 fingerprint taken before the first act
 --   5. deletions that work today keep working, with rows present: a person
 --      (assignee, actor), a dependency-free 2026 course through
 --      save_transversal_context, a school; keys and names survive; the owner
@@ -273,7 +274,7 @@ SELECT ok(
   AND (SELECT proacl FROM pg_proc WHERE oid = f.sig::regprocedure) IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM aclexplode((SELECT proacl FROM pg_proc WHERE oid = f.sig::regprocedure)) a WHERE a.grantee = 0)
   AND (SELECT prosecdef FROM pg_proc WHERE oid = f.sig::regprocedure)
-  AND 'search_path=public, pg_temp' = ANY ((SELECT proconfig FROM pg_proc WHERE oid = f.sig::regprocedure)),
+  AND 'search_path=public, pg_temp' = ANY ((SELECT proconfig FROM pg_proc WHERE oid = f.sig::regprocedure)::text[]),
   format('%s: SECURITY DEFINER, search path pinned, EXECUTE authenticated=%s and nobody else', f.sig, f.auth_x))
 FROM fn f ORDER BY f.sig;
 
@@ -495,7 +496,7 @@ SELECT pg_temp.reset_auth();
 SELECT is((SELECT array_agg(h ORDER BY h)
              FROM (SELECT format('%s:%s:%s', person_name, is_active, coalesce(end_reason, '-')) AS h
                      FROM public.diseno_assignment WHERE course_year_id = pg_temp.k('5A')) t),
-  (SELECT array_agg(x ORDER BY x) FROM unnest(ARRAY['Marta Ríos:false:replaced', 'Tomás Vera:false:replaced', 'Marta Ríos:true:-']) x),
+  (SELECT array_agg(x ORDER BY x) FROM unnest(ARRAY['Marta Ríos:f:replaced', 'Tomás Vera:f:replaced', 'Marta Ríos:t:-']) x),
   'the history of 5 BASICO A in 2027: Marta, Tomás, Marta again; one active');
 SELECT is((SELECT count(*)::int FROM public.diseno_assignment WHERE area = 'liderazgo' AND school_year_id = pg_temp.k('yA') AND is_active), 1,
   'one active responsible of Liderazgo');
@@ -573,7 +574,7 @@ SELECT ok(position('hashtext(''school_transversal_context'')' IN
                    pg_get_functiondef('public.diseno_prepare_year(integer, smallint)'::regprocedure)) > 0,
   '(f) the preparation takes the same advisory lock as today''s save of the contexto transversal');
 SELECT is(pg_temp.today(919401), (SELECT h FROM snap),
-  'S2: after every act, today''s rows (contexto, courses, docente a cargo, vía responsibles, registros, assignees) are unchanged and no docente change was logged');
+  'S2: after the races, today''s rows (contexto, courses, docente a cargo, vía responsibles, registros, assignees) still match the fingerprint taken before the first act and no docente change was logged');
 
 -- ---------------------------------------------------------------------------
 -- 5. Deletions that work today keep working (11)

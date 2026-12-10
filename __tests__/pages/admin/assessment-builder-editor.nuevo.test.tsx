@@ -78,9 +78,9 @@ describe('the template editor in the new look (gc4.md Part 2, E)', () => {
     expect(screen.queryByTestId('editor-nuevo')).toBeNull();
   });
 
-  it('E-2: neither admin nor consultor: on the page, today’s order keeps «Cargando...» (loading never ends for them)', async () => {
-    // Today the loading return comes first and `loading` only ends once the template is read, which a denied
-    // account never asks for: both looks stay on «Cargando...» (the classic pin E4 holds the same).
+  it('E-2: neither admin nor consultor: on the page, both looks draw the same state for this account («Cargando...»)', async () => {
+    // The new look picks its state with today's conditions in today's order (the loading return first), so for
+    // this account both looks draw «Cargando...» (the classic pin E4 holds the same).
     await open(editorScenario({ roles: ['docente'] }));
     expect(screen.getByTestId('editor-cargando')).toBeInTheDocument();
     expect(screen.queryByTestId('editor-denegado')).toBeNull();

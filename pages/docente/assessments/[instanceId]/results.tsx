@@ -15,6 +15,8 @@ import {
   DetailedResults,
 } from '@/components/assessment/results';
 import type { ResultsData } from '@/components/assessment/results';
+import { useLook } from '@/contexts/LookContext';
+import ResultadosNuevo, { CRUMBS_RESULTADOS_DOCENTE, ResultadosEstadoNuevo } from '@/components/assessment/results/nuevo/ResultadosNuevo';
 
 const AssessmentResults: React.FC = () => {
   const router = useRouter();
@@ -103,6 +105,50 @@ const AssessmentResults: React.FC = () => {
       return next;
     });
   };
+
+  // Redesign GC3 (part C): an account on the new look gets its own view of this page's state; while the look is
+  // unknown it counts as today's. State, effects, the data call and the handlers stay above, used by both views.
+  const isNuevo = useLook().look === 'nuevo';
+
+  if (isNuevo) {
+    return (
+      <MainLayout
+        user={user}
+        currentPage="assessments"
+        pageTitle=""
+        breadcrumbs={CRUMBS_RESULTADOS_DOCENTE}
+        isAdmin={false}
+        onLogout={handleLogout}
+        avatarUrl={avatarUrl}
+      >
+        {loading || !user || !results ? (
+          <ResultadosEstadoNuevo cargando={loading || !user} />
+        ) : (
+          <ResultadosNuevo
+            subtitulo={`${results.template.areaLabel} - ${results.template.name}`}
+            docente={{ volverHref: '/docente/assessments' }}
+            totalScore={results.results.totalScore}
+            overallLevel={results.results.overallLevel}
+            overallLevelLabel={results.results.overallLevelLabel}
+            expectedLevelLabel={results.results.expectedLevelLabel}
+            meetsExpectations={results.results.meetsExpectations}
+            transformationYear={results.instance.transformationYear}
+            generationType={results.instance.generationType}
+            indicatorsAboveExpectation={results.stats.indicatorsAboveExpectation}
+            totalIndicators={results.stats.totalIndicators}
+            strongestModule={results.stats.strongestModule}
+            weakestModule={results.stats.weakestModule}
+            gapAnalysis={results.gapAnalysis}
+            objectiveScores={results.results.objectiveScores}
+            moduleScores={results.results.moduleScores}
+            expandedModules={expandedModules}
+            onToggleModule={toggleModule}
+            pie={{ tipo: 'docente', completedAt: results.instance.completedAt, snapshotVersion: results.instance.snapshotVersion }}
+          />
+        )}
+      </MainLayout>
+    );
+  }
 
   // Loading state
   if (loading || !user) {

@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "497ca7921fd5a8a2d9b76846864706121529af7b",
-  "date": "2026-12-09T06:47:30-03:00"
+  "commit": "51afe412fb6bda2ad7e4d22fe4a0dcaaed659afa",
+  "date": "2026-12-09T21:32:02-03:00"
  },
  "screens": [
   {
@@ -98,7 +98,8 @@
     ],
     "linkedFrom": [
      "components/layout/Sidebar.tsx:735",
-     "pages/admin/context-questions/index.tsx:341"
+     "pages/admin/context-questions/index.tsx:363",
+     "pages/admin/context-questions/index.tsx:398"
     ],
     "qaScenarios": {
      "admin": [

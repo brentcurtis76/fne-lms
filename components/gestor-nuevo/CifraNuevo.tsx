@@ -29,7 +29,7 @@ export function CifraNuevo({
           {icono}
         </span>
       </div>
-      <span className={`font-bold leading-[1.05] text-brand_primary ${destacada ? 'text-5xl' : 'text-[2rem]'}`}>{valor}</span>
+      <span className={`font-bold leading-[1.05] text-brand_primary ${destacada ? 'text-[2rem] min-[400px]:text-[3rem]' : 'text-[2rem]'}`}>{valor}</span>
       {children}
     </Card>
   );

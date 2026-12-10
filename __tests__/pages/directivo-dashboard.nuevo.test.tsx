@@ -425,8 +425,12 @@ describe('what must NOT appear (N1-N6)', () => {
     const { join } = await import('node:path');
     const dirs = ['components/directivo-results/nuevo', 'components/gestor-nuevo'];
     for (const dir of dirs) {
-      for (const file of readdirSync(join(process.cwd(), dir))) {
-        const text = readFileSync(join(process.cwd(), dir, file), 'utf8');
+      const entries = readdirSync(join(process.cwd(), dir), { recursive: true, withFileTypes: true });
+      const files = entries
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name));
+      for (const file of files) {
+        const text = readFileSync(file, 'utf8');
         expect(text, file).not.toMatch(/nivelDe|UMBRAL|87\.5|62\.5|37\.5|12\.5/);
         expect(text, file).not.toContain('recharts');
         expect(text, file).not.toContain('--color-serie');

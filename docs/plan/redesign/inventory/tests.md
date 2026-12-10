@@ -1,11 +1,11 @@
 # Screens and their tests
 
-Written by `scripts/redesign/inventory.mjs` from commit `497ca7921`. For phase 3 (the safety net). A browser test is counted for a screen when the test file names the screen's address; that is weaker than "the test checks the screen". CI runs 37 of 79 browser test files (`scripts/ci/e2e-mandatory.mjs`).
+Written by `scripts/redesign/inventory.mjs` from commit `51afe412f`. For phase 3 (the safety net). A browser test is counted for a screen when the test file names the screen's address; that is weaker than "the test checks the screen". CI runs 37 of 79 browser test files (`scripts/ci/e2e-mandatory.mjs`).
 
 - 170 screens with an address.
 - 54 are named by a browser test that CI runs.
-- 59 are named only by tests CI skips, or have only unit tests.
-- 57 have no test at all.
+- 60 are named only by tests CI skips, or have only unit tests.
+- 56 have no test at all.
 
 ## No test at all
 
@@ -33,7 +33,6 @@ Written by `scripts/redesign/inventory.mjs` from commit `497ca7921`. For phase 3
 | 05-tareas | `/assignments/[id]/submissions` | `pages/assignments/[id]/submissions.tsx` |
 | 05-tareas | `/community/workspace/assignments/[id]/groups` | `pages/community/workspace/assignments/[id]/groups.tsx` |
 | 08-gestor-de-cambio | `/admin/assessment-builder` | `pages/admin/assessment-builder/index.tsx` |
-| 08-gestor-de-cambio | `/demo/assessments` | `pages/demo/assessments/index.tsx` (Looks like a leftover but is in use) |
 | 09-vias-transformacion | `/admin/transformation` | `pages/admin/transformation.tsx` (To be deleted) |
 | 09-vias-transformacion | `/admin/transformation/assessments` | `pages/admin/transformation/assessments.tsx` (To be deleted) |
 | 09-vias-transformacion | `/community/transformation/assessment` | `pages/community/transformation/assessment.tsx` (To be deleted) |
@@ -94,15 +93,16 @@ Written by `scripts/redesign/inventory.mjs` from commit `497ca7921`. For phase 3
 | 08-gestor-de-cambio | `/admin/assessment-builder/[templateId]/expectations` | `e2e/assessment-builder-expectations-editor.spec.ts` | 1 |
 | 08-gestor-de-cambio | `/admin/assessment-builder/[templateId]` | `e2e/assessment-frequency-validation.spec.ts` | 5 |
 | 08-gestor-de-cambio | `/admin/assessment-builder/create` | — | 1 |
-| 08-gestor-de-cambio | `/admin/context-questions` | `e2e/context-questions/admin-ui.spec.ts` | — |
-| 08-gestor-de-cambio | `/admin/context-questions/overview` | `e2e/context-questions/admin-ui.spec.ts` | — |
+| 08-gestor-de-cambio | `/admin/context-questions` | `e2e/context-questions/admin-ui.spec.ts` | 4 |
+| 08-gestor-de-cambio | `/admin/context-questions/overview` | `e2e/context-questions/admin-ui.spec.ts` | 4 |
 | 08-gestor-de-cambio | `/demo/assessments/[templateId]` | — | 2 |
-| 08-gestor-de-cambio | `/demo/assessments/[templateId]/results` | — | 1 |
+| 08-gestor-de-cambio | `/demo/assessments/[templateId]/results` | — | 5 |
+| 08-gestor-de-cambio | `/demo/assessments` | — | 4 |
 | 08-gestor-de-cambio | `/directivo/assessments/dashboard` | `e2e/proc-pilot-journey.spec.ts` | 5 |
-| 08-gestor-de-cambio | `/docente/assessments/[instanceId]/results` | `e2e/assessment-results.spec.ts`, `e2e/proc-pilot-journey.spec.ts` | — |
-| 08-gestor-de-cambio | `/school/migration-plan` | — | 2 |
-| 08-gestor-de-cambio | `/school/transversal-context/edit` | `e2e/proc-pilot-journey.spec.ts` | 1 |
-| 08-gestor-de-cambio | `/school/transversal-context` | `e2e/proc-pilot-journey.spec.ts` | 4 |
+| 08-gestor-de-cambio | `/docente/assessments/[instanceId]/results` | `e2e/assessment-results.spec.ts`, `e2e/proc-pilot-journey.spec.ts` | 4 |
+| 08-gestor-de-cambio | `/school/migration-plan` | — | 6 |
+| 08-gestor-de-cambio | `/school/transversal-context/edit` | `e2e/proc-pilot-journey.spec.ts` | 5 |
+| 08-gestor-de-cambio | `/school/transversal-context` | `e2e/proc-pilot-journey.spec.ts` | 8 |
 | 09-vias-transformacion | `/admin/transformation/metrics` | — | 1 |
 | 09-vias-transformacion | `/community/transformation/results/[assessmentId]` | — | 1 |
 | 09-vias-transformacion | `/community/workspace/transformation/evaluate` | — | 1 |

@@ -1,5 +1,10 @@
 import React, { useState, useCallback } from 'react';
 import { ChevronDown, ChevronRight, Clock } from 'lucide-react';
+import { useLook } from '@/contexts/LookContext';
+// The kit's pieces by their own files: the index would also load pieces this section does not draw.
+import { buttonClasses } from '@/components/ui/kit/Button';
+import { Count } from '@/components/ui/kit/Badge';
+import { Skeleton } from '@/components/ui/kit/Loading';
 
 interface ChangeHistoryEntry {
   id: string;
@@ -22,6 +27,16 @@ interface ChangeHistorySectionProps {
 }
 
 const PAGE_SIZE = 10;
+
+// The new look's class strings of the elements that keep their identity across a look change. The card is
+// the kit Card's own string (`components/ui/kit/Card.tsx`, a static card) with this section's additions at
+// the end; «Ver más» is the kit's quiet small button.
+const NUEVO = {
+  card: 'block min-w-0 rounded-lg bg-white text-left shadow-md nuevo:border nuevo:border-brand_primary/[0.12] nuevo:[box-shadow:none] mt-6 overflow-hidden',
+  toggle:
+    'flex w-full items-center gap-2 px-[18px] py-[14px] text-left transition-colors hover:bg-brand_primary/[0.04] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand_accent motion-reduce:transition-none',
+  more: buttonClasses({ variant: 'quiet', size: 'sm' }),
+};
 
 function formatRelativeTime(dateStr: string): string {
   const now = new Date();
@@ -103,6 +118,9 @@ const ChangeHistorySection: React.FC<ChangeHistorySectionProps> = ({
       setInitialLoaded(true);
     }
   }, [schoolId, feature]);
+  // Redesign, Gestor de Cambio, release GC3: the new look (an account that chose it) draws the kit's pieces;
+  // the state, the reads and the words are today's.
+  const isNuevo = useLook().look === 'nuevo';
 
   const handleToggle = () => {
     const willExpand = !expanded;
@@ -116,79 +134,101 @@ const ChangeHistorySection: React.FC<ChangeHistorySectionProps> = ({
     fetchHistory(entries.length);
   };
 
+  // ONE tree in both looks (release GC3, send-back 1): every element keeps its place and type when the look
+  // changes, so the open history, the focus on its toggle and on «Ver más» survive; only the class strings
+  // (and the purely decorative pieces) are chosen by the look. Today's literals are kept byte for byte.
   return (
-    <div className="border border-gray-200 rounded-lg bg-white mt-6">
+    <div className={isNuevo ? NUEVO.card : 'border border-gray-200 rounded-lg bg-white mt-6'}>
       {/* Header */}
       <button
         onClick={handleToggle}
-        className="w-full flex items-center justify-between p-4 hover:bg-gray-50 transition-colors"
+        className={isNuevo ? NUEVO.toggle : 'w-full flex items-center justify-between p-4 hover:bg-gray-50 transition-colors'}
         aria-expanded={expanded}
       >
-        <div className="flex items-center gap-2">
-          {expanded ? (
-            <ChevronDown className="h-4 w-4 text-gray-400" />
-          ) : (
-            <ChevronRight className="h-4 w-4 text-gray-400" />
-          )}
-          <Clock className="h-4 w-4 text-brand_primary/60" />
-          <span className="text-sm font-medium text-brand_primary">
-            {title || DEFAULT_TITLES[feature] || 'Historial de cambios'}
-          </span>
-          {expanded && total > 0 && (
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-brand_primary/10 text-brand_primary">
-              {total}
+        {isNuevo ? (
+          <>
+            {expanded ? (
+              <ChevronDown className="h-4 w-4 flex-none text-brand_primary/60" />
+            ) : (
+              <ChevronRight className="h-4 w-4 flex-none text-brand_primary/60" />
+            )}
+            <Clock className="h-4 w-4 flex-none text-brand_primary/60" />
+            <span className="font-mont text-[0.8125rem] font-bold uppercase tracking-[0.1em] text-brand_primary">
+              {title || DEFAULT_TITLES[feature] || 'Historial de cambios'}
             </span>
-          )}
-        </div>
+            {expanded && total > 0 && <Count value={total} />}
+          </>
+        ) : (
+          <div className="flex items-center gap-2">
+            {expanded ? (
+              <ChevronDown className="h-4 w-4 text-gray-400" />
+            ) : (
+              <ChevronRight className="h-4 w-4 text-gray-400" />
+            )}
+            <Clock className="h-4 w-4 text-brand_primary/60" />
+            <span className="text-sm font-medium text-brand_primary">
+              {title || DEFAULT_TITLES[feature] || 'Historial de cambios'}
+            </span>
+            {expanded && total > 0 && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-brand_primary/10 text-brand_primary">
+                {total}
+              </span>
+            )}
+          </div>
+        )}
       </button>
 
       {/* Content */}
       {expanded && (
-        <div className="px-4 pb-4 border-t border-gray-100">
+        <div className={isNuevo ? 'border-t border-brand_primary/[0.12] px-[18px] pb-4' : 'px-4 pb-4 border-t border-gray-100'}>
           {loading && entries.length === 0 ? (
             // Loading skeleton
             <div className="space-y-3 pt-3">
               {[1, 2, 3].map(i => (
-                <div key={i} className="animate-pulse flex gap-3">
-                  <div className="w-2 h-2 rounded-full bg-gray-200 mt-1.5 flex-shrink-0" />
+                <div key={i} className={isNuevo ? 'flex gap-3' : 'animate-pulse flex gap-3'}>
+                  {isNuevo ? (
+                    <Skeleton width={8} height={8} className="mt-1.5 flex-none rounded-full" />
+                  ) : (
+                    <div className="w-2 h-2 rounded-full bg-gray-200 mt-1.5 flex-shrink-0" />
+                  )}
                   <div className="flex-1 space-y-1">
-                    <div className="h-3 bg-gray-200 rounded w-2/3" />
-                    <div className="h-3 bg-gray-200 rounded w-1/3" />
+                    {isNuevo ? <Skeleton width="66%" /> : <div className="h-3 bg-gray-200 rounded w-2/3" />}
+                    {isNuevo ? <Skeleton width="33%" /> : <div className="h-3 bg-gray-200 rounded w-1/3" />}
                   </div>
                 </div>
               ))}
             </div>
           ) : error ? (
-            <p className="text-sm text-red-400 py-4 text-center">
+            <p className={isNuevo ? 'py-4 text-center text-sm text-red-600' : 'text-sm text-red-400 py-4 text-center'}>
               Error al cargar el historial. Intente de nuevo.
             </p>
           ) : entries.length === 0 ? (
-            <p className="text-sm text-gray-400 py-4 text-center">
+            <p className={isNuevo ? 'py-4 text-center text-sm text-gray-600' : 'text-sm text-gray-400 py-4 text-center'}>
               No hay cambios registrados aún
             </p>
           ) : (
-            <div className="space-y-0 pt-1">
+            <div className={isNuevo ? 'pt-1' : 'space-y-0 pt-1'}>
               {entries.map((entry) => (
                 <div
                   key={entry.id}
-                  className="flex gap-3 py-3 border-b border-gray-50 last:border-b-0"
+                  className={isNuevo ? 'flex gap-3 border-b border-brand_primary/[0.08] py-3 last:border-b-0' : 'flex gap-3 py-3 border-b border-gray-50 last:border-b-0'}
                 >
                   {/* Timeline dot */}
-                  <div className="w-2 h-2 rounded-full bg-brand_accent mt-1.5 flex-shrink-0" />
+                  <div className={isNuevo ? 'mt-1.5 h-2 w-2 flex-none rounded-full bg-brand_accent' : 'w-2 h-2 rounded-full bg-brand_accent mt-1.5 flex-shrink-0'} />
 
-                  <div className="flex-1 min-w-0">
+                  <div className={isNuevo ? 'min-w-0 flex-1' : 'flex-1 min-w-0'}>
                     {/* Header line */}
-                    <div className="flex items-baseline gap-2 flex-wrap">
-                      <span className="text-sm font-medium text-brand_primary">
+                    <div className={isNuevo ? 'flex flex-wrap items-baseline gap-2' : 'flex items-baseline gap-2 flex-wrap'}>
+                      <span className={isNuevo ? 'text-sm font-semibold text-brand_primary' : 'text-sm font-medium text-brand_primary'}>
                         {entry.user_name}
                       </span>
-                      <span className="text-xs text-gray-400">
+                      <span className={isNuevo ? 'text-xs text-gray-600' : 'text-xs text-gray-400'}>
                         {formatRelativeTime(entry.created_at)}
                       </span>
                     </div>
 
                     {/* Action */}
-                    <p className="text-sm text-gray-600 mt-0.5">
+                    <p className={isNuevo ? 'mt-0.5 text-sm text-gray-700' : 'text-sm text-gray-600 mt-0.5'}>
                       {actionLabel(entry.action)}
                     </p>
 
@@ -201,12 +241,12 @@ const ChangeHistorySection: React.FC<ChangeHistorySectionProps> = ({
                           const label = formatFieldName(field, fieldLabels);
 
                           return (
-                            <div key={field} className="text-xs text-gray-500">
+                            <div key={field} className={isNuevo ? 'break-words text-xs text-gray-600' : 'text-xs text-gray-500'}>
                               <span className="font-medium">{label}</span>
                               {prevVal !== undefined && newVal !== undefined ? (
                                 <>
                                   {': '}
-                                  <span className="line-through text-gray-400">
+                                  <span className={isNuevo ? 'line-through' : 'line-through text-gray-400'}>
                                     {formatValue(prevVal)}
                                   </span>
                                   {' → '}
@@ -235,9 +275,10 @@ const ChangeHistorySection: React.FC<ChangeHistorySectionProps> = ({
               {entries.length < total && (
                 <div className="pt-2 text-center">
                   <button
+                    type={isNuevo ? 'button' : undefined}
                     onClick={handleLoadMore}
                     disabled={loading}
-                    className="text-sm text-brand_accent hover:text-brand_primary font-medium disabled:opacity-50"
+                    className={isNuevo ? NUEVO.more : 'text-sm text-brand_accent hover:text-brand_primary font-medium disabled:opacity-50'}
                   >
                     {loading ? 'Cargando...' : 'Ver más'}
                   </button>

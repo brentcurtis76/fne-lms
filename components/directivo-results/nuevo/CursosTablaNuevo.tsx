@@ -103,7 +103,7 @@ export function CursosTablaNuevo({ k }: { k: DirectivoResultsDecision }) {
                   <TableCell label="Promedio" align="right" className="font-bold tabular-nums">
                     {`${Math.round(course.summary.avgScore)}%`}
                   </TableCell>
-                  <TableCell label="Nivel">
+                  <TableCell label="Nivel" className="nuevo:min-[761px]:whitespace-nowrap nuevo:min-[761px]:[&_[data-testid=nivel-marca]]:flex-nowrap">
                     <NivelMarca nivel={Math.round(course.summary.avgLevel)} nombre={course.summary.avgLevelLabel} />
                   </TableCell>
                   <TableCell label="Expectativa">

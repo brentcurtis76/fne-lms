@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "497ca7921fd5a8a2d9b76846864706121529af7b",
-  "date": "2026-12-09T06:47:30-03:00"
+  "commit": "51afe412fb6bda2ad7e4d22fe4a0dcaaed659afa",
+  "date": "2026-12-09T21:32:02-03:00"
  },
  "screens": [
   {
@@ -76,6 +76,8 @@
      "components/auth/AuthWrapper.tsx:54",
      "components/auth/AuthWrapper.tsx:67",
      "components/auth/ProtectedRoute.tsx:43",
+     "components/gestor-nuevo/contexto/ContextoTransversalNuevo.tsx:192",
+     "components/gestor-nuevo/plan/PlanMigracionNuevo.tsx:83",
      "components/layout/Sidebar.tsx:121",
      "components/notifications/ModernNotificationCenter.tsx:303",
      "components/notifications/ModernNotificationCenter.tsx:328",
@@ -110,8 +112,8 @@
      "pages/admin/consultant-assignments.tsx:134",
      "pages/admin/consultant-earnings.tsx:62",
      "pages/admin/consultant-rates.tsx:52",
-     "pages/admin/context-questions/index.tsx:114",
-     "pages/admin/context-questions/overview.tsx:189",
+     "pages/admin/context-questions/index.tsx:116",
+     "pages/admin/context-questions/overview.tsx:196",
      "pages/admin/course-builder/[courseId]/[moduleId]/index.tsx:107",
      "pages/admin/course-builder/[courseId]/edit.tsx:94",
      "pages/admin/course-builder/index.tsx:453",
@@ -191,11 +193,11 @@
      "pages/reporte-horas.tsx:106",
      "pages/reporte-horas.tsx:76",
      "pages/reports.tsx:186",
-     "pages/school/migration-plan/index.tsx:397",
-     "pages/school/migration-plan/index.tsx:462",
-     "pages/school/transversal-context/edit.tsx:950",
-     "pages/school/transversal-context/index.tsx:243",
-     "pages/school/transversal-context/index.tsx:748",
+     "pages/school/migration-plan/index.tsx:506",
+     "pages/school/migration-plan/index.tsx:571",
+     "pages/school/transversal-context/edit.tsx:956",
+     "pages/school/transversal-context/index.tsx:248",
+     "pages/school/transversal-context/index.tsx:949",
      "pages/student/lesson/[lessonId].tsx:838",
      "pages/student/lesson/[lessonId].tsx:862",
      "pages/student/lesson/[lessonId].tsx:872",

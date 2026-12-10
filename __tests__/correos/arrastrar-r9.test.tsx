@@ -9,7 +9,7 @@
  * route is a fake `fetch`; invented data only.
  */
 import React, { useState } from 'react';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
@@ -77,14 +77,23 @@ function boxesFor(win: Window & typeof globalThis) {
 }
 
 let wide = false;
+// What the shared prototype held before this file's stub (jsdom has none): given back in afterAll.
+let ownScroll: PropertyDescriptor | undefined;
 
 beforeAll(() => {
+  ownScroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
   const rect = { x: 0, y: 0, top: 0, left: 0, bottom: 0, right: 0, width: 0, height: 0, toJSON: () => ({}) };
   const list = Object.assign([rect], { item: () => rect });
   Range.prototype.getBoundingClientRect = () => rect as DOMRect;
   Range.prototype.getClientRects = () => list as unknown as DOMRectList;
   if (!document.elementFromPoint) document.elementFromPoint = () => null;
   boxesFor(window as Window & typeof globalThis);
+});
+
+// All jsdom files share one process: give back the stub so a later file sees the prototype as it was.
+afterAll(() => {
+  if (ownScroll) Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', ownScroll);
+  else delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
 });
 
 beforeEach(() => {

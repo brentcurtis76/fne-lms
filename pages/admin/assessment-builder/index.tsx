@@ -9,6 +9,10 @@ import { ClipboardList, Plus, Edit2, Trash2, Eye, Archive, RotateCcw, Copy } fro
 import type { AssessmentTemplate, TransformationArea, Grade } from '@/types/assessment-builder';
 import { AREA_LABELS } from '@/types/assessment-builder';
 import { loadViaRules, VIA_TARGET_LABELS, type ViaRules } from '@/lib/services/assessment-builder/viaRules';
+import { useLook } from '@/contexts/LookContext';
+import { useConfirm } from '@/components/ui/kit';
+import ConstructorListaNuevo from '@/components/gestor-nuevo/constructor/ConstructorListaNuevo';
+import { CRUMBS_CONSTRUCTOR } from '@/components/gestor-nuevo/constructor/constructorNuevo';
 
 const STATUS_LABELS: Record<string, { label: string; bgColor: string; textColor: string }> = {
   draft: { label: 'Borrador', bgColor: 'bg-yellow-100', textColor: 'text-yellow-800' },
@@ -151,11 +155,18 @@ const AssessmentBuilderIndex: React.FC = () => {
     }
   }, [user, hasPermission, fetchTemplates]);
 
+  // Redesign, release GC4: the new look (an account that chose it) draws its own view of this page's state;
+  // while the look is unknown it counts as today's. Its two questions are the kit's confirm window, which
+  // only the new view renders; today's look keeps the browser's box.
+  const isNuevo = useLook().look === 'nuevo';
+  const { confirm: ask, confirmDialog } = useConfirm('assessment-builder-confirm');
+
   // Delete template - first checks if confirmation is needed
   const handleDelete = async (template: AssessmentTemplate) => {
     // Draft templates - simple confirmation
     if (template.status === 'draft') {
-      if (!confirm(`¿Estás seguro de eliminar el template "${template.name}"? Esta acción no se puede deshacer.`)) {
+      const question = `¿Estás seguro de eliminar el template "${template.name}"? Esta acción no se puede deshacer.`;
+      if (!(isNuevo ? await ask({ title: question, confirmLabel: 'Aceptar', cancelLabel: 'Cancelar', tone: 'danger' }) : confirm(question))) {
         return;
       }
       await executeDelete(template.id);
@@ -236,7 +247,8 @@ const AssessmentBuilderIndex: React.FC = () => {
       return;
     }
 
-    if (!confirm(`¿Estás seguro de archivar el template "${template.name}"? No podrá ser usado para nuevos registros.`)) {
+    const question = `¿Estás seguro de archivar el template "${template.name}"? No podrá ser usado para nuevos registros.`;
+    if (!(isNuevo ? await ask({ title: question, confirmLabel: 'Aceptar', cancelLabel: 'Cancelar' }) : confirm(question))) {
       return;
     }
 
@@ -347,6 +359,79 @@ const AssessmentBuilderIndex: React.FC = () => {
     sessionStorage.removeItem('sessionOnly');
     router.push('/login');
   };
+
+  // The new look: the same states on the same conditions, in the same order, inside the frame.
+  if (isNuevo) {
+    const estado = loading && hasPermission === null ? 'cargando' : hasPermission === false ? 'denegado' : 'principal';
+    // Today's search filter (as below), worked out only for the main state.
+    const filtradosNuevo =
+      estado === 'principal'
+        ? templates.filter(t => {
+            if (!searchQuery.trim()) return true;
+            const query = searchQuery.toLowerCase();
+            return (
+              t.name.toLowerCase().includes(query) ||
+              (t.description?.toLowerCase().includes(query)) ||
+              AREA_LABELS[t.area].toLowerCase().includes(query)
+            );
+          })
+        : [];
+    const viaRows = viaRules
+      ? Object.entries(AREA_LABELS).map(([area, label]) => {
+          const target = viaRules.get(area);
+          return { area, label, target: target ? VIA_TARGET_LABELS[target] : 'Sin regla' };
+        })
+      : null;
+    return (
+      <MainLayout
+        user={user}
+        currentPage="assessment-builder"
+        pageTitle=""
+        breadcrumbs={CRUMBS_CONSTRUCTOR}
+        isAdmin={estado !== 'denegado'}
+        onLogout={handleLogout}
+        avatarUrl={avatarUrl}
+      >
+        <ConstructorListaNuevo
+          estado={estado}
+          templates={templates}
+          filteredTemplates={filtradosNuevo}
+          loading={loading}
+          isAdmin={isAdmin}
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          statusFilter={statusFilter}
+          setStatusFilter={setStatusFilter}
+          areaFilter={areaFilter}
+          setAreaFilter={setAreaFilter}
+          viaRows={viaRows}
+          isDeleting={isDeleting}
+          isArchiving={isArchiving}
+          handleDelete={handleDelete}
+          handleArchive={handleArchive}
+          handleRestore={handleRestore}
+          openDuplicateModal={openDuplicateModal}
+          deleteConfirmation={deleteConfirmation}
+          setDeleteConfirmation={setDeleteConfirmation}
+          executeDelete={executeDelete}
+          duplicateModal={duplicateModal}
+          duplicateName={duplicateName}
+          setDuplicateName={setDuplicateName}
+          duplicateGradeId={duplicateGradeId}
+          setDuplicateGradeId={setDuplicateGradeId}
+          duplicateIsSchoolVia={duplicateIsSchoolVia}
+          duplicateReady={duplicateReady}
+          isDuplicating={isDuplicating}
+          grades={grades}
+          closeDuplicateModal={closeDuplicateModal}
+          handleDuplicate={handleDuplicate}
+          confirmDialog={confirmDialog}
+        />
+      </MainLayout>
+    );
+  }
 
   // Loading state
   if (loading && hasPermission === null) {

@@ -10,7 +10,7 @@
 import React from 'react';
 import { act, fireEvent } from '@testing-library/react';
 import { vi } from 'vitest';
-import { FakeHeader, fx, log, type Answer, type Row, type Scenario } from './gc3bFakes';
+import { FakeHeader, log, type Answer, type Row, type Scenario } from './gc3bFakes';
 
 export const ADMIN_ID = 'admin-inventado-gc4a';
 
@@ -227,12 +227,4 @@ export async function clickText(root: ParentNode, text: string) {
   if (!button) throw new Error(`No button «${text}»`);
   fireEvent.click(button);
   await flush();
-}
-
-/** The log entries that are requests, the questions asked, pushes and toasts (everything but body reads). */
-export function actsText(): string {
-  return fx.log
-    .filter((entry) => !(typeof entry === 'string' && entry.startsWith('body read')))
-    .map((entry) => (typeof entry === 'string' ? entry : JSON.stringify(entry)))
-    .join('\n');
 }

@@ -10,21 +10,24 @@
 -- Rights: row security on, plus the platform's restrictive
 -- forced_password_change_guard (every row-secured table in public carries it).
 -- Only an FNE admin (public.auth_is_admin()) may read, add and change a row.
--- Nobody deletes a row: there is no DELETE policy and no DELETE grant, not even
--- for the server role; switching off is an UPDATE (enabled = false). anon holds
--- no right at all. Other roles get their read rules in a later migration.
+-- No role deletes a row directly: there is no DELETE policy and no DELETE
+-- grant; switching off is an UPDATE (enabled = false). A row goes only together
+-- with its school (see below). anon and service_role hold no right at all in
+-- this release; a later migration adds the server's access and the read rules
+-- of other roles.
 --
 -- Users are referenced as public.profiles(id) ON DELETE SET NULL, so removing a
 -- person keeps the row and only forgets who switched it. The school is
--- referenced ON DELETE RESTRICT: a school that has a switch row is not removed
--- by accident.
+-- referenced ON DELETE CASCADE: the switch is only a setting of its school, so
+-- it never stops a school from being deleted by whoever may delete it, and it
+-- goes with the school.
 --
 -- Additive only: one new table, its trigger, rules, grants and comments.
 -- Nothing that exists is changed.
 -- =============================================================================
 
 CREATE TABLE IF NOT EXISTS public.diseno_school_switch (
-  school_id   integer PRIMARY KEY REFERENCES public.schools(id) ON DELETE RESTRICT,
+  school_id   integer PRIMARY KEY REFERENCES public.schools(id) ON DELETE CASCADE,
   enabled     boolean NOT NULL DEFAULT false,
   enabled_at  timestamptz,
   enabled_by  uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
@@ -43,13 +46,12 @@ ALTER TABLE public.diseno_school_switch ENABLE ROW LEVEL SECURITY;
 SELECT public.apply_forced_password_change_guard('public', 'diseno_school_switch');
 
 -- A grant-list, never a denylist: everything off, then only what is needed.
--- No DELETE and no TRUNCATE for anybody.
+-- No DELETE and no TRUNCATE for anybody; nothing for anon or service_role.
 REVOKE ALL ON TABLE public.diseno_school_switch FROM PUBLIC;
 REVOKE ALL ON TABLE public.diseno_school_switch FROM anon;
 REVOKE ALL ON TABLE public.diseno_school_switch FROM authenticated;
 REVOKE ALL ON TABLE public.diseno_school_switch FROM service_role;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.diseno_school_switch TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON TABLE public.diseno_school_switch TO service_role;
 
 -- The row rules narrow the authenticated grant to FNE admins.
 CREATE POLICY diseno_school_switch_admin_select ON public.diseno_school_switch
@@ -66,7 +68,7 @@ CREATE POLICY diseno_school_switch_admin_update ON public.diseno_school_switch
   WITH CHECK (public.auth_is_admin());
 
 COMMENT ON TABLE public.diseno_school_switch IS
-  'Diseño 2027: whether the component is switched on for a school. One row per school; a school without a row is off. Only FNE admins read, add and change rows; nobody deletes one (switching off sets enabled to false). anon has no right.';
+  'Diseño 2027: whether the component is switched on for a school. One row per school; a school without a row is off. Only FNE admins read, add and change rows. No role deletes a row directly (switching off sets enabled to false); a row is removed only together with its school. anon and service_role have no right.';
 COMMENT ON COLUMN public.diseno_school_switch.school_id IS
   'The school this switch belongs to. One row per school at most.';
 COMMENT ON COLUMN public.diseno_school_switch.enabled IS

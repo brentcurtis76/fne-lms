@@ -1,7 +1,7 @@
 # Panel (Mi Panel)
 
 Area `02-panel`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `585424e8e` (2026-12-10).
+Read from commit `48ac49f54` (2026-12-10).
 
 1 screen files, 6 API files, 56 pieces.
 

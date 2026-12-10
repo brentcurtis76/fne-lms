@@ -101,6 +101,11 @@ export interface ContextoTransversalNuevoProps {
   closeReplaceModal: () => void;
   handleReplaceDocente: () => void;
   docenteRoleLabel: (role: any) => string;
+  /**
+   * «Diseño 2027» (release 1), only for a switched-on school: the year row drawn under the header, whether
+   * the 2026 content is hidden (it stays mounted), and the 2027 panel. Absent, the view is drawn as before.
+   */
+  ano2027?: { pestanas: React.ReactNode; ocultar2026: boolean; panel: React.ReactNode };
 }
 
 /** A place lent to a kept piece: an element of its own, with no children and no box. */
@@ -244,11 +249,10 @@ export default function ContextoTransversalNuevo(props: ContextoTransversalNuevo
     sortedGradeLevels: [],
   };
   const editHref = `/school/transversal-context/edit${schoolId ? `?school_id=${schoolId}` : ''}`;
+  const { ano2027 } = props;
 
-  return (
-    <div className={PAGINA}>
-      <PageHeader icon={<Building2 />} title="Contexto Transversal" description={schoolName || 'Mi Escuela'} />
-
+  const contenido2026 = (
+    <>
       {canSelectSchool && (
         <div>
           <Button variant="quiet" size="sm" onClick={onBackToSchoolSelection}>
@@ -709,6 +713,27 @@ export default function ContextoTransversalNuevo(props: ContextoTransversalNuevo
         onSubmit={props.handleReplaceDocente}
         roleLabel={props.docenteRoleLabel}
       />
+    </>
+  );
+
+  return (
+    <div className={PAGINA}>
+      <PageHeader icon={<Building2 />} title="Contexto Transversal" description={schoolName || 'Mi Escuela'} />
+      {ano2027 ? (
+        <>
+          {ano2027.pestanas}
+          <div
+            data-testid="contexto-2026"
+            hidden={ano2027.ocultar2026}
+            style={ano2027.ocultar2026 ? undefined : { display: 'contents' }}
+          >
+            {contenido2026}
+          </div>
+          {ano2027.panel}
+        </>
+      ) : (
+        contenido2026
+      )}
     </div>
   );
 }

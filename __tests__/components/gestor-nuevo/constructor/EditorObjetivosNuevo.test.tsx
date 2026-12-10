@@ -268,4 +268,28 @@ describe('EditorObjetivosNuevo', () => {
       expect(screen.getAllByRole('button', { name: /^Eliminar / })).toHaveLength(3);
     });
   });
+
+  describe('narrow phones (send-back 2)', () => {
+    it('every «Agregar …» button may wrap its label and stays within its card in the new look', () => {
+      const { rerender } = render(<EditorObjetivosNuevo {...objetivosProps()} />);
+      const empties = screen.getAllByRole('button', { name: 'Agregar Proceso Generativo' });
+      expect(empties).toHaveLength(2);
+      rerender(<EditorObjetivosNuevo {...objetivosProps(arbolAbierto())} />);
+      const adds = [
+        screen.getByTestId('add-objective-btn'),
+        screen.getByTestId('add-module-btn'),
+        screen.getByTestId('add-indicator-btn'),
+        empties[1],
+      ];
+      for (const add of adds) {
+        expect(add).toHaveClass('nuevo:whitespace-normal', 'nuevo:max-w-full');
+        expect(add).not.toHaveClass('shrink-0');
+        expect(add).not.toHaveClass('flex-none');
+      }
+      // The header rows that hold them wrap, so a button can go under its heading.
+      expect(screen.getByTestId('add-module-btn').parentElement).toHaveClass('flex-wrap');
+      expect(screen.getByTestId('add-indicator-btn').parentElement).toHaveClass('flex-wrap');
+      expect(screen.getByTestId('add-objective-btn').parentElement).toHaveClass('flex-wrap');
+    });
+  });
 });

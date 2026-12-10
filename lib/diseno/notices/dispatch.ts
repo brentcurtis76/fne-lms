@@ -12,7 +12,8 @@
  *   2. Bell, if still pending: the in-app preference, read just before, is the gate; `diseno_notice_bell_begin`
  *      rechecks switch, tie and entitlement; only on `send` is the bell created, then `diseno_notice_bell_done`.
  *   3. Email, if the row has one and it is not final:
- *      - from 'pending': the gate (preference and kill switch, sender, address, authorization) is read just
+ *      - from 'pending': the gate (preference and kill switch, sender and delivery readiness, address,
+ *        authorization) is read just
  *        before `diseno_notice_email_begin`, which rechecks and, on `send`, seals the complete message and returns
  *        it as stored; that snapshot is sent ONCE (`deliverOutboundEmail`) and the answer goes to
  *        `diseno_notice_email_done`. Every answer is final there: a 409, a transport error or a throw ends as
@@ -31,8 +32,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import notificationService from '../../notificationService';
 import { authorizeUserEmail, type OutboundEmailAuthorization } from '../../email/outbound-policy';
 import { buildNotificationEmail, platformPath } from '../../email/notifications';
-import { captureOutboundEmail } from '../../email/outbox';
-import { deliverOutboundEmail, resolveSender, type ProviderDelivery } from '../../email/provider';
+import { captureOutboundEmail, outboxPath } from '../../email/outbox';
+import { deliverOutboundEmail, isDeliveryConfigured, resolveSender, type ProviderDelivery } from '../../email/provider';
 import { getAppBaseUrl } from '../../utils/app-url';
 import { renderDisenoNotice } from './render';
 
@@ -158,6 +159,11 @@ async function readEmailGate(
 
   const from = resolveSender();
   if (!from) return refused('not_configured');
+  // Delivery must be ready before the email is sealed: `deliverOutboundEmail` answers `not_configured` without any
+  // call when it is not, and a sealed email is final. `refused:not_configured` leaves no attempt, so switching the
+  // school on again gives the email back. The test stack's outbox capture (`E2E_MAIL_OUTBOX`, never on a Vercel
+  // deployment) keeps its path: sealed, captured, then answered `not_configured` by `deliverOutboundEmail`.
+  if (!isDeliveryConfigured() && outboxPath() === null) return refused('not_configured');
 
   const { data: profile, error } = await client.from('profiles').select('email').eq('id', row.recipient_id).maybeSingle();
   if (error) return refused('recipient_lookup_failed');

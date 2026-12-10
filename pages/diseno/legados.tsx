@@ -3,7 +3,7 @@ import type { GetServerSideProps } from 'next';
 import { createPagesServerClient } from '@supabase/auth-helpers-nextjs';
 import MainLayout from '../../components/layout/MainLayout';
 import LegadosLista, { LEGADOS_CRUMBS } from '../../components/gestor-nuevo/legados/LegadosLista';
-import { createServiceRoleClient, getServerSideUser } from '../../lib/api-auth';
+import { createServiceRoleClient, getForcedPasswordChangeVerdict, getServerSideUser } from '../../lib/api-auth';
 import { checkLegadosAccess } from '../../lib/diseno/legados';
 
 /**
@@ -21,10 +21,15 @@ export const getServerSideProps: GetServerSideProps<LegadosPageProps> = async (c
   try {
     const viewer = await getServerSideUser(context);
     if (!viewer) return { notFound: true };
+    const serviceClient = createServiceRoleClient();
+    // The forced-password rule comes before anything is read for the person: an account held for a password
+    // change, or whose state cannot be read, gets "not found" like everybody else who may not open the page.
+    const verdict = await getForcedPasswordChangeVerdict(serviceClient, viewer.id);
+    if (verdict !== 'allowed') return { notFound: true };
     const access = await checkLegadosAccess({
       userId: viewer.id,
       sessionClient: createPagesServerClient(context),
-      serviceClient: createServiceRoleClient(),
+      serviceClient,
     });
     if (access.kind === 'none') return { notFound: true };
     return { props: { canSwitch: access.kind === 'admin' } };

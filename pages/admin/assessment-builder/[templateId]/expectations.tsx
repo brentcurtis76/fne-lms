@@ -25,6 +25,9 @@ import {
 } from '@/types/assessment-builder';
 import { frequencyExpectationViolation } from '@/lib/services/assessment-builder/frequencyConfig';
 import type { TransformationArea, IndicatorCategory, FrequencyUnit, GenerationType } from '@/types/assessment-builder';
+import { useLook } from '@/contexts/LookContext';
+import ExpectativasNuevo from '@/components/gestor-nuevo/constructor/ExpectativasNuevo';
+import { CRUMBS_CONSTRUCTOR_HIJO } from '@/components/gestor-nuevo/constructor/constructorNuevo';
 
 interface ExpectationData {
   year1: number | null;
@@ -477,6 +480,10 @@ const ExpectationsEditor: React.FC = () => {
       fetchData();
     }
   }, [user, hasPermission, templateId, fetchData]);
+
+  // Redesign, release GC4: the new look (an account that chose it) draws its own view of this page's state;
+  // while the look is unknown it counts as today's.
+  const isNuevo = useLook().look === 'nuevo';
 
   // Update expectation value for GT or GI
   const updateExpectation = (
@@ -973,6 +980,66 @@ const ExpectationsEditor: React.FC = () => {
     });
     return { total, configured };
   };
+
+  // The new look: the same states on the same conditions, in the same order, inside the frame.
+  if (isNuevo) {
+    const estado =
+      loading || hasPermission === null ? 'cargando' : hasPermission === false ? 'denegado' : !template ? 'no-encontrado' : 'principal';
+    return (
+      <MainLayout
+        user={user}
+        currentPage="assessment-builder"
+        pageTitle=""
+        breadcrumbs={CRUMBS_CONSTRUCTOR_HIJO}
+        isAdmin={estado !== 'denegado'}
+        onLogout={handleLogout}
+        avatarUrl={avatarUrl}
+      >
+        <ExpectativasNuevo
+          estado={estado}
+          template={estado === 'principal' ? template : null}
+          isDraft={template?.status === 'draft'}
+          isAdmin={isAdmin}
+          stats={countConfigured()}
+          isSaving={isSaving}
+          hasChanges={hasChanges}
+          handleSaveAll={handleSaveAll}
+          moduleExpectations={moduleExpectations}
+          expandedDescriptors={expandedDescriptors}
+          setExpandedDescriptors={setExpandedDescriptors}
+          updateExpectation={updateExpectation}
+          renderYearCell={renderYearCell}
+          showFrequencyErrors={showFrequencyErrors}
+          invalidFrequencyCells={invalidFrequencyCells}
+          outOfRangeCells={outOfRangeCells}
+          frequencyCountError={FREQUENCY_COUNT_ERROR}
+          weightObjectivesCount={weightObjectives.length}
+          pesos={{
+            isWeightDistributorOpen,
+            setIsWeightDistributorOpen,
+            weightsDirtyByYear,
+            setWeightsDirtyByYear,
+            selectedWeightYear,
+            setSelectedWeightYear,
+            showCopyDropdown,
+            setShowCopyDropdown,
+            yearWeightsExplicit,
+            yearWeights,
+            setYearWeights,
+            expandedWeightObjective,
+            setExpandedWeightObjective,
+            expandedWeightModule,
+            setExpandedWeightModule,
+            isSavingWeights,
+            handleCopyFromYear,
+            handleSaveYearWeights,
+            distributeEquitably,
+            weightSum,
+          }}
+        />
+      </MainLayout>
+    );
+  }
 
   // Loading state
   if (loading || hasPermission === null) {

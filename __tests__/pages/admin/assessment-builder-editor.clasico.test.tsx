@@ -35,7 +35,7 @@ afterAll(() => {
 });
 import { makePin, serialise } from '../../helpers/pin';
 import { fakeFetch, hookSignature, logText, reset, settle, type Scenario } from '../../helpers/gc3bFakes';
-import { CASES, editorScenario, type Step } from '../../helpers/gc4C2bFakes';
+import { BUSY_CASES, CASES, editorScenario, type Step } from '../../helpers/gc4C2bFakes';
 
 vi.mock('next/router', async () => ({ useRouter: (await import('../../helpers/gc3bFakes')).useFakeRouter }));
 vi.mock('next/link', async () => ({ default: (await import('../../helpers/gc3bFakes')).FakeLink }));
@@ -98,11 +98,13 @@ async function story(scenario: Scenario, steps: Step[] = []): Promise<string[]> 
 
 describe('the template editor today (pinned before GC4 C2b)', () => {
   for (const [name, scenario, steps] of CASES) pinned(name, () => story(scenario(), steps));
+  // Added by send-back 1 (point 3): the busy states, pinned on the classic view.
+  for (const [name, scenario, steps] of BUSY_CASES) pinned(name, () => story(scenario(), steps));
   pinned('E28. the page component’s hooks, in order', async () => {
     reset(editorScenario());
     const view = render(<TemplateEditor />);
     await settle();
     return [hookSignature(view.container, TemplateEditor)];
   });
-  digestsFileHolds(CASES.length + 1);
+  digestsFileHolds(CASES.length + BUSY_CASES.length + 1);
 });

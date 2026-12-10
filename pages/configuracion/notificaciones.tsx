@@ -84,6 +84,8 @@ const AUDIENCE_APPLIES: Record<Audience, (scope: Scope) => boolean> = {
   quiz_reviewers: (scope) => has(scope, 'admin', 'consultor', 'equipo_directivo'),
   // bell only (F27): no e-mail choice exists for it, so it never makes a section appear
   feedback_reporter: () => false,
+  // Diseño 2027 (event 23): no settings row in release 1
+  diseno_directivos: () => false,
   unwired: () => false,
 };
 

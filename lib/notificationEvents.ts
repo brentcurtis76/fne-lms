@@ -10,6 +10,8 @@
  * - If DB template substitution fails, code defaults are used
  */
 
+import { DISENO_ACTIVADO_PATH, DISENO_ACTIVADO_TITLE, disenoActivadoDescription } from './diseno/notices/render';
+
 // ============================================
 // EVENT DATA INTERFACES
 // ============================================
@@ -831,6 +833,18 @@ export const NOTIFICATION_EVENTS: Record<string, NotificationEventConfig> = {
     defaultUrl: '/dashboard',
     importance: 'low',
     category: 'system',
+  },
+
+  // ============================================
+  // DISEÑO 2027 EVENTS (delivered by lib/diseno/notices, words in its render.ts)
+  // ============================================
+
+  diseno_activado: {
+    defaultTitle: () => DISENO_ACTIVADO_TITLE,
+    defaultDescription: (d) => disenoActivadoDescription(d.school_name),
+    defaultUrl: DISENO_ACTIVADO_PATH,
+    importance: 'normal',
+    category: 'assignments',
   },
 };
 

@@ -1,0 +1,55 @@
+/**
+ * Diseño 2027: the server's readers of the per-school switch (release 1).
+ *
+ * Two questions, two database functions (migration 20261211100000_diseno_foundation.sql):
+ *   - `isDisenoOnForCaller` asks `diseno_school_is_on` with the CALLER's session: true only when the school is
+ *     switched on AND the caller is tied to it. It answers false alike for "off" and for "not your school".
+ *   - `isDisenoEnabled` asks `diseno_switch_enabled` with the service client: the bare bit, for server code that
+ *     has already checked the person itself.
+ * Both answer true only for `data === true`; any error, throw or other value is false (fail closed).
+ *
+ * Every refusal of a Diseño 2027 address is the same 404 with the same body, so an address never tells
+ * "switched off" from "not yours" from "does not exist".
+ *
+ * Server only: never import this file from a page component.
+ */
+import type { NextApiResponse } from 'next';
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+export const DISENO_NOT_FOUND_BODY = { error: 'No encontrado' } as const;
+
+/** The one refusal of every Diseño 2027 route: 404 and `{ error: 'No encontrado' }`. */
+export function sendDisenoNotFound(res: NextApiResponse): void {
+  res.status(404).json(DISENO_NOT_FOUND_BODY);
+}
+
+/** A school id: a positive safe integer, or a string of digits naming one. Anything else is null. */
+export function parseSchoolId(raw: unknown): number | null {
+  if (typeof raw === 'number') return Number.isSafeInteger(raw) && raw > 0 ? raw : null;
+  if (typeof raw === 'string' && /^[1-9][0-9]{0,15}$/.test(raw)) {
+    const value = Number(raw);
+    return Number.isSafeInteger(value) ? value : null;
+  }
+  return null;
+}
+
+async function askBoolean(client: SupabaseClient, fn: string, schoolId: number): Promise<boolean> {
+  if (parseSchoolId(schoolId) === null) return false;
+  try {
+    const { data, error } = await client.rpc(fn, { p_school_id: schoolId });
+    if (error) return false;
+    return data === true;
+  } catch {
+    return false;
+  }
+}
+
+/** True only when the school is on AND the caller (the session the client carries) is tied to it. */
+export async function isDisenoOnForCaller(sessionClient: SupabaseClient, schoolId: number): Promise<boolean> {
+  return askBoolean(sessionClient, 'diseno_school_is_on', schoolId);
+}
+
+/** The bare switch bit, through the service client. For server code that has checked the person itself. */
+export async function isDisenoEnabled(serviceClient: SupabaseClient, schoolId: number): Promise<boolean> {
+  return askBoolean(serviceClient, 'diseno_switch_enabled', schoolId);
+}

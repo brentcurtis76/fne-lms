@@ -71,6 +71,10 @@
     {
       "path": "/api/cron/correos-envios",
       "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/diseno-daily",
+      "schedule": "0 * * * *"
     }
   ]
 }

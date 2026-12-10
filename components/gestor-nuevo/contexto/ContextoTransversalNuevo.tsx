@@ -104,8 +104,15 @@ export interface ContextoTransversalNuevoProps {
   /**
    * «Diseño 2027» (release 1), only for a switched-on school: the year row drawn under the header, whether
    * the 2026 content is hidden (it stays mounted), and the 2027 panel. Absent, the view is drawn as before.
+   * Hidden, the 2026 content carries the `hidden` attribute and `display: none` in its style attribute, so no
+   * class can show it. `ids2026` are the kit's ids of the «2026» tab and of the panel it controls.
    */
-  ano2027?: { pestanas: React.ReactNode; ocultar2026: boolean; panel: React.ReactNode };
+  ano2027?: {
+    pestanas: React.ReactNode;
+    ocultar2026: boolean;
+    panel: React.ReactNode;
+    ids2026?: { tab: string; panel: string };
+  };
 }
 
 /** A place lent to a kept piece: an element of its own, with no children and no box. */
@@ -723,9 +730,13 @@ export default function ContextoTransversalNuevo(props: ContextoTransversalNuevo
         <>
           {ano2027.pestanas}
           <div
+            role="tabpanel"
+            id={ano2027.ids2026?.panel}
+            aria-labelledby={ano2027.ids2026?.tab}
+            aria-label={ano2027.ids2026 ? undefined : '2026'}
             data-testid="contexto-2026"
             hidden={ano2027.ocultar2026}
-            style={ano2027.ocultar2026 ? undefined : { display: 'contents' }}
+            style={{ display: ano2027.ocultar2026 ? 'none' : 'contents' }}
           >
             {contenido2026}
           </div>

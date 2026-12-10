@@ -39,7 +39,7 @@ import ContextoTransversalNuevo from '@/components/gestor-nuevo/contexto/Context
 import { CRUMBS_CONTEXTO, type DerivadosContexto, type EstadoContexto } from '@/components/gestor-nuevo/contexto/contextoNuevo';
 import { fetchDisenoStatus } from '@/lib/diseno/statusClient';
 import Contexto2027 from '@/components/gestor-nuevo/contexto/Contexto2027';
-import Contexto2027Pestanas, { type AnoContexto } from '@/components/gestor-nuevo/contexto/Contexto2027Pestanas';
+import Contexto2027Pestanas, { type AnoContexto, type IdsAnos } from '@/components/gestor-nuevo/contexto/Contexto2027Pestanas';
 
 type DocenteOption = {
   id: string;
@@ -422,6 +422,8 @@ const TransversalContextDashboard: React.FC = () => {
   const [disenoOn, setDisenoOn] = useState(false);
   const [anoContexto, setAnoContexto] = useState<AnoContexto>('2026');
   const [confirmado2027, setConfirmado2027] = useState(false);
+  // The kit's ids of the two tabs and of the panels they control, read from the year row once it is drawn.
+  const [idsAnos, setIdsAnos] = useState<IdsAnos | null>(null);
   useEffect(() => {
     setDisenoOn(false);
     setAnoContexto('2026');
@@ -955,14 +957,21 @@ const TransversalContextDashboard: React.FC = () => {
             ? {
                 ano2027: {
                   pestanas: (
-                    <Contexto2027Pestanas value={anoContexto} onChange={setAnoContexto} confirmado={confirmado2027} />
+                    <Contexto2027Pestanas
+                      value={anoContexto}
+                      onChange={setAnoContexto}
+                      confirmado={confirmado2027}
+                      onIds={setIdsAnos}
+                    />
                   ),
                   ocultar2026: anoContexto !== '2026',
+                  ids2026: idsAnos?.['2026'],
                   panel: (
                     <Contexto2027
                       key={`d27-${schoolId}`}
                       schoolId={schoolId}
                       hidden={anoContexto !== '2027'}
+                      ids={idsAnos?.['2027']}
                       onConfirmadoChange={setConfirmado2027}
                     />
                   ),
@@ -1123,14 +1132,24 @@ const TransversalContextDashboard: React.FC = () => {
       />
       {disenoOn && (
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-          <Contexto2027Pestanas value={anoContexto} onChange={setAnoContexto} confirmado={confirmado2027} />
+          <Contexto2027Pestanas
+            value={anoContexto}
+            onChange={setAnoContexto}
+            confirmado={confirmado2027}
+            onIds={setIdsAnos}
+          />
         </div>
       )}
 
       <div
         className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6"
         data-testid={disenoOn ? 'contexto-2026' : undefined}
+        role={disenoOn ? 'tabpanel' : undefined}
+        id={disenoOn ? idsAnos?.['2026'].panel : undefined}
+        aria-labelledby={disenoOn ? idsAnos?.['2026'].tab : undefined}
+        aria-label={disenoOn && !idsAnos ? '2026' : undefined}
         hidden={disenoOn && anoContexto !== '2026' ? true : undefined}
+        style={disenoOn && anoContexto !== '2026' ? { display: 'none' } : undefined}
       >
         {/* Back button for admins and consultores (school picker) */}
         {canSelectSchool && (
@@ -1692,11 +1711,16 @@ const TransversalContextDashboard: React.FC = () => {
         )}
       </div>
       {disenoOn && (
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6" hidden={anoContexto !== '2027'}>
+        <div
+          className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6"
+          hidden={anoContexto !== '2027'}
+          style={anoContexto !== '2027' ? { display: 'none' } : undefined}
+        >
           <Contexto2027
             key={`d27-${schoolId}`}
             schoolId={schoolId}
             hidden={anoContexto !== '2027'}
+            ids={idsAnos?.['2027']}
             onConfirmadoChange={setConfirmado2027}
           />
         </div>

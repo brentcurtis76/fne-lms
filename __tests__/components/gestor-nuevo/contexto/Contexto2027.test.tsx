@@ -353,3 +353,46 @@ describe('a reader (Sofía, consultora)', () => {
     expect(log.map((l) => l.url)).toEqual([`/api/school/diseno-2027/year?school_id=${SCHOOL}`]);
   });
 });
+
+describe('the panel while its tab is not chosen', () => {
+  it('stays mounted and is hidden by `hidden` and an own `display: none`, which a layout rule cannot beat', async () => {
+    // The built style sheet's order: the rule for `[hidden]`, then the panel's layout rule, as specific and later.
+    const sheet = document.createElement('style');
+    sheet.textContent = '[hidden]{display:none}.grid{display:grid}';
+    document.head.appendChild(sheet);
+    try {
+      // The control: an element with only the attribute and the layout rule is shown, which is the fault.
+      const control = document.createElement('div');
+      control.hidden = true;
+      control.className = 'grid';
+      document.body.appendChild(control);
+      expect(getComputedStyle(control).display).toBe('grid');
+      control.remove();
+
+      const view = await draw({ hidden: true });
+      const panel = screen.getByTestId('contexto-2027');
+      expect(panel).toHaveAttribute('hidden');
+      expect(panel.style.display).toBe('none');
+      expect(getComputedStyle(panel).display).toBe('none');
+
+      view.rerender(<Contexto2027 schoolId={SCHOOL} hidden={false} />);
+      await settle();
+      expect(screen.getByTestId('contexto-2027')).toBe(panel);
+      expect(panel).not.toHaveAttribute('hidden');
+      expect(panel.style.display).toBe('');
+      expect(getComputedStyle(panel).display).toBe('grid');
+      expect(log.filter((l) => l.url.startsWith('/api/school/diseno-2027/year'))).toHaveLength(1);
+    } finally {
+      sheet.remove();
+    }
+  });
+
+  it('carries the ids its tab gives it: its own id and the tab that names it', async () => {
+    await draw({ ids: { tab: 'anos-tab-2027', panel: 'anos-panel-2027' } });
+    const panel = screen.getByRole('tabpanel');
+    expect(panel).toBe(screen.getByTestId('contexto-2027'));
+    expect(panel.id).toBe('anos-panel-2027');
+    expect(panel).toHaveAttribute('aria-labelledby', 'anos-tab-2027');
+    expect(panel).not.toHaveAttribute('aria-label');
+  });
+});

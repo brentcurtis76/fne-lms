@@ -105,6 +105,11 @@ export default function EditorNuevo({
     );
   }
 
+  // The preview opens when its indicators arrive (the page's `openModulePreview`), so it can come up over a kit
+  // pop-up opened in the meantime. The page's Escape handler closes the preview first; the kit pop-ups under it
+  // are then not dismissable (no Escape, veil or X of their own), so one Escape closes one pop-up, as today.
+  const bajoVistaPrevia = vistaPrevia.isPreviewOpen && Boolean(vistaPrevia.previewModule);
+
   return (
     <>
       <div className={PAGINA_CONSTRUCTOR} data-testid="editor-nuevo">
@@ -121,10 +126,10 @@ export default function EditorNuevo({
       </div>
 
       {/* E-13: the six pop-ups */}
-      <ObjetivoDialogoNuevo {...objetivo} />
-      <ModuloDialogoNuevo {...modulo} />
-      <IndicadorDialogoNuevo {...indicador} />
-      <VersionesDialogoNuevo {...versiones} />
+      <ObjetivoDialogoNuevo {...objetivo} dismissable={!bajoVistaPrevia} />
+      <ModuloDialogoNuevo {...modulo} dismissable={!bajoVistaPrevia} />
+      <IndicadorDialogoNuevo {...indicador} dismissable={!bajoVistaPrevia} />
+      <VersionesDialogoNuevo {...versiones} dismissable={!bajoVistaPrevia} />
       <VistaPreviaNuevo {...vistaPrevia} />
       <ConfirmarEliminarDialogoNuevo
         open={eliminar.open}

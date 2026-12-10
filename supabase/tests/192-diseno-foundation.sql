@@ -174,7 +174,7 @@ SELECT ok(
   AND NOT EXISTS (SELECT 1 FROM aclexplode((SELECT proacl FROM pg_proc WHERE oid = f.sig::regprocedure)) a
                    WHERE a.grantee = 0)
   AND (SELECT proacl FROM pg_proc WHERE oid = f.sig::regprocedure) IS NOT NULL
-  AND 'search_path=public, pg_temp' = ANY ((SELECT proconfig FROM pg_proc WHERE oid = f.sig::regprocedure)),
+  AND 'search_path=public, pg_temp' = ANY ((SELECT proconfig FROM pg_proc WHERE oid = f.sig::regprocedure)::text[]),
   format('%s: EXECUTE anon=%s authenticated=%s service_role=%s, none for PUBLIC, search path pinned',
          f.sig, f.anon_x, f.auth_x, f.svc_x))
 FROM fn f ORDER BY f.sig;

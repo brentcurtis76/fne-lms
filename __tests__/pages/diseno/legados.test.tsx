@@ -13,12 +13,21 @@ const mocks = vi.hoisted(() => ({
   getServerSideUser: vi.fn(),
   createServiceRoleClient: vi.fn(),
   createPagesServerClient: vi.fn(),
+  getForcedPasswordChangeVerdict: vi.fn(),
+  checkLegadosAccess: vi.fn(),
 }));
 
 vi.mock('../../../lib/api-auth', () => ({
   getServerSideUser: mocks.getServerSideUser,
   createServiceRoleClient: mocks.createServiceRoleClient,
+  getForcedPasswordChangeVerdict: mocks.getForcedPasswordChangeVerdict,
 }));
+// The real rule, watched: the forced-password tests prove it is never asked.
+vi.mock('../../../lib/diseno/legados', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../lib/diseno/legados')>();
+  mocks.checkLegadosAccess.mockImplementation(actual.checkLegadosAccess);
+  return { ...actual, checkLegadosAccess: mocks.checkLegadosAccess };
+});
 vi.mock('@supabase/auth-helpers-nextjs', () => ({ createPagesServerClient: mocks.createPagesServerClient }));
 vi.mock('../../../components/layout/MainLayout', () => ({
   default: ({ children, breadcrumbs }: { children: React.ReactNode; breadcrumbs: Array<{ label: string }> }) => (
@@ -35,13 +44,55 @@ const context = {} as any;
 
 function signIn(who: PersonKey | null, on: number[] = [SCHOOL_A]) {
   const world = newWorld(on);
+  const session = who ? sessionClient(world, who) : { rpc: vi.fn(), from: vi.fn() };
+  const service = serviceClient();
   mocks.getServerSideUser.mockResolvedValue(who ? { id: PEOPLE[who].id } : null);
-  mocks.createPagesServerClient.mockReturnValue(who ? sessionClient(world, who) : { rpc: vi.fn(), from: vi.fn() });
-  mocks.createServiceRoleClient.mockReturnValue(serviceClient());
+  mocks.createPagesServerClient.mockReturnValue(session);
+  mocks.createServiceRoleClient.mockReturnValue(service);
+  return { session, service };
 }
 
 describe('getServerSideProps', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getForcedPasswordChangeVerdict.mockResolvedValue('allowed');
+  });
+
+  it('asks the forced-password rule for the verified person, on the service client', async () => {
+    const { service } = signIn('nora');
+    await getServerSideProps(context);
+    expect(mocks.getForcedPasswordChangeVerdict).toHaveBeenCalledTimes(1);
+    expect(mocks.getForcedPasswordChangeVerdict).toHaveBeenCalledWith(service, PEOPLE.nora.id);
+  });
+
+  it.each([
+    ['held for a password change', 'required'],
+    ['whose state cannot be read', 'unavailable'],
+  ])('Nora (admin) %s gets "not found"; no access check and no database call', async (_label, verdict) => {
+    const { session, service } = signIn('nora');
+    mocks.getForcedPasswordChangeVerdict.mockResolvedValue(verdict);
+    await expect(getServerSideProps(context)).resolves.toEqual({ notFound: true });
+    expect(mocks.checkLegadosAccess).not.toHaveBeenCalled();
+    expect(service.from).not.toHaveBeenCalled();
+    expect(service.rpc).not.toHaveBeenCalled();
+    expect(session.rpc).not.toHaveBeenCalled();
+    expect(session.from).not.toHaveBeenCalled();
+  });
+
+  it('a forced-password check that throws is "not found", with no access check', async () => {
+    signIn('nora');
+    mocks.getForcedPasswordChangeVerdict.mockRejectedValue(new Error('fetch failed'));
+    await expect(getServerSideProps(context)).resolves.toEqual({ notFound: true });
+    expect(mocks.checkLegadosAccess).not.toHaveBeenCalled();
+  });
+
+  it('Sofía (consultor) held for a password change gets "not found"', async () => {
+    const { session } = signIn('sofia');
+    mocks.getForcedPasswordChangeVerdict.mockResolvedValue('required');
+    await expect(getServerSideProps(context)).resolves.toEqual({ notFound: true });
+    expect(mocks.checkLegadosAccess).not.toHaveBeenCalled();
+    expect(session.rpc).not.toHaveBeenCalled();
+  });
 
   it('Nora (admin) gets the page with the switch', async () => {
     signIn('nora');

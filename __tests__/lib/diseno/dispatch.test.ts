@@ -4,7 +4,7 @@
  * follows the committed functions of 20261211100100_diseno_notice_ledger.sql (verdicts send / defer / final /
  * stop; every email answer final; a sealed email never called again). Invented people; fakes only.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   createInAppNotification: vi.fn(),
@@ -25,11 +25,19 @@ vi.mock('../../../lib/notificationService', () => ({
   },
 }));
 vi.mock('../../../lib/email/outbound-policy', () => ({ authorizeUserEmail: mocks.authorizeUserEmail }));
-vi.mock('../../../lib/email/provider', () => ({
-  deliverOutboundEmail: mocks.deliverOutboundEmail,
-  resolveSender: mocks.resolveSender,
-}));
-vi.mock('../../../lib/email/outbox', () => ({ captureOutboundEmail: mocks.captureOutboundEmail }));
+// `isDeliveryConfigured` and `outboxPath` are the real ones, read from the (stubbed) environment.
+vi.mock('../../../lib/email/provider', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../lib/email/provider')>();
+  return {
+    isDeliveryConfigured: actual.isDeliveryConfigured,
+    deliverOutboundEmail: mocks.deliverOutboundEmail,
+    resolveSender: mocks.resolveSender,
+  };
+});
+vi.mock('../../../lib/email/outbox', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../lib/email/outbox')>();
+  return { outboxPath: actual.outboxPath, captureOutboundEmail: mocks.captureOutboundEmail };
+});
 vi.mock('../../../lib/email/notifications', () => ({
   platformPath: (path: string) => path,
   buildNotificationEmail: ({ title, description, url }: { title: string; description: string; url: string }) => ({
@@ -44,6 +52,7 @@ import { DISENO_ACTIVADO_TITLE } from '../../../lib/diseno/notices/render';
 
 const ANA = 'inventada-ana-fuentes';
 const PABLO = 'inventada-pablo-rey';
+const LUIS = 'inventada-luis-mora';
 
 interface LedgerRow {
   id: string;
@@ -230,12 +239,21 @@ const run = (client: any, owner = 'prueba:run-1') => dispatchDisenoNotices(clien
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv('RESEND_API_KEY', 'clave-inventada-de-prueba');
+  vi.stubEnv('EMAIL_FROM_ADDRESS', '');
+  vi.stubEnv('E2E_MAIL_OUTBOX', '');
+  vi.stubEnv('VERCEL', '');
+  vi.stubEnv('VERCEL_ENV', '');
   mocks.getNotificationPreference.mockResolvedValue({ email_enabled: true, in_app_enabled: true });
   mocks.resolveEmailChannel.mockResolvedValue(true);
   mocks.authorizeUserEmail.mockResolvedValue({ kind: 'allow', scope: 'client', schoolId: 501 });
   mocks.resolveSender.mockReturnValue('Genera <avisos@ejemplo.test>');
   mocks.createInAppNotification.mockImplementation(async (_c: unknown, data: { idempotency_key: string }) => ({ id: `bell-${data.idempotency_key.length}` }));
   mocks.deliverOutboundEmail.mockResolvedValue({ status: 'provider_accepted', providerMessageId: 'msg-inventado-1' });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe('dispatchDisenoNotices: the happy path', () => {
@@ -420,9 +438,128 @@ describe('dispatchDisenoNotices: errors', () => {
     log.mockRestore();
   });
 
-  it('rows claimed after the budget is spent are released untouched', async () => {
+  it('time runs out after a claim of several rows: every row not yet worked is released, with no bell and no email', async () => {
+    let now = 1_000_000;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    // The budget is spent while the first claimed row is being worked (during its one provider call).
+    mocks.deliverOutboundEmail.mockImplementation(async () => {
+      now += 60_000;
+      return { status: 'provider_accepted', providerMessageId: 'msg-inventado-1' };
+    });
+    const ledger = fakeLedger([ledgerRow('n-ana', ANA), ledgerRow('n-pablo', PABLO), ledgerRow('n-luis', LUIS)]);
+    try {
+      const summary = await dispatchDisenoNotices(ledger.client, { owner: 'prueba:sin-tiempo', limit: 10, budgetMs: 30_000 });
+      expect(summary).toMatchObject({ claimed: 3, processed: 1, bellsCreated: 1, emailsSent: 1, errors: 0 });
+    } finally {
+      clock.mockRestore();
+    }
+
+    // One claim, of all three; no second claim once time is out.
+    const claims = ledger.calls.filter((c) => c.fn === 'diseno_notice_claim');
+    expect(claims).toHaveLength(1);
+
+    // The first row was worked to the end.
+    expect(ledger.rows[0]).toMatchObject({ status: 'closed', bell_status: 'created', email_status: 'accepted', lease_owner: null });
+    expect(mocks.createInAppNotification).toHaveBeenCalledTimes(1);
+    expect(mocks.createInAppNotification.mock.calls[0][1].user_id).toBe(ANA);
+    expect(mocks.deliverOutboundEmail).toHaveBeenCalledTimes(1);
+    expect(mocks.deliverOutboundEmail.mock.calls[0][0].message.to).toBe(`${ANA}@correo.ejemplo.test`);
+
+    // The others: released, nothing else asked for them, nothing outward, still due for a later run.
+    for (const row of ledger.rows.slice(1)) {
+      const forRow = ledger.calls.filter((c) => c.args.p_id === row.id).map((c) => c.fn);
+      expect(forRow).toEqual(['diseno_notice_release']);
+      expect(row).toMatchObject({
+        status: 'pending',
+        lease_owner: null,
+        idempotency_key: null,
+        bell_status: 'pending',
+        email_status: 'pending',
+        email_attempts: 0,
+        email_snapshot: null,
+      });
+    }
+    expect(mocks.captureOutboundEmail).toHaveBeenCalledTimes(1);
+  });
+});
+
+/** Switching the school on again, as `diseno_notice_enqueue(..., p_reactivate => true)` does to an existing row. */
+function reactivate(row: LedgerRow) {
+  const bellBack = ['skipped_pref', 'dropped', 'expired'].includes(row.bell_status);
+  const emailBack = row.email_attempts === 0 && ['skipped_pref', 'refused', 'dropped', 'expired'].includes(row.email_status);
+  if (row.status === 'closed' && !bellBack && !emailBack) return;
+  if (bellBack) row.bell_status = 'pending';
+  if (emailBack) Object.assign(row, { email_status: 'pending', email_code: null });
+  row.status = 'pending';
+}
+
+describe('dispatchDisenoNotices: delivery not configured', () => {
+  it('no provider key: no seal and no provider call; the email is left refused with no attempt, and comes back', async () => {
+    vi.stubEnv('RESEND_API_KEY', '');
     const ledger = fakeLedger([ledgerRow('n-ana', ANA)]);
-    await dispatchDisenoNotices(ledger.client, { owner: 'prueba:sin-tiempo', limit: 5, budgetMs: 0 });
-    expect(ledger.calls).toHaveLength(0);
+    await run(ledger.client);
+
+    expect(mocks.deliverOutboundEmail).not.toHaveBeenCalled();
+    expect(mocks.captureOutboundEmail).not.toHaveBeenCalled();
+    const begin = ledger.calls.find((c) => c.fn === 'diseno_notice_email_begin');
+    expect(begin?.args).toMatchObject({ p_gate: 'refused:not_configured', p_message: null });
+    expect(ledger.calls.some((c) => c.fn === 'diseno_notice_email_done')).toBe(false);
+    // Not closed for good: never sealed, no attempt, not cancelled; the bell went out as usual.
+    expect(ledger.rows[0]).toMatchObject({
+      bell_status: 'created',
+      email_status: 'refused',
+      email_code: 'not_configured',
+      email_attempts: 0,
+      email_snapshot: null,
+      lease_owner: null,
+    });
+
+    // A later run while the key is still missing calls nothing either.
+    await run(ledger.client, 'prueba:run-2');
+    expect(mocks.deliverOutboundEmail).not.toHaveBeenCalled();
+
+    // The key is configured and the school is switched on again: exactly one provider call, and no second bell.
+    vi.stubEnv('RESEND_API_KEY', 'clave-inventada-de-prueba');
+    reactivate(ledger.rows[0]);
+    expect(ledger.rows[0]).toMatchObject({ status: 'pending', email_status: 'pending' });
+    await run(ledger.client, 'prueba:run-3');
+    await run(ledger.client, 'prueba:run-4');
+    expect(mocks.deliverOutboundEmail).toHaveBeenCalledTimes(1);
+    expect(mocks.createInAppNotification).toHaveBeenCalledTimes(1);
+    expect(ledger.rows[0]).toMatchObject({ status: 'closed', email_status: 'accepted', email_attempts: 1 });
+  });
+
+  it('an invalid sender is refused the same way, before any seal', async () => {
+    mocks.resolveSender.mockReturnValue(null);
+    const ledger = fakeLedger([ledgerRow('n-ana', ANA)]);
+    await run(ledger.client);
+    expect(mocks.deliverOutboundEmail).not.toHaveBeenCalled();
+    expect(ledger.rows[0]).toMatchObject({ email_status: 'refused', email_code: 'not_configured', email_attempts: 0 });
+  });
+
+  it('the test stack outbox (no key, E2E_MAIL_OUTBOX set) keeps its path: sealed, captured once, one deliver call', async () => {
+    vi.stubEnv('RESEND_API_KEY', '');
+    vi.stubEnv('E2E_MAIL_OUTBOX', '/tmp/salida-inventada.jsonl');
+    mocks.deliverOutboundEmail.mockResolvedValue({ status: 'not_configured' });
+    const ledger = fakeLedger([ledgerRow('n-ana', ANA)]);
+    await run(ledger.client);
+    await run(ledger.client, 'prueba:run-2');
+    expect(mocks.captureOutboundEmail).toHaveBeenCalledTimes(1);
+    expect(mocks.captureOutboundEmail.mock.calls[0][0]).toMatchObject({ to: `${ANA}@correo.ejemplo.test`, subject: DISENO_ACTIVADO_TITLE });
+    expect(mocks.deliverOutboundEmail).toHaveBeenCalledTimes(1);
+    expect(ledger.rows[0]).toMatchObject({ email_status: 'cancelled_after_ambiguous', email_attempts: 1 });
+  });
+
+  it('the outbox is ignored on a Vercel deployment: no key there means refused, not sealed', async () => {
+    vi.stubEnv('RESEND_API_KEY', '');
+    vi.stubEnv('E2E_MAIL_OUTBOX', '/tmp/salida-inventada.jsonl');
+    vi.stubEnv('VERCEL', '1');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const ledger = fakeLedger([ledgerRow('n-ana', ANA)]);
+    await run(ledger.client);
+    log.mockRestore();
+    expect(mocks.captureOutboundEmail).not.toHaveBeenCalled();
+    expect(mocks.deliverOutboundEmail).not.toHaveBeenCalled();
+    expect(ledger.rows[0]).toMatchObject({ email_status: 'refused', email_code: 'not_configured', email_attempts: 0 });
   });
 });

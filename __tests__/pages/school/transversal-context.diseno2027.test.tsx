@@ -165,6 +165,17 @@ function onScenario(roles: typeof DIRECTIVO, canWrite: boolean, extra: Record<st
   };
 }
 
+/** Shown: neither the attribute nor an own `display: none`. */
+function expectShown(el: HTMLElement) {
+  expect(el).not.toHaveAttribute('hidden');
+  expect(el.style.display).not.toBe('none');
+}
+/** Hidden: the attribute (for assistive technology) and an own `display: none` (no class can beat it). */
+function expectHidden(el: HTMLElement) {
+  expect(el).toHaveAttribute('hidden');
+  expect(el.style.display).toBe('none');
+}
+
 const writesOf = (log: unknown[]) =>
   (requestsOf(log) as Array<{ fetch?: string }>).filter((r) => r.fetch && !r.fetch.startsWith('GET '));
 
@@ -184,7 +195,9 @@ describe.each(['clasico', 'nuevo'] as const)('on (%s)', (look) => {
     expect(screen.getByRole('tablist', { name: 'Año del contexto transversal' })).toBeTruthy();
     const card = screen.getByTestId('course-card-c-libre');
     expect(card.closest('[hidden]')).toBeNull();
-    expect(screen.getByTestId('contexto-2027')).toHaveAttribute('hidden');
+    expectShown(screen.getByTestId('contexto-2026'));
+    expectHidden(screen.getByTestId('contexto-2027'));
+    if (look === 'clasico') expectHidden(screen.getByTestId('contexto-2027').parentElement!);
 
     // 2026 asks what it asks today: the same requests as a run with the switch off, apart from the 2027 ones.
     const onLog = requestsOf(fakes.log).filter((e) => !isDiseno(e));
@@ -206,15 +219,43 @@ describe.each(['clasico', 'nuevo'] as const)('on (%s)', (look) => {
     await settle();
     expect(card.closest('[hidden]')).not.toBeNull();
     expect(card.isConnected).toBe(true);
-    expect(screen.getByTestId('contexto-2027')).not.toHaveAttribute('hidden');
+    expectHidden(screen.getByTestId('contexto-2026'));
+    expect(screen.getByTestId('contexto-2026').contains(card)).toBe(true);
+    expectShown(screen.getByTestId('contexto-2027'));
+    if (look === 'clasico') expectShown(screen.getByTestId('contexto-2027').parentElement!);
     expect(screen.getByText('Personas a cargo en 2027')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('tab', { name: '2026' }));
     await settle();
     expect(card.closest('[hidden]')).toBeNull();
+    expectShown(screen.getByTestId('contexto-2026'));
+    expectHidden(screen.getByTestId('contexto-2027'));
+    if (look === 'clasico') expectHidden(screen.getByTestId('contexto-2027').parentElement!);
     expect(screen.getByTestId('via-responsibles-section')).toBe(vias);
     expect(screen.getByTestId('course-card-c-libre')).toBe(card);
     expect(requestsOf(fakes.log).length).toBe(before);
+  });
+
+  it('each tab controls a panel that exists, and each panel is named by its tab', async () => {
+    await open(onScenario(DIRECTIVO, true));
+    const panels = {
+      '2026': screen.getByTestId('contexto-2026'),
+      '2027': screen.getByTestId('contexto-2027'),
+    };
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs).toHaveLength(2);
+    for (const [at, year] of (['2026', '2027'] as const).entries()) {
+      const tab = tabs[at];
+      const panel = panels[year];
+      const controls = tab.getAttribute('aria-controls');
+      expect(controls).toBeTruthy();
+      expect(document.getElementById(controls!)).toBe(panel);
+      expect(panel).toHaveAttribute('role', 'tabpanel');
+      expect(panel).toHaveAttribute('aria-labelledby', tab.id);
+      expect(document.getElementById(tab.id)).toBe(tab);
+    }
+    // The 2026 panel is the one shown, and the accessible tree finds it by its tab's name.
+    expect(screen.getByRole('tabpanel', { name: '2026' })).toBe(panels['2026']);
   });
 
   it('nothing is written before «Guardar», and the 2027 tab never calls today’s write routes', async () => {

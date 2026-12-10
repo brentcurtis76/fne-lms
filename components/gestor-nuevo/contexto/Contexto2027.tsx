@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/kit';
 import { cx } from '@/components/ui/kit/cx';
 import { GRADE_LEVEL_LABELS, type GradeLevel } from '@/types/assessment-builder';
+import type { IdsAno } from './Contexto2027Pestanas';
 import {
   GRADE_ORDER,
   courseLabel,
@@ -42,8 +43,13 @@ import {
  */
 export interface Contexto2027Props {
   schoolId: number;
-  /** The tab is not selected: the panel stays mounted and is hidden. */
+  /**
+   * The tab is not selected: the panel stays mounted and is hidden, by the `hidden` attribute (for assistive
+   * technology) and by `display: none` in its style attribute, which no layout class of the panel can override.
+   */
   hidden?: boolean;
+  /** The kit's ids for this panel: its own (`panel`, what the tab's `aria-controls` names) and its tab's. */
+  ids?: IdsAno;
   /** Tells the page whether the 2027 version is confirmed (the tab's name). */
   onConfirmadoChange?: (confirmado: boolean) => void;
 }
@@ -126,7 +132,7 @@ function Pasos({ states }: { states: [StepState, StepState, StepState] }) {
 
 const fecha = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('es-CL') : '');
 
-export default function Contexto2027({ schoolId, hidden = false, onConfirmadoChange }: Contexto2027Props) {
+export default function Contexto2027({ schoolId, hidden = false, ids, onConfirmadoChange }: Contexto2027Props) {
   const [data, setData] = React.useState<YearAnswer | null>(null);
   const [candidates, setCandidates] = React.useState<CandidatesAnswer | null>(null);
   const [loadError, setLoadError] = React.useState(false);
@@ -182,7 +188,16 @@ export default function Contexto2027({ schoolId, hidden = false, onConfirmadoCha
   };
 
   const panel = (children: React.ReactNode) => (
-    <div role="tabpanel" aria-label="2027" hidden={hidden} data-testid="contexto-2027" className="grid gap-6">
+    <div
+      role="tabpanel"
+      id={ids?.panel}
+      aria-labelledby={ids?.tab}
+      aria-label={ids ? undefined : '2027'}
+      hidden={hidden}
+      style={hidden ? { display: 'none' } : undefined}
+      data-testid="contexto-2027"
+      className="grid gap-6"
+    >
       {children}
     </div>
   );

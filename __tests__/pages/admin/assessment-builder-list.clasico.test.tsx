@@ -17,7 +17,29 @@ import React from 'react';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanup, fireEvent, render } from '@testing-library/react';
-import { afterEach, beforeEach, describe, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// The machine must not reach the digests (send-back 1, point 5). With `threads: false` Vitest runs every jsdom
+// file of a run in ONE child process, one after the other, so the zone of the shell or one left by an earlier file
+// reached the dates of the rows. The zone is fixed here, before anything else runs, to one the digests were
+// produced under (America/Santiago; Node reads a change of `process.env.TZ` at run time in a child process), and
+// given back after the file.
+const ORIGINAL_TZ = vi.hoisted(() => {
+  const before = process.env.TZ;
+  process.env.TZ = 'America/Santiago';
+  return before;
+});
+afterAll(() => {
+  if (ORIGINAL_TZ === undefined) delete process.env.TZ;
+  else process.env.TZ = ORIGINAL_TZ;
+});
+
+describe('the machine does not reach the pins', () => {
+  it('the zone fixed at the top of this file took (America/Santiago)', () => {
+    expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe('America/Santiago');
+    expect(new Date('2026-11-02T12:00:00Z').getHours()).toBe(9);
+  });
+});
 import { makePin, serialise } from '../../helpers/pin';
 import { fakeFetch, hookSignature, logText, reset, settle, type Scenario } from '../../helpers/gc3bFakes';
 import { T_DRAFT, T_LID, T_OLD, T_PUB, clickAction, clickText, flush, listaScenario, stubConfirm } from '../../helpers/gc4AFakes';

@@ -641,6 +641,7 @@ describe('D5 — the schedule', () => {
       { path: '/api/cron/assessment-delivery', schedule: '* * * * *' },
       // Correos release 3: the per-minute campaign sending run.
       { path: '/api/cron/correos-envios', schedule: '* * * * *' },
+      { path: '/api/cron/diseno-daily', schedule: '0 * * * *' },
     ]);
   });
 });

@@ -1,7 +1,7 @@
 # Reportes
 
 Area `13-reportes`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `51afe412f` (2026-12-09).
+Read from commit `1567d7273` (2026-12-10).
 
 3 screen files, 10 API files, 21 pieces.
 

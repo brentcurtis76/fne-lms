@@ -1,7 +1,7 @@
 # Panel (Mi Panel)
 
 Area `02-panel`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `51afe412f` (2026-12-09).
+Read from commit `1567d7273` (2026-12-10).
 
 1 screen files, 6 API files, 56 pieces.
 
@@ -20,7 +20,7 @@ File `pages/dashboard.tsx` · 100 lines · frame: MainLayout
 - Menu: «Mi Panel» → `/dashboard` — everyone signed in (`Sidebar.tsx` l.118)
 - Middleware: no role rule. Signed-out visitor: not stopped by the middleware. Forced password change holds this page: yes.
 - In the page: no access check found by the script.
-- Linked from: `components/DynamicFavicon.tsx:17`, `components/LessonBreadcrumb.tsx:112`, `components/auth/AuthWrapper.tsx:54`, `components/auth/AuthWrapper.tsx:67`, `components/auth/ProtectedRoute.tsx:43`, `components/gestor-nuevo/contexto/ContextoTransversalNuevo.tsx:192`, `components/gestor-nuevo/plan/PlanMigracionNuevo.tsx:83`, `components/layout/Sidebar.tsx:121`, `components/notifications/ModernNotificationCenter.tsx:303`, `components/notifications/ModernNotificationCenter.tsx:328`, `components/notifications/NotificationDropdown.tsx:132`, `components/notifications/NotificationDropdown.tsx:157` and 126 more
+- Linked from: `components/DynamicFavicon.tsx:17`, `components/LessonBreadcrumb.tsx:112`, `components/auth/AuthWrapper.tsx:54`, `components/auth/AuthWrapper.tsx:67`, `components/auth/ProtectedRoute.tsx:43`, `components/gestor-nuevo/constructor/ConstructorCrearNuevo.tsx:71`, `components/gestor-nuevo/constructor/ConstructorListaNuevo.tsx:154`, `components/gestor-nuevo/constructor/EditorNuevo.tsx:86`, `components/gestor-nuevo/constructor/ExpectativasNuevo.tsx:118`, `components/gestor-nuevo/contexto/ContextoTransversalNuevo.tsx:192`, `components/gestor-nuevo/plan/PlanMigracionNuevo.tsx:83`, `components/layout/Sidebar.tsx:121` and 130 more
 - Tests: browser tests that CI runs: `tests/e2e/auth-lifecycle.spec.ts`, `tests/e2e/ci-fixture.spec.ts`, `tests/e2e/correos-campanas.spec.ts`, `tests/e2e/correos-listas-contactos.spec.ts`, `tests/e2e/footer-heading-order.spec.ts`, `tests/e2e/look-frame.spec.ts`, `tests/e2e/look-panel.spec.ts`, `tests/e2e/look-switch.spec.ts`, `tests/e2e/notification-settings.spec.ts`, `tests/e2e/pasantias-leads-admin.spec.ts`; browser tests CI skips: `tests/e2e/notification-bounce.spec.ts`, `tests/e2e/notification-catalog-links.spec.ts`, `tests/e2e/notification-insert-boundary.spec.ts`, `tests/e2e/panel-pin.spec.ts`, `tests/qa/auth-redirects.spec.ts`; unit tests of the page: `__tests__/pages/dashboard.nuevo.test.tsx`, `__tests__/pages/dashboard.samePanel.test.tsx`.
 - QA scenarios that name this address: admin 1, community_manager 2.
 

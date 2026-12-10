@@ -54,6 +54,9 @@ import {
 } from '@/types/assessment-builder';
 import { buildFrequencyConfig, validateFrequencyConfig } from '@/lib/services/assessment-builder/frequencyConfig';
 import { validateProfundidadDescriptors } from '@/lib/validation/profundidadValidator';
+import { useLook } from '@/contexts/LookContext';
+import EditorNuevo from '@/components/gestor-nuevo/constructor/EditorNuevo';
+import { CRUMBS_CONSTRUCTOR_HIJO } from '@/components/gestor-nuevo/constructor/constructorNuevo';
 
 const STATUS_LABELS: Record<string, { label: string; bgColor: string; textColor: string }> = {
   draft: { label: 'Borrador', bgColor: 'bg-yellow-100', textColor: 'text-yellow-800' },
@@ -1310,6 +1313,10 @@ const TemplateEditor: React.FC = () => {
     return () => clearTimeout(timeout);
   }, [demoSearchQuery, demoUsers]);
 
+  // Redesign, release GC4: the new look (an account that chose it) draws its own view of this page's state;
+  // while the look is unknown it counts as today's.
+  const isNuevo = useLook().look === 'nuevo';
+
   const handleGrantDemoAccess = async () => {
     if (!template || selectedDemoUsers.length === 0) return;
     setGrantingAccess(true);
@@ -1401,6 +1408,152 @@ const TemplateEditor: React.FC = () => {
   const confirmArchive = () => {
     requestConfirm('archive-template', () => handleArchive());
   };
+
+  // The new look: the same states on the same conditions, in the same order, inside the frame. Every value,
+  // setter and handler below is the page's own; nothing is held by the view (a restore remounts it).
+  if (isNuevo) {
+    const estado =
+      loading || hasPermission === null ? 'cargando' : hasPermission === false ? 'denegado' : !template ? 'no-encontrado' : 'principal';
+    // Today's derived values (below, before the main return), worked out the same way.
+    const nuevoIsDraft = template?.status === 'draft';
+    const nuevoIsArchived = template?.is_archived === true;
+    const nuevoCanEdit = !nuevoIsArchived && isAdmin;
+    return (
+      <MainLayout
+        user={user}
+        currentPage="assessment-builder"
+        pageTitle=""
+        breadcrumbs={CRUMBS_CONSTRUCTOR_HIJO}
+        isAdmin={estado !== 'denegado'}
+        onLogout={handleLogout}
+        avatarUrl={avatarUrl}
+      >
+        <EditorNuevo
+          estado={estado}
+          template={estado === 'principal' ? template : null}
+          cabecera={{
+            isDraft: nuevoIsDraft,
+            isArchived: nuevoIsArchived,
+            canEdit: nuevoCanEdit,
+            isAdmin,
+            usageStats,
+            modules,
+            isEditingTemplate,
+            setIsEditingTemplate,
+            templateForm,
+            setTemplateForm,
+            isSaving,
+            handleUpdateTemplate,
+            openVersionHistory,
+            pendingConfirm,
+            executeConfirm,
+            cancelConfirm,
+            isDeleting,
+            handleDelete,
+            isArchiving,
+            handleRestore,
+            isDuplicating,
+            confirmDuplicate,
+            confirmArchive,
+            isPublishing,
+            handlePublish,
+            publishStep,
+            setPublishStep,
+            deliveryPreviewText: publishDeliveryPreviewText(deliveryPreview),
+            executePublish,
+          }}
+          objetivos={{
+            objectives,
+            setObjectives,
+            modules,
+            canEdit: nuevoCanEdit,
+            openObjectiveModal,
+            openModuleModal,
+            openIndicatorModal,
+            toggleModuleExpand,
+            openModulePreview,
+            pendingConfirm,
+            executeConfirm,
+            cancelConfirm,
+            confirmDeleteObjective,
+            confirmDeleteModule,
+            confirmDeleteIndicator,
+          }}
+          demo={{
+            isArchived: nuevoIsArchived,
+            isAdmin,
+            isDemoSectionOpen,
+            handleDemoSectionToggle,
+            copyDemoLink,
+            demoSearchQuery,
+            setDemoSearchQuery,
+            demoSearching,
+            demoSearchResults,
+            selectedDemoUsers,
+            setSelectedDemoUsers,
+            grantingAccess,
+            handleGrantDemoAccess,
+            demoUsers,
+            loadingDemoUsers,
+            revokingUserId,
+            handleRevokeDemoAccess,
+          }}
+          objetivo={{
+            isObjectiveModalOpen,
+            setIsObjectiveModalOpen,
+            editingObjective,
+            objectiveForm,
+            setObjectiveForm,
+            isSaving,
+            handleSaveObjective,
+          }}
+          modulo={{
+            isModuleModalOpen,
+            setIsModuleModalOpen,
+            editingModule,
+            moduleForm,
+            setModuleForm,
+            isSaving,
+            handleSaveModule,
+          }}
+          indicador={{
+            isIndicatorModalOpen,
+            setIsIndicatorModalOpen,
+            editingIndicator,
+            isFirstIndicatorLocked,
+            indicatorForm,
+            setIndicatorForm,
+            isSaving,
+            handleSaveIndicator,
+            checkFrequencyConfig: () => validateFrequencyConfig(frequencyConfigFromForm()),
+          }}
+          versiones={{
+            isVersionHistoryOpen,
+            setIsVersionHistoryOpen,
+            loadingVersions,
+            versions,
+          }}
+          vistaPrevia={{
+            isPreviewOpen,
+            setIsPreviewOpen,
+            previewModule,
+            previewCoberturaAnswer,
+            setPreviewCoberturaAnswer,
+          }}
+          eliminar={{
+            open: showDeleteConfirm && !!deleteConfirmData,
+            counts: deleteConfirmData?.counts,
+            busy: isDeleting,
+            onCancel: () => {
+              setShowDeleteConfirm(false);
+              setDeleteConfirmData(null);
+            },
+            onConfirm: () => executeDelete(true),
+          }}
+        />
+      </MainLayout>
+    );
+  }
 
   // Loading state
   if (loading || hasPermission === null) {

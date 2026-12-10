@@ -4,8 +4,8 @@
  "note": "",
  "routesOnly": false,
  "readFrom": {
-  "commit": "51afe412fb6bda2ad7e4d22fe4a0dcaaed659afa",
-  "date": "2026-12-09T21:32:02-03:00"
+  "commit": "1567d7273bcdcce45941b181790f95893d437645",
+  "date": "2026-12-10T13:12:28-03:00"
  },
  "screens": [
   {
@@ -605,14 +605,14 @@
      "lib/frontend-auth-utils.ts:405",
      "lib/look.ts:94",
      "middleware.ts:128",
-     "pages/admin/assessment-builder/[templateId]/expectations.tsx:180",
-     "pages/admin/assessment-builder/[templateId]/expectations.tsx:801",
-     "pages/admin/assessment-builder/[templateId]/index.tsx:1381",
-     "pages/admin/assessment-builder/[templateId]/index.tsx:335",
-     "pages/admin/assessment-builder/create.tsx:231",
-     "pages/admin/assessment-builder/create.tsx:46",
-     "pages/admin/assessment-builder/index.tsx:348",
-     "pages/admin/assessment-builder/index.tsx:64",
+     "pages/admin/assessment-builder/[templateId]/expectations.tsx:183",
+     "pages/admin/assessment-builder/[templateId]/expectations.tsx:808",
+     "pages/admin/assessment-builder/[templateId]/index.tsx:1388",
+     "pages/admin/assessment-builder/[templateId]/index.tsx:338",
+     "pages/admin/assessment-builder/create.tsx:238",
+     "pages/admin/assessment-builder/create.tsx:49",
+     "pages/admin/assessment-builder/index.tsx:360",
+     "pages/admin/assessment-builder/index.tsx:68",
      "pages/admin/assignment-matrix.tsx:30",
      "pages/admin/assignment-matrix.tsx:61",
      "pages/admin/assignment-overview.tsx:113",

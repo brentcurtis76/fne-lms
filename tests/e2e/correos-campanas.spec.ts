@@ -378,6 +378,8 @@ test.describe('Correos campaigns — admin', () => {
 
     // P4 on the screen: a malformed address is refused by the server, announced, and nothing new is in the outbox.
     const outboxBeforeBad = readOutbox().length;
+    // The Enter below is only heard once the preview has loaded again after the reload.
+    await expect(page.getByTestId('correos-campana-prueba')).toBeEnabled({ timeout: 30_000 });
     await testField.fill(`persona.${STAMP}@sin-punto`);
     await testField.press('Enter');
     await expect(testResult).toContainText('Escribe una sola dirección de correo válida', { timeout: 30_000 });

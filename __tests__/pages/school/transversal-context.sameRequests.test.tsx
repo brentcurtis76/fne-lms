@@ -39,6 +39,7 @@ vi.mock('@/components/layout/FunctionalPageHeader', async () => ({
 }));
 vi.mock('@/contexts/LookContext', async () => ({ useLook: (await import('../../helpers/gc3aFakes')).useFakeLook }));
 
+vi.mock('@/lib/diseno/statusClient', () => ({ DISENO_STATUS_PATH: '/api/school/diseno-2027/status', fetchDisenoStatus: async () => false }))
 import TransversalContextDashboard from '@/pages/school/transversal-context/index';
 
 beforeEach(() => {

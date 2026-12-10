@@ -45,6 +45,7 @@ vi.mock('../../../components/layout/FunctionalPageHeader', () => ({
   ResponsiveFunctionalPageHeader: ({ title }: { title: string }) => <div data-testid="page-header"><h1>{title}</h1></div>,
 }));
 
+vi.mock('@/lib/diseno/statusClient', () => ({ DISENO_STATUS_PATH: '/api/school/diseno-2027/status', fetchDisenoStatus: async () => false }))
 import TransversalContextDashboard from '../../../pages/school/transversal-context/index';
 
 const SCHOOL_ID = 42;

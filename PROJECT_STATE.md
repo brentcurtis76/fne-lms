@@ -1,3 +1,11 @@
+## D27-0 — Diseño 2027, release 0: the per-school switch table (2026-12-10, built and proven locally on main after pull request 236; not pushed)
+
+Branch `feat/d27-0-switch` on main (`e98b4434`), commits `14792b8d` and `808f9862`. Record and reviewer notes: `docs/planning/reviews/diseno-2027-r0-review-request.md`. The first release of «Diseño 2027», a new component of the Gestor de Cambio that FNE admins will switch on school by school.
+
+- **What changed:** one additive migration, `supabase/migrations/20261210100000_diseno_school_switch.sql`, adds `public.diseno_school_switch` (one row per school; a school without a row is off). Nothing reads or writes it yet and no screen changes.
+- **Rules that hold from now on:** only FNE admins read, add and change a switch row; nobody deletes one directly (switching off is an update); the row goes with its school and survives the removal of the person who set it; `anon` and `service_role` hold no right on the table until a later migration adds exactly what it needs. Database changes of this component only add.
+- **Proof:** type-check 0 errors, lint 0, the whole unit suite passes (25,673 passed, 19 skipped), the migration guards pass, a fresh local stack applies every migration and builds, the whole database suite passes (133 files, 12,690 tests; the new file `supabase/tests/191-diseno-school-switch.sql` with 41), two code readings (one send-back, mended), a read-only scripted look in a browser on both looks and a phone width.
+
 ## RD-GC4 — platform redesign, phase 6, gestor de cambio: the four Constructor de Registros screens, behind the switch (2026-12-10, built and proven locally on main after pull request 233; not pushed)
 
 Branch `feat/rd-gc-reg` on main (`fe000be43`), 22 commits `76d1c2304` to `d5b1e2e5a`. Record and reviewer notes: `docs/planning/reviews/fase-rd-gc4-review-request.md`. The last of the area's four releases: the 16 screens of the area drawn in releases 2 to 4 now all have the new look behind the switch.

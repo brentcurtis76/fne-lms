@@ -468,3 +468,34 @@ export const CASES: Array<[string, () => Scenario, Step[]]> = [
     ],
   ],
 ];
+
+/**
+ * The busy states of Part 2 (send-back 1, point 3): each pop-up while its save is on its way, the versions while
+ * they load, and the publish step while its delivery preview loads. The answer that would end the state never
+ * comes ('pending'), so the last stage is the busy one. Pinned by the classic pin only.
+ */
+export const BUSY_CASES: Array<[string, () => Scenario, Step[]]> = [
+  [
+    'E29. the objective pop-up while saving: «Guardando...» (E-13)',
+    () => editorScenario({ write: 'pending' }),
+    [testid('add-objective-btn'), type('#objective-name', 'Objetivo inventado tres'), text('Crear')],
+  ],
+  [
+    'E30. the module pop-up while saving: «Guardando...» (E-13)',
+    () => editorScenario({ write: 'pending' }),
+    [
+      label(EXP_OBJ),
+      testid('add-module-btn'),
+      type('#module-name', 'Práctica inventada tres'),
+      type('#module-instructions', 'Instrucciones inventadas tres'),
+      text('Crear'),
+    ],
+  ],
+  [
+    'E31. the indicator pop-up while saving: «Guardando...» (E-13)',
+    () => editorScenario({ write: 'pending' }),
+    [...openTree, label('Editar indicador: Profundidad inventada'), testid('indicator-save-btn')],
+  ],
+  ['E32. the versions pop-up while the versions load (E-13)', () => editorScenario({ versions: 'pending' }), [label('Ver historial de versiones')]],
+  ['E33. publish: the step while its delivery preview loads (E-7)', () => editorScenario({ preview: 'pending' }), [testid('publish-btn')]],
+];

@@ -291,5 +291,44 @@ describe('EditorObjetivosNuevo', () => {
       expect(screen.getByTestId('add-indicator-btn').parentElement).toHaveClass('flex-wrap');
       expect(screen.getByTestId('add-objective-btn').parentElement).toHaveClass('flex-wrap');
     });
+
+    it('objective and module rows: the title shrinks and the icon buttons wrap to their own line, kept together', () => {
+      const props = objetivosProps(arbolAbierto());
+      render(<EditorObjetivosNuevo {...props} />);
+
+      // Objective row.
+      const objToggle = button('Contraer proceso generativo: Proceso inventado');
+      const objTitle = objToggle.parentElement as HTMLElement;
+      expect(objTitle).toHaveClass('min-w-0', 'flex-1', 'basis-44');
+      const objRow = objTitle.parentElement as HTMLElement;
+      expect(objRow).toHaveClass('flex', 'flex-wrap');
+      const objEdit = button('Editar proceso generativo: Proceso inventado');
+      const objActions = objEdit.parentElement as HTMLElement;
+      expect(objActions).toHaveClass('ml-auto', 'flex');
+      expect(objActions.parentElement).toBe(objRow);
+      expect(within(objActions).getByRole('button', { name: 'Eliminar proceso generativo: Proceso inventado' })).toBeInTheDocument();
+      expect(within(objToggle).getByText('Proceso inventado')).toHaveClass('min-w-0', 'break-words');
+
+      // Module row: the eye, pencil and trash stay together, in today's order, after the title.
+      const card = screen.getByTestId('module-card');
+      const modToggle = within(card).getAllByRole('button')[0];
+      const modTitle = modToggle.parentElement as HTMLElement;
+      expect(modTitle).toHaveClass('min-w-0', 'flex-1', 'basis-44');
+      const modRow = modTitle.parentElement as HTMLElement;
+      expect(modRow).toHaveClass('flex', 'flex-wrap');
+      const eye = within(modRow).getByRole('button', { name: /^Vista previa del evaluador: / });
+      const modActions = eye.parentElement as HTMLElement;
+      expect(modActions).toHaveClass('ml-auto', 'flex');
+      expect(modActions.parentElement).toBe(modRow);
+      expect(modTitle.nextElementSibling).toBe(modActions);
+      const names = within(modActions).getAllByRole('button').map(b => b.getAttribute('aria-label')?.split(':')[0]);
+      expect(names).toEqual(['Vista previa del evaluador', 'Editar práctica generativa', 'Eliminar práctica generativa']);
+
+      // The row's own handlers are today's: the title toggles, the icons keep theirs.
+      fireEvent.click(modToggle);
+      expect(props.toggleModuleExpand).toHaveBeenCalledTimes(1);
+      expect(props.openModuleModal).not.toHaveBeenCalled();
+      expect(props.openModulePreview).not.toHaveBeenCalled();
+    });
   });
 });

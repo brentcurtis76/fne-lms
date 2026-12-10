@@ -1,7 +1,7 @@
 # Comunicación (news and events)
 
 Area `15-comunicacion`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `d185f8285` (2026-12-10).
+Read from commit `1567d7273` (2026-12-10).
 
 17 screen files, 27 API files, 62 pieces.
 

@@ -1,7 +1,7 @@
 # Personas (users, schools, networks, roles, profile)
 
 Area `14-personas`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `d185f8285` (2026-12-10).
+Read from commit `1567d7273` (2026-12-10).
 
 7 screen files, 33 API files, 24 pieces.
 

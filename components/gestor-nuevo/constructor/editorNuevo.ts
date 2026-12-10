@@ -76,5 +76,11 @@ export const PILDORA = 'inline-flex items-center gap-1 rounded-full bg-gray-100 
 /** A row of the tree (an objective's head, a module's head, an indicator). */
 export const FILA_ARBOL = 'flex items-center gap-3';
 
+/**
+ * An «Agregar …» button of the tree: in the new look its label may wrap so the button stays inside its card on a
+ * narrow phone (the kit's button keeps its label on one line by default).
+ */
+export const BOTON_AGREGAR = 'nuevo:max-w-full nuevo:whitespace-normal';
+
 /** A grip mark that only decorates (there is no drag and drop). */
 export const AGARRE = 'flex-shrink-0 text-gray-400';

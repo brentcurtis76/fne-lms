@@ -1,0 +1,488 @@
+// @vitest-environment node
+/**
+ * «Diseño 2027», release 1: the routes of `pages/api/school/diseno-2027/` (the 2027 tab of «Contexto
+ * Transversal»).
+ *
+ * Every route first asks the switch with the caller's session; off, not tied or signed out answer 404 and
+ * nothing else is called. A reader (consultor) on a write route gets the same 404. A writer reaches the exact
+ * database function with the exact arguments, through the caller's session. Every refusal code of the
+ * functions becomes its own Spanish sentence, and the database's text never reaches the answer.
+ * Every person, school and id here is invented (SCENARIOS.md: Ana directiva, Sofía consultora, Nora admin).
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMocks } from 'node-mocks-http';
+
+const h = vi.hoisted(() => ({
+  getApiUser: vi.fn(),
+  createApiSupabaseClient: vi.fn(),
+  createServiceRoleClient: vi.fn(),
+  hasDirectivoPermissionForSchool: vi.fn(),
+  isDisenoOnForCaller: vi.fn(),
+}));
+
+vi.mock('@/lib/api-auth', () => ({
+  getApiUser: h.getApiUser,
+  createApiSupabaseClient: h.createApiSupabaseClient,
+  createServiceRoleClient: h.createServiceRoleClient,
+}));
+vi.mock('@/lib/permissions/directivo', async () => {
+  const actual = await vi.importActual<any>('@/lib/permissions/directivo');
+  return { ...actual, hasDirectivoPermissionForSchool: h.hasDirectivoPermissionForSchool };
+});
+vi.mock('@/lib/diseno/switch', async () => {
+  const actual = await vi.importActual<any>('@/lib/diseno/switch');
+  return { ...actual, isDisenoOnForCaller: h.isDisenoOnForCaller };
+});
+
+import yearRoute from '@/pages/api/school/diseno-2027/year';
+import prepareRoute from '@/pages/api/school/diseno-2027/prepare';
+import stageRoute from '@/pages/api/school/diseno-2027/stage';
+import coursesRoute from '@/pages/api/school/diseno-2027/courses';
+import assignRoute from '@/pages/api/school/diseno-2027/assign';
+import confirmRoute from '@/pages/api/school/diseno-2027/confirm';
+import candidatesRoute from '@/pages/api/school/diseno-2027/candidates';
+import { INVALID_SENTENCES, STATE_SENTENCES, GENERAL_SENTENCE } from '@/lib/diseno/ground/errors';
+
+const SCHOOL = 7;
+const ANA = 'aaaaaaaa-0000-4000-8000-000000000001';
+const SOFIA = 'aaaaaaaa-0000-4000-8000-000000000002';
+const NORA = 'aaaaaaaa-0000-4000-8000-000000000003';
+const MARTA = 'aaaaaaaa-0000-4000-8000-000000000004';
+const TOMAS = 'aaaaaaaa-0000-4000-8000-000000000005';
+const ELENA = 'aaaaaaaa-0000-4000-8000-000000000006';
+const PABLO = 'aaaaaaaa-0000-4000-8000-000000000007';
+const YEAR_ID = 'bbbbbbbb-0000-4000-8000-000000000001';
+const C5A = 'cccccccc-0000-4000-8000-000000000001';
+const C6B = 'cccccccc-0000-4000-8000-000000000002';
+const C1C = 'cccccccc-0000-4000-8000-000000000003';
+const L5A = 'dddddddd-0000-4000-8000-000000000001';
+const L6B = 'dddddddd-0000-4000-8000-000000000002';
+
+const PERMISSION = {
+  ana: { hasPermission: true, schoolId: SCHOOL, isAdmin: false, via: 'equipo_directivo' },
+  sofia: { hasPermission: true, schoolId: SCHOOL, isAdmin: false, via: 'consultor' },
+  nora: { hasPermission: true, schoolId: SCHOOL, isAdmin: true, via: 'admin' },
+  marta: { hasPermission: false, schoolId: null, isAdmin: false, via: null },
+};
+
+/** A Supabase stand-in: `from(table)` answers the rows given for that table, and records each query. */
+function fakeClient(tables: Record<string, unknown>, rpc: (fn: string, args?: unknown) => { data: unknown; error: unknown }) {
+  const queries: { table: string; ops: unknown[][] }[] = [];
+  const client = {
+    queries,
+    rpc: vi.fn(async (fn: string, args?: unknown) => rpc(fn, args)),
+    from: vi.fn((table: string) => {
+      const ops: unknown[][] = [];
+      queries.push({ table, ops });
+      const answer = () => {
+        const rows = tables[table];
+        if (rows instanceof Error) return { data: null, error: { message: 'roto' } };
+        return { data: rows ?? [], error: null };
+      };
+      const q: any = {};
+      for (const m of ['select', 'eq', 'in', 'limit', 'order']) {
+        q[m] = (...args: unknown[]) => {
+          ops.push([m, ...args]);
+          return q;
+        };
+      }
+      q.maybeSingle = async () => {
+        ops.push(['maybeSingle']);
+        const { data, error } = answer();
+        return { data: Array.isArray(data) ? data[0] ?? null : data, error };
+      };
+      q.then = (res: any, rej: any) => Promise.resolve(answer()).then(res, rej);
+      return q;
+    }),
+  };
+  return client;
+}
+
+let session: ReturnType<typeof fakeClient>;
+let service: ReturnType<typeof fakeClient>;
+let rpcAnswer: (fn: string, args?: unknown) => { data: unknown; error: unknown };
+
+function as(who: keyof typeof PERMISSION | 'nobody') {
+  if (who === 'nobody') {
+    h.getApiUser.mockResolvedValue({ user: null, error: new Error('sin sesión') });
+    return;
+  }
+  const id = { ana: ANA, sofia: SOFIA, nora: NORA, marta: MARTA }[who];
+  h.getApiUser.mockResolvedValue({ user: { id }, error: null });
+  h.hasDirectivoPermissionForSchool.mockResolvedValue(PERMISSION[who]);
+}
+
+async function call(route: any, method: string, opts: { query?: any; body?: any } = {}) {
+  const { req, res } = createMocks({ method: method as any, query: opts.query ?? {}, body: opts.body ?? {} });
+  await route(req as any, res as any);
+  const raw = res._getData();
+  return { status: res._getStatusCode(), json: raw ? JSON.parse(raw) : undefined };
+}
+
+const SESSION_TABLES = {
+  diseno_school_year: [
+    {
+      id: YEAR_ID,
+      year: 2027,
+      status: 'preparing',
+      programme_stage: 3,
+      stage_confirmed: false,
+      confirmed_at: null,
+      copied_from: { implementation_year_2026: 2, total_students: 500 },
+    },
+  ],
+  diseno_course_year: [
+    { id: C6B, grade_level: '6_basico', course_name: '6 BASICO B', disposition: 'continues', legacy_course_key: L6B, legacy_course_id: L6B, previous_course_year_id: null },
+    { id: C5A, grade_level: '5_basico', course_name: '5 BASICO A', disposition: 'continues', legacy_course_key: L5A, legacy_course_id: L5A, previous_course_year_id: null },
+    { id: C1C, grade_level: '1_basico', course_name: '1 BASICO C', disposition: 'opens', legacy_course_key: null, legacy_course_id: null, previous_course_year_id: null },
+  ],
+  diseno_assignment: [{ id: 'asg-1', course_year_id: C5A, area: null, person_id: MARTA, person_name: 'Marta Ríos' }],
+};
+
+const SERVICE_TABLES = {
+  school_transversal_context: [{ id: 'ctx-1' }],
+  school_course_docente_assignments: [
+    { course_structure_id: L5A, docente_id: TOMAS },
+    { course_structure_id: L6B, docente_id: ELENA },
+  ],
+  ab_via_assignment_rules: [
+    { area: 'personalizacion', target: 'course_docente' },
+    { area: 'liderazgo', target: 'school_responsible' },
+  ],
+  school_via_responsibles: [{ area: 'liderazgo', user_id: ANA }],
+  profiles: [
+    { id: TOMAS, name: null, first_name: 'Tomás', last_name: 'Vera' },
+    { id: ELENA, name: 'Elena Paz', first_name: null, last_name: null },
+    { id: ANA, name: null, first_name: 'Ana', last_name: 'Fuentes' },
+  ],
+  user_roles: [
+    { user_id: MARTA, role_type: 'docente' },
+    { user_id: ANA, role_type: 'equipo_directivo' },
+    { user_id: PABLO, role_type: 'equipo_directivo' },
+  ],
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  rpcAnswer = (fn) => (fn === 'diseno_design_year' ? { data: 2027, error: null } : { data: 'nuevo-id', error: null });
+  session = fakeClient(SESSION_TABLES, (fn, args) => rpcAnswer(fn, args));
+  service = fakeClient(SERVICE_TABLES, () => ({ data: null, error: null }));
+  h.createApiSupabaseClient.mockResolvedValue(session);
+  h.createServiceRoleClient.mockReturnValue(service);
+  h.isDisenoOnForCaller.mockResolvedValue(true);
+  as('ana');
+});
+
+const WRITE_CALLS: { name: string; route: any; method: string; body: any; fn: string; args: any }[] = [
+  {
+    name: 'prepare',
+    route: prepareRoute,
+    method: 'POST',
+    body: { school_id: SCHOOL },
+    fn: 'diseno_prepare_year',
+    args: { p_school_id: SCHOOL, p_year: 2027 },
+  },
+  {
+    name: 'stage',
+    route: stageRoute,
+    method: 'POST',
+    body: { school_id: SCHOOL, school_year_id: YEAR_ID, stage: 3 },
+    fn: 'diseno_confirm_stage',
+    args: { p_school_year_id: YEAR_ID, p_stage: 3 },
+  },
+  {
+    name: 'courses POST',
+    route: coursesRoute,
+    method: 'POST',
+    body: { school_id: SCHOOL, school_year_id: YEAR_ID, grade_level: '1_basico' },
+    fn: 'diseno_course_open',
+    args: { p_school_year_id: YEAR_ID, p_grade_level: '1_basico' },
+  },
+  {
+    name: 'courses PATCH',
+    route: coursesRoute,
+    method: 'PATCH',
+    body: { school_id: SCHOOL, course_year_id: C6B, disposition: 'closes' },
+    fn: 'diseno_course_set_disposition',
+    args: { p_course_year_id: C6B, p_disposition: 'closes' },
+  },
+  {
+    name: 'assign course',
+    route: assignRoute,
+    method: 'POST',
+    body: { school_id: SCHOOL, school_year_id: YEAR_ID, course_year_id: C5A, person_id: MARTA },
+    fn: 'diseno_assign',
+    args: { p_school_year_id: YEAR_ID, p_course_year_id: C5A, p_area: null, p_person_id: MARTA },
+  },
+  {
+    name: 'assign vía',
+    route: assignRoute,
+    method: 'POST',
+    body: { school_id: SCHOOL, school_year_id: YEAR_ID, area: 'liderazgo', person_id: ANA },
+    fn: 'diseno_assign',
+    args: { p_school_year_id: YEAR_ID, p_course_year_id: null, p_area: 'liderazgo', p_person_id: ANA },
+  },
+  {
+    name: 'confirm',
+    route: confirmRoute,
+    method: 'POST',
+    body: { school_id: SCHOOL, school_year_id: YEAR_ID },
+    fn: 'diseno_confirm_year',
+    args: { p_school_year_id: YEAR_ID },
+  },
+];
+
+const ALL_ROUTES: { name: string; route: any; method: string; body?: any; query?: any }[] = [
+  { name: 'year', route: yearRoute, method: 'GET', query: { school_id: String(SCHOOL) } },
+  { name: 'candidates', route: candidatesRoute, method: 'GET', query: { school_id: String(SCHOOL) } },
+  ...WRITE_CALLS.map((w) => ({ name: w.name, route: w.route, method: w.method, body: w.body })),
+];
+
+const ACTS = ['diseno_prepare_year', 'diseno_confirm_stage', 'diseno_course_open', 'diseno_course_set_disposition', 'diseno_assign', 'diseno_confirm_year'];
+const actCalls = () => session.rpc.mock.calls.filter(([fn]) => ACTS.includes(fn as string));
+
+describe('the door: off, not tied, signed out', () => {
+  for (const r of ALL_ROUTES) {
+    it(`${r.name}: off or not tied → 404, nothing else is asked`, async () => {
+      h.isDisenoOnForCaller.mockResolvedValue(false);
+      const out = await call(r.route, r.method, { query: r.query, body: r.body });
+      expect(out).toEqual({ status: 404, json: { error: 'No encontrado' } });
+      expect(h.isDisenoOnForCaller).toHaveBeenCalledWith(session, SCHOOL);
+      expect(h.getApiUser).not.toHaveBeenCalled();
+      expect(h.hasDirectivoPermissionForSchool).not.toHaveBeenCalled();
+      expect(h.createServiceRoleClient).not.toHaveBeenCalled();
+      expect(session.rpc).not.toHaveBeenCalled();
+      expect(session.from).not.toHaveBeenCalled();
+    });
+
+    it(`${r.name}: signed out → 404, no act`, async () => {
+      as('nobody');
+      const out = await call(r.route, r.method, { query: r.query, body: r.body });
+      expect(out).toEqual({ status: 404, json: { error: 'No encontrado' } });
+      expect(actCalls()).toEqual([]);
+      expect(session.from).not.toHaveBeenCalled();
+    });
+
+    it(`${r.name}: a person without reach on the school (Marta) → 404, no act`, async () => {
+      as('marta');
+      const out = await call(r.route, r.method, { query: r.query, body: r.body });
+      expect(out).toEqual({ status: 404, json: { error: 'No encontrado' } });
+      expect(actCalls()).toEqual([]);
+      expect(session.from).not.toHaveBeenCalled();
+    });
+  }
+
+  it('a school id that is not one → 404 before the switch is asked', async () => {
+    const out = await call(yearRoute, 'GET', { query: { school_id: 'abc' } });
+    expect(out.status).toBe(404);
+    expect(h.isDisenoOnForCaller).not.toHaveBeenCalled();
+  });
+
+  it('a method a route does not serve → the same 404', async () => {
+    const out = await call(confirmRoute, 'GET', { query: { school_id: String(SCHOOL) } });
+    expect(out).toEqual({ status: 404, json: { error: 'No encontrado' } });
+    expect(actCalls()).toEqual([]);
+  });
+});
+
+describe('writes', () => {
+  for (const w of WRITE_CALLS) {
+    it(`${w.name}: Sofía (consultora) → 404, no act`, async () => {
+      as('sofia');
+      const out = await call(w.route, w.method, { body: w.body });
+      expect(out).toEqual({ status: 404, json: { error: 'No encontrado' } });
+      expect(actCalls()).toEqual([]);
+    });
+
+    for (const who of ['ana', 'nora'] as const) {
+      it(`${w.name}: ${who} → exactly ${w.fn} with the caller's session`, async () => {
+        as(who);
+        const out = await call(w.route, w.method, { body: w.body });
+        expect(out.status).toBe(200);
+        expect(actCalls()).toEqual([[w.fn, w.args]]);
+        expect(service.rpc).not.toHaveBeenCalled();
+      });
+    }
+  }
+
+  it('ids in bodies are checked as uuids: no act for a bad one', async () => {
+    const bad = [
+      { route: stageRoute, method: 'POST', body: { school_id: SCHOOL, school_year_id: 'x', stage: 3 } },
+      { route: coursesRoute, method: 'PATCH', body: { school_id: SCHOOL, course_year_id: '1; drop', disposition: 'closes' } },
+      { route: assignRoute, method: 'POST', body: { school_id: SCHOOL, school_year_id: YEAR_ID, course_year_id: C5A, person_id: 'nadie' } },
+      { route: assignRoute, method: 'POST', body: { school_id: SCHOOL, school_year_id: YEAR_ID, course_year_id: C5A, area: 'liderazgo', person_id: MARTA } },
+      { route: assignRoute, method: 'POST', body: { school_id: SCHOOL, school_year_id: YEAR_ID, person_id: MARTA } },
+      { route: confirmRoute, method: 'POST', body: { school_id: SCHOOL, school_year_id: 42 } },
+      { route: coursesRoute, method: 'PATCH', body: { school_id: SCHOOL, course_year_id: C5A, disposition: 'vuela' } },
+    ];
+    for (const b of bad) {
+      // eslint-disable-next-line no-await-in-loop
+      const out = await call(b.route, b.method, { body: b.body });
+      expect(out.status).toBe(400);
+    }
+    expect(actCalls()).toEqual([]);
+  });
+});
+
+describe('refusals of the database become Spanish sentences', () => {
+  const cases: [string, string, number, string | null][] = [
+    ...Object.entries(INVALID_SENTENCES).map(([m, s]) => ['22023', m, 400, s] as [string, string, number, string]),
+    ...Object.entries(STATE_SENTENCES).map(([m, s]) => ['55000', m, 409, s] as [string, string, number, string]),
+    ['22023', 'algo_nuevo', 400, null],
+    ['55000', 'otro_estado', 409, null],
+    ['42501', 'permission denied for table secreta', 500, null],
+  ];
+  for (const [code, message, status, sentence] of cases) {
+    it(`${code} ${message} → ${status}`, async () => {
+      rpcAnswer = (fn) => (fn === 'diseno_design_year' ? { data: 2027, error: null } : { data: null, error: { code, message, details: 'texto interno' } });
+      const out = await call(confirmRoute, 'POST', { body: { school_id: SCHOOL, school_year_id: YEAR_ID } });
+      expect(out.status).toBe(status);
+      expect(out.json.error).toBe(sentence ?? GENERAL_SENTENCE);
+      expect(JSON.stringify(out.json)).not.toContain('texto interno');
+      if (sentence) expect(out.json.code).toBe(message);
+      else {
+        expect(out.json.code).toBeUndefined();
+        expect(JSON.stringify(out.json)).not.toContain(message);
+      }
+    });
+  }
+
+  it('P0002 not_found → 404 { error: "No encontrado" }', async () => {
+    rpcAnswer = (fn) => (fn === 'diseno_design_year' ? { data: 2027, error: null } : { data: null, error: { code: 'P0002', message: 'not_found' } });
+    const out = await call(prepareRoute, 'POST', { body: { school_id: SCHOOL } });
+    expect(out).toEqual({ status: 404, json: { error: 'No encontrado' } });
+  });
+
+  it('a school without a 2026 context: prepare answers the no_context code', async () => {
+    rpcAnswer = (fn) => (fn === 'diseno_design_year' ? { data: 2027, error: null } : { data: null, error: { code: '22023', message: 'no_context' } });
+    const out = await call(prepareRoute, 'POST', { body: { school_id: SCHOOL } });
+    expect(out).toEqual({ status: 400, json: { error: INVALID_SENTENCES.no_context, code: 'no_context' } });
+  });
+});
+
+describe('year', () => {
+  const read = () => call(yearRoute, 'GET', { query: { school_id: String(SCHOOL) } });
+
+  it('Ana (directiva) reads the 2027 version with her session and may write', async () => {
+    const out = await read();
+    expect(out.status).toBe(200);
+    expect(out.json.canWrite).toBe(true);
+    expect(out.json.year).toEqual({
+      id: YEAR_ID,
+      year: 2027,
+      status: 'preparing',
+      programmeStage: 3,
+      stageConfirmed: false,
+      stage2026: 2,
+      confirmedAt: null,
+    });
+    // The 2027 rows through the session (row rules), never through the service client.
+    const sessionTables = session.queries.map((q) => q.table);
+    expect(sessionTables).toEqual(['diseno_school_year', 'diseno_course_year', 'diseno_assignment']);
+    expect(service.queries.map((q) => q.table)).not.toContain('diseno_school_year');
+    expect(service.queries.map((q) => q.table)).not.toContain('diseno_assignment');
+    // Courses in grade order, the 2026 person of each, the 2027 assignment.
+    expect(out.json.courses).toEqual([
+      { id: C1C, gradeLevel: '1_basico', courseName: '1 BASICO C', disposition: 'opens', linked: false, person2026: null, assignment: null },
+      {
+        id: C5A,
+        gradeLevel: '5_basico',
+        courseName: '5 BASICO A',
+        disposition: 'continues',
+        linked: true,
+        person2026: { id: TOMAS, name: 'Tomás Vera' },
+        assignment: { id: 'asg-1', personId: MARTA, personName: 'Marta Ríos' },
+      },
+      {
+        id: C6B,
+        gradeLevel: '6_basico',
+        courseName: '6 BASICO B',
+        disposition: 'continues',
+        linked: true,
+        person2026: { id: ELENA, name: 'Elena Paz' },
+        assignment: null,
+      },
+    ]);
+    expect(out.json.vias).toEqual([
+      { area: 'liderazgo', label: 'Liderazgo', person2026: { id: ANA, name: 'Ana Fuentes' }, assignment: null },
+    ]);
+    expect(JSON.stringify(out.json)).not.toContain('total_students');
+    expect(actCalls()).toEqual([]);
+  });
+
+  it('Sofía (consultora) reads the same and may not write', async () => {
+    as('sofia');
+    const out = await read();
+    expect(out.status).toBe(200);
+    expect(out.json.canWrite).toBe(false);
+    expect(out.json.courses).toHaveLength(3);
+  });
+
+  it('Nora (admin) reads and may write', async () => {
+    as('nora');
+    const out = await read();
+    expect(out.status).toBe(200);
+    expect(out.json.canWrite).toBe(true);
+  });
+
+  it('before «Preparar 2027»: year null, and whether 2026 has a context', async () => {
+    session = fakeClient({ ...SESSION_TABLES, diseno_school_year: [] }, (fn, args) => rpcAnswer(fn, args));
+    h.createApiSupabaseClient.mockResolvedValue(session);
+    const out = await read();
+    expect(out.json).toEqual({ designYear: 2027, has2026Context: true, canWrite: true, year: null, courses: [], vias: [] });
+
+    service = fakeClient({ ...SERVICE_TABLES, school_transversal_context: [] }, () => ({ data: null, error: null }));
+    h.createServiceRoleClient.mockReturnValue(service);
+    const none = await read();
+    expect(none.json.has2026Context).toBe(false);
+  });
+
+  it('a course with two active docentes in 2026 offers nobody', async () => {
+    service = fakeClient(
+      {
+        ...SERVICE_TABLES,
+        school_course_docente_assignments: [
+          { course_structure_id: L5A, docente_id: TOMAS },
+          { course_structure_id: L5A, docente_id: ELENA },
+        ],
+      },
+      () => ({ data: null, error: null })
+    );
+    h.createServiceRoleClient.mockReturnValue(service);
+    const out = await read();
+    expect(out.json.courses.find((c: any) => c.id === C5A).person2026).toBeNull();
+  });
+
+  it('a failed read answers the general sentence, never the database text', async () => {
+    session = fakeClient({ ...SESSION_TABLES, diseno_course_year: new Error('x') }, (fn, args) => rpcAnswer(fn, args));
+    h.createApiSupabaseClient.mockResolvedValue(session);
+    const out = await read();
+    expect(out).toEqual({ status: 500, json: { error: GENERAL_SENTENCE } });
+  });
+});
+
+describe('candidates', () => {
+  const read = () => call(candidatesRoute, 'GET', { query: { school_id: String(SCHOOL) } });
+
+  it('only the school’s active people: anyone a course accepts, and the equipo directivo for the vías', async () => {
+    const out = await read();
+    expect(out.status).toBe(200);
+    const roles = service.queries.find((q) => q.table === 'user_roles')!;
+    expect(roles.ops).toEqual([
+      ['select', 'user_id, role_type'],
+      ['eq', 'school_id', SCHOOL],
+      ['eq', 'is_active', true],
+      ['in', 'role_type', ['docente', 'admin', 'consultor', 'equipo_directivo', 'lider_generacion', 'lider_comunidad']],
+    ]);
+    expect(out.json.courses.map((p: any) => p.id).sort()).toEqual([ANA, MARTA, PABLO].sort());
+    expect(out.json.vias.map((p: any) => p.id).sort()).toEqual([ANA, PABLO].sort());
+    for (const p of [...out.json.courses, ...out.json.vias]) expect(Object.keys(p).sort()).toEqual(['id', 'name']);
+  });
+
+  it('Sofía (consultora) gets 404', async () => {
+    as('sofia');
+    const out = await read();
+    expect(out).toEqual({ status: 404, json: { error: 'No encontrado' } });
+    expect(service.queries.map((q) => q.table)).not.toContain('user_roles');
+  });
+});

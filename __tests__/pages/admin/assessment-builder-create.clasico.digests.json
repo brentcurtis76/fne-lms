@@ -1,0 +1,18 @@
+{
+  "C1. no session: sent to /login": "72780b217eac145e42e7d1aadd7f6f3ee5181c2a13323d89945b0e651bb5a6dc",
+  "C10. the vía rules fail: the rules error on the vía (C-5)": "1be49aaff87f0727839207225095d584184c5bb332cbf46700d910c0ba4b18f8",
+  "C11. grades pending: the grade select disabled (C-4)": "120e318d43d4530f05efd8f4f0a7da785d16725a51ec933854208c2a86453053",
+  "C12. sent: «Guardando...» while the POST runs (C-7)": "614b37e87b777bbc79ba811721f4330adb720ba49996f3eec30de12fe1a309c0",
+  "C13. sent: POST, toast, to the new template": "089ca1d483677723135d1fae2889913496adf2de07450adb8c66d97349ad7ae1",
+  "C14. the POST fails: toast with the server’s words": "c04f51dca2922a691c8e30a1c655f4aa24e1ec3723d44a05595fc54a0e577f2a",
+  "C15. «Cancelar» and «Volver a la lista» are links to the list": "7627c6a7c6ddd82bcd8e2bf9887f8df5071633b84bc6b1fb28d0964c70caaa28",
+  "C16. the page component’s hooks, in order": "0153f1c9201ae01a8e8997aa650cccdc90ec226943a811e428386edff4987b07",
+  "C2. getSession pending: «Cargando...» (C-1)": "f3d1eb7f26c304cee003a22162b0bdd400552cf3b6f2384ce59839d7455e3af9",
+  "C3. consultor: toast and back to the list, «Cargando...» meanwhile (C-1)": "1b0932ef72b431138e059bcaeb7223ba660776babd585295ac7d5ce0ea435c4c",
+  "C4. neither admin nor consultor: «No tienes permiso…» (C-2)": "e2e7969b4504efcafc36c0bf6a74c98d972b36f0af5e332e0075ed1cc1a3d61d",
+  "C5. admin: the empty form, grade select ready (C-3, C-4)": "cd082cf8671a76186e921a7a0c30c7612e956397f328fa777aaa7e43cc58b36e",
+  "C6. a grade chosen: the suggested name and its note; then the name edited: no note (C-4, C-6)": "5ec4bc297708ab51bef26b0dbf28d1d917149612aeb86e68bae47886673991af",
+  "C7. a school-level vía: the note, no grade, a grade-less name (C-4, C-6)": "e46aba51fd6d2e94d56f96cb293a36f7835a08a5260325a963d0b5ff16676488",
+  "C8. sent empty: the name and grade errors (C-5)": "4ad7c4f5f82a893c18fb6bb8acd0356ac0b3354c5e19e02a8ae46f24e14026a8",
+  "C9. a two-letter name: its error (C-5)": "748422a90aa7ef2846629e453f1de3d497baa297f2d87a85ab503e56f2d23992"
+}

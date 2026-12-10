@@ -26,6 +26,11 @@ export interface VersionesDialogoNuevoProps {
   setIsVersionHistoryOpen: Setter<boolean>;
   loadingVersions: boolean;
   versions: VersionEditor[];
+  /**
+   * `false` while the evaluator preview is drawn over this pop-up (send-back 1): Escape, the veil and the X are
+   * then left to the preview, so one Escape closes one pop-up, the preview first, as today. Default `true`.
+   */
+  dismissable?: boolean;
 }
 
 export default function VersionesDialogoNuevo({
@@ -33,11 +38,13 @@ export default function VersionesDialogoNuevo({
   setIsVersionHistoryOpen,
   loadingVersions,
   versions,
+  dismissable = true,
 }: VersionesDialogoNuevoProps) {
   return (
     <Dialog
       open={isVersionHistoryOpen}
       onClose={() => setIsVersionHistoryOpen(false)}
+      dismissable={dismissable}
       title="Historial de Versiones"
       size="md"
       data-testid="versiones-dialogo-nuevo"

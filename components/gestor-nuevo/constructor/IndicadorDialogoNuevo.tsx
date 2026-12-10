@@ -55,6 +55,11 @@ export interface IndicadorDialogoNuevoProps {
   handleSaveIndicator: () => void;
   /** The page's `() => validateFrequencyConfig(frequencyConfigFromForm())` (E:2728). */
   checkFrequencyConfig: () => FrequencyConfigCheck;
+  /**
+   * `false` while the evaluator preview is drawn over this pop-up (send-back 1): Escape, the veil and the X are
+   * then left to the preview, so one Escape closes one pop-up, the preview first, as today. Default `true`.
+   */
+  dismissable?: boolean;
 }
 
 /** A small label over a field without its own id (today's descriptors and the «Traspaso» sample). */
@@ -83,11 +88,13 @@ export default function IndicadorDialogoNuevo({
   isSaving,
   handleSaveIndicator,
   checkFrequencyConfig,
+  dismissable = true,
 }: IndicadorDialogoNuevoProps) {
   return (
     <Dialog
       open={isIndicatorModalOpen}
       onClose={() => setIsIndicatorModalOpen(false)}
+      dismissable={dismissable}
       title={editingIndicator ? `Editar ${ENTITY_LABELS.indicator}` : `Nuevo ${ENTITY_LABELS.indicator}`}
       size="wide"
       data-testid="indicador-dialogo-nuevo"

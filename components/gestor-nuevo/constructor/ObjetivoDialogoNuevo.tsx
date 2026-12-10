@@ -22,6 +22,11 @@ export interface ObjetivoDialogoNuevoProps {
   setObjectiveForm: Setter<ObjectiveForm>;
   isSaving: boolean;
   handleSaveObjective: () => void;
+  /**
+   * `false` while the evaluator preview is drawn over this pop-up (send-back 1): Escape, the veil and the X are
+   * then left to the preview, so one Escape closes one pop-up, the preview first, as today. Default `true`.
+   */
+  dismissable?: boolean;
 }
 
 export default function ObjetivoDialogoNuevo({
@@ -32,11 +37,13 @@ export default function ObjetivoDialogoNuevo({
   setObjectiveForm,
   isSaving,
   handleSaveObjective,
+  dismissable = true,
 }: ObjetivoDialogoNuevoProps) {
   return (
     <Dialog
       open={isObjectiveModalOpen}
       onClose={() => setIsObjectiveModalOpen(false)}
+      dismissable={dismissable}
       title={editingObjective ? `Editar ${ENTITY_LABELS.objective}` : `Nuevo ${ENTITY_LABELS.objective}`}
       size="md"
       data-testid="objetivo-dialogo-nuevo"

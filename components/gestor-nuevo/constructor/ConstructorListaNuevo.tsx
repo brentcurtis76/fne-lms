@@ -19,6 +19,7 @@ import {
   TableHeaderCell,
   TableRow,
   buttonClasses,
+  type ConfirmDialogProps,
 } from '../../ui/kit';
 import { AREA_LABELS } from '../../../types/assessment-builder';
 import type { AssessmentTemplate, Grade } from '../../../types/assessment-builder';
@@ -107,11 +108,31 @@ export interface ConstructorListaNuevoProps {
   closeDuplicateModal: () => void;
   handleDuplicate: () => void;
   /** The kit's confirm window of the two questions (`useConfirm` in the page). */
-  confirmDialog: React.ReactElement;
+  confirmDialog: React.ReactElement<ConfirmDialogProps>;
 }
 
 const ICONO = buttonClasses({ variant: 'quiet', iconOnly: true });
 const ICONO_PELIGRO = buttonClasses({ variant: 'danger-outline', iconOnly: true });
+
+/**
+ * Draws the page's confirm window (send-back 1, point 2). The page keeps `useConfirm` while only this view draws
+ * its window, so when the view goes away with a question open (the look leaves «nuevo» without an answer, for
+ * instance when the session changes in another tab) the question is answered «no» here, as «Cancelar» answers it:
+ * the page's handler returns and sends nothing, and the question is not there when the view comes back. Only a
+ * ref to the window drawn last and one cleanup; no state, no request.
+ */
+function VentanaPregunta({ ventana }: { ventana: React.ReactElement<ConfirmDialogProps> }) {
+  const ultima = React.useRef(ventana);
+  ultima.current = ventana;
+  React.useEffect(
+    () => () => {
+      const { open, onCancel } = ultima.current.props;
+      if (open) onCancel();
+    },
+    []
+  );
+  return ventana;
+}
 
 export default function ConstructorListaNuevo(p: ConstructorListaNuevoProps) {
   // L-1: the role check has not ended.
@@ -417,7 +438,7 @@ export default function ConstructorListaNuevo(p: ConstructorListaNuevoProps) {
         )}
       </Dialog>
 
-      {p.confirmDialog}
+      <VentanaPregunta ventana={p.confirmDialog} />
     </div>
   );
 }

@@ -298,6 +298,39 @@ describe('«Constructor de Registros» list in the new look', () => {
     expect(browserBox).not.toHaveBeenCalled();
   });
 
+  // Send-back 1, point 2: the look can leave «nuevo» while a question is open without anyone answering it (here
+  // the session's account changes, as a sign-out or sign-in in another tab does).
+  it('L-9/L-10: a question open when the look leaves «nuevo» is answered «no»: nothing sent, and it is not there when the look returns', async () => {
+    const browserBox = stubConfirm([true, true]);
+    await nuevo(listaScenario());
+    await clickAction(document, T_DRAFT.name, 'Eliminar');
+    expect(screen.getByTestId('assessment-builder-confirm')).toBeInTheDocument();
+    await auth.switchTo('otra-cuenta-inventada');
+    await flush();
+    expect(screen.queryByTestId('constructor-lista-nuevo')).toBeNull();
+    expect(screen.queryByTestId('assessment-builder-confirm')).toBeNull();
+    await auth.switchTo(ADMIN_ID);
+    await flush();
+    expect(screen.getByTestId('constructor-lista-nuevo')).toBeInTheDocument();
+    expect(screen.queryByTestId('assessment-builder-confirm')).toBeNull();
+    expect(requestsOf('DELETE')).toEqual([]);
+
+    // The same for the archive question; afterwards a new question is asked and answered as usual.
+    await clickAction(document, T_PUB.name, 'Archivar');
+    expect(screen.getByTestId('assessment-builder-confirm')).toBeInTheDocument();
+    await auth.switchTo('otra-cuenta-inventada');
+    await flush();
+    await auth.switchTo(ADMIN_ID);
+    await flush();
+    expect(screen.queryByTestId('assessment-builder-confirm')).toBeNull();
+    expect(requestsOf('POST')).toEqual([]);
+    await clickAction(document, T_DRAFT.name, 'Eliminar');
+    fireEvent.click(screen.getByTestId('assessment-builder-confirm-confirm'));
+    await flush();
+    expect(requestsOf('DELETE')).toHaveLength(1);
+    expect(browserBox).not.toHaveBeenCalled();
+  });
+
   it('L-11: delete with data: today’s words and counts, not dismissable, «Eliminando...», «Cancelar» closes', async () => {
     await nuevo(listaScenario({ fetch: (key) => (key.endsWith('?confirm=true') ? 'pending' : undefined) }));
     await clickText(document.body, 'Archivados');

@@ -1,7 +1,7 @@
 # Notificaciones
 
 Area `16-notificaciones`. Written by `scripts/redesign/inventory.mjs`; do not edit by hand (hand-written input goes in `annotations.json` and `areas.json`).
-Read from commit `585424e8e` (2026-12-10).
+Read from commit `48ac49f54` (2026-12-10).
 
 6 screen files, 10 API files, 20 pieces.
 

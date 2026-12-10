@@ -23,6 +23,11 @@ export interface ModuloDialogoNuevoProps {
   setModuleForm: Setter<ModuleForm>;
   isSaving: boolean;
   handleSaveModule: () => void;
+  /**
+   * `false` while the evaluator preview is drawn over this pop-up (send-back 1): Escape, the veil and the X are
+   * then left to the preview, so one Escape closes one pop-up, the preview first, as today. Default `true`.
+   */
+  dismissable?: boolean;
 }
 
 export default function ModuloDialogoNuevo({
@@ -33,11 +38,13 @@ export default function ModuloDialogoNuevo({
   setModuleForm,
   isSaving,
   handleSaveModule,
+  dismissable = true,
 }: ModuloDialogoNuevoProps) {
   return (
     <Dialog
       open={isModuleModalOpen}
       onClose={() => setIsModuleModalOpen(false)}
+      dismissable={dismissable}
       title={editingModule ? `Editar ${ENTITY_LABELS.module}` : `Nueva ${ENTITY_LABELS.module}`}
       size="md"
       data-testid="modulo-dialogo-nuevo"

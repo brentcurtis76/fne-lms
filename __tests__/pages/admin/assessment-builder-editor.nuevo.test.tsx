@@ -6,7 +6,7 @@
  * Escape handler (E:315-328) and the kit pop-up both listening. Every account and template is invented.
  */
 import React from 'react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -402,5 +402,95 @@ describe('one Escape closes only the top thing (the page’s handler and the kit
     await settle();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByText('¿Archivar?')).toBeInTheDocument();
+  });
+
+  // Send-back 1, point 1. The preview opens when its indicators arrive, so it can come up over an objective
+  // pop-up opened while they were on their way. The same steps are played in both looks and give the same states.
+  async function previewLateOverObjective(look: 'nuevo' | 'clasico') {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: unknown, init?: Record<string, unknown>) => {
+        const answer = fakeFetch(input, init);
+        return String(input).endsWith('/modules/mod-1/indicators') ? gate.then(() => answer) : answer;
+      })
+    );
+    reset(editorScenario());
+    auth.startWith(account(ADMIN_ID, look));
+    render(
+      <AuthHarness>
+        <LookProvider>
+          <TemplateEditor />
+        </LookProvider>
+      </AuthHarness>
+    );
+    await settle();
+    expect(screen.queryByTestId('editor-nuevo') !== null).toBe(look === 'nuevo');
+    const states: Array<{ preview: boolean; objective: boolean }> = [];
+    const now = () =>
+      states.push({
+        preview: screen.queryByText('Vista Previa del Evaluador') !== null,
+        objective: document.querySelector('#objective-name') !== null,
+      });
+    await label('Expandir proceso generativo: Objetivo inventado uno')(body());
+    await label('Vista previa del evaluador: Práctica inventada uno')(body());
+    await label('Editar proceso generativo: Objetivo inventado uno')(body());
+    now();
+    await act(async () => {
+      release();
+    });
+    await settle();
+    now();
+    const u = user();
+    await u.keyboard('{Escape}');
+    await settle();
+    now();
+    await u.keyboard('{Escape}');
+    await settle();
+    now();
+    cleanup();
+    return states;
+  }
+
+  it('the preview arriving late over an objective pop-up: the first Escape closes the preview only, the second the pop-up, in both looks', async () => {
+    const expected = [
+      { preview: false, objective: true },
+      { preview: true, objective: true },
+      { preview: false, objective: true },
+      { preview: false, objective: false },
+    ];
+    expect(await previewLateOverObjective('clasico')).toEqual(expected);
+    expect(await previewLateOverObjective('nuevo')).toEqual(expected);
+  });
+
+  it('under the preview the kit pop-up draws no X of its own; it comes back when the preview closes', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: unknown, init?: Record<string, unknown>) => {
+        const answer = fakeFetch(input, init);
+        return String(input).endsWith('/modules/mod-1/indicators') ? gate.then(() => answer) : answer;
+      })
+    );
+    await open(editorScenario());
+    await label('Expandir proceso generativo: Objetivo inventado uno')(body());
+    await label('Vista previa del evaluador: Práctica inventada uno')(body());
+    await label('Editar proceso generativo: Objetivo inventado uno')(body());
+    expect(screen.getByTestId('objetivo-dialogo-nuevo-close')).toBeInTheDocument();
+    await act(async () => {
+      release();
+    });
+    await settle();
+    expect(screen.getByTestId('vista-previa-nuevo')).toBeInTheDocument();
+    expect(screen.queryByTestId('objetivo-dialogo-nuevo-close')).toBeNull();
+    await label('Cerrar vista previa')(body());
+    expect(screen.queryByTestId('vista-previa-nuevo')).toBeNull();
+    expect(screen.getByTestId('objetivo-dialogo-nuevo-close')).toBeInTheDocument();
   });
 });

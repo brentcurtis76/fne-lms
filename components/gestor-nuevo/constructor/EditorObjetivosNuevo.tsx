@@ -5,6 +5,7 @@ import { CATEGORY_LABELS, ENTITY_LABELS } from '../../../types/assessment-builde
 import { TEXTO_SUAVE, TITULO_TARJETA } from './constructorNuevo';
 import {
   AGARRE,
+  BOTON_AGREGAR,
   FILA_ARBOL,
   ICONO_EDITOR,
   ICONO_EDITOR_PELIGRO,
@@ -83,7 +84,7 @@ export default function EditorObjetivosNuevo(props: EditorObjetivosNuevoProps) {
           <p className={TEXTO_SUAVE}>{objectives.length} objetivo{objectives.length !== 1 ? 's' : ''}</p>
         </div>
         {canEdit && (
-          <Button variant="default" data-testid="add-objective-btn" onClick={() => openObjectiveModal()}>
+          <Button variant="default" className={BOTON_AGREGAR} data-testid="add-objective-btn" onClick={() => openObjectiveModal()}>
             <Plus className="h-4 w-4" />
             Agregar {ENTITY_LABELS.objective}
           </Button>
@@ -98,7 +99,7 @@ export default function EditorObjetivosNuevo(props: EditorObjetivosNuevoProps) {
           description={`Agrega ${ENTITY_LABELS.objectives.toLowerCase()} para organizar las ${ENTITY_LABELS.modules.toLowerCase()} e indicadores que componen el registro`}
           action={
             canEdit ? (
-              <Button variant="default" onClick={() => openObjectiveModal()}>
+              <Button variant="default" className={BOTON_AGREGAR} onClick={() => openObjectiveModal()}>
                 <Plus className="h-4 w-4" />
                 Agregar {ENTITY_LABELS.objective}
               </Button>
@@ -183,6 +184,7 @@ export default function EditorObjetivosNuevo(props: EditorObjetivosNuevoProps) {
                         <Button
                           variant="default"
                           size="sm"
+                          className={BOTON_AGREGAR}
                           onClick={() => openModuleModal(objective.id)}
                           data-testid="add-module-btn"
                         >
@@ -270,7 +272,7 @@ export default function EditorObjetivosNuevo(props: EditorObjetivosNuevoProps) {
                                 )}
 
                                 <div className="mt-2">
-                                  <div className="mb-2 flex items-center justify-between gap-2">
+                                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                                     <h5 className="text-xs font-bold text-brand_primary">
                                       {ENTITY_LABELS.indicators} ({(module.indicators || []).length})
                                     </h5>
@@ -278,6 +280,7 @@ export default function EditorObjetivosNuevo(props: EditorObjetivosNuevoProps) {
                                       <Button
                                         variant="default"
                                         size="sm"
+                                        className={BOTON_AGREGAR}
                                         onClick={() => openIndicatorModal(module.id)}
                                         data-testid="add-indicator-btn"
                                       >

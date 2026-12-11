@@ -64,6 +64,8 @@ export type Audience =
   | 'feedback_reporter'
   /** Diseño 2027: the active equipo directivo of a school, chosen by the database's notice ledger, not by getRecipients. */
   | 'diseno_directivos'
+  /** Diseño 2027, release 2: the people the database's notice ledger names for each row (events 1, 2, 3, 24), not getRecipients. */
+  | 'diseno_ledger'
   /** No recipient rule exists yet (producer or recipient case still to be wired). */
   | 'unwired';
 
@@ -392,6 +394,11 @@ export const NOTIFICATION_CATALOG: Record<string, NotificationCatalogEntry> = {
 
   // Diseño 2027, event 23: delivered by its own ledger and dispatcher (lib/diseno/notices), never by the outbox worker.
   diseno_activado: plain('assignments', 'diseno_directivos', 'immediate', [], ['school_name'], noRecord, '/school/transversal-context'),
+  // Diseño 2027, release 2, events 1, 2, 3 and 24: the same ledger and dispatcher, never the outbox worker.
+  diseno_legado_entregado: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'year', 'school_name', 'from_names', 'to_name', 'diseno_subject_label'], noRecord, '/diseno'),
+  diseno_sin_legado: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'year', 'school_name', 'a_cargo_name'], noRecord, '/diseno'),
+  diseno_informe_version: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'year', 'school_name'], noRecord, '/diseno'),
+  diseno_informe_disponible: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'year', 'school_name'], noRecord, '/diseno'),
 };
 
 export function getCatalogEntry(eventType: string): NotificationCatalogEntry | undefined {

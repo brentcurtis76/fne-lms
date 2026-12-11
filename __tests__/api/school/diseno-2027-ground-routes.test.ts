@@ -9,7 +9,7 @@
  * functions becomes its own Spanish sentence, and the database's text never reaches the answer.
  * Every person, school and id here is invented (SCENARIOS.md: Ana directiva, Sofía consultora, Nora admin).
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMocks } from 'node-mocks-http';
 
 const h = vi.hoisted(() => ({
@@ -592,23 +592,47 @@ describe('send-backs 1 and 2: the answer of assign and confirm waits for the sen
   }
 
   let log: ReturnType<typeof vi.spyOn>;
-  let setSpy: ReturnType<typeof vi.spyOn>;
-  let clearSpy: ReturnType<typeof vi.spyOn>;
+  /** Every `setTimeout` made while the clock is fake (its delay and the id it gave), and every id cleared. */
+  const timersStarted: { delay: unknown; id: unknown }[] = [];
+  const timersCleared: unknown[] = [];
+  /** The fake functions this block wrapped, to put back exactly before the clock is made real again. */
+  let wrapped: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout } | null = null;
   beforeEach(() => {
     // Only the clock the deadline uses is faked (timers and `Date.now`); the rest keeps its real scheduling.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     // The runner may schedule its own short timers while the clock is fake, so `vi.getTimerCount()` is not a
     // clean measure: the deadline timers are followed by id instead.
     own.clear();
-    setSpy = vi.spyOn(globalThis, 'setTimeout');
-    clearSpy = vi.spyOn(globalThis, 'clearTimeout');
+    timersStarted.length = 0;
+    timersCleared.length = 0;
+    // The fake timers are wrapped by hand, not with `vi.spyOn`: a spy remembers the fake function as its
+    // original, and the runner restores every spy once more after the file has ended, which would put the dead
+    // fake clock back on the global for the files that run after this one.
+    const fakeSet = globalThis.setTimeout;
+    const fakeClear = globalThis.clearTimeout;
+    wrapped = { setTimeout: fakeSet, clearTimeout: fakeClear };
+    globalThis.setTimeout = function (this: unknown, ...args: Parameters<typeof setTimeout>) {
+      const id = (fakeSet as (...a: unknown[]) => unknown).apply(this, args);
+      timersStarted.push({ delay: args[1], id });
+      return id;
+    } as typeof setTimeout;
+    globalThis.clearTimeout = function (this: unknown, ...args: Parameters<typeof clearTimeout>) {
+      timersCleared.push(args[0]);
+      return (fakeClear as (...a: unknown[]) => unknown).apply(this, args);
+    } as typeof clearTimeout;
     log = vi.spyOn(console, 'error').mockImplementation(() => {});
   });
   afterEach(() => {
-    setSpy.mockRestore();
-    clearSpy.mockRestore();
-    vi.useRealTimers();
-    log.mockRestore();
+    try {
+      if (wrapped) {
+        globalThis.setTimeout = wrapped.setTimeout;
+        globalThis.clearTimeout = wrapped.clearTimeout;
+        wrapped = null;
+      }
+    } finally {
+      vi.useRealTimers();
+      log?.mockRestore();
+    }
   });
 
   /** Timers this test makes itself (slow guards, a slow act, a slow sending): not deadline timers. */
@@ -621,14 +645,12 @@ describe('send-backs 1 and 2: the answer of assign and confirm waits for the sen
 
   /** The deadline timers started (with their delays), and those of them never cleared. */
   function deadlines() {
-    const started = setSpy.mock.calls
-      .map((args, i) => ({ delay: args[1] as number, id: setSpy.mock.results[i]?.value }))
+    const started = timersStarted
       .filter((t) => typeof t.delay === 'number' && t.delay >= 1_000 && !own.has(t.id));
-    const cleared = new Set(clearSpy.mock.calls.map((args) => args[0]));
+    const cleared = new Set(timersCleared);
     return { started: started.length, pending: started.filter((t) => !cleared.has(t.id)).length };
   }
-  const deadlineDelays = () => setSpy.mock.calls
-    .map((args, i) => ({ delay: args[1], id: setSpy.mock.results[i]?.value }))
+  const deadlineDelays = () => timersStarted
     .filter((t) => typeof t.delay === 'number' && t.delay >= 1_000 && !own.has(t.id))
     .map((t) => t.delay);
 
@@ -815,4 +837,26 @@ describe('send-backs 1 and 2: the answer of assign and confirm waits for the sen
       expect(deadlines()).toEqual({ started: 0, pending: 0 });
     });
   }
+});
+
+// The runner runs every test file in one process (`threads: false`), and after each file it calls
+// `vi.restoreAllMocks()` on every spy ever made. The timed block above must leave the real clock for the files
+// that run after it; this check replays that last step of the runner and then asks for the real clock.
+afterAll(async () => {
+  // A clock still fake here is itself a leak: it is made real so the rest of the run can go on, then reported.
+  const leftFake = vi.isFakeTimers();
+  vi.useRealTimers();
+  expect(leftFake).toBe(false);
+  vi.restoreAllMocks();
+  expect('clock' in globalThis.setTimeout).toBe(false);
+  expect('clock' in globalThis.clearTimeout).toBe(false);
+  expect('clock' in globalThis.Date).toBe(false);
+  let fired = false;
+  await new Promise<void>((resolve) => {
+    globalThis.setTimeout(() => {
+      fired = true;
+      resolve();
+    }, 1);
+  });
+  expect(fired).toBe(true);
 });

@@ -646,22 +646,32 @@ async function openLoadDialog(
     await expect(box).toBeChecked();
     if (person.isCurrent) {
       await expect(box).toBeDisabled();
-      await expect(personas.getByText('A cargo hoy: no se puede quitar.')).toBeVisible();
+      // The kit's Checkbox ties its help to the box (aria-describedby), one per person: read it from the box itself.
+      await expect(box).toHaveAccessibleDescription('A cargo hoy: no se puede quitar.');
     }
   }
   return { dialog, label, proposal: body };
 }
 
+/**
+ * A field of the kit's `Field` by its accessible name. The kit ties its `<label>` to the control (`htmlFor`/`id`) and
+ * draws a required field's mark, a star kept from screen readers by its ARIA attribute, inside that label. The
+ * accessible name leaves the star out («Título»), but `getByLabel` matches the label's whole text content
+ * («Título*»), so a field is found by its role and accessible name instead.
+ */
+const textField = (scope: Locator, name: string) => scope.getByRole('textbox', { name, exact: true });
+
 /** Fills the form (title, what it covers, one author, the date), leaving the proposed registros and people as offered. */
 async function fillForm(dialog: Locator, title: string, isCourse: boolean): Promise<void> {
-  await dialog.getByLabel('Título', { exact: true }).fill(title);
+  await textField(dialog, 'Título').fill(title);
   if (isCourse) {
     const whole = dialog.getByRole('checkbox', { name: 'Todo el curso', exact: true });
     await whole.check();
     await expect(whole).toBeChecked();
   }
-  await dialog.getByRole('textbox', { name: 'Autor 1', exact: true }).fill(AUTHOR);
-  await dialog.getByLabel('Fecha en que se escribió', { exact: true }).fill(WRITTEN_ON);
+  await textField(dialog, 'Autor 1').fill(AUTHOR);
+  // A date input has no role of its own in the ARIA mapping; Playwright names it a textbox.
+  await textField(dialog, 'Fecha en que se escribió').fill(WRITTEN_ON);
 }
 
 /** Sends the filled form with `file` and waits until the informe is loaded and the list read again. */
@@ -1085,7 +1095,8 @@ test.describe('Diseño 2027, release 2: the informe and the legado', () => {
     });
     expect(courseLoad.versionNo).toBe((before?.last ?? 0) + 1);
     await expect(row.getByTestId('legado-estado')).toContainText('Entregado');
-    await expect(row.getByTestId('legado-estado')).toContainText(`a ${names.marta}`);
+    // «a <names>»: every person the informe was ever delivered to, joined; the person a cargo is among them.
+    await expect(row.getByTestId('legado-estado')).toContainText(names.marta);
     await expect(row.getByTestId('legado-vigente')).toContainText(TITLE_V1);
     await expect(row.getByTestId('legado-vigente')).toContainText(`Autores: ${AUTHOR}`);
     await expect(row.getByTestId('legado-vigente')).toContainText('Cubre: Todo el curso');
@@ -1471,7 +1482,7 @@ test.describe('Diseño 2027, release 2: the informe and the legado', () => {
     await expect(withdraw).toBeVisible();
     await expect(withdraw).toContainText(`Retirar el informe de ${label}`);
     await expect(withdraw.getByTestId('retirar-aviso')).toContainText(`Se retira la versión ${n}.`);
-    await withdraw.getByLabel('Motivo', { exact: true }).fill('Retiro sintético de la prueba');
+    await textField(withdraw, 'Motivo').fill('Retiro sintético de la prueba');
     const posted = answer(admin, withdrawAddress(before.id), 'POST');
     const relist = answer(admin, SCHOOL_LEGADOS_API);
     await withdraw.getByRole('button', { name: 'Retirar informe', exact: true }).click();

@@ -377,7 +377,7 @@ INSERT INTO public.assessment_template_snapshots (id, template_id, version, snap
       pg_temp.obj('Evaluación para el aprendizaje', 2,
                   jsonb_build_array(pg_temp.md('n3', 'Autoevaluación', 1), pg_temp.md('n4', 'Autoevaluacion', 2))))),
    '2026-08-01T12:00:00Z'),
-  (pg_temp.k('S2b'), pg_temp.k('TE2'), '198.2', jsonb_build_object('objectives', jsonb_build_array(
+  (pg_temp.k('S2b'), pg_temp.k('TE2'), '198.3', jsonb_build_object('objectives', jsonb_build_array(
       pg_temp.obj('Diseño de la evaluación', 1,
                   jsonb_build_array(pg_temp.md('n1', 'Construcción de Rúbricas', 1),
                                     pg_temp.md('n2', 'Retroalimentación a tiempo', 2))))),
@@ -569,7 +569,7 @@ SELECT ok(pg_temp.vias('diego_1C_2') = ARRAY['personalizacion:-', 'aprendizaje:p
                  FROM public.diseno_ruta_basis WHERE diseno_id = pg_temp.k('d1C') AND area = 'evaluacion'),
   'the first read fixes it once, by release 2''s rule (the rubric published for the grade)');
 INSERT INTO public.assessment_template_snapshots (id, template_id, version, snapshot_data, created_at) VALUES
-  (pg_temp.k('SEG1b'), pg_temp.k('TEG1'), '198.1', jsonb_build_object('objectives', jsonb_build_array(
+  (pg_temp.k('SEG1b'), pg_temp.k('TEG1'), '198.2', jsonb_build_object('objectives', jsonb_build_array(
       pg_temp.obj('Evaluación inicial', 1, jsonb_build_array(pg_temp.md('g2', 'Otra práctica', 1))))),
    '2026-12-05T12:00:00Z');
 SELECT pg_temp.as_user('diego');

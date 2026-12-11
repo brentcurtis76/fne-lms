@@ -76,20 +76,45 @@ const deliveryId = (n: number) => `de110000-0000-4000-8000-${String(n).padStart(
 
 // ── The local stack and the database ───────────────────────────────────────────────────────────────────────────
 
-function assertLocalStack(): string {
+const LOCAL_HOSTS = ['localhost', '127.0.0.1'];
+
+/**
+ * The local stack's database, as explicit connection fields. SUPABASE_DB_URL must be
+ * `postgres(ql)://user:password@<localhost | 127.0.0.1>[:port]/database` with no query string and no fragment at
+ * all (every query parameter is refused, since some can change the target or the transport), and
+ * NEXT_PUBLIC_SUPABASE_URL must name localhost or 127.0.0.1. The client is built from these fields only, so the
+ * target checked here is the target used.
+ */
+function assertLocalStack(): { host: string; port: number; user: string; password: string; database: string; ssl: false } {
   const db = process.env.SUPABASE_DB_URL ?? '';
   const api = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
   if (!db || !api) throw new Error('SUPABASE_DB_URL and NEXT_PUBLIC_SUPABASE_URL must name the local stack');
-  if (![db, api].every((url) => ['localhost', '127.0.0.1'].includes(new URL(url).hostname))) {
-    throw new Error('Synthetic local stack only');
+  if (!LOCAL_HOSTS.includes(new URL(api).hostname)) throw new Error('Synthetic local stack only');
+  const url = new URL(db);
+  if (!['postgres:', 'postgresql:'].includes(url.protocol) || !LOCAL_HOSTS.includes(url.hostname)) {
+    throw new Error('Synthetic local stack only: SUPABASE_DB_URL must be postgres(ql)://… on localhost or 127.0.0.1');
   }
-  return db;
+  if (db.includes('?') || url.search !== '' || url.hash !== '') {
+    throw new Error('Synthetic local stack only: SUPABASE_DB_URL may carry no query parameter or fragment at all');
+  }
+  const database = decodeURIComponent(url.pathname.replace(/^\//, ''));
+  const user = decodeURIComponent(url.username);
+  if (!user || !database || database.includes('/')) {
+    throw new Error('Synthetic local stack only: SUPABASE_DB_URL must name a user and one database');
+  }
+  return {
+    host: url.hostname,
+    port: url.port ? Number(url.port) : 5432,
+    user,
+    password: decodeURIComponent(url.password),
+    database,
+    ssl: false,
+  };
 }
 
 /** The only way this spec reaches the database: the local-stack check comes first, before any client exists. */
 async function sql<T = Record<string, unknown>>(query: string, values: unknown[] = []): Promise<T[]> {
-  const connectionString = assertLocalStack();
-  const client = new pg.Client({ connectionString });
+  const client = new pg.Client(assertLocalStack());
   await client.connect();
   try {
     return (await client.query(query, values)).rows as T[];
@@ -886,13 +911,16 @@ test.describe('Diseño 2027, release 1: the switch, the 2027 tab and «Legados»
     };
 
     if (branch === 'already confirmed') {
-      await expectConfirmed({ year: answer2027, candidates });
+      const confirmedYear = await expectConfirmed({ year: answer2027, candidates });
+      const choicesBeforeReload = await activeAssignments(confirmedYear.id);
       const reopened = await openContexto(directivo, { full: true, on: 'writer', yearExists: true });
       expect(reopened.status).toBe(200);
       await expect(tab2026(directivo)).toHaveAttribute('aria-selected', 'true');
       await tab2027(directivo).click();
       await expect(panel).toBeVisible();
       await expectConfirmed(reopened.loaded!);
+      // The page after the reload agrees with the saved choices, and those are the choices captured before it.
+      expect(await activeAssignments(confirmedYear.id), 'the saved choices stayed across the reload').toEqual(choicesBeforeReload);
     } else {
       await expectConfirmed({ year: answer2027, candidates });
     }

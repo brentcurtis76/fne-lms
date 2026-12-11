@@ -29,6 +29,7 @@ vi.mock('@/components/layout/FunctionalPageHeader', async () => ({
 }));
 
 import { LookProvider } from '@/contexts/LookContext';
+vi.mock('@/lib/diseno/statusClient', () => ({ DISENO_STATUS_PATH: '/api/school/diseno-2027/status', fetchDisenoStatus: async () => false }))
 import TransversalContextDashboard from '@/pages/school/transversal-context/index';
 
 const ME = 'directivo-inventado';

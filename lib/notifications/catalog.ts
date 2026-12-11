@@ -62,6 +62,8 @@ export type Audience =
   | 'quiz_reviewers'
   /** The person who reported the Soporte ticket, named by the reply route as reporter_id. */
   | 'feedback_reporter'
+  /** Diseño 2027: the active equipo directivo of a school, chosen by the database's notice ledger, not by getRecipients. */
+  | 'diseno_directivos'
   /** No recipient rule exists yet (producer or recipient case still to be wired). */
   | 'unwired';
 
@@ -387,6 +389,9 @@ export const NOTIFICATION_CATALOG: Record<string, NotificationCatalogEntry> = {
   },
 
   system_update: { ...plain('system', 'all_active_users', 'off', ['update_id'], ['title', 'version'], noRecord, DEFAULT_NOTIFICATION_URL), source: null },
+
+  // Diseño 2027, event 23: delivered by its own ledger and dispatcher (lib/diseno/notices), never by the outbox worker.
+  diseno_activado: plain('assignments', 'diseno_directivos', 'immediate', [], ['school_name'], noRecord, '/school/transversal-context'),
 };
 
 export function getCatalogEntry(eventType: string): NotificationCatalogEntry | undefined {

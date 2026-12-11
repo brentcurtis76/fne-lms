@@ -113,6 +113,11 @@ export interface NavigationChild {
   icon?: React.ComponentType<any>;
 }
 
+/** Diseño 2027's «Legados» entry under «Gestor de Cambio», and the one request that decides it for a consultor. */
+const DISENO_LEGADOS_CHILD_ID = 'diseno-legados';
+const DISENO_LEGADOS_PARENT_ID = 'assessment-builder';
+const DISENO_LEGADOS_LIST_PATH = '/api/diseno/legados';
+
 export const NAVIGATION_ITEMS: NavigationItem[] = [
   {
     id: 'dashboard',
@@ -321,6 +326,15 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
         icon: AcademicCapIcon,
         // Assigned participants can respond regardless of their school role.
         requiresAssessments: true
+      },
+      {
+        id: DISENO_LEGADOS_CHILD_ID,
+        label: 'Legados',
+        href: '/diseno/legados',
+        description: 'Colegios con Diseño 2027',
+        icon: OfficeBuildingIcon,
+        // Admins always; a consultor only when GET /api/diseno/legados lists a school (see the Sidebar below).
+        restrictedRoles: ['admin', 'consultor']
       }
     ]
   },
@@ -1034,6 +1048,13 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
   // Never display the previous account's assignment state during a session change.
   const assessmentsCheckDone = !!user?.id && assessmentAccess?.userId === user.id;
   const hasAssessments = assessmentsCheckDone && !!assessmentAccess?.hasAssessments;
+  // «Legados» (Diseño 2027): admins always; a consultor only after one quiet answer listing a school.
+  const [legadosAccess, setLegadosAccess] = useState<{ userId: string; show: boolean } | null>(null);
+  const legadosAskedFor = React.useRef<string | null>(null);
+  const isLegadosAdmin = !!isAdmin || userRoles.includes('admin');
+  const asksLegados = !!user?.id && !isLegadosAdmin && userRoles.includes('consultor');
+  const showLegados =
+    isLegadosAdmin || (asksLegados && legadosAccess?.userId === user?.id && legadosAccess.show === true);
 
   const fetchNewFeedbackCount = useCallback(async () => {
     try {
@@ -1205,6 +1226,29 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
     void checkPasantia();
     return () => { cancelled = true; };
   }, [userId]);
+
+  // «Legados»: one GET per sidebar mount and person, only for a consultor who is not an admin. Any answer but
+  // a 200 listing at least one school, or any failure, leaves the entry out, with no toast and no log.
+  useEffect(() => {
+    if (!asksLegados || !userId || legadosAskedFor.current === userId) return;
+    legadosAskedFor.current = userId;
+    const askedFor = userId;
+    const askLegados = async () => {
+      let show = false;
+      try {
+        const response = await fetch(DISENO_LEGADOS_LIST_PATH, { credentials: 'same-origin' });
+        if (response.status === 200) {
+          const body = (await response.json()) as { schools?: unknown } | null;
+          const schools = body?.schools;
+          show = Array.isArray(schools) && schools.length > 0;
+        }
+      } catch {
+        show = false;
+      }
+      setLegadosAccess({ userId: askedFor, show });
+    };
+    void askLegados();
+  }, [asksLegados, userId]);
 
   // The assignment, not a primary role, determines access to personal assessments.
   useEffect(() => {
@@ -1397,8 +1441,12 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
       }
 
       return true;
-    });
-  }, [isAdmin, userRoles, hasPermission, hasAnyPermission, hasAllPermissions, permissionsLoading, isSuperadmin, superadminCheckDone, hasCommunity, communityCheckDone, canRunQATests, qaCheckDone, hasAssessments, assessmentsCheckDone, hasPasantia]);
+    }).map(item =>
+      item.id === DISENO_LEGADOS_PARENT_ID && !showLegados && item.children
+        ? { ...item, children: item.children.filter(child => child.id !== DISENO_LEGADOS_CHILD_ID) }
+        : item
+    );
+  }, [isAdmin, userRoles, hasPermission, hasAnyPermission, hasAllPermissions, permissionsLoading, isSuperadmin, superadminCheckDone, hasCommunity, communityCheckDone, canRunQATests, qaCheckDone, hasAssessments, assessmentsCheckDone, hasPasantia, showLegados]);
 
   // The new look (redesign 5b) draws the same filtered list, with the same values each entry gets
   // below, in its own markup. Everything above runs once whichever frame is drawn.

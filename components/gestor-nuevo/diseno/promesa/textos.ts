@@ -1,0 +1,197 @@
+/**
+ * Diseño 2027, release 3: the words of the page of one promesa (PRD 6.1, 8.1, 8.2, 8.4; pictures 06, 07, 08a, 09b).
+ * Pure; safe in the browser. Dates are shown as written by the server, in Spanish, never worked out.
+ */
+import { levelName, promesaStateInfo, subjectShortLabel } from '../../../../lib/diseno/shared';
+import type { PromesaActName, PromesaHistoriaView, PromesaView } from '../../../../lib/diseno/promesas/client';
+
+const MONTH = new Intl.DateTimeFormat('es-CL', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const DAY = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+function utcDay(day: string | null): Date | null {
+  if (!day || !/^\d{4}-\d{2}-\d{2}/.test(day)) return null;
+  const at = new Date(`${day.slice(0, 10)}T00:00:00Z`);
+  return Number.isNaN(at.getTime()) ? null : at;
+}
+
+/** «30 de noviembre de 2027» from «2027-11-30»; null when it is not a day. */
+export function diaTexto(day: string | null): string | null {
+  const at = utcDay(day);
+  return at ? DAY.format(at) : null;
+}
+
+/** «marzo de 2027» from «2027-03-01» (a hito's start month). */
+export function mesTexto(day: string | null): string | null {
+  const at = utcDay(day);
+  return at ? MONTH.format(at) : null;
+}
+
+/** «De marzo de 2027 al 30 de mayo de 2027», or the half that is known. */
+export function hitoFechas(mesInicio: string | null, fechaFin: string | null): string | null {
+  const desde = mesTexto(mesInicio);
+  const hasta = diaTexto(fechaFin);
+  if (desde && hasta) return `De ${desde} al ${hasta}`;
+  if (desde) return `Desde ${desde}`;
+  if (hasta) return `Hasta el ${hasta}`;
+  return null;
+}
+
+/** The first name of a person («Carolina» of «Carolina Méndez»). */
+export function primerNombre(name: string | null): string | null {
+  const first = name?.trim().split(/\s+/)[0];
+  return first ? first : null;
+}
+
+/** The course as people say it («5° A»), or the vía's name. */
+export function sujetoCorto(view: Pick<PromesaView, 'subject_label' | 'subject_kind'>): string {
+  return subjectShortLabel(view.subject_label, view.subject_kind);
+}
+
+/** «el 5° A» / «nuestro colegio» inside the sentence. */
+function enSujeto(view: Pick<PromesaView, 'subject_label' | 'subject_kind'>): string {
+  return view.subject_kind === 'via' ? 'nuestro colegio' : `el ${sujetoCorto(view)}`;
+}
+
+/** A text inside the sentence: its first letter small when the word is not written in capitals, no end mark. */
+export function enFrase(value: string): string {
+  const trimmed = value.trim().replace(/[\s.;,]+$/u, '');
+  if (trimmed.length > 1 && trimmed[0] !== trimmed[0].toLowerCase() && trimmed[1] === trimmed[1].toLowerCase()) {
+    return trimmed[0].toLowerCase() + trimmed.slice(1);
+  }
+  return trimmed;
+}
+
+/** «a», «a y b», «a, b y c». */
+export function unir(parts: string[]): string {
+  if (parts.length <= 1) return parts[0] ?? '';
+  return `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`;
+}
+
+/** One piece of the promesa's sentence; `fuerte` pieces are the fields, drawn bold. */
+export interface Trozo {
+  texto: string;
+  fuerte?: boolean;
+}
+
+const FALTA = '…';
+
+/**
+ * The promesa as Arnoldo's sentence (PRD 6.1): «Prometo que en la práctica X, de la vía Y, en el 5° A, nuestro nivel
+ * pasará de Incipiente a Avanzado al 30 de noviembre de 2027. Lo mostrarán … Para cumplir necesito …». A school vía
+ * says «en nuestro colegio». A field a draft does not have yet shows «…».
+ */
+export function frase(view: PromesaView): Trozo[] {
+  const trozos: Trozo[] = [{ texto: 'Prometo que en la práctica ' }, { texto: view.practica_name, fuerte: true }];
+  if (view.via_name) trozos.push({ texto: ', de la vía ' }, { texto: view.via_name, fuerte: true });
+  if (view.subject_kind === 'via') trozos.push({ texto: `, en ${enSujeto(view)}` });
+  else trozos.push({ texto: ', en el ' }, { texto: sujetoCorto(view), fuerte: true });
+  trozos.push(
+    { texto: ', nuestro nivel pasará de ' },
+    { texto: levelName(view.nivel_partida) ?? FALTA, fuerte: true },
+    { texto: ' a ' },
+    { texto: levelName(view.nivel_prometido) ?? FALTA, fuerte: true },
+    { texto: ' al ' },
+    { texto: diaTexto(view.fecha) ?? FALTA, fuerte: true },
+    { texto: '.' }
+  );
+  trozos.push({ texto: ` Lo mostrarán ${view.evidencia ? enFrase(view.evidencia) : FALTA}.` });
+  const necesito = view.condiciones.map((c) => enFrase(c.texto)).filter((t) => t !== '');
+  if (necesito.length > 0) trozos.push({ texto: ` Para cumplir necesito ${unir(necesito)}.` });
+  return trozos;
+}
+
+/** The whole sentence as one text (for a test or a reader). */
+export function fraseTexto(view: PromesaView): string {
+  return frase(view)
+    .map((t) => t.texto)
+    .join('');
+}
+
+/** The words of each act's button (PRD 8.1, 8.2, 8.4; pictures 06, 08a). */
+export const ACT_LABELS: Readonly<Record<PromesaActName, string>> = {
+  proponer: 'Proponer promesa',
+  eliminar: 'Eliminar borrador',
+  aceptar: 'Aceptar promesa',
+  devolver: 'Devolver con un comentario',
+  cuenta_conmigo: 'Cuenta conmigo',
+  no_puedo: 'No puedo',
+  retirar: 'Retirar la propuesta',
+  revocar: 'Revocar a tiempo',
+};
+
+/** What the page says once an act went through (own words). */
+export const ACT_DONE: Readonly<Record<PromesaActName, string>> = {
+  proponer: 'Propusiste la promesa.',
+  eliminar: 'Eliminaste el borrador.',
+  aceptar: 'Aceptaste la promesa.',
+  devolver: 'Devolviste la promesa con tu comentario.',
+  cuenta_conmigo: 'Respondiste «Cuenta conmigo».',
+  no_puedo: 'Respondiste «No puedo».',
+  retirar: 'Retiraste la propuesta. La promesa volvió a «Borrador».',
+  revocar: 'Revocaste la promesa.',
+};
+
+export const ACT_FAILED = 'No se pudo completar la acción. Inténtalo de nuevo.';
+/** The route's own sentences for a missing text (R3-S1 details), checked here first so nothing is sent. */
+export const COMMENT_REQUIRED = 'Escribe un comentario: ayuda a ajustar la promesa.';
+export const REASON_REQUIRED = 'Escribe por qué revocas la promesa.';
+
+const VERBS: Readonly<Record<string, string>> = {
+  proponer: 'propuso la promesa',
+  aceptar: 'aceptó la promesa',
+  devolver: 'devolvió la promesa',
+  cuenta_conmigo: 'respondió «Cuenta conmigo» a su condición',
+  no_puedo: 'respondió «No puedo» a su condición',
+  retirar: 'retiró la propuesta',
+  revocar: 'revocó la promesa',
+  editar: 'cambió la promesa',
+  cambio_contraparte: 'cambió la contraparte',
+  cambio_a_cargo: 'cambió la persona a cargo',
+};
+
+const SYSTEM_LINES: Readonly<Record<string, string>> = {
+  cambio_contraparte: 'Cambió la contraparte.',
+  cambio_a_cargo: 'Cambió la persona a cargo.',
+};
+
+/** One line of «Historia de esta promesa»: who did what; the new state in words when it changed. */
+export function historiaLinea(row: PromesaHistoriaView): string {
+  let line: string;
+  if (row.actor_kind === 'system' || !row.actor_name) {
+    line = SYSTEM_LINES[row.act] ?? 'Hubo un cambio en la promesa.';
+  } else {
+    const verb =
+      row.act === 'proponer' && row.from_state === 'devuelta' ? 'volvió a proponer la promesa' : VERBS[row.act] ?? 'hizo un cambio en la promesa';
+    line = `${row.actor_name} ${verb}.`;
+  }
+  const to = promesaStateInfo(row.to_state);
+  if (to && row.to_state !== row.from_state) line += ` Quedó «${to.text}».`;
+  return line;
+}
+
+/** The history newest first (picture 06), keeping the server's order among equal moments. */
+export function historiaOrdenada(rows: PromesaHistoriaView[]): PromesaHistoriaView[] {
+  return rows
+    .map((row, i) => ({ row, i, at: Date.parse(row.acted_at) }))
+    .sort((a, b) => (Number.isNaN(b.at) || Number.isNaN(a.at) || b.at === a.at ? a.i - b.i : b.at - a.at))
+    .map((x) => x.row);
+}
+
+/** The revoke pop-up's sentence (picture 09b; own adaptation for a vía and for a promesa with no contraparte). */
+export function revocarAviso(view: Pick<PromesaView, 'contraparte_name' | 'subject_label' | 'subject_kind'>): string {
+  const contraparte = primerNombre(view.contraparte_name) ?? 'Tu contraparte';
+  const quienes =
+    view.subject_kind === 'via'
+      ? `${contraparte}, quienes aportan condiciones y quienes ven la promesa en tu colegio recibirán el aviso.`
+      : `${contraparte}, quienes aportan condiciones, quienes participan en el ${sujetoCorto(view)} y tu comunidad recibirán el aviso.`;
+  return `Si ya sabes que no será posible, avisar ahora cuida a quienes cuentan contigo. ${quienes}`;
+}
+
+/** The breadcrumbs: «Diseño 2027 / 5° A / <práctica>». */
+export function promesaCrumbs(view: Pick<PromesaView, 'year' | 'diseno_id' | 'subject_label' | 'subject_kind' | 'practica_name'>) {
+  return [
+    { label: `Diseño ${view.year}`, href: '/diseno' },
+    { label: sujetoCorto(view), href: `/diseno/${encodeURIComponent(view.diseno_id)}` },
+    { label: view.practica_name },
+  ];
+}

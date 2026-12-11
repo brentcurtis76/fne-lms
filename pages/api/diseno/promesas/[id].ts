@@ -1,6 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { isUuid, readInformeCaller } from '../../../../lib/diseno/informes/caller';
 import { sendDisenoNotFound } from '../../../../lib/diseno/switch';
+import { groundRequestDeadline } from '../../../../lib/diseno/ground/act';
+import { sendDisenoNoticesNow } from '../../../../lib/diseno/notices/afterAct';
 import { runPromesaSave, tellWaitingAfterSave } from '../../../../lib/diseno/promesas/act';
 import {
   FIELDS_BODY_SENTENCE,
@@ -32,7 +34,12 @@ import { parseSaveBody } from '../../../../lib/diseno/promesas/requests';
  */
 const METHODS = ['GET', 'PUT'] as const;
 
+/** The host's limit, as the ground routes have it: the sending after the act waits within it. */
+export const config = { maxDuration: 60 };
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  // First: the answer must leave by this time, whatever the reads, the act and the sending take.
+  const deadline = groundRequestDeadline();
   res.setHeader('Cache-Control', 'private, no-store');
   const method = (req.method ?? '').toUpperCase();
   if (!(METHODS as readonly string[]).includes(method)) return sendMethodNotAllowed(res, METHODS);
@@ -73,7 +80,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   if (view.answer.proponer_bloqueado === 'no_contraparte') await tellWaitingAfterSave(session, view.answer.diseno_id);
 
-  // NOTICES (part N): the one shared notice helper call of this writing route goes here, after the successful
-  // database call; nothing else between it and the answer.
+  // NOTICES (part N): what the act wrote into the ledger is sent now, best effort, before the answer (S7).
+  await sendDisenoNoticesNow(deadline);
   return res.status(200).json(saved);
 }

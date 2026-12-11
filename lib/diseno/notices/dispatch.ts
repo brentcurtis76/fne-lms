@@ -43,6 +43,17 @@ export const DISENO_KNOWN_EVENT_TYPES = [
   'diseno_sin_legado',
   'diseno_informe_version',
   'diseno_informe_disponible',
+  // Release 3: events 4, 5, 6, 7, 8, 9, 10, 11 (the reminder digest), 17 and 21.
+  'diseno_colaborador',
+  'diseno_comentario',
+  'diseno_promesa_propuesta',
+  'diseno_condicion_pedida',
+  'diseno_condicion_respondida',
+  'diseno_promesa_devuelta',
+  'diseno_promesa_hecha',
+  'diseno_recordatorios',
+  'diseno_promesa_revocada',
+  'diseno_contraparte',
 ] as const;
 
 /** The category the bell is filed under (catalog: `assignments`). */

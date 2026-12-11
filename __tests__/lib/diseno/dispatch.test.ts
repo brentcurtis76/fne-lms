@@ -270,6 +270,17 @@ describe('dispatchDisenoNotices: the happy path', () => {
       'diseno_sin_legado',
       'diseno_informe_version',
       'diseno_informe_disponible',
+      // Release 3 (part N): events 4, 5, 6, 7, 8, 9, 10, 11, 17 and 21.
+      'diseno_colaborador',
+      'diseno_comentario',
+      'diseno_promesa_propuesta',
+      'diseno_condicion_pedida',
+      'diseno_condicion_respondida',
+      'diseno_promesa_devuelta',
+      'diseno_promesa_hecha',
+      'diseno_recordatorios',
+      'diseno_promesa_revocada',
+      'diseno_contraparte',
     ]);
     expect(ledger.calls.some((c) => c.args.p_id === 'n-otro')).toBe(false);
     expect(other).toMatchObject({ status: 'pending', bell_status: 'pending', email_status: 'pending', lease_owner: null });

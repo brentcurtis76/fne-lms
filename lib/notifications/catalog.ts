@@ -399,6 +399,18 @@ export const NOTIFICATION_CATALOG: Record<string, NotificationCatalogEntry> = {
   diseno_sin_legado: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'year', 'school_name', 'a_cargo_name'], noRecord, '/diseno'),
   diseno_informe_version: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'year', 'school_name'], noRecord, '/diseno'),
   diseno_informe_disponible: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'year', 'school_name'], noRecord, '/diseno'),
+  // Diseño 2027, release 3, events 4, 5, 6, 7, 8, 9, 10, 11 (reminder digest), 17 and 21: the same ledger and
+  // dispatcher, never the outbox worker. Fields: the payload keys the words read. Fallback: the home, an existing page.
+  diseno_colaborador: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'school_name', 'actor_name', 'change'], noRecord, '/diseno'),
+  diseno_comentario: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'school_name', 'actor_name', 'thread', 'to'], noRecord, '/diseno'),
+  diseno_promesa_propuesta: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'school_name', 'realizador_name', 'to'], noRecord, '/diseno'),
+  diseno_condicion_pedida: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'school_name', 'realizador_name'], noRecord, '/diseno'),
+  diseno_condicion_respondida: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'school_name', 'provider_name', 'answer'], noRecord, '/diseno'),
+  diseno_promesa_devuelta: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'school_name', 'realizador_name', 'actor_name', 'to'], noRecord, '/diseno'),
+  diseno_promesa_hecha: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'school_name', 'realizador_name', 'to'], noRecord, '/diseno'),
+  diseno_recordatorios: plain('assignments', 'diseno_ledger', 'immediate', [], ['count', 'items'], noRecord, '/diseno'),
+  diseno_promesa_revocada: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'school_name', 'realizador_name', 'to'], noRecord, '/diseno'),
+  diseno_contraparte: plain('assignments', 'diseno_ledger', 'immediate', [], ['kind', 'to', 'realizador_name', 'contraparte_name', 'subject_labels', 'subject_label', 'school_name', 'year'], noRecord, '/diseno'),
 };
 
 export function getCatalogEntry(eventType: string): NotificationCatalogEntry | undefined {

@@ -2,6 +2,8 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { isUuid, readInformeCaller } from '../../../../../lib/diseno/informes/caller';
 import { parseDisenoId } from '../../../../../lib/diseno/reader';
 import { sendDisenoNotFound } from '../../../../../lib/diseno/switch';
+import { groundRequestDeadline } from '../../../../../lib/diseno/ground/act';
+import { holdDisenoAnswer, sendDisenoNoticesNow } from '../../../../../lib/diseno/notices/afterAct';
 import { sendMethodNotAllowed } from '../../../../../lib/diseno/contrapartes/errors';
 import { runColaboracionAct } from '../../../../../lib/diseno/colaboracion/act';
 import {
@@ -31,7 +33,12 @@ import { shapeWriteAnswer } from '../../../../../lib/diseno/colaboracion/shapes'
  */
 const METHODS = ['GET', 'POST'] as const;
 
+/** The host's limit, as the ground routes have it: the sending after the act waits within it. */
+export const config = { maxDuration: 60 };
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  // First: the answer must leave by this time, whatever the reads, the act and the sending take.
+  const deadline = groundRequestDeadline();
   res.setHeader('Cache-Control', 'private, no-store');
   const method = (req.method ?? '').toUpperCase();
   if (!(METHODS as readonly string[]).includes(method)) return sendMethodNotAllowed(res, METHODS);
@@ -60,8 +67,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (door === 'no') return sendDisenoNotFound(res);
   if (door === 'error') return res.status(500).json({ error: COLABORACION_GENERAL_SENTENCE });
 
-  return runColaboracionAct(
-    res,
+  // NOTICES (part N): the act's answer is held; what a successful act wrote into the ledger is sent now, best
+  // effort, and then the answer leaves exactly as the act wrote it (S7).
+  const held = holdDisenoAnswer(res);
+  await runColaboracionAct(
+    held.res,
     session,
     'diseno_comment_write',
     {
@@ -74,4 +84,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     },
     shapeWriteAnswer
   );
+  if (held.succeeded()) await sendDisenoNoticesNow(deadline);
+  return held.send();
 }

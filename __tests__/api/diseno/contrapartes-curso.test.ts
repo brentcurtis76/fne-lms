@@ -35,6 +35,13 @@ vi.mock('../../../lib/api-auth', () => ({
   createServiceRoleClient: mocks.createServiceRoleClient,
 }));
 
+// Part N: a writing route sends the ledger's rows at once after a successful act (lib/diseno/notices/afterAct.ts,
+// tested in __tests__/lib/diseno/notices/afterAct.test.ts). Here the sending is a no-op; the held answer is real.
+vi.mock('../../../lib/diseno/notices/afterAct', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/diseno/notices/afterAct')>()),
+  sendDisenoNoticesNow: vi.fn(async () => undefined),
+}));
+
 import handler from '../../../pages/api/diseno/cursos/[id]/contraparte';
 
 const NOT_FOUND = { status: 404, body: { error: 'No encontrado' } };

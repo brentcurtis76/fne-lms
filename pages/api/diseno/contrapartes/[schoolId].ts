@@ -1,6 +1,8 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { isUuid, queryValue, readInformeCaller } from '../../../../lib/diseno/informes/caller';
 import { parseSchoolId, sendDisenoNotFound } from '../../../../lib/diseno/switch';
+import { groundRequestDeadline } from '../../../../lib/diseno/ground/act';
+import { holdDisenoAnswer, sendDisenoNoticesNow } from '../../../../lib/diseno/notices/afterAct';
 import { runContraparteAct } from '../../../../lib/diseno/contrapartes/act';
 import {
   ASSIGN_BODY_SENTENCE,
@@ -63,7 +65,12 @@ function parseAssignBody(raw: unknown): AssignBody | null {
   return { year, realizadorId: realizadorId.toLowerCase(), contraparteId };
 }
 
+/** The host's limit, as the ground routes have it: the sending after the act waits within it. */
+export const config = { maxDuration: 60 };
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  // First: the answer must leave by this time, whatever the reads, the act and the sending take.
+  const deadline = groundRequestDeadline();
   res.setHeader('Cache-Control', 'private, no-store');
   const method = (req.method ?? '').toUpperCase();
   if (!(METHODS as readonly string[]).includes(method)) return sendMethodNotAllowed(res, METHODS);
@@ -97,8 +104,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (door.kind === 'not_found') return sendDisenoNotFound(res);
   if (door.kind === 'error') return res.status(500).json({ error: CONTRAPARTE_GENERAL_SENTENCE });
 
-  return runContraparteAct(
-    res,
+  // NOTICES (part N): the act's answer is held; what a successful act wrote into the ledger is sent now, best
+  // effort, and then the answer leaves exactly as the act wrote it (S7).
+  const held = holdDisenoAnswer(res);
+  await runContraparteAct(
+    held.res,
     session,
     'diseno_contraparte_assign',
     {
@@ -109,4 +119,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     },
     shapeAssignAnswer
   );
+  if (held.succeeded()) await sendDisenoNoticesNow(deadline);
+  return held.send();
 }

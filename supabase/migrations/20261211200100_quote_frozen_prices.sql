@@ -1,5 +1,5 @@
 -- =============================================================================
--- 20261210220100_quote_frozen_prices.sql — GENERA fixes F23b (GES-3.18)
+-- 20261211200100_quote_frozen_prices.sql — GENERA fixes F23b (GES-3.18)
 --
 -- A quote that has been sent keeps the programme prices it was sent with
 -- (Brent, 17 Nov 2026, "Frozen when sent": «when a quote is sent its prices are
@@ -12,7 +12,7 @@
 -- quote exists, so a programme taken off a sent quote and added back returns
 -- at the price it was first frozen with.
 --
--- calculate_viaticos_totals (build F23a, 20261210220000_quote_totals.sql) is
+-- calculate_viaticos_totals (build F23a, 20261211200000_quote_totals.sql) is
 -- replaced with one change: the per-person programme price and the number of
 -- programmes come from the frozen row when there is one, else from today's
 -- active catalogue. It now runs with its owner's rights (SECURITY DEFINER),
@@ -88,7 +88,7 @@ CREATE TRIGGER freeze_quote_prices_trigger
   AFTER INSERT OR UPDATE ON public.pasantias_quotes
   FOR EACH ROW EXECUTE FUNCTION public.freeze_quote_prices();
 
--- 3. The totals of a quote, as build F23a wrote them (20261210220000_quote_totals.sql),
+-- 3. The totals of a quote, as build F23a wrote them (20261211200000_quote_totals.sql),
 --    with one change: the programmes' price per person and their number come
 --    from the quote's frozen rows when it has them, else from today's active
 --    catalogue. It runs with its owner's rights (SECURITY DEFINER, every table

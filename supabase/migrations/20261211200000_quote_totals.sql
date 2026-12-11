@@ -1,5 +1,5 @@
 -- =============================================================================
--- 20261210220000_quote_totals.sql — GENERA fixes F23a (GES-3.16, GES-3.17)
+-- 20261211200000_quote_totals.sql — GENERA fixes F23a (GES-3.16, GES-3.17)
 --
 -- The stored total of a quote becomes the true sum, the same as the editor's
 -- (components/quotes/QuoteFormV2.tsx): in group mode every group's flights are

@@ -1,7 +1,7 @@
 -- =============================================================================
 -- 161-quote-frozen-prices.sql — GENERA fixes F23b (GES-3.18).
 -- Proves that a quote keeps the programme prices it was sent with
--- (migration 20261210220100_quote_frozen_prices.sql):
+-- (migration 20261211200100_quote_frozen_prices.sql):
 --   * the frozen table: row level security on, no policy, closed to anon and
 --     authenticated (permission denied), open to service_role; the freeze and the
 --     totals run with their owner's rights, with search_path pinned, and nobody
@@ -17,7 +17,7 @@
 --   * deleting a quote removes its frozen rows (h);
 --   * the backfill's statement (a copy of the migration's) freezes an old sent
 --     quote at today's active catalogue and skips a draft (i);
---   * send-back 1 (migration 20261210220200_quote_frozen_prices_fix.sql): a sent
+--   * send-back 1 (migration 20261211200200_quote_frozen_prices_fix.sql): a sent
 --     quote set back to draft counts today's catalogue and, sent again, its
 --     first frozen price (j); the totals lock the catalogue rows they count and
 --     a signed-in admin still sends a draft (k);
@@ -366,7 +366,7 @@ SELECT is(pg_temp.frozen161('16100000-0000-4000-8000-00000000000d', '16100000-00
   1500000.00::numeric, '(i) an existing frozen row is not rewritten by the backfill (quote D still 1500000)');
 
 -- -----------------------------------------------------------------------------
--- (j) Send-back 1, point 2 (migration 20261210220200): a sent quote set back to
+-- (j) Send-back 1, point 2 (migration 20261211200200): a sent quote set back to
 --     draft (a direct write; the PUT refuses it) counts today's catalogue; its
 --     frozen row is kept, and sent again it counts the first frozen price.
 --     Quote J, 2 people, P4 sent at 500000; P4 then costs 800000.

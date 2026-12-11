@@ -95,7 +95,7 @@ INSERT INTO snap141 VALUES
 -- (10) the baseline the triggers left: 2 + 3 participants; accommodation 4 nights × 100000 × 1 room
 -- + 2 nights × 80000 × 3 rooms = 880000; grand_total = accommodation + programs (none)
 -- + the groups' flights (G1 500000 × 2, G2 0) + viáticos (none) = 1880000 — the corrected sum
--- (20261210220000); the QUOTE's own flight_price (10000) is not used in group mode.
+-- (20261211200000); the QUOTE's own flight_price (10000) is not used in group mode.
 SELECT is((SELECT num_pasantes FROM public.pasantias_quotes WHERE id = '14100000-0000-4000-8000-00000000000a'),
   5, 'baseline: quote A counts 5 participants (from its groups)');
 SELECT is((SELECT accommodation_total FROM public.pasantias_quotes WHERE id = '14100000-0000-4000-8000-00000000000a'),

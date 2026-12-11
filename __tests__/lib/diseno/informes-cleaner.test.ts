@@ -6,7 +6,8 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeClient, fakeStorage, PEOPLE } from '../../api/diseno/informesFakes';
-import { DISCARD_CLAIM_LIMIT, PIECES_REMOVE_LIMIT, runDiscardStep } from '../../../lib/diseno/informes/cleaner';
+import { DISCARD_CLAIM_LIMIT, PIECES_MAX_AGE_MS, PIECES_REMOVE_LIMIT, runDiscardStep } from '../../../lib/diseno/informes/cleaner';
+import { UPLOAD_PIECES_LIFE_MS, UPLOAD_START_CLOCK_TOLERANCE_MS } from '../../../lib/diseno/informes/limits';
 
 const NOW = Date.parse('2026-12-11T15:00:00.000Z');
 const OLD = '2026-12-10T14:00:00.000Z'; // 25 hours before
@@ -92,6 +93,12 @@ describe('the discard step', () => {
     expect(counts.errors).toBe(3);
     expect(store.objects.has('partes/otro')).toBe(true);
     expect(store.objects.has(`501/${U2}.pdf`)).toBe(true);
+  });
+
+  it('keeps its 24-hour rule, far beyond the life of an upload in pieces (plus tolerance and one request)', () => {
+    expect(PIECES_MAX_AGE_MS).toBe(24 * 60 * 60 * 1000);
+    expect(UPLOAD_PIECES_LIFE_MS).toBe(2 * 60 * 60 * 1000);
+    expect(PIECES_MAX_AGE_MS).toBeGreaterThan(UPLOAD_PIECES_LIFE_MS + UPLOAD_START_CLOCK_TOLERANCE_MS + 60_000);
   });
 
   it('removes pieces older than 24 hours only, under partes/ only', async () => {

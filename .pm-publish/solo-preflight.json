@@ -4,7 +4,7 @@
     {
       "path": "supabase/migrations/20261211200000_quote_totals.sql",
       "function": "public.save_quote_with_groups(uuid, jsonb, jsonb)",
-      "label": "Saves a quote with its travel groups in one step and removes the groups that are no longer in the list (the DELETE at line 256, unchanged from 20261118104000; it now also writes totals_rule)"
+      "label": "Saves a quote with its groups; removes groups no longer in the list (DELETE at line 256, unchanged)"
     }
   ]
 }

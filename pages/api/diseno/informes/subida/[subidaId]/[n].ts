@@ -47,7 +47,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (pieceNumber === null) return sendUploadRefusal(res, 'bad_piece');
 
   const read = await readBodyWithLimit(req, PIECE_MAX_BYTES);
-  if (!read.ok) {
+  if (read.ok === false) {
     if (read.reason === 'too_large') {
       res.setHeader('Connection', 'close');
       return sendUploadRefusal(res, 'piece_too_large');

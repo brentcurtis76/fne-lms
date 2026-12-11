@@ -115,7 +115,7 @@ export function readBodyWithLimit(req: IncomingMessage, limit: number): Promise<
       req.removeListener('end', onEnd);
       req.removeListener('error', onError);
       req.removeListener('aborted', onError);
-      if (!result.ok) chunks.length = 0;
+      if (result.ok === false) chunks.length = 0;
       resolve(result);
     };
     const onData = (chunk: Buffer | string) => {

@@ -37,12 +37,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const caller = await readInformeCaller(req, res);
   if (!caller) return sendDisenoNotFound(res);
   const parsed = parseLoadBody(req.body);
-  if (!parsed.ok && 'notFound' in parsed) return sendDisenoNotFound(res);
+  if (parsed.ok === false && 'notFound' in parsed) return sendDisenoNotFound(res);
   const schoolId = parsed.ok ? parsed.args.schoolId : 'schoolId' in parsed ? parsed.schoolId : null;
   if (schoolId === null || !(await canLoadInformeFor(caller.sessionClient, schoolId))) {
     return sendDisenoNotFound(res);
   }
-  if (!parsed.ok) {
+  if (parsed.ok === false) {
     const code = 'code' in parsed ? parsed.code : '';
     if (Object.prototype.hasOwnProperty.call(INVALID_SENTENCES, code)) {
       return res.status(400).json({ error: INVALID_SENTENCES[code], code });

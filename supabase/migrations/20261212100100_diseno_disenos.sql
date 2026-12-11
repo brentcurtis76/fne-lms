@@ -68,10 +68,13 @@ CREATE TABLE public.diseno (
   CONSTRAINT diseno_one_subject CHECK (
     (subject_kind = 'course' AND course_year_id IS NOT NULL AND area IS NULL)
     OR (subject_kind = 'via' AND course_year_id IS NULL AND area IS NOT NULL)),
-  CONSTRAINT diseno_course_once UNIQUE (course_year_id)
+  CONSTRAINT diseno_course_once UNIQUE (course_year_id),
+  -- One diseño per school vía and year. school_id and year are never empty;
+  -- a unique key never compares empty values, so course diseños (no vía)
+  -- never collide. A second vía diseño is refused with 23505.
+  CONSTRAINT diseno_via_once UNIQUE (school_id, year, area)
 );
 
-CREATE UNIQUE INDEX diseno_via_once ON public.diseno (school_id, year, area) WHERE area IS NOT NULL;
 CREATE INDEX diseno_school_idx ON public.diseno (school_id, year);
 CREATE INDEX diseno_chosen_contraparte_idx ON public.diseno (chosen_contraparte_id);
 

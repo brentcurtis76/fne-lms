@@ -576,7 +576,7 @@ describe('release 2: assign and confirm send what their act wrote', () => {
   });
 });
 
-describe('send-back 1: the answer of assign and confirm waits for the sending at most 25 seconds', () => {
+describe('send-backs 1 and 2: the answer of assign and confirm waits for the sending at most 25 s, and never past 55 s of the request', () => {
   const SENDING = WRITE_CALLS.filter((w) => w.fn === 'diseno_assign' || w.fn === 'diseno_confirm_year');
   const SAVED = { status: 200, json: { ok: true, id: 'nuevo-id' } };
 
@@ -595,10 +595,11 @@ describe('send-back 1: the answer of assign and confirm waits for the sending at
   let setSpy: ReturnType<typeof vi.spyOn>;
   let clearSpy: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
-    // Only the clock the deadline uses is faked; the rest of the stack keeps its real scheduling.
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    // The runner may schedule its own timers while the clock is fake, so `vi.getTimerCount()` is not a clean
-    // measure: the deadline timers (25 000 ms) are followed by id instead.
+    // Only the clock the deadline uses is faked (timers and `Date.now`); the rest keeps its real scheduling.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    // The runner may schedule its own short timers while the clock is fake, so `vi.getTimerCount()` is not a
+    // clean measure: the deadline timers are followed by id instead.
+    own.clear();
     setSpy = vi.spyOn(globalThis, 'setTimeout');
     clearSpy = vi.spyOn(globalThis, 'clearTimeout');
     log = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -610,21 +611,67 @@ describe('send-back 1: the answer of assign and confirm waits for the sending at
     log.mockRestore();
   });
 
-  /** The deadline timers started, and those of them never cleared. */
-  function deadlines() {
-    const started = setSpy.mock.calls
-      .map((args, i) => ({ delay: args[1], id: setSpy.mock.results[i]?.value }))
-      .filter((t) => t.delay === 25_000)
-      .map((t) => t.id);
-    const cleared = new Set(clearSpy.mock.calls.map((args) => args[0]));
-    return { started: started.length, pending: started.filter((id) => !cleared.has(id)).length };
+  /** Timers this test makes itself (slow guards, a slow act, a slow sending): not deadline timers. */
+  const own = new Set<unknown>();
+  function later(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      own.add(setTimeout(resolve, ms));
+    });
   }
 
-  it('the deadline is 25 seconds, beside the 20-second budget, well under the 60 of maxDuration', async () => {
+  /** The deadline timers started (with their delays), and those of them never cleared. */
+  function deadlines() {
+    const started = setSpy.mock.calls
+      .map((args, i) => ({ delay: args[1] as number, id: setSpy.mock.results[i]?.value }))
+      .filter((t) => typeof t.delay === 'number' && t.delay >= 1_000 && !own.has(t.id));
+    const cleared = new Set(clearSpy.mock.calls.map((args) => args[0]));
+    return { started: started.length, pending: started.filter((t) => !cleared.has(t.id)).length };
+  }
+  const deadlineDelays = () => setSpy.mock.calls
+    .map((args, i) => ({ delay: args[1], id: setSpy.mock.results[i]?.value }))
+    .filter((t) => typeof t.delay === 'number' && t.delay >= 1_000 && !own.has(t.id))
+    .map((t) => t.delay);
+
+  /** The guard's first step and the act take `guardMs` and `actMs` of fake time. */
+  function slow(w: (typeof WRITE_CALLS)[number], guardMs: number, actMs: number) {
+    h.getApiUser.mockImplementation(async () => {
+      await later(guardMs);
+      return { user: { id: ANA }, error: null };
+    });
+    session.rpc.mockImplementation(async (fn: string, args?: unknown) => {
+      if (fn === w.fn) await later(actMs);
+      return rpcAnswer(fn, args);
+    });
+  }
+
+  it('the constants: 25 s for the sending, 55 s for the whole request (the proof is in the timed cases below)', async () => {
     const act = await import('@/lib/diseno/ground/act');
     expect(act.GROUND_DISPATCH_DEADLINE_MS).toBe(25_000);
     expect(act.GROUND_DISPATCH_DEADLINE_MS).toBeGreaterThan(act.GROUND_DISPATCH_BUDGET_MS);
-    expect(act.GROUND_DISPATCH_DEADLINE_MS).toBeLessThanOrEqual(30_000);
+    expect(act.GROUND_REQUEST_DEADLINE_MS).toBe(55_000);
+  });
+
+  it('without a request deadline (a caller that passes none) the wait is the 25 seconds of before, whatever the act took', async () => {
+    const { runGroundAct } = await import('@/lib/diseno/ground/act');
+    h.dispatchDisenoNotices.mockImplementation(() => new Promise(() => {}));
+    session.rpc.mockImplementation(async (fn: string, args?: unknown) => {
+      await later(40_000);
+      return rpcAnswer(fn, args);
+    });
+    const { res } = createMocks({ method: 'POST' });
+    let done = false;
+    const run = runGroundAct(res as any, session as any, 'diseno_confirm_year', { p_school_year_id: YEAR_ID }, { sendNotices: true }).then(() => {
+      done = true;
+    });
+    await vi.advanceTimersByTimeAsync(40_000 + 24_999);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(done).toBe(true);
+    await run;
+    expect(res._getStatusCode()).toBe(200);
+    expect(JSON.parse(res._getData())).toEqual({ ok: true, id: 'nuevo-id' });
+    expect(deadlineDelays()).toEqual([25_000]);
+    expect(deadlines()).toEqual({ started: 1, pending: 0 });
   });
 
   for (const w of SENDING) {
@@ -679,7 +726,7 @@ describe('send-back 1: the answer of assign and confirm waits for the sending at
 
     it(`${w.name}: a sending that ends after 10 seconds is answered then, and no timer is left`, async () => {
       h.dispatchDisenoNotices.mockImplementation(
-        () => new Promise((resolve) => setTimeout(() => resolve({ claimed: 1, processed: 1, bellsCreated: 1, emailsSent: 1, errors: 0 }), 10_000))
+        () => later(10_000).then(() => ({ claimed: 1, processed: 1, bellsCreated: 1, emailsSent: 1, errors: 0 }))
       );
       const { state, promise } = start(w);
       await vi.advanceTimersByTimeAsync(9_999);
@@ -699,6 +746,57 @@ describe('send-back 1: the answer of assign and confirm waits for the sending at
       expect(await promise).toEqual(SAVED);
       expect(deadlines()).toEqual({ started: 1, pending: 0 });
       expect(log.mock.calls).toEqual([['[diseno-ground] step failed', { step: 'dispatch' }]]);
+    });
+
+    it(`${w.name}: guards and act take 40 s and the sending never settles: the saved answer leaves at 55 s, before the cut at 60`, async () => {
+      h.dispatchDisenoNotices.mockImplementation(() => new Promise(() => {}));
+      slow(w, 15_000, 25_000);
+      const t0 = Date.now();
+      const { state, promise } = start(w);
+      await vi.advanceTimersByTimeAsync(40_000);
+      expect(h.dispatchDisenoNotices).toHaveBeenCalledTimes(1);
+      expect(state.done).toBe(false);
+      await vi.advanceTimersByTimeAsync(14_999);
+      expect(state.done).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(state.done).toBe(true);
+      expect(Date.now() - t0).toBe(55_000);
+      expect(Date.now() - t0).toBeLessThan(60_000);
+      expect(await promise).toEqual(SAVED);
+      expect(actCalls()).toEqual([[w.fn, w.args]]);
+      // The wait was what remained of the request's 55 seconds, not the full 25.
+      expect(deadlineDelays()).toEqual([15_000]);
+      expect(deadlines()).toEqual({ started: 1, pending: 0 });
+      expect(log.mock.calls).toEqual([['[diseno-ground] step failed', { step: 'dispatch' }]]);
+    });
+
+    it(`${w.name}: guards and act use the whole 55 s: the saved answer at once, the sending not started`, async () => {
+      slow(w, 20_000, 35_000);
+      const t0 = Date.now();
+      const { state, promise } = start(w);
+      await vi.advanceTimersByTimeAsync(54_999);
+      expect(state.done).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(state.done).toBe(true);
+      expect(Date.now() - t0).toBe(55_000);
+      expect(await promise).toEqual(SAVED);
+      expect(h.dispatchDisenoNotices).not.toHaveBeenCalled();
+      expect(deadlines()).toEqual({ started: 0, pending: 0 });
+      expect(log.mock.calls).toEqual([['[diseno-ground] step failed', { step: 'dispatch' }]]);
+    });
+
+    it(`${w.name}: guards and act overrun the 55 s: the saved answer at once when the act returns, nothing sent`, async () => {
+      slow(w, 20_000, 38_000);
+      const t0 = Date.now();
+      const { state, promise } = start(w);
+      await vi.advanceTimersByTimeAsync(57_999);
+      expect(state.done).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(state.done).toBe(true);
+      expect(Date.now() - t0).toBe(58_000);
+      expect(await promise).toEqual(SAVED);
+      expect(h.dispatchDisenoNotices).not.toHaveBeenCalled();
+      expect(deadlines()).toEqual({ started: 0, pending: 0 });
     });
 
     it(`${w.name}: a refused or thrown act starts no sending and no timer`, async () => {

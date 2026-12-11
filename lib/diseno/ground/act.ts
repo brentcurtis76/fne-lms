@@ -21,14 +21,41 @@ export const GROUND_DISPATCH_BUDGET_MS = 20_000;
  * The longest the answer waits for the sending. The budget above only stops the dispatcher from STARTING another
  * row; a claim, a delivery or a release that never settles would otherwise hold the answer until the host cuts
  * the function at `maxDuration: 60`, after the act was saved. 25 seconds leaves the budget plus 5 seconds for the
- * row in hand, and keeps the act plus the wait well under 60. When the deadline wins the saved answer goes out
- * as it is; the unfinished row is taken up again by the ledger's lease and the hourly job.
+ * row in hand. When the deadline wins the saved answer goes out as it is; the unfinished row is taken up again
+ * by the ledger's lease and the hourly job. A route that passes `deadline` shortens this wait further.
  */
 export const GROUND_DISPATCH_DEADLINE_MS = 25_000;
+
+/**
+ * The whole request's allowance, from the route's very first line (before its guard): the host cuts the function
+ * at `maxDuration: 60`, and 5 seconds are kept for answering. The wait for the sending never reaches past it.
+ */
+export const GROUND_REQUEST_DEADLINE_MS = 55_000;
+
+/** The absolute time (epoch ms) by which a sending route must answer; read at the route's very start. */
+export function groundRequestDeadline(): number {
+  return Date.now() + GROUND_REQUEST_DEADLINE_MS;
+}
 
 export interface GroundActOptions {
   /** After a successful act, send what the ledger has waiting (best effort, bounded) before answering. */
   sendNotices?: boolean;
+  /**
+   * With `sendNotices`: the absolute time (epoch ms, `groundRequestDeadline()`) by which the answer must leave.
+   * The wait is then at most what remains of it (and never more than `GROUND_DISPATCH_DEADLINE_MS`); when nothing
+   * remains the sending is not started. Without it the wait is `GROUND_DISPATCH_DEADLINE_MS`, as before.
+   */
+  deadline?: number;
+}
+
+/**
+ * How long the answer may wait for the sending: `GROUND_DISPATCH_DEADLINE_MS`, capped by what remains of the
+ * request's deadline when one is given; 0 when none remains.
+ */
+function sendingAllowance(deadline: number | undefined): number {
+  if (deadline === undefined) return GROUND_DISPATCH_DEADLINE_MS;
+  const remaining = Number.isFinite(deadline) ? deadline - Date.now() : 0;
+  return Math.max(0, Math.min(GROUND_DISPATCH_DEADLINE_MS, remaining));
 }
 
 function logDispatchFailure(): void {
@@ -36,11 +63,11 @@ function logDispatchFailure(): void {
 }
 
 /**
- * One dispatcher run, waited for at most `GROUND_DISPATCH_DEADLINE_MS`; never throws, logs a step name only.
+ * One dispatcher run, waited for at most `allowanceMs` (> 0); never throws, logs a step name only.
  * The abandoned sending is not cancelled (its database and email calls run on and are recovered by the ledger);
  * its late failure is caught and not logged again, so it never becomes an unhandled rejection.
  */
-async function sendWaitingNotices(): Promise<void> {
+async function sendWaitingNotices(allowanceMs: number): Promise<void> {
   let abandoned = false;
   const sending = (async () => {
     try {
@@ -56,7 +83,7 @@ async function sendWaitingNotices(): Promise<void> {
   })();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<'deadline'>((resolve) => {
-    timer = setTimeout(() => resolve('deadline'), GROUND_DISPATCH_DEADLINE_MS);
+    timer = setTimeout(() => resolve('deadline'), allowanceMs);
   });
   try {
     if ((await Promise.race([sending, deadline])) === 'deadline') {
@@ -115,7 +142,14 @@ export async function runGroundAct(
     res.status(500).json({ error: GENERAL_SENTENCE });
     return;
   }
-  if (options.sendNotices) await sendWaitingNotices();
+  if (options.sendNotices) {
+    const allowance = sendingAllowance(options.deadline);
+    // No time left: the sending is not started at all. Started and not waited for, it would run on after the
+    // answer, where the host may freeze or cut it in the middle of a row (an email sealed and never sent becomes
+    // 'unknown' for good); not started, every row stays pending and the hourly job sends it whole.
+    if (allowance > 0) await sendWaitingNotices(allowance);
+    else logDispatchFailure();
+  }
   res.status(200).json(answer);
 }
 

@@ -891,11 +891,17 @@ UPDATE public.diseno_school_switch SET enabled = true WHERE school_id = 920201;
 -- ---------------------------------------------------------------------------
 SELECT lives_ok(format('DELETE FROM public.profiles WHERE id = %L', pg_temp.uid('marta')),
   'deleting Marta''s profile (the person a cargo, with promesas, collaborators and comments) succeeds');
-SELECT is(ARRAY[pg_temp.board('ana'), pg_temp.cb('lucia'), pg_temp.menu('marta')],
+-- Switching school A on again (section 9) ran release 1's ground hook, which
+-- delivered Propósito's 2026 legado to Pablo, its person a cargo now: from
+-- here on its legado is «entregado», as the screen «Legados» names it.
+SELECT is(ARRAY[pg_temp.board('ana'), pg_temp.cb('lucia'), pg_temp.menu('marta'),
+                (SELECT string_agg(dl.person_name, ',' ORDER BY dl.person_name COLLATE "C")
+                   FROM public.diseno_delivery dl WHERE dl.diseno_id = pg_temp.k('dP') AND dl.informe_id = pg_temp.k('IP'))],
   ARRAY['course|5 BASICO A|d5|Marta Ríos|sin_legado|borrador|2;course|5 BASICO A|d5|Marta Ríos|sin_legado|prometida|1'
-          || pg_temp.board_rest(),
-        'C1[true,true]{}', 'false/false/false/2027'],
-  '... the school board keeps her name and the counts; the community board no longer lists a course without a person');
+          || ';course|6 BASICO B|d6|Elena Paz|sin_legado|-|0;via|Liderazgo|dL|Ana Fuentes|entregado|-|0'
+          || ';via|Propósito|dP|Pablo Rey|entregado|-|0',
+        'C1[true,true]{}', 'false/false/false/2027', 'Pablo Rey'],
+  '... the school board keeps her name and the counts (Propósito''s legado now delivered to Pablo by the switch-on); the community board no longer lists a course without a person');
 SELECT lives_ok(format('DELETE FROM public.growth_communities WHERE id = %L', pg_temp.k('C1')),
   'deleting the community of the 5° A succeeds');
 SELECT is(ARRAY[pg_temp.menu('lucia'), pg_temp.menu('carla'), pg_temp.cb('lucia'), pg_temp.cb('carla')],

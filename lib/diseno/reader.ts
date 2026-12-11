@@ -178,8 +178,26 @@ export function shapePage(data: unknown): DisenoPage | null {
   };
 }
 
-export function isHomeEmpty(home: DisenoHome): boolean {
-  return home.misCursos.length === 0 && home.miInforme.length === 0;
+/** The lists of release 3's home keys that `isHomeEmpty` looks at (`DisenoHomeMore` of `./inicio/shapes` fits it). */
+interface HomeMoreLists {
+  dondeColaboro?: readonly unknown[];
+  esperan?: { promesas: readonly unknown[]; comentarios: readonly unknown[] };
+}
+
+/**
+ * Whether the home has nothing to show. Release 3: also false for a person who only collaborates («Donde colaboro»)
+ * or for whom only something waits («Esperan tu respuesta»), when the home carries those keys
+ * (`readDisenoHomeFull` in `./inicio/reader`, shapes in `./inicio/shapes`); a release 2 home without them is judged
+ * as before.
+ */
+export function isHomeEmpty(home: DisenoHome & HomeMoreLists): boolean {
+  return (
+    home.misCursos.length === 0 &&
+    home.miInforme.length === 0 &&
+    (home.dondeColaboro?.length ?? 0) === 0 &&
+    (home.esperan?.promesas.length ?? 0) === 0 &&
+    (home.esperan?.comentarios.length ?? 0) === 0
+  );
 }
 
 /** The caller's home. `sessionClient` must carry the caller's own session. */

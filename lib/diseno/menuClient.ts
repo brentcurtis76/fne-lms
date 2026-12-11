@@ -8,6 +8,10 @@
  * Every answer's body is ended before the function returns: read to its end on a 200, cancelled on any other
  * status. A body left unread keeps its request open in the browser, so the page would never finish loading.
  */
+import type { DisenoMenuEntries } from './inicio/shapes';
+
+export type { DisenoMenuEntries };
+
 export const DISENO_MENU_PATH = '/api/diseno/menu';
 
 /** Cancels a body nobody will read. A body that is missing or already used is left as it is; this never throws. */
@@ -34,5 +38,27 @@ export async function fetchDisenoMenu(): Promise<boolean> {
     return body !== null && typeof body === 'object' && body.show === true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * Release 3: the menu's three entries from the same one quiet GET (the menu calls this once per mount, instead of
+ * `fetchDisenoMenu`). Each entry is false unless the answer is 200 and its key is exactly `true` («Diseño 2027» from
+ * `show`). Like `fetchDisenoMenu`, it never throws, never shows a toast and never logs.
+ */
+export async function fetchDisenoMenuEntries(): Promise<DisenoMenuEntries> {
+  const none: DisenoMenuEntries = { diseno: false, comunidad: false, colegio: false };
+  try {
+    const response = await fetch(DISENO_MENU_PATH, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    });
+    if (response.status !== 200) return none;
+    const body = (await response.json()) as { show?: unknown; comunidad?: unknown; colegio?: unknown } | null;
+    if (body === null || typeof body !== 'object' || Array.isArray(body)) return none;
+    return { diseno: body.show === true, comunidad: body.comunidad === true, colegio: body.colegio === true };
+  } catch {
+    return none;
   }
 }

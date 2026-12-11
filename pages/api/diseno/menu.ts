@@ -1,14 +1,17 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { createApiSupabaseClient, requireVerifiedCaller } from '../../../lib/api-auth';
-import { readDisenoHasAnything } from '../../../lib/diseno/reader';
+import { readDisenoMenu } from '../../../lib/diseno/inicio/reader';
+import type { DisenoMenuAnswer } from '../../../lib/diseno/inicio/shapes';
 import { sendDisenoNotFound } from '../../../lib/diseno/switch';
 
 /**
- * GET /api/diseno/menu (Diseño 2027, release 2): whether the menu shows «Diseño 2027» to the caller.
+ * GET /api/diseno/menu (Diseño 2027, release 2, widened in release 3): which menu entries the caller gets.
  *
- * 200 `{ show: true }` only when `diseno_home_has_anything()`, asked with the caller's own session, answers true.
- * Every other case is the same 404 `{ error: 'No encontrado' }`: another method, no verified caller, a "no" (for a
- * person with nothing and for a person of a school that is off alike), a failed read.
+ * One call, `diseno_menu()`, asked with the caller's own session. 200 `{ show, comunidad, colegio }` (each exactly
+ * true or false; `show` is «Diseño 2027», which the database answers as `diseno_home_has_anything()`) when at least
+ * one of the three is true. Every other case is the same 404 `{ error: 'No encontrado' }`: another method, no
+ * verified caller, three times no (for a person with nothing and for a person of a school that is off alike), a
+ * failed read.
  */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'private, no-store');
@@ -17,8 +20,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const caller = await requireVerifiedCaller(req, res);
     if (!caller.user) return sendDisenoNotFound(res);
     const sessionClient = await createApiSupabaseClient(req, res);
-    if (!(await readDisenoHasAnything(sessionClient))) return sendDisenoNotFound(res);
-    return res.status(200).json({ show: true });
+    const entries = await readDisenoMenu(sessionClient);
+    if (!entries || !(entries.diseno || entries.comunidad || entries.colegio)) return sendDisenoNotFound(res);
+    const body: DisenoMenuAnswer = { show: entries.diseno, comunidad: entries.comunidad, colegio: entries.colegio };
+    return res.status(200).json(body);
   } catch {
     if (!res.headersSent) return sendDisenoNotFound(res);
   }

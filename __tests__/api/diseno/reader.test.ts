@@ -26,6 +26,9 @@ const DISENO_5A = '0a5a0000-0000-4000-8000-000000000001';
 const VERSION_5A = '0b5a0000-0000-4000-8000-000000000002';
 const INFORME_5A = '0c5a0000-0000-4000-8000-000000000003';
 const NOT_FOUND = { status: 404, body: { error: 'No encontrado' } };
+/** Release 3: `diseno_home_more()` for a person with none of the new things (every key present, every list empty). */
+const MORE_EMPTY = { cursos: [], donde_colaboro: [], esperan: { promesas: [], comentarios: [] } };
+const NEW_KEYS_EMPTY = { misCursosMas: [], dondeColaboro: [], esperan: { promesas: [], comentarios: [] } };
 
 const CURSO_ROW = {
   diseno_id: DISENO_5A, school_id: 501, school_name: 'Colegio Los Aromos', year: 2027,
@@ -72,7 +75,7 @@ const plain = ({ status, body }: { status: number; body: unknown }) => ({ status
 
 beforeEach(() => {
   vi.clearAllMocks();
-  answers = {};
+  answers = { diseno_home_more: { data: MORE_EMPTY, error: null } };
   signIn();
   mocks.createApiSupabaseClient.mockResolvedValue(session);
   mocks.createServiceRoleClient.mockReturnValue(service);
@@ -87,6 +90,7 @@ describe('GET /api/diseno/inicio', () => {
     expect(answer.body).toEqual({
       misCursos: [{ disenoId: DISENO_5A, schoolId: 501, schoolName: 'Colegio Los Aromos', year: 2027, subjectKind: 'course', subjectLabel: '5° A', legadoEntregado: true }],
       miInforme: [{ informeId: INFORME_5A, versionId: VERSION_5A, schoolId: 501, schoolName: 'Colegio Los Aromos', subjectLabel: '5° A', year: 2026, title: 'Informe del 5° A · 2026', authors: ['Rocío Inventada'], writtenOn: '2026-12-02' }],
+      ...NEW_KEYS_EMPTY,
     });
     expect(session.rpc).toHaveBeenCalledWith('diseno_home');
     expect(service.rpc).not.toHaveBeenCalled();
@@ -104,7 +108,7 @@ describe('GET /api/diseno/inicio', () => {
   it('copies only the known fields', async () => {
     answers.diseno_home = { data: { mis_cursos: [{ ...CURSO_ROW, extra: 'x' }], mi_informe: [], otra: 1 }, error: null };
     const answer = await call(inicioHandler);
-    expect(Object.keys(answer.body)).toEqual(['misCursos', 'miInforme']);
+    expect(Object.keys(answer.body)).toEqual(['misCursos', 'miInforme', 'misCursosMas', 'dondeColaboro', 'esperan']);
     expect(answer.body.misCursos[0]).not.toHaveProperty('extra');
   });
 
@@ -126,22 +130,23 @@ describe('GET /api/diseno/inicio', () => {
 });
 
 describe('GET /api/diseno/menu', () => {
-  it('answers { show: true } when the database says yes', async () => {
-    answers.diseno_home_has_anything = { data: true, error: null };
+  it('answers show: true when the database says yes', async () => {
+    answers.diseno_menu = { data: { diseno: true, comunidad: false, colegio: false, year: 2027 }, error: null };
     const answer = await call(menuHandler);
-    expect(plain(answer)).toEqual({ status: 200, body: { show: true } });
+    expect(plain(answer)).toEqual({ status: 200, body: { show: true, comunidad: false, colegio: false } });
     expect(answer.cache).toBe('private, no-store');
-    expect(session.rpc).toHaveBeenCalledWith('diseno_home_has_anything');
+    expect(session.rpc).toHaveBeenCalledTimes(1);
+    expect(session.rpc).toHaveBeenCalledWith('diseno_menu');
     expect(service.rpc).not.toHaveBeenCalled();
   });
 
   it.each([
-    ['a no (nothing of theirs, or a school that is off)', { data: false, error: null }],
+    ['a no (nothing of theirs, or a school that is off)', { data: { diseno: false, comunidad: false, colegio: false, year: 2027 }, error: null }],
     ['a null', { data: null, error: null }],
-    ['a truthy value that is not true', { data: 'true', error: null }],
-    ['a failed read', { data: true, error: { message: 'boom' } }],
+    ['a truthy value that is not true', { data: { diseno: 'true', comunidad: 1, colegio: 'yes', year: 2027 }, error: null }],
+    ['a failed read', { data: { diseno: true, comunidad: true, colegio: true, year: 2027 }, error: { message: 'boom' } }],
   ])('%s is the one not-found answer', async (_label, reply) => {
-    answers.diseno_home_has_anything = reply;
+    answers.diseno_menu = reply;
     expect(plain(await call(menuHandler))).toEqual(NOT_FOUND);
   });
 

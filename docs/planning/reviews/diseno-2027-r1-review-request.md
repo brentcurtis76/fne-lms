@@ -1,6 +1,6 @@
 # D27-1 — Diseño 2027, release 1: the ground. Review request
 
-- **Branch:** `feat/d27-1-ground` · **Base:** main at `98b5b0f3` (pull request 237, 10 Dec 2026) · **Commits:** 21 of code and tests, `6f9c2a45` to `462b9d26`, plus this record.
+- **Branch:** `feat/d27-1c-ground` · **Base:** main at `29f38676` (pull request 238, 11 Dec 2026) · **Commits:** 21 of code and tests, `d187da14` to `3e6398a6` (built on main `98b5b0f3` as `6f9c2a45` to `462b9d26` and replayed onto today's main without a conflict), then `9cd467e6` and `609faa95` (the two one-active-person keys declared with their table, and their test), plus this record.
 - **Part of «Diseño 2027»**, a new component of the Gestor de Cambio that FNE admins switch on school by school. Release 0 added the table behind the switch. This release adds the switch itself and everything a school needs to prepare its year 2027: the yearly version of the Contexto Transversal, its courses and the people a cargo.
 - **Built the new way:** builder agents from written briefs and a scenario file accepted before they started, independent code readings until none found a point, a blind acceptance test through the routes, the lead's own runs of every check, and a scripted look in a browser on both looks and a phone width, with the switch on and off.
 
@@ -25,11 +25,11 @@ The two "one active person" rules of `diseno_assignment` (one per course and yea
 ## Proof
 
 - `npm run type-check` 0 errors; `npm run lint` 0.
-- The whole unit suite: 26,028 tests passed, 19 skipped.
+- The whole unit suite, run again on this branch: 1,010 files, 26,152 tests passed, 19 skipped.
 - Production build on a local stack built fresh from the branch; every migration applied in order.
-- The whole database suite on a fresh stack: 137 files, 13,118 tests pass; the four new files hold 428 assertions (`192` 89, `193` 126, `194` 146, `195` 67). Both migration guard scripts pass.
-- Browser: the release's own spec `tests/e2e/diseno-2027-ground.spec.ts` (5 tests: off, switching on and its notice, prepare and confirm, the consultor, off again) passes repeatedly and joins the mandatory list; 30 of the 38 mandatory specs ran locally in one go, 339 tests passed; the other 8 need CI's environment and run there.
-- Code readings: five on the application code and one on the migrations, the last two without a point.
+- The whole database suite on a database made fresh from this branch: 138 files, 13,133 tests pass; the four new files hold 433 assertions (`192` 89, `193` 126, `194` 151, `195` 67). Both migration guard scripts pass.
+- Browser: the release's own spec `tests/e2e/diseno-2027-ground.spec.ts` (5 tests: off, switching on and its notice, prepare and confirm, the consultor, off again) passes repeatedly (again twice on this branch's production build) and joins the mandatory list; 30 of the 38 mandatory specs ran locally in one go on the first base, 339 tests passed; the other 8 need CI's environment and run there.
+- Code readings: five on the application code and one on the migrations, the last two without a point; one more on the one-active-person keys, which found them the same rule as before and one test expectation to correct (corrected in `609faa95`).
 - Blind acceptance test through the routes (1,410 requests, with read-only checks of the database): the switch, the notices, who reads and who writes, and "off" all held; after more than fifteen writes on a confirmed year every table outside the component was identical in rows and content. One answer for an impossible school id was corrected in `462b9d26`.
 - Scripted look in a headless browser, writes blocked: five invented people (admin, equipo directivo of two schools, consultor, docente) at desktop width in both looks and at phone width, 42 views with the switch off and 54 with it on. Off: no tab, no entry, "not found" at «Legados» for all but the admin. On: the tabs, the prepared year, the state of a school that cannot prepare yet; no sideways scroll on the phone.
 

@@ -1,5 +1,5 @@
 /**
- * Diseño 2027: the dispatcher of its notice ledger (release 1).
+ * Diseño 2027: the dispatcher of its notice ledger (release 1; release 2 adds the event types it words).
  *
  * The ledger (`public.diseno_notice`, migration 20261211100100_diseno_notice_ledger.sql) is written by the
  * database, inside the act that causes an event. This code only delivers what `diseno_notice_claim` hands it,
@@ -37,7 +37,13 @@ import { deliverOutboundEmail, isDeliveryConfigured, resolveSender, type Provide
 import { getAppBaseUrl } from '../../utils/app-url';
 import { renderDisenoNotice } from './render';
 
-export const DISENO_KNOWN_EVENT_TYPES = ['diseno_activado'] as const;
+export const DISENO_KNOWN_EVENT_TYPES = [
+  'diseno_activado',
+  'diseno_legado_entregado',
+  'diseno_sin_legado',
+  'diseno_informe_version',
+  'diseno_informe_disponible',
+] as const;
 
 /** The category the bell is filed under (catalog: `assignments`). */
 const BELL_CATEGORY = 'assignments';

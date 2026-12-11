@@ -96,8 +96,9 @@ function logFailure(step: string, error?: unknown): void {
   console.error('[diseno-notices] step failed', { step, code: errorCode(error) });
 }
 
-async function rpc<T>(client: SupabaseClient, fn: string, args: Record<string, unknown>): Promise<T> {
-  const { data, error } = await client.rpc(fn, args);
+/** The data of one database call, or its error thrown. Every call names its database function where it is made. */
+async function rpc<T>(call: PromiseLike<{ data: unknown; error: unknown }>): Promise<T> {
+  const { data, error } = await call;
   if (error) throw error;
   return data as T;
 }
@@ -198,16 +199,14 @@ async function processNotice(
   if (!rendered) return done;
   const key = notificationService.generateIdempotencyKey(row.event_type, `diseno:${row.occurrence}`, row.recipient_id);
   const frozen = await rpc<Array<{ title: string; description: string | null; related_url: string | null; idempotency_key: string }>>(
-    client,
-    'diseno_notice_freeze',
-    {
+    client.rpc('diseno_notice_freeze', {
       p_id: row.id,
       p_owner: owner,
       p_title: rendered.title,
       p_description: rendered.description,
       p_related_url: rendered.relatedUrl,
       p_idempotency_key: key,
-    }
+    })
   );
   const text = Array.isArray(frozen) ? frozen[0] : null;
   if (!text || typeof text.title !== 'string' || typeof text.idempotency_key !== 'string') return done;
@@ -217,7 +216,7 @@ async function processNotice(
     try {
       const preference = await notificationService.getNotificationPreference(client, row.recipient_id, row.event_type);
       const gate = preference?.in_app_enabled === false ? 'skipped_pref' : 'ok';
-      const verdict = await rpc<string>(client, 'diseno_notice_bell_begin', { p_id: row.id, p_owner: owner, p_gate: gate });
+      const verdict = await rpc<string>(client.rpc('diseno_notice_bell_begin', { p_id: row.id, p_owner: owner, p_gate: gate }));
       if (verdict === 'stop') return done;
       if (verdict === 'send') {
         let result: 'created' | 'duplicate' | 'error';
@@ -245,13 +244,13 @@ async function processNotice(
           done.errors += 1;
           logFailure('bell_create', error);
         }
-        await rpc<boolean>(client, 'diseno_notice_bell_done', {
+        await rpc<boolean>(client.rpc('diseno_notice_bell_done', {
           p_id: row.id,
           p_owner: owner,
           p_result: result,
           p_code: code,
           p_notification_id: notificationId,
-        });
+        }));
         if (result === 'created') done.bell = true;
       }
     } catch (error) {
@@ -265,7 +264,7 @@ async function processNotice(
   if (row.channel !== 'notice_email') return done;
   if (row.email_status === 'sealed') {
     // An earlier run sealed it and its answer was never recorded: the database records 'unknown'. No call.
-    await rpc<unknown>(client, 'diseno_notice_email_begin', { p_id: row.id, p_owner: owner, p_gate: 'ok', p_message: null });
+    await rpc<unknown>(client.rpc('diseno_notice_email_begin', { p_id: row.id, p_owner: owner, p_gate: 'ok', p_message: null }));
     return done;
   }
   if (row.email_status !== 'pending') return done;
@@ -275,12 +274,12 @@ async function processNotice(
     description: text.description,
     relatedUrl: text.related_url,
   });
-  const begun = await rpc<{ verdict?: unknown; message?: unknown } | null>(client, 'diseno_notice_email_begin', {
+  const begun = await rpc<{ verdict?: unknown; message?: unknown } | null>(client.rpc('diseno_notice_email_begin', {
     p_id: row.id,
     p_owner: owner,
     p_gate: gate.gate,
     p_message: gate.gate === 'ok' ? gate.message : null,
-  });
+  }));
   if (begun?.verdict !== 'send' || gate.gate !== 'ok' || !gate.authorization || !isSnapshot(begun.message)) return done;
 
   // Sealed and committed: the ONE provider call, with exactly the stored message.
@@ -300,19 +299,19 @@ async function processNotice(
   }
   const { outcome, code, messageId } = outcomeOf(delivery);
   if (outcome === 'provider_accepted') done.email = true;
-  await rpc<boolean>(client, 'diseno_notice_email_done', {
+  await rpc<boolean>(client.rpc('diseno_notice_email_done', {
     p_id: row.id,
     p_owner: owner,
     p_outcome: outcome,
     p_code: code,
     p_provider_message_id: messageId,
-  });
+  }));
   return done;
 }
 
 async function release(client: SupabaseClient, owner: string, id: string): Promise<boolean> {
   try {
-    await rpc<string>(client, 'diseno_notice_release', { p_id: id, p_owner: owner });
+    await rpc<string>(client.rpc('diseno_notice_release', { p_id: id, p_owner: owner }));
     return true;
   } catch (error) {
     logFailure('release', error);
@@ -335,11 +334,11 @@ export async function dispatchDisenoNotices(
   while (summary.claimed < limit && Date.now() < deadline) {
     let rows: ClaimedRow[];
     try {
-      const data = await rpc<unknown>(serviceClient, 'diseno_notice_claim', {
+      const data = await rpc<unknown>(serviceClient.rpc('diseno_notice_claim', {
         p_owner: options.owner,
         p_limit: Math.min(100, limit - summary.claimed),
         p_event_types: [...DISENO_KNOWN_EVENT_TYPES],
-      });
+      }));
       rows = asRows(data);
     } catch (error) {
       summary.errors += 1;

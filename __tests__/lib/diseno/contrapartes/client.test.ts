@@ -1,0 +1,111 @@
+/**
+ * Diseño 2027, release 3: the browser's fetchers of the contraparte route (`lib/diseno/contrapartes/client.ts`) with
+ * `fetch` faked: each route, each status, a network failure. Invented ids and names.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { chooseContraparte, contraparteApi, fetchContraparte, requestDiseno } from '../../../../lib/diseno/contrapartes/client';
+
+const DISENO = '0a5a0000-0000-4000-8000-000000000001';
+const LUCIA = '0b5a0000-0000-4000-8000-000000000002';
+
+const VIEW = {
+  diseno_id: DISENO,
+  subject_kind: 'course',
+  subject_label: '5 BASICO A',
+  contraparte_name: null,
+  caller_is_contraparte: false,
+  caller_is_a_cargo: true,
+  must_choose: true,
+  candidates: [{ person_id: LUCIA, name: 'Lucía Mena' }, { name: 'sin id' }],
+};
+
+let next: { status: number; body?: unknown } | 'throw';
+const fetchMock = vi.fn(async (..._args: unknown[]) => {
+  void _args;
+  if (next === 'throw') throw new Error('network');
+  const answer = next;
+  return {
+    status: answer.status,
+    json: async () => {
+      if (answer.body === undefined) throw new Error('no json');
+      return answer.body;
+    },
+  } as Response;
+});
+
+beforeEach(() => {
+  fetchMock.mockClear();
+  vi.stubGlobal('fetch', fetchMock);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('fetchContraparte', () => {
+  it('GETs the route once and keeps the answer of its form', async () => {
+    next = { status: 200, body: VIEW };
+    const result = await fetchContraparte(DISENO);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe(`/api/diseno/cursos/${DISENO}/contraparte`);
+    expect((fetchMock.mock.calls[0][1] as RequestInit).method).toBe('GET');
+    expect((fetchMock.mock.calls[0][1] as RequestInit).credentials).toBe('same-origin');
+    expect(result).toEqual({
+      kind: 'ok',
+      data: { ...VIEW, candidates: [{ person_id: LUCIA, name: 'Lucía Mena' }] },
+    });
+  });
+
+  it('404 is not_found; 500 is failed with the route sentence; a body not of its form is failed; a throw is failed', async () => {
+    next = { status: 404, body: { error: 'No encontrado' } };
+    expect(await fetchContraparte(DISENO)).toEqual({ kind: 'not_found' });
+    next = { status: 500, body: { error: 'No se pudo cargar la contraparte. Inténtalo de nuevo.' } };
+    expect(await fetchContraparte(DISENO)).toEqual({ kind: 'failed', message: 'No se pudo cargar la contraparte. Inténtalo de nuevo.' });
+    next = { status: 200, body: { diseno_id: DISENO } };
+    expect(await fetchContraparte(DISENO)).toEqual({ kind: 'failed' });
+    next = { status: 200 };
+    expect(await fetchContraparte(DISENO)).toEqual({ kind: 'failed' });
+    next = 'throw';
+    expect(await fetchContraparte(DISENO)).toEqual({ kind: 'failed' });
+  });
+});
+
+describe('chooseContraparte', () => {
+  it('POSTs { personId } as JSON', async () => {
+    next = { status: 200, body: { diseno_id: DISENO, contraparte_id: LUCIA, contraparte_name: 'Lucía Mena' } };
+    const result = await chooseContraparte(DISENO, LUCIA);
+    const init = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(fetchMock.mock.calls[0][0]).toBe(contraparteApi(DISENO));
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual({ personId: LUCIA });
+    expect((init.headers as Record<string, string>)['Content-Type']).toBe('application/json');
+    expect(result).toEqual({ kind: 'ok', data: { diseno_id: DISENO, contraparte_id: LUCIA, contraparte_name: 'Lucía Mena' } });
+  });
+
+  it('a 400 and a 409 are refusals with the route sentence and code', async () => {
+    next = { status: 400, body: { error: 'Esa persona no está entre quienes puedes elegir. Elige a alguien de la lista.', code: 'not_a_candidate' } };
+    expect(await chooseContraparte(DISENO, LUCIA)).toEqual({
+      kind: 'refused',
+      status: 400,
+      message: 'Esa persona no está entre quienes puedes elegir. Elige a alguien de la lista.',
+      code: 'not_a_candidate',
+    });
+    next = { status: 409, body: { error: 'Ya elegiste tu contraparte. Esa elección vale para todas las promesas de este diseño.', code: 'already_chosen' } };
+    const refused = await chooseContraparte(DISENO, LUCIA);
+    expect(refused.kind).toBe('refused');
+    next = { status: 400, body: { error: 'Elige a una persona de la lista.' } };
+    expect(await chooseContraparte(DISENO, LUCIA)).toEqual({ kind: 'refused', status: 400, message: 'Elige a una persona de la lista.' });
+    next = { status: 404, body: { error: 'No encontrado' } };
+    expect(await chooseContraparte(DISENO, LUCIA)).toEqual({ kind: 'not_found' });
+    next = { status: 500, body: { error: 'No se pudo completar la acción. Inténtalo de nuevo.' } };
+    expect(await chooseContraparte(DISENO, LUCIA)).toEqual({ kind: 'failed', message: 'No se pudo completar la acción. Inténtalo de nuevo.' });
+    next = 'throw';
+    expect(await chooseContraparte(DISENO, LUCIA)).toEqual({ kind: 'failed' });
+  });
+});
+
+describe('requestDiseno', () => {
+  it('a 400 without a sentence is failed, not a refusal; another status is failed', async () => {
+    next = { status: 400, body: {} };
+    expect(await requestDiseno('/x', { method: 'GET' }, () => 1)).toEqual({ kind: 'failed' });
+    next = { status: 405, body: { error: 'Método no permitido.' } };
+    expect(await requestDiseno('/x', { method: 'GET' }, () => 1)).toEqual({ kind: 'failed', message: 'Método no permitido.' });
+  });
+});

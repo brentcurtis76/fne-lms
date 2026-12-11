@@ -41,9 +41,11 @@
 --   Schools: CASCADE. Every reference between the new rows: CASCADE, except
 --   «en apoyo de» and «nace de», which are information only (SET NULL). People
 --   named in a promesa (its contraparte, a provider, the frozen realizador,
---   who acted): SET NULL, with the name kept beside it. A reminder item and
---   a reminder day go with their person and their ledger row. Nothing references a course, a
---   community or a registro; the práctica's module id is a copy, no link.
+--   who acted): SET NULL, with the name kept beside it. A reminder item goes
+--   with its person and its ledger row; a reminder day goes with its ledger
+--   row, and so with the person told and with the school, as the ledger row
+--   does. Nothing references a course, a community or a registro; the
+--   práctica's module id is a copy, no link.
 --
 -- RIGHTS
 --   Every new table: row security on, the forced-password-change guard,
@@ -315,10 +317,13 @@ CREATE INDEX diseno_reminder_item_school_idx ON public.diseno_reminder_item (sch
 -- The Chile day of a person's reminder: the one daily reminder row that owns
 -- it. The first reminder row of a person that the check lets through on a
 -- Chile day takes the day here; every other reminder row of that person and
--- day is then refused, for the bell and the email alike.
+-- day is then refused, for the bell and the email alike. recipient_id is the
+-- recipient of the ledger row named by notice_id; the row's one reference is
+-- that ledger row, so it goes with it (and so with the person told and with
+-- the school).
 CREATE TABLE public.diseno_reminder_day (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  recipient_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  recipient_id uuid NOT NULL,
   chile_day    date NOT NULL,
   notice_id    uuid NOT NULL REFERENCES public.diseno_notice(id) ON DELETE CASCADE,
   created_at   timestamptz NOT NULL DEFAULT now(),
@@ -495,8 +500,8 @@ COMMENT ON COLUMN public.diseno_reminder_item.waits_as IS 'contraparte (an answe
 COMMENT ON COLUMN public.diseno_reminder_item.created_at IS 'When it was listed in its ledger row (moved: when it was listed again).';
 
 COMMENT ON TABLE public.diseno_reminder_day IS
-  'Diseño 2027: which daily reminder row owns a person''s Chile day. The first reminder row of a person that diseno_notice_check lets through on a Chile day takes the day here (under the check''s per-person lock); from then on that row may be sent that day, by bell and by email, and every other reminder row of the same person and day is refused (lost:reminder) for both. So a person gets at most one reminder bell and one reminder email per Chile day, both of the same row. Written only by diseno_notice_check; no API role reads or writes it. Rows go with their person and with their ledger row (and so with the school).';
-COMMENT ON COLUMN public.diseno_reminder_day.recipient_id IS 'The person reminded. The row goes with that person.';
+  'Diseño 2027: which daily reminder row owns a person''s Chile day. The first reminder row of a person that diseno_notice_check lets through on a Chile day takes the day here (under the check''s per-person lock); from then on that row may be sent that day, by bell and by email, and every other reminder row of the same person and day is refused (lost:reminder) for both. So a person gets at most one reminder bell and one reminder email per Chile day, both of the same row. Written only by diseno_notice_check; no API role reads or writes it. A row goes with its ledger row, and so with the person told and with the school, as the ledger row does.';
+COMMENT ON COLUMN public.diseno_reminder_day.recipient_id IS 'The person reminded: the recipient of the ledger row named by notice_id (no reference of its own). The row goes with that ledger row, which goes with the person.';
 COMMENT ON COLUMN public.diseno_reminder_day.chile_day IS 'The day in Chile (America/Santiago) the check ran on.';
 COMMENT ON COLUMN public.diseno_reminder_day.notice_id IS 'The reminder row (diseno_notice) that owns the day. The row goes with it.';
 COMMENT ON COLUMN public.diseno_reminder_day.created_at IS 'When the day was taken.';

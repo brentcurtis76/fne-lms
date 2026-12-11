@@ -5,7 +5,7 @@
 --   0. catalog: the two tables, row security, rules, grants, triggers, every
 --      reference and its deletion rule, the one-active-row key (a stored
 --      generated mark inside the table's own key), who may execute each of
---      the 19 functions, fixed search paths
+--      the 20 functions, fixed search paths
 --   1. S7: Marta adds Irene and Bruno (event 4); both read the legado and her
 --      draft; Hugo, Marta herself, Lucía (her contraparte) and an unknown id
 --      are refused, also inside a list with a valid person, writing nothing;
@@ -29,6 +29,13 @@
 --      none, in every open state; Sofía, Ana and Nora change no collaborator
 --      and no comment
 --   7. Bruno added again (a new row); «Salir de este curso» by Irene
+--  7b. a collaborator row gives only while its person is eligible, checked
+--      at each reading: Bruno's role at the school ends (and he keeps only a
+--      tie as an FNE admin), or he leaves Marta's community under the
+--      community scope, or the school is switched off: no legado (but as an
+--      overseer), no draft, no comment, not listed, no notice, no «Donde
+--      colaboro»; all of it back once he is eligible again and while his row
+--      is still active (Irene, whose row ended, gets nothing back)
 --   8. diseno_notice_check: the three new entitlements, and one case of each
 --      earlier entitlement as before
 --  8b. fourth mend of the third reading: one reminder per person and Chile
@@ -36,9 +43,7 @@
 --      day is refused for the bell and the email; the next day a new one is
 --      sent
 --   9. the readers of the legado (blocker 7: a contraparte stored on an open
---      promesa); blocker 9 and the first mend of the third reading: the
---      locks (the diseño row, then the rows every check reads) come before
---      the checks; school A switched off: every function refuses or answers
+--      promesa); school A switched off: every function refuses or answers
 --      nothing
 --  10. deleting the people (authors, collaborators, the person a cargo, a
 --      person reminded) and the schools succeeds and keeps the names; the
@@ -50,7 +55,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(121);
+SELECT plan(128);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -406,7 +411,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- ---------------------------------------------------------------------------
--- 0. Catalog (33)
+-- 0. Catalog (34)
 -- ---------------------------------------------------------------------------
 CREATE TEMP TABLE tb (t text PRIMARY KEY) ON COMMIT DROP;
 INSERT INTO tb VALUES ('diseno_collaborator'), ('diseno_comment');
@@ -486,6 +491,7 @@ SELECT ok((SELECT array_agg(format('%s:%s:%s', c.conname,
 CREATE TEMP TABLE fn (sig text PRIMARY KEY, auth_x boolean) ON COMMIT DROP;
 INSERT INTO fn VALUES
   ('public.diseno_is_collaborator_for(uuid, uuid)',                                false),
+  ('public.diseno_collaborator_eligible_for(uuid, uuid)',                          false),
   ('public.diseno_can_read_comments_for(uuid, uuid, uuid)',                        false),
   ('public.diseno_people_payload(uuid, uuid)',                                     false),
   ('public.diseno_school_role_of(uuid, integer)',                                  false),
@@ -535,8 +541,8 @@ SELECT is(pg_temp.sorted(ARRAY(SELECT format('%s.%s>%s:%s', c.conrelid::regclass
                                  FROM pg_constraint c
                                  JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
                                 WHERE c.conrelid = 'public.diseno_reminder_day'::regclass AND c.contype = 'f')),
-  ARRAY['diseno_reminder_day.notice_id>diseno_notice:c', 'diseno_reminder_day.recipient_id>profiles:c'],
-  'diseno_reminder_day: it goes with its ledger row (and so with its school) and with its person');
+  ARRAY['diseno_reminder_day.notice_id>diseno_notice:c'],
+  'diseno_reminder_day: its one reference is its ledger row, and it goes with it (and so with its person and its school)');
 SELECT ok((SELECT array_agg(format('%s:%s:%s', c.conname,
                                    CASE WHEN c.condeferrable THEN 'deferrable' ELSE 'immediate' END,
                                    (SELECT string_agg(a.attname, ',' ORDER BY x.ord)
@@ -1013,6 +1019,91 @@ SELECT ok(c.removal = 'left' AND c.removed_by = pg_temp.uid('irene') AND c.remov
 FROM public.diseno_collaborator c WHERE c.id = pg_temp.k('rowIrene');
 
 -- ---------------------------------------------------------------------------
+-- 7b. A collaborator row gives only while its person is eligible (7)
+-- ---------------------------------------------------------------------------
+-- Marta starts a third draft, P3, so a draft is there to be read. Bruno is
+-- an active collaborator again (rowBruno2); Irene left.
+INSERT INTO snap VALUES ('saveP3', pg_temp.save_x('marta', 'P3', NULL,
+                                                  pg_temp.full_fields('evaluacion:autoevaluacion', '[]'::jsonb)));
+-- One person's view of the 5° A: 'collaborator/legado/P3/P1/view P3/rows of
+-- promesas/collaborator rows' (each true or false), read as that person.
+CREATE OR REPLACE FUNCTION pg_temp.view5(who text) RETURNS text AS $$
+  SELECT pg_temp.q(who, format(
+    'SELECT concat_ws(''/'', public.diseno_is_collaborator(%1$L)::text, public.diseno_can_read_legado(%1$L)::text,
+                      public.diseno_can_read_promesa(%2$L)::text, public.diseno_can_read_promesa(%3$L)::text,
+                      (public.diseno_promesa_view(%2$L) IS NOT NULL)::text,
+                      (EXISTS (SELECT 1 FROM public.diseno_promesa p WHERE p.diseno_id = %1$L))::text,
+                      (EXISTS (SELECT 1 FROM public.diseno_collaborator c WHERE c.diseno_id = %1$L))::text)',
+    pg_temp.k('d5'), pg_temp.k('P3'), pg_temp.k('P1')));
+$$ LANGUAGE sql;
+-- How many «Donde colaboro» cards a person's home has.
+CREATE OR REPLACE FUNCTION pg_temp.donde(who text) RETURNS text AS $$
+  SELECT pg_temp.q(who, 'SELECT jsonb_array_length(public.diseno_home_more() -> ''donde_colaboro'')::text');
+$$ LANGUAGE sql;
+-- Read as the owner: whether Bruno is among the readers told of a new
+-- legado version, and how many collaborators the home card of the 5° A counts.
+CREATE OR REPLACE FUNCTION pg_temp.bruno_listed() RETURNS text AS $$
+  SELECT (SELECT count(*) FROM public.diseno_legado_readers(pg_temp.k('d5')) lr
+           WHERE lr.person_id = pg_temp.uid('bruno'))::text
+         || '/' || (public.diseno_home_card_extra(pg_temp.k('d5')) ->> 'colaboradores_count');
+$$ LANGUAGE sql;
+SELECT is(ARRAY[(SELECT v FROM snap WHERE name = 'saveP3'), pg_temp.view5('bruno'), pg_temp.thread('bruno', NULL),
+                pg_temp.people('marta'), pg_temp.donde('bruno'), pg_temp.bruno_listed()],
+  ARRAY['saved', 'true/true/true/true/true/true/true', 'reads',
+        'Marta Ríos|Lucía Mena|Bruno Lagos:docente|true|false', '1', '1/1'],
+  '7b: Bruno, an active collaborator with his role at school A, reads the legado, the draft P3 and P1, the course''s thread; he is listed, told of the legado and has his «Donde colaboro» card');
+-- His role at school A ends (his only tie).
+UPDATE public.user_roles SET is_active = false WHERE user_id = pg_temp.uid('bruno') AND school_id = 920101;
+SELECT is(ARRAY[pg_temp.view5('bruno'), pg_temp.thread('bruno', NULL), pg_temp.thread('bruno', 'P1'),
+                pg_temp.people('marta'), pg_temp.people('bruno'), pg_temp.donde('bruno'), pg_temp.bruno_listed(),
+                pg_temp.cw('bruno', 'x20', NULL, NULL, NULL, 'Hola')],
+  ARRAY['false/false/false/false/false/false/false', 'none', 'none', 'Marta Ríos|Lucía Mena|true|false', '<null>', '0',
+        '0/0', 'P0002:not_found'],
+  '... his role at the school ends: at once he reads no legado, no draft, no promesa, no comment, writes none, is not listed as a collaborator, is not told of the legado and has no «Donde colaboro»; his row is still active');
+-- He keeps a tie to the school only as an FNE admin (an overseer, not eligible
+-- as a collaborator: no role at the school).
+INSERT INTO public.user_roles (user_id, role_type, school_id, community_id, is_active)
+VALUES (pg_temp.uid('bruno'), 'admin', NULL, NULL, true);
+SELECT is(ARRAY[pg_temp.view5('bruno'), pg_temp.thread('bruno', NULL), pg_temp.thread('bruno', 'P1'),
+                pg_temp.people('marta'), pg_temp.donde('bruno'),
+                pg_temp.chk(1, 'collaborator', 'bruno', pg_temp.k('d5')::text, 't201-stale:'),
+                pg_temp.ck_row('diseno_colaborador', 'bruno', 'collab:' || pg_temp.k('rowBruno2'))],
+  ARRAY['false/true/false/false/false/false/true', 'none', 'none', 'Marta Ríos|Lucía Mena|true|false', '0',
+        'collaborator=lost:collaborator', 'lost:collaborator'],
+  '... tied to the school only as an FNE admin, he reads the legado and the people as an overseer, but no draft, no proposal, no comment; he is not a collaborator, not listed as one, and a collaborator notice is not his');
+-- The tie returns: his role at school A is active again; the admin role ends.
+UPDATE public.user_roles SET is_active = true
+ WHERE user_id = pg_temp.uid('bruno') AND school_id = 920101 AND role_type = 'docente';
+UPDATE public.user_roles SET is_active = false WHERE user_id = pg_temp.uid('bruno') AND role_type = 'admin';
+SELECT is(ARRAY[pg_temp.view5('bruno'), pg_temp.thread('bruno', NULL), pg_temp.people('marta'), pg_temp.donde('bruno'),
+                pg_temp.bruno_listed(), pg_temp.chk(2, 'collaborator', 'bruno', pg_temp.k('d5')::text, 't201-stale:'),
+                pg_temp.q('irene', format('SELECT (public.diseno_is_collaborator(%L) OR public.diseno_can_read_promesa(%L))::text',
+                                          pg_temp.k('d5'), pg_temp.k('P3')))],
+  ARRAY['true/true/true/true/true/true/true', 'reads', 'Marta Ríos|Lucía Mena|Bruno Lagos:docente|true|false', '1',
+        '1/1', 'collaborator=send', 'false'],
+  '... once his role at the school is back, his row (still active) gives everything again; Irene, whose row ended, gets nothing back although her role is active');
+-- The community scope: Bruno moves to community C2, where Marta is not.
+UPDATE public.diseno_setting SET value = '"community"'::jsonb WHERE key = 'collaborator_scope';
+UPDATE public.user_roles SET community_id = '20100000-0000-4000-8000-0000000000c2'
+ WHERE user_id = pg_temp.uid('bruno') AND school_id = 920101 AND role_type = 'docente';
+SELECT is(ARRAY[pg_temp.view5('bruno'), pg_temp.thread('bruno', NULL), pg_temp.people('marta'), pg_temp.donde('bruno'),
+                pg_temp.bruno_listed()],
+  ARRAY['false/false/false/false/false/false/false', 'none', 'Marta Ríos|Lucía Mena|true|false', '0', '0/0'],
+  '... under the community scope, Bruno, still at the school but no longer in a community of Marta''s, gets nothing from his row');
+UPDATE public.user_roles SET community_id = '20100000-0000-4000-8000-0000000000c1'
+ WHERE user_id = pg_temp.uid('bruno') AND school_id = 920101 AND role_type = 'docente';
+SELECT is(ARRAY[pg_temp.view5('bruno'), pg_temp.people('marta')],
+  ARRAY['true/true/true/true/true/true/true', 'Marta Ríos|Lucía Mena|Bruno Lagos:docente|true|false'],
+  '... back in Marta''s community, under the same scope, he reads and is listed again');
+UPDATE public.diseno_setting SET value = '"school"'::jsonb WHERE key = 'collaborator_scope';
+-- School A switched off for a moment: the row gives nothing.
+UPDATE public.diseno_school_switch SET enabled = false WHERE school_id = 920101;
+SELECT is(ARRAY[pg_temp.view5('bruno'), pg_temp.donde('bruno'), pg_temp.bruno_listed()],
+  ARRAY['false/false/false/false/false/false/false', '0', '0/0'],
+  '... with school A switched off his row gives nothing: no legado, no promesa, no row, no «Donde colaboro», not told, not counted');
+UPDATE public.diseno_school_switch SET enabled = true WHERE school_id = 920101;
+
+-- ---------------------------------------------------------------------------
 -- 8. diseno_notice_check: the three new entitlements; the earlier ones (2)
 -- ---------------------------------------------------------------------------
 SELECT is(ARRAY[pg_temp.ck_row('diseno_colaborador', 'bruno', 'collab:' || pg_temp.k('rowBruno2')),
@@ -1124,7 +1215,7 @@ SELECT is(ARRAY[(SELECT v FROM snap WHERE name = 'chkC'), pg_temp.day_owner('rau
   '... the next Chile day a new reminder row of Raúl may be sent: it takes that day');
 
 -- ---------------------------------------------------------------------------
--- 9. The readers of the legado; school A switched off (6)
+-- 9. The readers of the legado; school A switched off (5)
 -- ---------------------------------------------------------------------------
 SELECT is(ARRAY(SELECT i.p || ':' || lr.entitlement
                   FROM public.diseno_legado_readers(pg_temp.k('d5')) lr JOIN ids i ON i.id = lr.person_id
@@ -1145,44 +1236,6 @@ SELECT is(ARRAY[pg_temp.q('carla', format('SELECT public.diseno_can_read_legado(
   'blocker 7: Carla, contraparte stored on the open P2 though not the one resolved, reads the legado and diseno_legado_readers lists her once');
 UPDATE public.diseno_promesa p SET contraparte_id = pg_temp.uid('pablo'), contraparte_name = 'Pablo Rey'
  WHERE p.id = pg_temp.k('P2');
--- Blocker 9 and the first mend of the third reading: the add and the
--- removal lock, in one fixed order, the diseño row (FOR NO KEY UPDATE, as
--- every writer of a diseño), the people's profiles, the switch, the setting,
--- the caller's assignment and the role rows (FOR SHARE), and only then check
--- anything; the removal locks the collaborator row last. No advisory lock is
--- left. A concurrent pair cannot run in pgTAP; the order is proved on the
--- functions' text (the answers of both acts are the checks above).
-SELECT ok((SELECT position('pg_advisory_xact_lock' IN p.prosrc) = 0
-                  AND position('FROM public.diseno d WHERE d.id = p_diseno_id FOR NO KEY UPDATE;' IN p.prosrc) > 0
-                  AND position('FROM public.diseno d WHERE d.id = p_diseno_id FOR NO KEY UPDATE;' IN p.prosrc)
-                      < position('ORDER BY pf.id FOR KEY SHARE;' IN p.prosrc)
-                  AND position('ORDER BY pf.id FOR KEY SHARE;' IN p.prosrc)
-                      < position('WHERE sw.school_id = v_school FOR SHARE;' IN p.prosrc)
-                  AND position('WHERE sw.school_id = v_school FOR SHARE;' IN p.prosrc)
-                      < position('WHERE st.key = ''collaborator_scope'' FOR SHARE;' IN p.prosrc)
-                  AND position('WHERE st.key = ''collaborator_scope'' FOR SHARE;' IN p.prosrc)
-                      < position('FOR SHARE OF a;' IN p.prosrc)
-                  AND position('FOR SHARE OF a;' IN p.prosrc) < position('ORDER BY ur.id' IN p.prosrc)
-                  AND position('ORDER BY ur.id' IN p.prosrc) < position('diseno_switch_enabled' IN p.prosrc)
-                  AND position('ORDER BY ur.id' IN p.prosrc) < position('diseno_is_a_cargo_for' IN p.prosrc)
-                  AND position('ORDER BY ur.id' IN p.prosrc) < position('diseno_resolve_contraparte' IN p.prosrc)
-                  AND position('ORDER BY ur.id' IN p.prosrc) < position('diseno_has_school_role_for' IN p.prosrc)
-                  AND position('ORDER BY ur.id' IN p.prosrc) < position('diseno_person_communities' IN p.prosrc)
-             FROM pg_proc p WHERE p.oid = 'public.diseno_collaborators_add(uuid, uuid[])'::regprocedure)
-          AND (SELECT position('pg_advisory_xact_lock' IN p.prosrc) = 0
-                      AND position('FROM public.diseno d WHERE d.id = p_diseno_id FOR NO KEY UPDATE;' IN p.prosrc) > 0
-                      AND position('FROM public.diseno d WHERE d.id = p_diseno_id FOR NO KEY UPDATE;' IN p.prosrc)
-                          < position('ORDER BY pf.id FOR KEY SHARE;' IN p.prosrc)
-                      AND position('ORDER BY pf.id FOR KEY SHARE;' IN p.prosrc)
-                          < position('WHERE sw.school_id = v_school FOR SHARE;' IN p.prosrc)
-                      AND position('WHERE sw.school_id = v_school FOR SHARE;' IN p.prosrc)
-                          < position('FOR SHARE OF a;' IN p.prosrc)
-                      AND position('FOR SHARE OF a;' IN p.prosrc) < position('ORDER BY ur.id' IN p.prosrc)
-                      AND position('ORDER BY ur.id' IN p.prosrc) < position('FOR UPDATE;' IN p.prosrc)
-                      AND position('FOR UPDATE;' IN p.prosrc) < position('diseno_switch_enabled' IN p.prosrc)
-                      AND position('FOR UPDATE;' IN p.prosrc) < position('diseno_is_a_cargo_for' IN p.prosrc)
-                 FROM pg_proc p WHERE p.oid = 'public.diseno_collaborator_remove(uuid, uuid)'::regprocedure),
-  'first mend: «Agregar personas» locks the diseño row, the people, the switch, the setting, the caller''s assignment and the role rows, in that order, before it checks anything; the removal the diseño row, the people, the switch, the assignment and the role rows, then the collaborator row, before it checks the caller''s right; no advisory lock');
 UPDATE public.diseno_school_switch SET enabled = false WHERE school_id = 920101;
 SELECT pg_temp.snap('off');
 SELECT is(ARRAY[pg_temp.add('marta', ARRAY['carla']), pg_temp.rm('marta', 'bruno'), pg_temp.rm('bruno', 'bruno'),

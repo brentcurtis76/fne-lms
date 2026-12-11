@@ -27,7 +27,9 @@
 --      role gets «de mi comunidad» and the communities of the generation
 --      they lead (of the role's school, switched on), not another
 --      generation's, not a switched-off school's; each community once; the
---      same communities diseno_combined_can_ask_for lets them ask
+--      same communities diseno_combined_can_ask_for lets them ask; a leader
+--      role of one school that names a generation or a community of another
+--      gives nothing at the other
 --   7. comments to answer for the person a cargo
 --   8. a removed collaborator: false again
 --   9. school A switched off: everybody three times false, empty homes (both
@@ -40,7 +42,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(69);
+SELECT plan(70);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -841,7 +843,7 @@ SELECT ok(strpos(r, pg_temp.k('P1')::text) > 0
 FROM (SELECT pg_temp.cbraw('carla')::text AS r) z;
 
 -- ---------------------------------------------------------------------------
--- 6b. Fifth mend of the third reading: the generation's leader (3)
+-- 6b. Fifth mend of the third reading: the generation's leader (4)
 -- ---------------------------------------------------------------------------
 -- Two more schools with generations: C (920203, on) with generations GA and
 -- GX, D (920204, off) with generation GB; one community per generation.
@@ -894,6 +896,21 @@ SELECT ok(public.diseno_combined_can_ask_for(pg_temp.uid('gema'), 920203, pg_tem
           AND ARRAY(SELECT c.community_id || ':' || c.leads FROM public.diseno_communities_for(pg_temp.uid('tere')) c)
               = ARRAY[pg_temp.k('CGA') || ':false'],
   '... exactly the communities diseno_combined_can_ask_for lets them ask, each once, none led as lider_comunidad');
+-- A leader role counts only at its own school: Rosa teaches at C (her tie to
+-- C) and holds, at school D, a lider_generacion role that names C's
+-- generation GA and a lider_comunidad role that names C's community CGX.
+INSERT INTO ids SELECT 'rosa', tests.create_supabase_user('d27e_rosa', 'd27e-rosa@example.test');
+INSERT INTO public.profiles (id, name, email) VALUES (pg_temp.uid('rosa'), 'Rosa Medina', 'd27e-rosa@example.test')
+ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, email = EXCLUDED.email;
+INSERT INTO public.user_roles (user_id, role_type, school_id, generation_id, community_id, is_active) VALUES
+  (pg_temp.uid('rosa'), 'docente',          920203, NULL,           NULL,            true),
+  (pg_temp.uid('rosa'), 'lider_generacion', 920204, pg_temp.k('GA'), NULL,            true),
+  (pg_temp.uid('rosa'), 'lider_comunidad',  920204, NULL,           pg_temp.k('CGX'), true);
+SELECT ok(public.diseno_has_school_tie_for(pg_temp.uid('rosa'), 920203)
+          AND NOT public.diseno_combined_can_ask_for(pg_temp.uid('rosa'), 920203, pg_temp.k('CGA'))
+          AND NOT public.diseno_combined_can_ask_for(pg_temp.uid('rosa'), 920203, pg_temp.k('CGX'))
+          AND NOT EXISTS (SELECT 1 FROM public.diseno_communities_for(pg_temp.uid('rosa'))),
+  '... a leader role scoped to school D that names a generation or a community of school C gives nothing at C: Rosa, tied to C, may ask neither CGA nor CGX, and leads no community');
 -- School C goes off again: the later sections count switched-on schools.
 UPDATE public.diseno_school_switch SET enabled = false WHERE school_id = 920203;
 

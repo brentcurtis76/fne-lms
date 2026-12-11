@@ -135,8 +135,10 @@ REVOKE ALL ON FUNCTION public.diseno_a_cargo_name(uuid) FROM PUBLIC, anon, authe
 
 -- What release 3 adds to a card of the home, for a person who reads the
 -- diseño's drafts (its person a cargo, an active collaborator): the names of
--- the active collaborators and how many (never the contraparte resolved now,
--- who counts as the contraparte only, as in diseno_people), the promesas (not deleted) by
+-- the collaborators now and how many (diseno_is_collaborator_for, as in
+-- diseno_people: an active row whose person is still tied to the school and
+-- eligible; never the contraparte resolved now, who counts as the contraparte
+-- only), the promesas (not deleted) by
 -- state as numbers, and the name of the contraparte resolved now. The caller
 -- of this step checks who reads.
 CREATE FUNCTION public.diseno_home_card_extra(p_diseno_id uuid)
@@ -150,12 +152,14 @@ AS $$
     'colaboradores', COALESCE((SELECT jsonb_agg(c.person_name ORDER BY c.person_name, c.added_at, c.id)
                                  FROM public.diseno_collaborator c
                                 WHERE c.diseno_id = p_diseno_id AND c.removed_at IS NULL
-                                  AND c.person_id IS DISTINCT FROM public.diseno_resolve_contraparte(p_diseno_id)),
+                                  AND c.person_id IS DISTINCT FROM public.diseno_resolve_contraparte(p_diseno_id)
+                                  AND public.diseno_is_collaborator_for(c.person_id, p_diseno_id)),
                               '[]'::jsonb),
     'colaboradores_count', (SELECT count(*)::integer
                               FROM public.diseno_collaborator c
                              WHERE c.diseno_id = p_diseno_id AND c.removed_at IS NULL
-                               AND c.person_id IS DISTINCT FROM public.diseno_resolve_contraparte(p_diseno_id)),
+                               AND c.person_id IS DISTINCT FROM public.diseno_resolve_contraparte(p_diseno_id)
+                               AND public.diseno_is_collaborator_for(c.person_id, p_diseno_id)),
     'promesas_por_estado', COALESCE((SELECT jsonb_object_agg(g.st, g.n)
                                        FROM (SELECT pr.state AS st, count(*)::integer AS n
                                                FROM public.diseno_promesa pr
@@ -167,7 +171,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION public.diseno_home_card_extra(uuid) IS
-  'Diseño 2027, internal: the keys a home card adds in release 3: {"colaboradores": [names of the active collaborators, by name; never the contraparte resolved now], "colaboradores_count", "promesas_por_estado": {state: number} (promesas not deleted, drafts included), "contraparte_name" (the contraparte resolved now, or null)}. Only for a caller who reads the drafts of the diseño (its person a cargo, an active collaborator); the caller of this step checks it. No API role may call it.';
+  'Diseño 2027, internal: the keys a home card adds in release 3: {"colaboradores": [names of the collaborators now (diseno_is_collaborator_for), by name; never the contraparte resolved now], "colaboradores_count", "promesas_por_estado": {state: number} (promesas not deleted, drafts included), "contraparte_name" (the contraparte resolved now, or null)}. Only for a caller who reads the drafts of the diseño (its person a cargo, an active collaborator); the caller of this step checks it. No API role may call it.';
 
 REVOKE ALL ON FUNCTION public.diseno_home_card_extra(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
@@ -547,7 +551,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION public.diseno_home_more() IS
-  'Diseño 2027: what release 3 adds to the caller''s home, called next to diseno_home() (which stays release 2''s). {"cursos": [{"diseno_id", "colaboradores": [names of the active collaborators, by name; never the contraparte resolved now], "colaboradores_count", "promesas_por_estado": {state: number} (promesas not deleted, drafts included), "contraparte_name" (the contraparte resolved now, or null)}] (the diseños a cargo, the same and in the same order as diseno_home()''s mis_cursos), "donde_colaboro": [{"diseno_id", "school_id", "school_name", "year", "subject_kind", "subject_label", "legado_entregado", "a_cargo_name", "colaboradores", "colaboradores_count", "promesas_por_estado", "contraparte_name"}] (the diseños of which the caller is an active collaborator), "esperan": {"promesas": diseno_esperan_respuesta(), "comentarios": [{"diseno_id", "school_name", "subject_kind", "subject_label", "open"}] (per diseño a cargo, the comments of others not resolved and not deleted, in threads the person a cargo reads)}}. Only switched-on schools tied to the caller. Every key always present; empty lists for anybody with nothing, for a switched-off school, and for a caller not signed in.';
+  'Diseño 2027: what release 3 adds to the caller''s home, called next to diseno_home() (which stays release 2''s). {"cursos": [{"diseno_id", "colaboradores": [names of the collaborators now (diseno_is_collaborator_for), by name; never the contraparte resolved now], "colaboradores_count", "promesas_por_estado": {state: number} (promesas not deleted, drafts included), "contraparte_name" (the contraparte resolved now, or null)}] (the diseños a cargo, the same and in the same order as diseno_home()''s mis_cursos), "donde_colaboro": [{"diseno_id", "school_id", "school_name", "year", "subject_kind", "subject_label", "legado_entregado", "a_cargo_name", "colaboradores", "colaboradores_count", "promesas_por_estado", "contraparte_name"}] (the diseños of which the caller is an active collaborator), "esperan": {"promesas": diseno_esperan_respuesta(), "comentarios": [{"diseno_id", "school_name", "subject_kind", "subject_label", "open"}] (per diseño a cargo, the comments of others not resolved and not deleted, in threads the person a cargo reads)}}. Only switched-on schools tied to the caller. Every key always present; empty lists for anybody with nothing, for a switched-off school, and for a caller not signed in.';
 
 REVOKE ALL ON FUNCTION public.diseno_home_more() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_home_more() TO authenticated;

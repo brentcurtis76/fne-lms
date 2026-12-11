@@ -595,7 +595,9 @@ REVOKE ALL ON FUNCTION public.diseno_practica_in_ruta(uuid, text) FROM PUBLIC, a
 -- Who may ask the counts of a school (p_community_id NULL: the school row) or
 -- of one community of it: the school's overseers (any community or the
 -- school); a lider_comunidad for their own communities; a lider_generacion
--- for the communities of their generation. The school must be switched on.
+-- for the communities of their generation; each leader through a role at that
+-- very school (the role's school is the school asked, as diseno_communities_for
+-- reads it). The school must be switched on.
 CREATE FUNCTION public.diseno_combined_can_ask_for(p_person uuid, p_school_id integer, p_community_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -617,18 +619,20 @@ AS $$
                                        WHERE ur.user_id = p_person
                                          AND ur.role_type = 'lider_comunidad'::public.user_role_type
                                          AND ur.is_active IS TRUE
+                                         AND ur.school_id = p_school_id
                                          AND ur.community_id = g.id)
                               OR (g.generation_id IS NOT NULL
                                   AND EXISTS (SELECT 1 FROM public.user_roles ur
                                                WHERE ur.user_id = p_person
                                                  AND ur.role_type = 'lider_generacion'::public.user_role_type
                                                  AND ur.is_active IS TRUE
+                                                 AND ur.school_id = p_school_id
                                                  AND ur.generation_id = g.generation_id))))))
          END
 $$;
 
 COMMENT ON FUNCTION public.diseno_combined_can_ask_for(uuid, integer, uuid) IS
-  'Diseño 2027, internal: whether a given person may ask the combined counts of a switched-on school (community NULL: only its overseers) or of one community of that school (its overseers; a lider_comunidad of that community; a lider_generacion of its generation; both leaders tied to the school). No API role may call it.';
+  'Diseño 2027, internal: whether a given person may ask the combined counts of a switched-on school (community NULL: only its overseers) or of one community of that school (its overseers; a lider_comunidad of that community; a lider_generacion of its generation; both leaders tied to the school, and each through an active role whose school is the school asked). No API role may call it.';
 
 REVOKE ALL ON FUNCTION public.diseno_combined_can_ask_for(uuid, integer, uuid) FROM PUBLIC, anon, authenticated, service_role;
 

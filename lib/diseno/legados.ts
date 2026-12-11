@@ -259,7 +259,7 @@ function shapeSubject(raw: unknown): LegadoSubject | null {
   if (!isRecord(raw)) return null;
   const kind = raw.subject_kind;
   if (kind !== 'course' && kind !== 'via') return null;
-  const state: LegadoState = raw.state === 'cargado' || raw.state === 'entregado' ? raw.state : 'sin_legado';
+  const state: LegadoState = raw.state === 'cargado' ? 'cargado' : raw.state === 'entregado' ? 'entregado' : 'sin_legado';
   return {
     subject_kind: kind,
     legacy_course_key: textOrNull(raw.legacy_course_key),

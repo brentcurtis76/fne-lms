@@ -3,7 +3,7 @@
 -- 20261211100200_diseno_year_tables.sql.
 --
 --   0. catalog: the four tables, row security, rules, grants, triggers, the
---      one-active indexes, every reference and its deletion rule; who may
+--      one-active unique keys, every reference and its deletion rule; who may
 --      execute each of the twelve functions; fixed search paths
 --   1. S1: Ana prepares 2027 for school A: the 2026 courses copied with their
 --      keys, the stage proposed one higher and unconfirmed, nobody assigned;
@@ -45,7 +45,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(146);
+SELECT plan(150);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -84,6 +84,19 @@ CREATE OR REPLACE FUNCTION pg_temp.seen(s integer) RETURNS int[] AS $$
                (SELECT count(*)::int FROM public.diseno_assignment WHERE school_id = s),
                (SELECT count(*)::int FROM public.diseno_ground_log WHERE school_id = s)];
 $$ LANGUAGE sql;
+-- Runs one statement; returns the name of the unique key it broke, or
+-- 'accepted' when it went through.
+CREATE OR REPLACE FUNCTION pg_temp.unique_hit(q text) RETURNS text AS $$
+DECLARE
+  v text;
+BEGIN
+  EXECUTE q;
+  RETURN 'accepted';
+EXCEPTION WHEN unique_violation THEN
+  GET STACKED DIAGNOSTICS v = CONSTRAINT_NAME;
+  RETURN v;
+END;
+$$ LANGUAGE plpgsql;
 -- The year's metadata invariant: the stored columns equal the expressions
 -- over the course rows that do not close.
 CREATE OR REPLACE FUNCTION pg_temp.meta_ok(y uuid) RETURNS boolean AS $$
@@ -194,7 +207,7 @@ INSERT INTO public.assessment_instance_assignees (id, instance_id, user_id, can_
 CREATE TEMP TABLE snap AS SELECT pg_temp.today(919401) AS h;
 
 -- ---------------------------------------------------------------------------
--- 0. Catalog (35)
+-- 0. Catalog (36)
 -- ---------------------------------------------------------------------------
 SELECT has_table('public', t, format('the table %s exists', t))
   FROM unnest(ARRAY['diseno_assignment', 'diseno_course_year', 'diseno_ground_log', 'diseno_school_year']) t ORDER BY t;
@@ -228,10 +241,21 @@ SELECT has_trigger('public', 'diseno_course_year', 'diseno_course_year_identity'
 SELECT has_trigger('public', 'diseno_assignment', 'diseno_assignment_identity', 'the identity guard is on diseno_assignment');
 SELECT has_trigger('public', 'diseno_ground_log', 'diseno_ground_log_append_only', 'the history guard is on diseno_ground_log');
 SELECT has_trigger('public', 'diseno_school_year', 'diseno_school_year_updated_at', 'updated_at is kept on diseno_school_year');
-SELECT ok((SELECT count(*) = 2 FROM pg_indexes WHERE schemaname = 'public'
-            AND ((indexname = 'diseno_assignment_one_active_course' AND indexdef LIKE 'CREATE UNIQUE INDEX%(course_year_id) WHERE is_active%')
-              OR (indexname = 'diseno_assignment_one_active_area' AND indexdef LIKE 'CREATE UNIQUE INDEX%(school_year_id, area) WHERE (is_active AND (area IS NOT NULL))%'))),
-  'one active person per course and year, and per vía and year (partial unique indexes)');
+SELECT is(
+  ARRAY(SELECT format('%s:%s:%s', c.conname, c.condeferrable,
+                      (SELECT string_agg(a.attname, ',' ORDER BY k.ord)
+                         FROM unnest(c.conkey) WITH ORDINALITY AS k(attnum, ord)
+                         JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum))
+          FROM pg_constraint c
+         WHERE c.conrelid = 'public.diseno_assignment'::regclass AND c.contype = 'u'
+         ORDER BY 1),
+  ARRAY['diseno_assignment_one_active_area:false:school_year_id,area,active_mark',
+        'diseno_assignment_one_active_course:false:course_year_id,active_mark'],
+  'one active person per course and year, and per vía and year (the table''s two named unique keys, checked at once)');
+SELECT ok((SELECT attgenerated = 's' AND atttypid = 'boolean'::regtype AND NOT attnotnull
+             FROM pg_attribute
+            WHERE attrelid = 'public.diseno_assignment'::regclass AND attname = 'active_mark' AND NOT attisdropped),
+  'active_mark is a stored generated boolean column that may be empty');
 SELECT is(
   ARRAY(SELECT format('%s.%s>%s:%s', c.conrelid::regclass, a.attname, c.confrelid::regclass, c.confdeltype)
           FROM pg_constraint c
@@ -433,7 +457,7 @@ SELECT throws_ok(format('DELETE FROM public.diseno_course_year WHERE id = %L', p
   '55000', 'identity_delete', 'owner: a course row cannot be deleted while its school exists');
 
 -- ---------------------------------------------------------------------------
--- 4. S1b, S2 and the races (43)
+-- 4. S1b, S2 and the races (46)
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.as_user('ana');
 -- S1b: a course closes and is taken back; bad dispositions.
@@ -508,6 +532,25 @@ SELECT throws_ok(format($q$INSERT INTO public.diseno_assignment (school_year_id,
                            VALUES (%L, 919401, 2027, 'liderazgo', %L, %L, 'Ana Fuentes')$q$,
                         pg_temp.k('yA'), pg_temp.uid('ana'), pg_temp.uid('ana')),
   '23505', NULL, 'owner: a second active responsible of a vía is refused by the table');
+SELECT is(
+  ARRAY[pg_temp.unique_hit(format($q$INSERT INTO public.diseno_assignment (school_year_id, school_id, year, course_year_id, person_id, person_key, person_name)
+                                     VALUES (%L, 919401, 2027, %L, %L, %L, 'Elena Paz')$q$,
+                                  pg_temp.k('yA'), pg_temp.k('5A'), pg_temp.uid('elena'), pg_temp.uid('elena'))),
+        pg_temp.unique_hit(format($q$INSERT INTO public.diseno_assignment (school_year_id, school_id, year, area, person_id, person_key, person_name)
+                                     VALUES (%L, 919401, 2027, 'liderazgo', %L, %L, 'Ana Fuentes')$q$,
+                                  pg_temp.k('yA'), pg_temp.uid('ana'), pg_temp.uid('ana')))],
+  ARRAY['diseno_assignment_one_active_course', 'diseno_assignment_one_active_area'],
+  'owner: each of the two refusals names its own one-active key');
+SELECT ok((SELECT bool_and(active_mark IS NOT DISTINCT FROM (CASE WHEN is_active THEN true END))
+                  AND bool_or(is_active) AND bool_or(NOT is_active)
+                  AND count(*) FILTER (WHERE course_year_id = pg_temp.k('5A') AND NOT is_active) = 2
+             FROM public.diseno_assignment WHERE school_id = 919401),
+  'active_mark is true on each active row and empty on each ended one; 5 BASICO A holds two ended rows beside its active one');
+SELECT throws_ok(format($q$INSERT INTO public.diseno_assignment (school_year_id, school_id, year, course_year_id, person_id, person_key, person_name,
+                                                                is_active, active_mark, ended_at, end_reason)
+                           VALUES (%L, 919401, 2027, %L, %L, %L, 'Elena Paz', false, NULL, now(), 'replaced')$q$,
+                        pg_temp.k('yA'), pg_temp.k('5A'), pg_temp.uid('elena'), pg_temp.uid('elena')),
+  '428C9', NULL, 'owner: active_mark is never written, not even empty');
 SELECT is((SELECT docente_id FROM public.school_course_docente_assignments
             WHERE course_structure_id = '19400000-0000-4000-8000-0000000005a0' AND is_active),
   pg_temp.uid('tomas'), 'S2: today''s docente a cargo of 5 BASICO A still names Tomás');

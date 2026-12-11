@@ -135,6 +135,7 @@ CREATE TABLE public.diseno_assignment (
   person_key     uuid NOT NULL,
   person_name    text NOT NULL,
   is_active      boolean NOT NULL DEFAULT true,
+  active_mark    boolean GENERATED ALWAYS AS (CASE WHEN is_active THEN true END) STORED,
   assigned_by    uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
   ended_by       uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
   assigned_at    timestamptz NOT NULL DEFAULT now(),
@@ -144,13 +145,15 @@ CREATE TABLE public.diseno_assignment (
   CONSTRAINT diseno_assignment_live_link CHECK (person_id IS NULL OR person_id = person_key),
   CONSTRAINT diseno_assignment_ended_consistent CHECK (
     (is_active AND ended_at IS NULL AND end_reason IS NULL)
-    OR (NOT is_active AND ended_at IS NOT NULL AND end_reason IS NOT NULL))
+    OR (NOT is_active AND ended_at IS NOT NULL AND end_reason IS NOT NULL)),
+  -- One active person per course, and per vía and year. active_mark is true
+  -- on the active row and empty on an ended one; a unique key never compares
+  -- empty values, so ended rows, vía rows (no course) and course rows (no vía)
+  -- never collide. A second active row is refused with 23505.
+  CONSTRAINT diseno_assignment_one_active_course UNIQUE (course_year_id, active_mark),
+  CONSTRAINT diseno_assignment_one_active_area UNIQUE (school_year_id, area, active_mark)
 );
 
-CREATE UNIQUE INDEX diseno_assignment_one_active_course
-  ON public.diseno_assignment (course_year_id) WHERE is_active;
-CREATE UNIQUE INDEX diseno_assignment_one_active_area
-  ON public.diseno_assignment (school_year_id, area) WHERE is_active AND area IS NOT NULL;
 CREATE INDEX diseno_assignment_school_idx ON public.diseno_assignment (school_id);
 CREATE INDEX diseno_assignment_person_idx ON public.diseno_assignment (person_id);
 
@@ -265,6 +268,7 @@ COMMENT ON COLUMN public.diseno_assignment.person_id IS 'The live link to the pe
 COMMENT ON COLUMN public.diseno_assignment.person_key IS 'The person''s id, kept for ever, no link.';
 COMMENT ON COLUMN public.diseno_assignment.person_name IS 'The person''s name at the assignment.';
 COMMENT ON COLUMN public.diseno_assignment.is_active IS 'True for the current person of the subject.';
+COMMENT ON COLUMN public.diseno_assignment.active_mark IS 'Derived from is_active: true while the row is active, empty once it ended. Never written; it carries the one-active-person keys.';
 COMMENT ON COLUMN public.diseno_assignment.assigned_by IS 'Who assigned. Empty if that person is removed.';
 COMMENT ON COLUMN public.diseno_assignment.ended_by IS 'Who ended the assignment. Empty if that person is removed.';
 COMMENT ON COLUMN public.diseno_assignment.assigned_at IS 'When the assignment was made.';

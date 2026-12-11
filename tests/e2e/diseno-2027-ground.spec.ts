@@ -7,7 +7,9 @@
  *
  * The scenario's people map to the seeded fixtures by role: the primary school (on in the test) and the secondary
  * school (always off); `directivo` and `directivoSecondary` are the equipo directivo of each, `docente` a docente of
- * the primary school, `consultorAssigned` the consultor assigned to it, `admin` the FNE admin.
+ * the primary school, `consultorAssigned` the consultor, `admin` the FNE admin. The consultor fixture has an active
+ * consultor role and no consultant_assignments row (other specs rely on that): S24 first checks what such a person
+ * sees, then inserts one marked assignment to the primary school and checks the assigned consultor.
  *
  * WAITING. Nothing waits for the network to go quiet (the signed-in frame never does) and nothing waits a fixed
  * time. Every page load and every click that asks the server waits for the answers the page really asks for
@@ -31,7 +33,11 @@
  * checked as confirmed. The annotation `diseno-2027-branch` says which ran.
  *
  * WHAT IT LEAVES. Every fixture school's switch is off at the end (afterAll, also after a failure); the event 23
- * ledger rows of both fixture schools and their bell notifications are removed before and after.
+ * ledger rows of both fixture schools and their bell notifications are removed before and after; S24's marked
+ * consultant_assignments row is removed in beforeAll (a failed run's leftover) and in afterAll, always.
+ *
+ * BODIES. Of an answer caught from the page, the spec reads the body only where the page reads it on that status
+ * too: the browser never finishes an answer whose body nobody reads, so waiting on it would never end.
  */
 import { test, expect, type Browser, type BrowserContext, type Locator, type Page, type Response } from '@playwright/test';
 import pg from 'pg';
@@ -145,6 +151,44 @@ async function resetSwitchesAndNotices(): Promise<void> {
     FIXTURE_SCHOOLS,
     EVENT_23_TYPE,
   ]);
+}
+
+/**
+ * The consultor's assignment to the primary school (S24). The fixture `consultorAssigned` holds an active consultor
+ * role and, on purpose, no consultant_assignments row (other specs rely on that), so this spec inserts ONE row for
+ * S24 and removes it again. The row carries this mark in `assignment_data`; only rows with the mark are removed.
+ * The table has no trigger; its notice is sent only by the admin route for an individual assignment, so a direct
+ * insert sends nothing. `notification_sent` is set true all the same, so nothing may ever take it as unsent.
+ */
+const ASSIGNMENT_MARK = { e2e: 'diseno-2027-ground' };
+
+async function removeMarkedAssignments(): Promise<void> {
+  await sql('DELETE FROM public.consultant_assignments WHERE assignment_data @> $1::jsonb', [
+    JSON.stringify(ASSIGNMENT_MARK),
+  ]);
+}
+
+/** The consultor's active consultant_assignments rows for the primary school, marked or not. */
+async function activeAssignmentsOf(consultantId: string): Promise<{ id: string; marked: boolean }[]> {
+  return sql<{ id: string; marked: boolean }>(
+    `SELECT id::text AS id, (assignment_data @> $3::jsonb) AS marked FROM public.consultant_assignments
+      WHERE consultant_id = $1 AND school_id = $2 AND is_active IS TRUE`,
+    [consultantId, PRIMARY, JSON.stringify(ASSIGNMENT_MARK)]
+  );
+}
+
+/**
+ * Inserts the one marked row: school scope (no student, generation or community), active, started a minute ago,
+ * no end, the fixture admin as the one who assigned it.
+ */
+async function insertMarkedAssignment(consultantId: string, assignedBy: string): Promise<void> {
+  await sql(
+    `INSERT INTO public.consultant_assignments
+       (consultant_id, school_id, assigned_by, is_active, starts_at, ends_at, assignment_type, assignment_data,
+        notification_sent)
+     VALUES ($1::uuid, $2, $3::uuid, true, now() - interval '1 minute', NULL, 'monitoring', $4::jsonb, true)`,
+    [consultantId, PRIMARY, assignedBy, JSON.stringify(ASSIGNMENT_MARK)]
+  );
 }
 
 async function switchStates(): Promise<Record<number, boolean>> {
@@ -303,7 +347,11 @@ function answer(page: Page, path: string, method = 'GET'): Promise<Response> {
   return waiting;
 }
 
-/** One load of the 2027 tab: GET year, and for a writer with a year GET candidates (Contexto2027 `load`). */
+/**
+ * One load of the 2027 tab: GET year, and for a writer with a year GET candidates (Contexto2027 `load`). Their
+ * bodies are read here because the page reads them too, on every status (Contexto2027 `call`); an answer whose
+ * body the page never reads is never finished in the browser, and reading it here would wait for ever.
+ */
 function nextLoad(page: Page, withCandidates: boolean): Promise<Loaded> {
   const year = answer(page, `${D27_API}/year`);
   const candidates = withCandidates ? answer(page, `${D27_API}/candidates`) : null;
@@ -372,6 +420,7 @@ async function openContexto(page: Page, options: OpenOptions = {}): Promise<{ st
     // The completion badges are set last by today's page, after the questions and the answers.
     await expect(page.getByText('Preguntas de Contexto', { exact: true })).toBeVisible();
     if (via.ok()) {
+      // ViaResponsiblesSection `load` reads this body on every status, so it is finished in the browser.
       const vias = ((await via.json()) as { vias?: unknown[] }).vias ?? [];
       if (vias.length > 0) await expect(page.getByTestId('via-responsibles-section')).toBeVisible();
     } else {
@@ -456,6 +505,8 @@ test.describe('Diseño 2027, release 1: the switch, the 2027 tab and «Legados»
   let assignmentsAfterConfirm = 0;
 
   test.beforeAll(async () => {
+    // A failed earlier run may have left S24's marked assignment behind.
+    await removeMarkedAssignments();
     context2026 = await ensure2026Context();
     await resetSwitchesAndNotices();
     ids = { admin: await userId('admin'), directivo: await userId('directivo'), docente: await userId('docente') };
@@ -464,10 +515,14 @@ test.describe('Diseño 2027, release 1: the switch, the 2027 tab and «Legados»
 
   test.afterAll(async () => {
     try {
-      await resetSwitchesAndNotices();
+      await removeMarkedAssignments();
     } finally {
-      for (const { context } of sessions.values()) await context.close().catch(() => undefined);
-      sessions.clear();
+      try {
+        await resetSwitchesAndNotices();
+      } finally {
+        for (const { context } of sessions.values()) await context.close().catch(() => undefined);
+        sessions.clear();
+      }
     }
   });
 
@@ -538,8 +593,9 @@ test.describe('Diseño 2027, release 1: the switch, the 2027 tab and «Legados»
     const relist = answer(admin, LEGADOS_API);
     await dialog.getByRole('button', { name: 'Activar', exact: true }).click();
     const switched = await put;
+    // Only the status: the page never reads this body (LegadosLista `writeSwitch`), so waiting on it never ends.
+    // "Changed" is proved by what follows: the row turns «Activo» and the database read says on.
     expect(switched.status()).toBe(200);
-    expect(await switched.json()).toEqual({ enabled: true, changed: true });
     expect((await relist).status()).toBe(200);
     await expect(dialog).toHaveCount(0);
     await expect(row.getByText('Activo', { exact: true })).toBeVisible();
@@ -849,16 +905,44 @@ test.describe('Diseño 2027, release 1: the switch, the 2027 tab and «Legados»
     await expect(directivo.getByTestId('global-sidebar').getByText('Diseño 2027', { exact: true })).toHaveCount(0);
   });
 
-  test('S24 on: the consultor reads the confirmed 2027 tab and sees «Legados»; the other school sees nothing', async ({
+  test('S24 on: a consultor without an assignment sees nothing; once assigned, reads the confirmed 2027 tab and sees «Legados»; the other school sees nothing', async ({
     browser,
   }) => {
     test.setTimeout(TEST_TIMEOUT);
     const [year] = await yearRows();
     expect(year?.status, 'the walk test confirmed 2027').toBe('confirmed');
     const courses = await courseYears(year.id);
+    expect((await switchStates())[PRIMARY], 'the primary school is on').toBe(true);
+
+    // First, as seeded: an active consultor role and no current assignment to the primary school.
+    const consultorId = await userId('consultorAssigned');
+    expect(await activeAssignmentsOf(consultorId), 'the consultor fixture has no assignment to the primary school').toEqual(
+      []
+    );
+    const consultor = await as(browser, 'consultorAssigned');
+    // The page reads neither the status body on a 404 (statusClient) nor the list body on a 404 (Sidebar): only
+    // their statuses are read here.
+    const menuAskedBefore = answer(consultor, LEGADOS_API);
+    const unassigned = await openContexto(consultor, { query: `?school_id=${PRIMARY}` });
+    expect(unassigned.status, 'the status answer for a consultor without an assignment').toBe(404);
+    expect((await menuAskedBefore).status(), `GET ${LEGADOS_API} from the menu`).toBe(404);
+    await expect(yearTabs(consultor)).toHaveCount(0);
+    await expect(consultor.getByRole('tab', { name: /^2027/ })).toHaveCount(0);
+    await expect(panel2027(consultor)).toHaveCount(0);
+    await expectLegadosEntry(consultor, false);
+    const statusUnassigned = await consultor.request.get(`${STATUS_PATH}?school_id=${PRIMARY}`);
+    expect(statusUnassigned.status(), `GET ${STATUS_PATH} without an assignment`).toBe(404);
+    const yearUnassigned = await consultor.request.get(`${D27_API}/year?school_id=${PRIMARY}`);
+    expect(yearUnassigned.status(), `GET ${D27_API}/year without an assignment`).toBe(404);
+    const listUnassigned = await consultor.request.get(LEGADOS_API);
+    expect(listUnassigned.status(), `GET ${LEGADOS_API} without an assignment`).toBe(404);
+    expect(await listUnassigned.json()).toEqual(NOT_FOUND_BODY);
+
+    // Then the assignment, as the product means it (one marked row, removed in afterAll), and the page afresh.
+    await insertMarkedAssignment(consultorId, ids.admin);
+    expect(await activeAssignmentsOf(consultorId)).toEqual([{ id: expect.any(String), marked: true }]);
 
     // The assigned consultor: the tabs, the 2027 panel read-only, «Legados» in the menu.
-    const consultor = await as(browser, 'consultorAssigned');
     const menuAsked = answer(consultor, LEGADOS_API);
     const opened = await openContexto(consultor, { query: `?school_id=${PRIMARY}`, on: 'reader' });
     expect(opened.status).toBe(200);
@@ -917,8 +1001,8 @@ test.describe('Diseño 2027, release 1: the switch, the 2027 tab and «Legados»
     const relist = answer(admin, LEGADOS_API);
     await dialog.getByRole('button', { name: 'Desactivar', exact: true }).click();
     const switched = await put;
+    // Only the status (see S23): the row turning «Inactivo» and the database read prove the change.
     expect(switched.status()).toBe(200);
-    expect(await switched.json()).toEqual({ enabled: false, changed: true });
     expect((await relist).status()).toBe(200);
     await expect(row.getByText('Inactivo', { exact: true })).toBeVisible();
     await expect(toggle).not.toBeChecked();

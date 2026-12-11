@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NOTIFICATION_CATALOG, buildNotificationUrl, resolveNotificationSource } from '../../../lib/notifications/catalog';
 import { NOTIFICATION_EVENTS } from '../../../lib/notificationEvents';
-import { DISENO_RELEASE_2_EVENTS, renderDisenoNotice } from '../../../lib/diseno/notices/render';
+import { DISENO_RELEASE_2_EVENTS, legadoNoticePath, noticePath, renderDisenoNotice } from '../../../lib/diseno/notices/render';
 // The shared email shell the dispatcher uses for these events (`dispatch.ts`, `readEmailGate`), not changed here.
 import { buildNotificationEmail, platformPath } from '../../../lib/email/notifications';
 import { getAppBaseUrl } from '../../../lib/utils/app-url';
@@ -42,7 +42,7 @@ describe('the words, per event and recipient', () => {
     ['diseno_legado_entregado', PAYLOADS.e1ACargo, {
       title: 'Recibiste el legado del 6° A',
       description: 'Tomás Fuentes te deja el legado del 6° A en Colegio Los Aromos: ya puedes leerlo en Diseño 2027.',
-      relatedUrl: `/diseno/${DISENO}`,
+      relatedUrl: `/diseno/${DISENO}?vista=legado`,
     }],
     ['diseno_legado_entregado', PAYLOADS.e1Leaver, {
       title: 'Tu legado del 5° A fue entregado a Ana Ríos',
@@ -62,7 +62,7 @@ describe('the words, per event and recipient', () => {
     ['diseno_informe_version', PAYLOADS.e3Reader, {
       title: 'El legado del 6° A tiene una versión nueva',
       description: 'El informe del legado del 6° A en Colegio Los Aromos se reemplazó por una versión nueva: puedes leerla en Diseño 2027.',
-      relatedUrl: `/diseno/${DISENO}`,
+      relatedUrl: `/diseno/${DISENO}?vista=legado`,
     }],
     ['diseno_informe_version', PAYLOADS.e3Person, {
       title: 'Tu informe 2026 del 5° A tiene una versión nueva',
@@ -246,7 +246,7 @@ describe('payloads that lack a value give the plain form, never «undefined» an
     expect(text).not.toMatch(/undefined|null|NaN|\[object/);
     expect(rendered!.title.length).toBeGreaterThan(5);
     expect(rendered!.description).toMatch(/en tu colegio|en Colegio/);
-    expect(['/diseno', '/diseno/legados', `/diseno/${DISENO}`]).toContain(rendered!.relatedUrl);
+    expect(['/diseno', '/diseno/legados', `/diseno/${DISENO}`, `/diseno/${DISENO}?vista=legado`]).toContain(rendered!.relatedUrl);
   });
 
   it('the plain forms read as sentences', () => {
@@ -405,5 +405,69 @@ describe('registry and catalog', () => {
       expect(entry.defaultUrl).toBe('/diseno');
       expect(entry.category).toBe('assignments');
     }
+  });
+});
+
+describe('release 3: a legado notice still opens the legado (`?vista=legado`)', () => {
+  const LEGADO = `/diseno/${DISENO}?vista=legado`;
+  const PROMESA = '/diseno/promesas/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+  /** The legado notices whose reader the database sends to the diseño's page: event 1 to the person a cargo, event 3 to legado readers. */
+  const LEGADO_FORMS: Array<[string, string, Record<string, unknown>]> = [
+    ['event 1, person a cargo', 'diseno_legado_entregado', PAYLOADS.e1ACargo],
+    ['event 3, legado readers', 'diseno_informe_version', PAYLOADS.e3Reader],
+  ];
+
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_BASE_URL', 'https://genera.ejemplo.test');
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each(LEGADO_FORMS)('%s: the bell and the email both link to the legado view', (_name, event, payload) => {
+    const rendered = renderDisenoNotice(event, payload)!;
+    // The bell keeps the rendered path as its related URL (`dispatch.ts`, `diseno_notice_freeze`, then the bell).
+    expect(rendered.relatedUrl).toBe(LEGADO);
+    // The email's button, as the dispatcher builds it (`readEmailGate`): the shared shell keeps the query.
+    expect(platformPath(rendered.relatedUrl)).toBe(LEGADO);
+    const email = buildNotificationEmail({
+      title: rendered.title,
+      description: rendered.description,
+      url: `${getAppBaseUrl()}${platformPath(rendered.relatedUrl)}`,
+    });
+    expect(email.html).toContain(`href="https://genera.ejemplo.test${LEGADO}"`);
+  });
+
+  it('the other forms of events 1, 2, 3 and 24 keep their paths', () => {
+    expect(renderDisenoNotice('diseno_legado_entregado', PAYLOADS.e1Leaver)!.relatedUrl).toBe('/diseno');
+    expect(renderDisenoNotice('diseno_sin_legado', PAYLOADS.e2ACargo)!.relatedUrl).toBe(`/diseno/${DISENO}`);
+    expect(renderDisenoNotice('diseno_sin_legado', PAYLOADS.e2Loader)!.relatedUrl).toBe('/diseno/legados');
+    expect(renderDisenoNotice('diseno_informe_version', PAYLOADS.e3Person)!.relatedUrl).toBe('/diseno');
+    expect(renderDisenoNotice('diseno_informe_disponible', PAYLOADS.e24)!.relatedUrl).toBe('/diseno');
+  });
+
+  it.each(LEGADO_FORMS)('%s: a path that is not a diseño page is not given the legado view', (_name, event, payload) => {
+    expect(renderDisenoNotice(event, { ...payload, path: '/diseno' })!.relatedUrl).toBe('/diseno');
+    expect(renderDisenoNotice(event, { ...payload, path: '/diseno/legados' })!.relatedUrl).toBe('/diseno/legados');
+    expect(renderDisenoNotice(event, { ...payload, path: PROMESA })!.relatedUrl).toBe(PROMESA);
+  });
+
+  it.each(LEGADO_FORMS)('%s: a malformed path still falls back to /diseno, a query in the payload included', (_name, event, payload) => {
+    for (const path of [
+      `/diseno/${DISENO}?vista=legado`, `/diseno/${DISENO}?vista=ruta`, `/diseno/${DISENO}/extra`,
+      '/diseno/AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE', '/diseno/no-es-uuid', 'https://otro.ejemplo.test/diseno', '//otro.ejemplo.test',
+      '/admin', 42, null, undefined,
+    ]) {
+      expect(renderDisenoNotice(event, { ...payload, path })!.relatedUrl).toBe('/diseno');
+    }
+  });
+
+  it('the helper: only an exact diseño page gets the view; noticePath still refuses a query string', () => {
+    expect(legadoNoticePath(`/diseno/${DISENO}`)).toBe(LEGADO);
+    for (const path of ['/diseno', '/diseno/legados', PROMESA, '/school/transversal-context']) {
+      expect(legadoNoticePath(path)).toBe(path);
+    }
+    expect(noticePath(LEGADO)).toBe('/diseno');
+    expect(noticePath(`/diseno/${DISENO}`)).toBe(`/diseno/${DISENO}`);
   });
 });

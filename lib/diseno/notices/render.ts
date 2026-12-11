@@ -203,6 +203,17 @@ export function noticePath(value: unknown): string {
   return DISENO_HOME_PATH;
 }
 
+/**
+ * A notice about the legado opens the legado. Since release 3 a diseño's page opens on «Promesas» and its legado is
+ * at `/diseno/<uuid>?vista=legado`, while the database still writes `/diseno/<uuid>` into the payloads of events 1
+ * and 3. So a path that `noticePath` already checked and that is exactly a diseño's page gets the legado's view;
+ * every other path (`/diseno`, `/diseno/legados`, a promesa's page) is returned as it is. `noticePath` itself keeps
+ * refusing any query string a payload carries.
+ */
+export function legadoNoticePath(checkedPath: string): string {
+  return DISENO_PATH.test(checkedPath) ? `${checkedPath}?vista=legado` : checkedPath;
+}
+
 function withSpace(part: string | null): string {
   return part ? ` ${part}` : '';
 }
@@ -242,7 +253,7 @@ function legadoEntregado(data: Record<string, unknown>): RenderedDisenoNotice {
   const description = from
     ? `${from.text} te ${from.plural ? 'dejan' : 'deja'} ${legado} ${where}: ya puedes leerlo en Diseño 2027.`
     : `Te llegó ${legado} ${where}: ya puedes leerlo en Diseño 2027.`;
-  return { title, description, relatedUrl: path };
+  return { title, description, relatedUrl: legadoNoticePath(path) };
 }
 
 /**
@@ -285,7 +296,7 @@ function informeVersion(data: Record<string, unknown>): RenderedDisenoNotice {
   if (reader) {
     const title = course ? `El legado ${course.of} tiene una versión nueva` : 'Un legado tiene una versión nueva';
     const description = `El informe del legado${withSpace(course?.of ?? null)} ${where} se reemplazó por una versión nueva: puedes leerla en Diseño 2027.`;
-    return { title, description, relatedUrl: path };
+    return { title, description, relatedUrl: legadoNoticePath(path) };
   }
 
   const year = cleanYear(own(data, 'year'));

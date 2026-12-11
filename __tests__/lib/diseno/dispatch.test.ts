@@ -616,7 +616,7 @@ describe('dispatchDisenoNotices: the events of release 2 (1, 2, 3, 24)', () => {
 
     const bells = mocks.createInAppNotification.mock.calls.map(([, bell]) => bell);
     expect(bells.map((b) => [b.user_id, b.title, b.related_url])).toEqual([
-      [ANA, 'Recibiste el legado del 6° A', `/diseno/${DISENO}`],
+      [ANA, 'Recibiste el legado del 6° A', `/diseno/${DISENO}?vista=legado`],
       [PABLO, 'El 6° A espera su legado', '/diseno/legados'],
       [LUIS, 'Tu informe 2026 del 5° A tiene una versión nueva', '/diseno'],
       [LUIS, 'Tu informe 2026 del 5° A está disponible', '/diseno'],
@@ -626,7 +626,7 @@ describe('dispatchDisenoNotices: the events of release 2 (1, 2, 3, 24)', () => {
     const emails = mocks.deliverOutboundEmail.mock.calls.map(([e]) => e.message);
     expect(emails.map((m) => m.to)).toEqual([`${ANA}@correo.ejemplo.test`, `${LUIS}@correo.ejemplo.test`, `${LUIS}@correo.ejemplo.test`]);
     expect(emails[0].subject).toBe('Recibiste el legado del 6° A');
-    expect(emails[0].html).toContain(`https://genera.ejemplo.test/diseno/${DISENO}`);
+    expect(emails[0].html).toContain(`https://genera.ejemplo.test/diseno/${DISENO}?vista=legado"`);
     expect(emails[2].html).toContain('https://genera.ejemplo.test/diseno"');
     // The bell-only row never reaches the email gate.
     expect(ledger.rows.find((r) => r.id === 'n-e2')).toMatchObject({ bell_status: 'created', email_status: 'not_applicable', email_attempts: 0 });

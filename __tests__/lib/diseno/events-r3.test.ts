@@ -519,7 +519,7 @@ describe('noticePath: exactly the addresses the database writes', () => {
   });
 
   it('release 2\'s events keep their addresses', () => {
-    expect(renderDisenoNotice('diseno_legado_entregado', { from_names: ['Tomás Vera'], path: `/diseno/${D}` })!.relatedUrl).toBe(`/diseno/${D}`);
+    expect(renderDisenoNotice('diseno_legado_entregado', { from_names: ['Tomás Vera'], path: `/diseno/${D}` })!.relatedUrl).toBe(`/diseno/${D}?vista=legado`);
     expect(renderDisenoNotice('diseno_sin_legado', { a_cargo_name: 'Marta Ríos', path: '/diseno/legados' })!.relatedUrl).toBe('/diseno/legados');
   });
 });

@@ -4,7 +4,7 @@
  * POST /api/diseno/informes/subida, PUT …/subida/[subidaId]/[n], POST …/subida/[subidaId]/terminar,
  * POST /api/diseno/informes, GET /api/diseno/informes/propuesta. Fakes only: invented people, an in-memory bucket.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'crypto';
 import { createMocks, createResponse } from 'node-mocks-http';
 import {
@@ -380,7 +380,7 @@ describe('POST /api/diseno/informes/subida/[subidaId]/terminar (finish)', () => 
     expect(store.objects.size).toBe(0);
   });
 
-  it('an unanswered registration keeps the whole file (the job removes it if never loaded) but removes the pieces', async () => {
+  it('an unanswered registration keeps the whole file (a row may have been written) and removes the pieces', async () => {
     const id = await sendAll(tinyPdf(), 2);
     serviceRpc = () => {
       throw new Error('sin respuesta');
@@ -403,6 +403,90 @@ describe('POST /api/diseno/informes/subida/[subidaId]/terminar (finish)', () => 
     const id = await sendAll(tinyPdf(), 1);
     expect((await finish(id)).status).toBe(200);
     expect(await finish(id)).toEqual(NOT_FOUND);
+  });
+});
+
+describe('an upload in pieces lives two hours from its start record', () => {
+  const T0 = Date.parse('2026-12-11T15:00:00.000Z');
+  const LIFE = 2 * 60 * 60 * 1000;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(T0);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const folderOf = (id: string) => `partes/${PEOPLE.nora}/${SCHOOL_A}/${id}`;
+
+  it('the start record carries the moment it began', async () => {
+    const id = await begun(30);
+    const record = JSON.parse(store.objects.get(`${folderOf(id)}/inicio`)!.bytes.toString('utf8'));
+    expect(record).toEqual({ size: 30, at: '2026-12-11T15:00:00.000Z' });
+  });
+
+  it('just inside its life: a piece and the finish answer as today', async () => {
+    const pdf = tinyPdf();
+    const id = await begun(pdf.length);
+    vi.setSystemTime(T0 + LIFE - 1);
+    expect(await piece(id, '0', pdf)).toEqual({ status: 200, body: { piece: 0, bytes: pdf.length } });
+    expect(await finish(id)).toEqual({ status: 200, body: { uploadId: id } });
+    expect(store.objects.has(`${SCHOOL_A}/${id}.pdf`)).toBe(true);
+  });
+
+  it('a piece after its life: the one 404, nothing stored', async () => {
+    const pdf = tinyPdf();
+    const id = await begun(pdf.length);
+    vi.setSystemTime(T0 + LIFE);
+    expect(await piece(id, '0', pdf)).toEqual(NOT_FOUND);
+    expect(store.objects.has(`${folderOf(id)}/0`)).toBe(false);
+    expect(log.filter((line) => line.startsWith('storage.upload:') && line.endsWith('/0'))).toEqual([]);
+  });
+
+  it('the finish after its life: the one 404, nothing joined, stored or registered', async () => {
+    const pdf = tinyPdf();
+    const id = await begun(pdf.length);
+    expect((await piece(id, '0', pdf)).status).toBe(200);
+    vi.setSystemTime(T0 + LIFE + 60_000);
+    const before = log.length;
+    expect(await finish(id)).toEqual(NOT_FOUND);
+    const after = log.slice(before);
+    expect(after.filter((line) => line.startsWith('storage.download:') && !line.endsWith('/inicio'))).toEqual([]);
+    expect(after.filter((line) => line.startsWith('storage.upload:'))).toEqual([]);
+    expect(service.rpc).not.toHaveBeenCalledWith('diseno_informe_upload_register', expect.anything());
+    expect(store.objects.has(`${SCHOOL_A}/${id}.pdf`)).toBe(false);
+    expect(mocks.pdfParse).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no at', { size: 30 }],
+    ['an at that is not a moment', { size: 30, at: 'ayer' }],
+    ['an at in another form', { size: 30, at: '2026-12-11 15:00:00' }],
+    ['an impossible date', { size: 30, at: '2026-02-30T15:00:00.000Z' }],
+    ['an at as a number', { size: 30, at: T0 }],
+    ['an at later than the clock', { size: 30, at: '2026-12-11T15:02:00.000Z' }],
+  ])('a start record with %s is an unknown upload, for a piece and the finish', async (_label, record) => {
+    const id = '0b000000-0000-4000-8000-0000000004a1';
+    store.objects.set(`${folderOf(id)}/inicio`, {
+      bytes: Buffer.from(JSON.stringify(record), 'utf8'),
+      contentType: 'application/pdf',
+      createdAt: '2026-12-11T15:00:00.000Z',
+    });
+    expect(await piece(id, '0', Buffer.from('%PDF-'))).toEqual(NOT_FOUND);
+    expect(store.objects.has(`${folderOf(id)}/0`)).toBe(false);
+    expect(await finish(id)).toEqual(NOT_FOUND);
+    expect(service.rpc).not.toHaveBeenCalledWith('diseno_informe_upload_register', expect.anything());
+  });
+
+  it('an at up to one minute ahead of this server\'s clock (another instance) is still accepted', async () => {
+    const id = '0b000000-0000-4000-8000-0000000004a2';
+    store.objects.set(`${folderOf(id)}/inicio`, {
+      bytes: Buffer.from(JSON.stringify({ size: 5, at: '2026-12-11T15:01:00.000Z' }), 'utf8'),
+      contentType: 'application/pdf',
+      createdAt: '2026-12-11T15:00:00.000Z',
+    });
+    expect((await piece(id, '0', Buffer.from('%PDF-'))).status).toBe(200);
   });
 });
 
@@ -434,6 +518,23 @@ describe('POST /api/diseno/informes (load)', () => {
   }
 
   const LOADED = { informe_id: INFORME, version_id: VERSION, version_no: 1, subject_label: '5° A', year: 2026 };
+
+  /** The person's own session reads one version row (under the row rules) and gets this answer. */
+  function versionRow(answer: { data: unknown; error: unknown } | 'throws') {
+    const query = {
+      select: vi.fn(() => query),
+      eq: vi.fn(() => query),
+      maybeSingle: vi.fn(async () => {
+        if (answer === 'throws') throw new Error('sin respuesta');
+        return answer;
+      }),
+    };
+    session.from.mockImplementation(((table: string) => {
+      log.push(`session.from:${table}`);
+      return query;
+    }) as any);
+    return query;
+  }
 
   it('declares a 60-second limit', () => {
     expect(loadConfig).toEqual({ maxDuration: 60 });
@@ -540,8 +641,65 @@ describe('POST /api/diseno/informes (load)', () => {
       return defaultSessionRpc(name, args);
     };
     serviceRpc = (name, args) => (name === 'diseno_informe_owned_by_upload' && args.p_upload_id === UPLOAD ? { data: VERSION, error: null } : { data: null, error: null });
+    const read = versionRow({ data: { loaded_by: PEOPLE.nora }, error: null });
     const answer = await load(body());
     expect(answer).toEqual({ status: 200, body: { informeId: null, versionId: VERSION, versionNo: null, subjectLabel: null, year: null } });
+    expect(session.from).toHaveBeenCalledWith('diseno_informe_version');
+    expect(read.select).toHaveBeenCalledWith('loaded_by');
+    expect(read.eq).toHaveBeenCalledWith('id', VERSION);
+    expect(service.from).not.toHaveBeenCalled();
+    // The readability check stays, before the loader is read.
+    expect(log.indexOf('session.rpc:diseno_can_read_informe_version')).toBeGreaterThan(-1);
+    expect(log.indexOf('session.from:diseno_informe_version')).toBeGreaterThan(log.indexOf('session.rpc:diseno_can_read_informe_version'));
+  });
+
+  describe('an unanswered loading naming an upload whose version another person loaded', () => {
+    function reconcileTo(answer: { data: unknown; error: unknown } | 'throws') {
+      sessionRpc = (name, args) => {
+        if (name === 'diseno_informe_load') throw new Error('sin respuesta');
+        if (name === 'diseno_can_read_informe_version') return { data: true, error: null };
+        return defaultSessionRpc(name, args);
+      };
+      serviceRpc = (name) => (name === 'diseno_informe_owned_by_upload' ? { data: VERSION, error: null } : { data: null, error: null });
+      return versionRow(answer);
+    }
+
+    it.each([
+      ['Sofía loaded it (Nora may read it)', { data: { loaded_by: PEOPLE.sofia }, error: null }],
+      ['its loader was removed (no loader)', { data: { loaded_by: null }, error: null }],
+      ['the row is not visible to her', { data: null, error: null }],
+      ['the row cannot be read', { data: null, error: { code: '42501', message: 'permission denied' } }],
+      ['a malformed loader', { data: { loaded_by: 'otro' }, error: null }],
+      ['the read throws', 'throws'],
+    ] as Array<[string, { data: unknown; error: unknown } | 'throws']>)('%s: 503 load_uncertain, never success, no version id', async (_label, answer) => {
+      reconcileTo(answer);
+      const result = await load(body());
+      expect(result).toEqual({ status: 503, body: { error: expect.any(String), code: 'load_uncertain' } });
+      expect(JSON.stringify(result.body)).not.toContain(VERSION);
+      expect(mocks.dispatch).not.toHaveBeenCalled();
+    });
+
+    it('her own: the same answer as today, a success', async () => {
+      reconcileTo({ data: { loaded_by: PEOPLE.nora.toUpperCase() }, error: null });
+      const result = await load(body());
+      expect(result.status).toBe(200);
+      expect(result.body.versionId).toBe(VERSION);
+    });
+  });
+
+  it('a malformed field is answered before any upload is looked up, alike for every upload id', async () => {
+    const answers = [];
+    for (const uploadId of [UPLOAD, '0b000000-0000-4000-8000-0000000009ff']) {
+      answers.push(await load(body({ uploadId, authors: [] })));
+    }
+    expect(answers[0]).toEqual({ status: 400, body: { error: expect.any(String), code: 'bad_authors' } });
+    expect(answers[1]).toEqual(answers[0]);
+    expect(service.rpc).not.toHaveBeenCalled();
+    expect(session.from).not.toHaveBeenCalled();
+    expect(log.filter((line) => line.startsWith('session.rpc:'))).toEqual([
+      'session.rpc:diseno_can_load_informe',
+      'session.rpc:diseno_can_load_informe',
+    ]);
   });
 
   it('an unanswered loading with no version made is "try again" (503)', async () => {

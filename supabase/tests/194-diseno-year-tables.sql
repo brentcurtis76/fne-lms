@@ -45,7 +45,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(150);
+SELECT plan(151);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -242,15 +242,15 @@ SELECT has_trigger('public', 'diseno_assignment', 'diseno_assignment_identity', 
 SELECT has_trigger('public', 'diseno_ground_log', 'diseno_ground_log_append_only', 'the history guard is on diseno_ground_log');
 SELECT has_trigger('public', 'diseno_school_year', 'diseno_school_year_updated_at', 'updated_at is kept on diseno_school_year');
 SELECT is(
-  ARRAY(SELECT format('%s:%s:%s', c.conname, c.condeferrable,
+  ARRAY(SELECT format('%s:%s:%s', c.conname, CASE WHEN c.condeferrable THEN 'deferrable' ELSE 'immediate' END,
                       (SELECT string_agg(a.attname, ',' ORDER BY k.ord)
                          FROM unnest(c.conkey) WITH ORDINALITY AS k(attnum, ord)
                          JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum))
           FROM pg_constraint c
          WHERE c.conrelid = 'public.diseno_assignment'::regclass AND c.contype = 'u'
          ORDER BY 1),
-  ARRAY['diseno_assignment_one_active_area:false:school_year_id,area,active_mark',
-        'diseno_assignment_one_active_course:false:course_year_id,active_mark'],
+  ARRAY['diseno_assignment_one_active_area:immediate:school_year_id,area,active_mark',
+        'diseno_assignment_one_active_course:immediate:course_year_id,active_mark'],
   'one active person per course and year, and per vía and year (the table''s two named unique keys, checked at once)');
 SELECT ok((SELECT attgenerated = 's' AND atttypid = 'boolean'::regtype AND NOT attnotnull
              FROM pg_attribute
@@ -457,7 +457,7 @@ SELECT throws_ok(format('DELETE FROM public.diseno_course_year WHERE id = %L', p
   '55000', 'identity_delete', 'owner: a course row cannot be deleted while its school exists');
 
 -- ---------------------------------------------------------------------------
--- 4. S1b, S2 and the races (46)
+-- 4. S1b, S2 and the races (47)
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.as_user('ana');
 -- S1b: a course closes and is taken back; bad dispositions.
@@ -541,11 +541,18 @@ SELECT is(
                                   pg_temp.k('yA'), pg_temp.uid('ana'), pg_temp.uid('ana')))],
   ARRAY['diseno_assignment_one_active_course', 'diseno_assignment_one_active_area'],
   'owner: each of the two refusals names its own one-active key');
+SELECT lives_ok(format($q$INSERT INTO public.diseno_assignment (school_year_id, school_id, year, area, person_id, person_key, person_name,
+                                                               is_active, ended_at, end_reason)
+                          VALUES (%L, 919401, 2027, 'liderazgo', %L, %L, 'Ana Fuentes', false, now(), 'replaced')$q$,
+                       pg_temp.k('yA'), pg_temp.uid('ana'), pg_temp.uid('ana')),
+  'owner: a second ended row of Liderazgo in the same year is accepted beside Ana''s ended row and Pablo''s active one');
 SELECT ok((SELECT bool_and(active_mark IS NOT DISTINCT FROM (CASE WHEN is_active THEN true END))
                   AND bool_or(is_active) AND bool_or(NOT is_active)
                   AND count(*) FILTER (WHERE course_year_id = pg_temp.k('5A') AND NOT is_active) = 2
+                  AND count(*) FILTER (WHERE area = 'liderazgo' AND school_year_id = pg_temp.k('yA') AND NOT is_active) = 2
+                  AND count(*) FILTER (WHERE area = 'liderazgo' AND school_year_id = pg_temp.k('yA') AND is_active) = 1
              FROM public.diseno_assignment WHERE school_id = 919401),
-  'active_mark is true on each active row and empty on each ended one; 5 BASICO A holds two ended rows beside its active one');
+  'active_mark is true on each active row and empty on each ended one; 5 BASICO A and Liderazgo each hold two ended rows beside one active');
 SELECT throws_ok(format($q$INSERT INTO public.diseno_assignment (school_year_id, school_id, year, course_year_id, person_id, person_key, person_name,
                                                                 is_active, active_mark, ended_at, end_reason)
                            VALUES (%L, 919401, 2027, %L, %L, %L, 'Elena Paz', false, NULL, now(), 'replaced')$q$,

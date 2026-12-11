@@ -5385,6 +5385,12 @@ const SQL_DIRECT_HOURS_USES: Record<string, UseClass[]> = {
   'supabase/migrations/20261116164500_pm_publish_infra.sql': [
     'aggregate', 'aggregate', 'aggregate', 'aggregate',
   ],
+  // Diseño 2027 identity trigger, EXECUTE revoked from every role: one row-existence probe by id
+  // on the table each trigger names in its arguments (school_course_structure and profiles in
+  // 20261211100200). It reads no hours column and only refuses.
+  'supabase/migrations/20261211100000_diseno_foundation.sql': [
+    'status-only',
+  ],
 };
 
 const SQL_LEDGER_OBJECTS: Record<string, string[]> = {
@@ -5432,6 +5438,12 @@ const SQL_LEDGER_OBJECTS: Record<string, string[]> = {
   'supabase/migrations/20261119103000_reallocate_hours_atomic.sql': [
     'reallocate_contract_hours:write/fail-closed/transitive',
   ],
+  // Diseño 2027 identity trigger, EXECUTE revoked from every role: one row-existence probe by id
+  // on the table each trigger names in its arguments (school_course_structure and profiles in
+  // 20261211100200). It reads no hours column and only refuses.
+  'supabase/migrations/20261211100000_diseno_foundation.sql': [
+    'diseno_guard_identity:status-only/refuse-only/potential-dynamic/direct',
+  ],
 };
 
 /** Every unresolved executable SQL target is explicit; none is an allowed omission. */
@@ -5468,6 +5480,12 @@ const SQL_UNSUPPORTED_EXECUTES: Record<string, string[]> = {
     'pm_inspect.row_count:aggregate/runtime-table-domain',
     'pm_inspect.violation_count:publisher-only/runtime-table-and-expression-domain',
   ],
+  // Diseño 2027 identity trigger, EXECUTE revoked from every role: one row-existence probe by id
+  // on the table each trigger names in its arguments (school_course_structure and profiles in
+  // 20261211100200). It reads no hours column and only refuses.
+  'supabase/migrations/20261211100000_diseno_foundation.sql': [
+    'diseno_guard_identity:status-only/refuse-only/runtime-table-domain',
+  ],
 };
 
 const SQL_UNSUPPORTED_OBJECTS: Record<string, string[]> = {
@@ -5483,6 +5501,9 @@ const SQL_UNSUPPORTED_OBJECTS: Record<string, string[]> = {
   ],
   'supabase/migrations/20261116164500_pm_publish_infra.sql': [
     'pm_inspect', 'pm_inspect', 'pm_inspect', 'pm_inspect',
+  ],
+  'supabase/migrations/20261211100000_diseno_foundation.sql': [
+    'diseno_guard_identity',
   ],
 };
 

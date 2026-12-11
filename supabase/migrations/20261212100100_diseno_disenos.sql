@@ -948,7 +948,8 @@ BEGIN
                   AND i.school_id = r.school_id
                   AND i.current_version_no IS NOT NULL
                   AND ip.person_id = r.recipient_id
-                  AND ip.active) THEN
+                  AND ip.active
+                  AND public.diseno_can_read_informe_for(r.recipient_id, i.id)) THEN
       RETURN 'send';
     END IF;
     RETURN 'lost:informe_person';
@@ -987,7 +988,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_notice_check(uuid) IS
-  'Diseño 2027, internal: whether a ledger row may be sent now. send; defer:off (school switched off) or defer:no_tie (no tie to the school: the row waits); lost:<entitlement> (the entitlement no longer holds: the channel ends). Knows school_directivo (an active equipo directivo of the school), informe_person (an active person of the informe named by the reference, while it has a current version), fne_loader (an active admin, or an assigned consultor of the school), a_cargo (the person a cargo now of the diseño named by the reference) and legado_reader (reads the legado of that diseño now); an unknown kind answers lost:unknown_kind. Called only by the two _begin functions.';
+  'Diseño 2027, internal: whether a ledger row may be sent now. send; defer:off (school switched off) or defer:no_tie (no tie to the school: the row waits); lost:<entitlement> (the entitlement no longer holds: the channel ends). Knows school_directivo (an active equipo directivo of the school), informe_person (an active person of the informe named by the reference, while it has a current version and the person may read it: diseno_can_read_informe_for, so before any delivery only while leaver_reads_before_delivery is true), fne_loader (an active admin, or an assigned consultor of the school), a_cargo (the person a cargo now of the diseño named by the reference) and legado_reader (reads the legado of that diseño now); an unknown kind answers lost:unknown_kind. Called only by the two _begin functions.';
 
 REVOKE ALL ON FUNCTION public.diseno_notice_check(uuid) FROM PUBLIC, anon, authenticated, service_role;
 

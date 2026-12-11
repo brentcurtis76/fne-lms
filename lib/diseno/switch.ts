@@ -23,12 +23,20 @@ export function sendDisenoNotFound(res: NextApiResponse): void {
   res.status(404).json(DISENO_NOT_FOUND_BODY);
 }
 
-/** A school id: a positive safe integer, or a string of digits naming one. Anything else is null. */
+/** The largest school id: the database keeps a school id as a 32-bit integer. */
+const MAX_SCHOOL_ID = 2147483647;
+
+/**
+ * A school id: a positive whole number up to MAX_SCHOOL_ID, or a string of digits naming one. Anything else is
+ * null, so an id no school can have is refused before any database call.
+ */
 export function parseSchoolId(raw: unknown): number | null {
-  if (typeof raw === 'number') return Number.isSafeInteger(raw) && raw > 0 ? raw : null;
+  if (typeof raw === 'number') {
+    return Number.isSafeInteger(raw) && raw > 0 && raw <= MAX_SCHOOL_ID ? raw : null;
+  }
   if (typeof raw === 'string' && /^[1-9][0-9]{0,15}$/.test(raw)) {
     const value = Number(raw);
-    return Number.isSafeInteger(value) ? value : null;
+    return Number.isSafeInteger(value) && value <= MAX_SCHOOL_ID ? value : null;
   }
   return null;
 }

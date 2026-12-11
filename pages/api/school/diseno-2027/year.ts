@@ -2,6 +2,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { openGroundRoute } from '@/lib/diseno/ground/guard';
 import { GENERAL_SENTENCE } from '@/lib/diseno/ground/errors';
 import {
+  legadosByCourse,
   profileName,
   sortCourses,
   type CourseRow,
@@ -55,7 +56,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(200).json(empty);
     }
 
-    const [coursesRead, assignmentsRead] = await Promise.all([
+    const [coursesRead, assignmentsRead, legadosRead] = await Promise.all([
       session
         .from('diseno_course_year')
         .select('id, grade_level, course_name, disposition, legacy_course_key, legacy_course_id, previous_course_year_id')
@@ -65,6 +66,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         .select('id, course_year_id, area, person_id, person_name')
         .eq('school_year_id', yearRow.id)
         .eq('is_active', true),
+      // Release 2: per course, whether its legado is loaded and to whom it was delivered (names only), with the
+      // caller's session. A failed read leaves the rows without it; the rest of the answer is unchanged.
+      (async () => {
+        try {
+          const answer = await session.rpc('diseno_contexto_legados', { p_school_id: schoolId, p_year: designYear });
+          return answer.error ? null : legadosByCourse(answer.data);
+        } catch {
+          return null;
+        }
+      })(),
     ]);
     if (coursesRead.error || assignmentsRead.error) return res.status(500).json({ error: GENERAL_SENTENCE });
     const courseRows = (coursesRead.data ?? []) as any[];
@@ -129,6 +140,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           linked: Boolean(c.legacy_course_key || c.previous_course_year_id),
           person2026: list.length === 1 ? ref(list[0]) : null,
           assignment: assignmentOf(assignmentRows.find((a) => a.course_year_id === c.id)),
+          ...(legadosRead?.has(c.id) ? { legado: legadosRead.get(c.id) } : {}),
         };
       })
     );

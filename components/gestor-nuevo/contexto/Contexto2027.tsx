@@ -26,6 +26,7 @@ import {
   GRADE_ORDER,
   courseLabel,
   type CandidatesAnswer,
+  type CourseLegado,
   type CourseRow,
   type PersonRef,
   type ViaRow,
@@ -91,6 +92,20 @@ function Tag({ children, strong = false, testId }: { children: React.ReactNode; 
     <span data-testid={testId} className={cx('text-sm', strong ? 'font-semibold text-brand_primary' : 'text-gray-600')}>
       {children}
     </span>
+  );
+}
+
+/**
+ * Release 2: a course's legado in the 2027 tab — «Legado cargado» or «Sin legado», and «Entregado a …» (names
+ * only) where it was delivered. Nothing when the year route did not carry it for this course.
+ */
+function LegadoDelCurso({ legado, testId }: { legado: CourseLegado | undefined; testId: string }) {
+  if (!legado) return null;
+  return (
+    <div className="grid gap-1" data-testid={testId}>
+      <span>{legado.cargado ? <Badge tone="neutral">Legado cargado</Badge> : <Badge tone="warning">Sin legado</Badge>}</span>
+      {legado.entregadoA.length > 0 && <span className="text-sm text-gray-700">{`Entregado a ${legado.entregadoA.join(', ')}`}</span>}
+    </div>
   );
 }
 
@@ -402,6 +417,8 @@ export default function Contexto2027({ schoolId, hidden = false, ids, onConfirma
       : ['current', 'pending', 'pending'];
 
   const missing = openCourses.length - withPerson;
+  // Release 2: the «Legado» column shows when the year route carried the legado of the courses.
+  const conLegado = data.courses.some((c) => c.legado !== undefined);
   const working = busy !== null;
 
   const personSelect = (key: string, row: CourseRow | ViaRow, pool: PersonRef[], label: string) => {
@@ -509,6 +526,7 @@ export default function Contexto2027({ schoolId, hidden = false, ids, onConfirma
               <TableHeaderCell>Curso</TableHeaderCell>
               <TableHeaderCell>A cargo en 2026</TableHeaderCell>
               <TableHeaderCell>A cargo en 2027</TableHeaderCell>
+              {conLegado && <TableHeaderCell>Legado</TableHeaderCell>}
             </TableRow>
           </TableHead>
           <TableBody>
@@ -556,6 +574,11 @@ export default function Contexto2027({ schoolId, hidden = false, ids, onConfirma
                       </div>
                     )}
                   </TableCell>
+                  {conLegado && (
+                    <TableCell label="Legado">
+                      <LegadoDelCurso legado={c.legado} testId={`d27-legado-${c.id}`} />
+                    </TableCell>
+                  )}
                 </TableRow>
               );
             })}

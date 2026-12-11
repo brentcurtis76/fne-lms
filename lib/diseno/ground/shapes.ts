@@ -43,6 +43,36 @@ export interface CourseRow {
   person2026: PersonRef | null;
   /** The active 2027 assignment, or null. */
   assignment: { id: string; personId: string | null; personName: string } | null;
+  /**
+   * Release 2: whether the course's legado is loaded and to whom it was delivered (names only), from
+   * `diseno_contexto_legados`. Absent when it could not be read; the tab then shows no legado column.
+   */
+  legado?: CourseLegado;
+}
+
+/** The legado of one course of the design year, for the 2027 tab. */
+export interface CourseLegado {
+  cargado: boolean;
+  entregadoA: string[];
+}
+
+/**
+ * The answer of `diseno_contexto_legados` by course id. Null when it is not a list (NULL for a person who is
+ * not an overseer, or any other form): the rows then carry no legado.
+ */
+export function legadosByCourse(raw: unknown): Map<string, CourseLegado> | null {
+  if (!Array.isArray(raw)) return null;
+  const out = new Map<string, CourseLegado>();
+  for (const row of raw) {
+    if (!row || typeof row !== 'object') continue;
+    const { course_year_id: id, legado_cargado: cargado, entregado_a: names } = row as Record<string, unknown>;
+    if (typeof id !== 'string') continue;
+    out.set(id, {
+      cargado: cargado === true,
+      entregadoA: Array.isArray(names) ? names.filter((n): n is string => typeof n === 'string') : [],
+    });
+  }
+  return out;
 }
 
 export interface ViaRow {

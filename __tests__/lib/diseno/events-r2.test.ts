@@ -141,6 +141,61 @@ describe('the words, per event and recipient', () => {
       ].join('\n');
       expect(everyForm).not.toMatch(/canario|QX7Z/i);
     });
+
+    /**
+     * Beside the strings: valid, distinctive NUMERIC values in the numeric fields no form may show, so a value
+     * that passes the renderer's number checks (a year 2000-2100, an integer) would be seen if it leaked. Each
+     * year field gets its own year, so a leak names its field.
+     */
+    const NUMERIC_FORBIDDEN: Record<string, number> = {
+      version_no: 7319, version: 6247, level: 6143, nivel: 5927, score: 8641, puntaje: 9358,
+      school_id: 37591, informe_id: 48213, person_id: 51937,
+    };
+    const NUMERIC_UNSHOWN: Record<keyof typeof PAYLOADS, Record<string, number>> = {
+      e1ACargo: { year: 2093, informe_year: 2087 },
+      e1Leaver: { diseno_year: 2079 },
+      e2ACargo: {},
+      e2Loader: {},
+      e3Reader: { year: 2071 },
+      e3Person: {},
+      e24: {},
+    };
+    const everyRenderedForm = (event: string, payload: Record<string, unknown>) => {
+      const rendered = renderDisenoNotice(event, payload)!;
+      const entry = NOTIFICATION_EVENTS[event];
+      const email = buildNotificationEmail({
+        title: rendered.title,
+        description: rendered.description,
+        url: `https://genera.ejemplo.test${platformPath(rendered.relatedUrl)}`,
+      });
+      return [
+        rendered.title, rendered.description, rendered.relatedUrl,
+        entry.defaultTitle(payload as any), entry.defaultDescription(payload as any), email.subject, email.html,
+      ].join('\n');
+    };
+
+    it.each(
+      (Object.keys(PAYLOADS) as Array<keyof typeof PAYLOADS>).flatMap((form) => [
+        [form, 'numbers'] as const,
+        [form, 'digit strings'] as const,
+      ])
+    )('%s, numeric canaries as %s', (form, as) => {
+      const event = EVENT_OF[form];
+      const clean = PAYLOADS[form];
+      const numbers = { ...NUMERIC_FORBIDDEN, ...NUMERIC_UNSHOWN[form] };
+      const canaried: Record<string, unknown> = { ...clean };
+      for (const [field, value] of Object.entries(numbers)) canaried[field] = as === 'numbers' ? value : String(value);
+
+      // The values are distinctive: the clean message holds none of them.
+      const cleanText = everyRenderedForm(event, clean);
+      for (const value of Object.values(numbers)) expect(cleanText).not.toContain(String(value));
+
+      expect(renderDisenoNotice(event, canaried)).toEqual(renderDisenoNotice(event, clean));
+      const text = everyRenderedForm(event, canaried);
+      for (const [field, value] of Object.entries(numbers)) {
+        expect(text, `${form}: ${field}`).not.toContain(String(value));
+      }
+    });
   });
 
   it('the titles are PRD 10 rows 1, 2, 3 and 24, with the course, the year and the person in place', () => {

@@ -799,8 +799,11 @@ SELECT is(ARRAY[pg_temp.q('irene', format('SELECT (public.diseno_is_collaborator
                                           pg_temp.k('d5'), pg_temp.k('P1'), pg_temp.k('P1'))),
                 pg_temp.thread('irene', 'P1')],
   ARRAY['true', 'reads'], 'blocker 10: Irene, a collaborator, reads Marta''s draft and its thread');
-SELECT ok(pg_temp.q('ana', format('SELECT public.diseno_contraparte_assign(920101, 2027, %L, %L)::text',
-                                  pg_temp.uid('marta'), pg_temp.uid('irene'))) NOT LIKE 'ERR:%'
+-- The act runs in its own statement: a check in the same statement would
+-- read the stable resolver with the statement's earlier snapshot.
+INSERT INTO snap VALUES ('assign_irene', pg_temp.q('ana', format('SELECT public.diseno_contraparte_assign(920101, 2027, %L, %L)::text',
+                                                                 pg_temp.uid('marta'), pg_temp.uid('irene'))));
+SELECT ok((SELECT v NOT LIKE 'ERR:%' AND v <> '<null>' FROM snap WHERE name = 'assign_irene')
           AND public.diseno_resolve_contraparte(pg_temp.k('d5')) = pg_temp.uid('irene')
           AND (SELECT count(*) = 1 FROM public.diseno_collaborator c
                 WHERE c.person_id = pg_temp.uid('irene') AND c.removed_at IS NULL),
@@ -816,8 +819,9 @@ SELECT is(ARRAY[pg_temp.q('irene', format('SELECT (public.diseno_is_collaborator
   ARRAY['false', 'none', 'reads', 'Marta Ríos|Irene Soto|Bruno Lagos:docente|true|false', '1',
         'collaborator=lost:collaborator'],
   '... while she is the contraparte she is not a collaborator: she reads neither the draft nor its thread, only the contraparte''s course thread; diseno_people shows her as contraparte only; event 3 lists her once; a collaborator notice is not hers');
-SELECT ok(pg_temp.q('ana', format('SELECT COALESCE(public.diseno_contraparte_assign(920101, 2027, %L, NULL)::text, ''ended'')',
-                                  pg_temp.uid('marta'))) = 'ended'
+INSERT INTO snap VALUES ('end_irene', pg_temp.q('ana', format('SELECT COALESCE(public.diseno_contraparte_assign(920101, 2027, %L, NULL)::text, ''ended'')',
+                                                               pg_temp.uid('marta'))));
+SELECT ok((SELECT v = 'ended' FROM snap WHERE name = 'end_irene')
           AND public.diseno_resolve_contraparte(pg_temp.k('d5')) = pg_temp.uid('lucia'),
   '... Ana ends the assignment: Lucía resolves again');
 SELECT is(ARRAY[pg_temp.q('irene', format('SELECT (public.diseno_is_collaborator(%L) AND public.diseno_can_read_promesa(%L)

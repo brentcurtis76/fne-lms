@@ -864,9 +864,12 @@ REVOKE ALL ON FUNCTION public.diseno_on_informe_loaded(uuid) FROM PUBLIC, anon, 
 --    may read it now and has no event 24 row for it (for example a person
 --    who became able to read it when leaver_reads_before_delivery turned
 --    true, with no new loading and no delivery). The same row the loading
---    writes, never reactivated, so a person is told once per informe; a
---    person who loaded a version of the informe is not told of it. Each
---    selected row is tried once per call; these rows are not counted.
+--    writes, with the label kept at the informe's first loading, never
+--    reactivated, so a person is told once per informe. Nobody acts here,
+--    so the ledger leaves out nobody as the actor: a person who loaded a
+--    version and was not told at that loading is told here too, once able
+--    to read it. Each selected row is tried once per call; these rows are
+--    not counted, and what a call leaves is taken by a later one.
 CREATE OR REPLACE FUNCTION public.diseno_sweep(p_limit integer)
 RETURNS integer
 LANGUAGE plpgsql
@@ -920,8 +923,6 @@ BEGIN
                         WHERE n.event_type = 'diseno_informe_disponible'
                           AND n.occurrence = 'informe:' || i.id::text
                           AND n.recipient_id = ip.person_id)
-       AND NOT EXISTS (SELECT 1 FROM public.diseno_informe_version lv
-                        WHERE lv.informe_id = i.id AND lv.loaded_by = ip.person_id)
        AND public.diseno_can_read_informe_for(ip.person_id, i.id)
      ORDER BY i.school_id, i.id, ip.person_id
      LIMIT v_max
@@ -939,7 +940,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_sweep(integer) IS
-  'Diseño 2027: the hourly catch-up step (service role only). Takes at most p_limit (up to 500) effective assignments of switched-on schools whose subject has no diseño yet, or whose diseño has not delivered the inherited current informe to the person a cargo now (so a change of person inside the year is caught too), runs diseno_ensure_diseno for each and returns how many it did. Called until it returns 0; an interrupted batch is continued by the next call. This is how the assignments confirmed before this release get their diseño and their one notice. Then, separately and also at most p_limit, it writes event 24 (the row the loading writes: notice_email, informe_person, the informe as reference, never reactivated) for each active person of an informe with a current version, in a switched-on school, who may read it now (diseno_can_read_informe_for), has no event 24 row for that informe and loaded no version of it; these rows are not counted in the answer, and a row that cannot be written is not tried again within the call.';
+  'Diseño 2027: the hourly catch-up step (service role only). Takes at most p_limit (up to 500) effective assignments of switched-on schools whose subject has no diseño yet, or whose diseño has not delivered the inherited current informe to the person a cargo now (so a change of person inside the year is caught too), runs diseno_ensure_diseno for each and returns how many it did. Called until it returns 0; an interrupted batch is continued by the next call. This is how the assignments confirmed before this release get their diseño and their one notice. Then, separately and also at most p_limit, it writes event 24 (the row the loading writes: notice_email, informe_person, the informe as reference, never reactivated) for each active person of an informe with a current version, in a switched-on school, who may read it now (diseno_can_read_informe_for) and has no event 24 row for that informe, whether or not that person loaded a version of it, with the label kept at the informe''s first loading; these rows are not counted in the answer (a call that returns 0 may leave some for later calls), and a row that cannot be written is not tried again within the call.';
 
 REVOKE ALL ON FUNCTION public.diseno_sweep(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_sweep(integer) TO service_role;

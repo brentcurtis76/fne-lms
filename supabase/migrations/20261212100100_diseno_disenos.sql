@@ -18,7 +18,9 @@
 --   diseno_legados_school, diseno_contexto_legados), and new bodies, with the
 --   same signatures, of five functions created earlier by this component:
 --   diseno_on_ground_change, diseno_on_informe_loaded,
---   diseno_can_read_informe_for, diseno_sweep and diseno_notice_check.
+--   diseno_can_read_informe_for, diseno_sweep (which also writes the notice
+--   of an informe to a person who may read it now and was never told) and
+--   diseno_notice_check.
 --
 -- EXACTLY ONCE
 --   Every caller (a confirmation, a later assignment, an informe loading,
@@ -852,10 +854,19 @@ COMMENT ON FUNCTION public.diseno_on_informe_loaded(uuid) IS
 
 REVOKE ALL ON FUNCTION public.diseno_on_informe_loaded(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
--- The hourly catch-up: effective assignments of switched-on schools whose
--- subject has no diseño, or whose diseño has not delivered the inherited
--- current informe to the person a cargo now. The selection repeats the step's
--- guards, so a unit it returns is done by the step and not returned again.
+-- The hourly catch-up, in two steps, each taking at most p_limit units.
+-- 1. Effective assignments of switched-on schools whose subject has no
+--    diseño, or whose diseño has not delivered the inherited current informe
+--    to the person a cargo now. The selection repeats the step's guards, so a
+--    unit it returns is done by the step and not returned again. These are
+--    the units counted in the answer.
+-- 2. Event 24 for an active person of an informe with a current version who
+--    may read it now and has no event 24 row for it (for example a person
+--    who became able to read it when leaver_reads_before_delivery turned
+--    true, with no new loading and no delivery). The same row the loading
+--    writes, never reactivated, so a person is told once per informe; a
+--    person who loaded a version of the informe is not told of it. Each
+--    selected row is tried once per call; these rows are not counted.
 CREATE OR REPLACE FUNCTION public.diseno_sweep(p_limit integer)
 RETURNS integer
 LANGUAGE plpgsql
@@ -866,6 +877,7 @@ AS $$
 DECLARE
   r      record;
   v_done integer := 0;
+  v_max  integer := GREATEST(LEAST(COALESCE(p_limit, 0), 500), 0);
 BEGIN
   FOR r IN
     SELECT a.school_id, a.year, a.course_year_id, a.area
@@ -888,18 +900,46 @@ BEGIN
                      AND dl.informe_id = public.diseno_inherited_informe_id(a.school_id, a.year, a.course_year_id, a.area)
                      AND dl.person_key = a.person_id)))
      ORDER BY a.school_id, a.id
-     LIMIT GREATEST(LEAST(COALESCE(p_limit, 0), 500), 0)
+     LIMIT v_max
   LOOP
     IF public.diseno_ensure_diseno(r.school_id, r.year, r.course_year_id, r.area, 'job') IS NOT NULL THEN
       v_done := v_done + 1;
     END IF;
   END LOOP;
+
+  FOR r IN
+    SELECT i.id AS informe_id, i.school_id, i.subject_label, i.year, ip.person_id,
+           (SELECT left(s.name, 200) FROM public.schools s WHERE s.id = i.school_id) AS school_name
+      FROM public.diseno_informe_person ip
+      JOIN public.diseno_informe i ON i.id = ip.informe_id
+     WHERE ip.active
+       AND ip.person_id IS NOT NULL
+       AND i.current_version_no IS NOT NULL
+       AND public.diseno_switch_enabled(i.school_id)
+       AND NOT EXISTS (SELECT 1 FROM public.diseno_notice n
+                        WHERE n.event_type = 'diseno_informe_disponible'
+                          AND n.occurrence = 'informe:' || i.id::text
+                          AND n.recipient_id = ip.person_id)
+       AND NOT EXISTS (SELECT 1 FROM public.diseno_informe_version lv
+                        WHERE lv.informe_id = i.id AND lv.loaded_by = ip.person_id)
+       AND public.diseno_can_read_informe_for(ip.person_id, i.id)
+     ORDER BY i.school_id, i.id, ip.person_id
+     LIMIT v_max
+  LOOP
+    PERFORM public.diseno_notice_enqueue(
+      r.school_id, 24::smallint, 'diseno_informe_disponible', 'informe:' || r.informe_id::text, r.person_id,
+      'notice_email', 'informe_person', r.informe_id::text,
+      jsonb_build_object('subject_label', r.subject_label, 'year', r.year, 'school_name', r.school_name,
+                         'path', '/diseno'),
+      false);
+  END LOOP;
+
   RETURN v_done;
 END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_sweep(integer) IS
-  'Diseño 2027: the hourly catch-up step (service role only). Takes at most p_limit (up to 500) effective assignments of switched-on schools whose subject has no diseño yet, or whose diseño has not delivered the inherited current informe to the person a cargo now (so a change of person inside the year is caught too), runs diseno_ensure_diseno for each and returns how many it did. Called until it returns 0; an interrupted batch is continued by the next call. This is how the assignments confirmed before this release get their diseño and their one notice.';
+  'Diseño 2027: the hourly catch-up step (service role only). Takes at most p_limit (up to 500) effective assignments of switched-on schools whose subject has no diseño yet, or whose diseño has not delivered the inherited current informe to the person a cargo now (so a change of person inside the year is caught too), runs diseno_ensure_diseno for each and returns how many it did. Called until it returns 0; an interrupted batch is continued by the next call. This is how the assignments confirmed before this release get their diseño and their one notice. Then, separately and also at most p_limit, it writes event 24 (the row the loading writes: notice_email, informe_person, the informe as reference, never reactivated) for each active person of an informe with a current version, in a switched-on school, who may read it now (diseno_can_read_informe_for), has no event 24 row for that informe and loaded no version of it; these rows are not counted in the answer, and a row that cannot be written is not tried again within the call.';
 
 REVOKE ALL ON FUNCTION public.diseno_sweep(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_sweep(integer) TO service_role;

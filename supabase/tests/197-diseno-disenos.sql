@@ -32,6 +32,11 @@
 --      never got a diseño
 --   9. deletions that work today keep working: a 2026 course (through
 --      today's save of the contexto), a registro, a person, a school
+--  10. school D: with «leaver reads before delivery» off or missing, the
+--      people of an informe are not told of it and do not read it until it is
+--      delivered; the year prepared, given and confirmed through the acts
+--      (no direct hook call) opens the diseño and delivers at the
+--      confirmation; the fields of every reader's answer
 --
 -- Invented people and data only (scenario names). Synthetic/local state only.
 -- Rolls back. DO NOT run against production.
@@ -39,7 +44,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(129);
+SELECT plan(153);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -121,6 +126,16 @@ CREATE OR REPLACE FUNCTION pg_temp.enq(s integer, who text, ent text, ref text) 
   SELECT public.diseno_notice_enqueue(s, 1::smallint, 'diseno_t197', 'o:' || who || ':' || ent || ':' || ref,
                                       pg_temp.uid(who), 'notice', ent, ref, '{}'::jsonb, false);
 $$ LANGUAGE sql;
+-- The keys of a JSON object, in byte order (so the expected lists below do
+-- not depend on the database's collation).
+CREATE OR REPLACE FUNCTION pg_temp.keys(j jsonb) RETURNS text[] AS $$
+  SELECT ARRAY(SELECT x FROM jsonb_object_keys(j) AS x ORDER BY x COLLATE "C");
+$$ LANGUAGE sql;
+-- True when a text names no stored file and no upload of this test.
+CREATE OR REPLACE FUNCTION pg_temp.no_storage(t text) RETURNS boolean AS $$
+  SELECT t !~ '9197[0-9][0-9]/'
+     AND NOT EXISTS (SELECT 1 FROM pg_temp.k WHERE k.name ~ '^u[0-9]' AND position(k.id::text IN t) > 0);
+$$ LANGUAGE sql;
 -- Rows of events 1 and 2 of school s (for "nothing new").
 CREATE OR REPLACE FUNCTION pg_temp.ev12(s integer) RETURNS int AS $$
   SELECT count(*)::int FROM public.diseno_notice
@@ -164,18 +179,19 @@ SELECT has_trigger('public', 'diseno', 'diseno_identity', 'the identity guard is
 SELECT has_trigger('public', 'diseno_delivery', 'diseno_delivery_identity', 'the identity guard is on diseno_delivery');
 SELECT has_trigger('public', 'diseno_ruta_basis', 'diseno_ruta_basis_identity', 'the identity guard is on diseno_ruta_basis');
 SELECT is(
-  ARRAY(SELECT format('%s.%s>%s:%s', c.conrelid::regclass, a.attname, c.confrelid::regclass, c.confdeltype)
-          FROM pg_constraint c
-          JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
-         WHERE c.contype = 'f' AND c.conrelid IN (SELECT ('public.' || t)::regclass FROM tb)
-         ORDER BY 1),
+  ARRAY(SELECT f FROM (
+          SELECT format('%s.%s>%s:%s', c.conrelid::regclass, a.attname, c.confrelid::regclass, c.confdeltype)::text AS f
+            FROM pg_constraint c
+            JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+           WHERE c.contype = 'f' AND c.conrelid IN (SELECT ('public.' || t)::regclass FROM tb)) fk
+         ORDER BY f COLLATE "C"),
   ARRAY(SELECT x FROM unnest(ARRAY[
           'diseno.area>ab_via_assignment_rules:a', 'diseno.chosen_contraparte_id>profiles:n',
           'diseno.course_year_id>diseno_course_year:c', 'diseno.school_id>schools:c',
           'diseno_delivery.diseno_id>diseno:c', 'diseno_delivery.informe_id>diseno_informe:c',
           'diseno_delivery.person_id>profiles:n', 'diseno_delivery.school_id>schools:c',
           'diseno_ruta_basis.area>ab_via_assignment_rules:a', 'diseno_ruta_basis.diseno_id>diseno:c',
-          'diseno_ruta_basis.school_id>schools:c']) x ORDER BY 1),
+          'diseno_ruta_basis.school_id>schools:c']) x ORDER BY x COLLATE "C"),
   'every reference: schools, courses of the year, informes and the component''s own rows CASCADE, people SET NULL, the vía rule plain');
 SELECT ok((SELECT count(*) = 3 FROM pg_indexes WHERE schemaname = 'public'
             AND ((indexname = 'diseno_course_once' AND indexdef LIKE 'CREATE UNIQUE INDEX%(course_year_id)%')
@@ -251,20 +267,22 @@ SELECT ok((WITH d AS (SELECT pg_get_functiondef('public.diseno_ensure_diseno(int
 -- ---------------------------------------------------------------------------
 INSERT INTO ids SELECT p, tests.create_supabase_user('d27f_' || p, 'd27f-' || p || '@example.test')
 FROM unnest(ARRAY['ana', 'pablo', 'marta', 'tomas', 'elena', 'diego', 'lucia', 'rosa', 'sofia', 'nora',
-                  'mario', 'hugo', 'carl']) p;
+                  'mario', 'hugo', 'carl', 'ines', 'raul']) p;
 INSERT INTO public.profiles (id, name)
 SELECT pg_temp.uid(p), n FROM (VALUES
   ('ana', 'Ana Fuentes'), ('pablo', 'Pablo Rey'), ('marta', 'Marta Ríos'), ('tomas', 'Tomás Vera'),
   ('elena', 'Elena Paz'), ('diego', 'Diego Lara'), ('lucia', 'Lucía Mora'), ('rosa', 'Rosa Díaz'),
   ('sofia', 'Sofía Bravo'), ('nora', 'Nora Vidal'), ('mario', 'Mario Gil'), ('hugo', 'Hugo Sáez'),
-  ('carl', 'Carlos Peña')) v(p, n)
+  ('carl', 'Carlos Peña'), ('ines', 'Inés Rojas'), ('raul', 'Raúl Soto')) v(p, n)
 ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name;
 INSERT INTO public.schools (id, name) VALUES
   (919701, 'D27F Colegio Los Aromos (pgTAP 197)'),
   (919702, 'D27F Escuela El Maitén (pgTAP 197)'),
-  (919703, 'D27F Liceo Las Brisas (pgTAP 197)')
+  (919703, 'D27F Liceo Las Brisas (pgTAP 197)'),
+  (919704, 'D27F Colegio Las Lomas (pgTAP 197)')
 ON CONFLICT (id) DO NOTHING;
-INSERT INTO public.diseno_school_switch (school_id, enabled) VALUES (919701, true), (919702, false), (919703, true);
+INSERT INTO public.diseno_school_switch (school_id, enabled) VALUES
+  (919701, true), (919702, false), (919703, true), (919704, true);
 INSERT INTO public.user_roles (user_id, role_type, school_id, is_active)
 SELECT pg_temp.uid(p), r::public.user_role_type, s, true FROM (VALUES
   ('ana',   'equipo_directivo', 919701), ('pablo', 'equipo_directivo', 919701),
@@ -273,7 +291,8 @@ SELECT pg_temp.uid(p), r::public.user_role_type, s, true FROM (VALUES
   ('lucia', 'docente',          919701), ('rosa',  'docente',          919701),
   ('sofia', 'consultor',        NULL::integer), ('nora', 'admin',     NULL::integer),
   ('mario', 'consultor',        NULL::integer),
-  ('hugo',  'docente',          919702), ('carl',  'docente',          919703)) v(p, r, s);
+  ('hugo',  'docente',          919702), ('carl',  'docente',          919703),
+  ('ines',  'docente',          919704), ('raul',  'docente',          919704)) v(p, r, s);
 INSERT INTO public.consultant_assignments (consultant_id, school_id, is_active, assignment_type) VALUES
   (pg_temp.uid('sofia'), 919701, true, 'monitoring'),
   (pg_temp.uid('mario'), 919702, true, 'monitoring');
@@ -306,6 +325,15 @@ INSERT INTO public.school_course_docente_assignments (id, course_structure_id, d
   ('19700000-0000-4000-8000-0000000006d0', '19700000-0000-4000-8000-0000000006b0', pg_temp.uid('elena'), true, '2026-03-02T12:00:00Z');
 INSERT INTO public.school_via_responsibles (school_id, area, user_id, assigned_by, assigned_at)
 VALUES (919701, 'liderazgo', pg_temp.uid('ana'), pg_temp.uid('nora'), '2026-03-02T12:00:00Z');
+-- 2026 of school D (no 2027 year yet): Inés a cargo of its 3 BASICO A.
+INSERT INTO public.school_transversal_context
+  (id, school_id, total_students, grade_levels, courses_per_level, subjects_per_level, implementation_year_2026, period_system)
+VALUES
+  ('19700000-0000-4000-8000-0000000000d0', 919704, 60, ARRAY['3_basico'], '{"3_basico": 1}', NULL, 1, 'semestral');
+INSERT INTO public.school_course_structure (id, school_id, context_id, grade_level, grade_id, course_name) VALUES
+  ('19700000-0000-4000-8000-0000000003d0', 919704, '19700000-0000-4000-8000-0000000000d0', '3_basico', 919790, '3 BASICO A');
+INSERT INTO public.school_course_docente_assignments (id, course_structure_id, docente_id, is_active, assigned_at) VALUES
+  ('19700000-0000-4000-8000-0000000003d1', '19700000-0000-4000-8000-0000000003d0', pg_temp.uid('ines'), true, '2026-03-02T12:00:00Z');
 INSERT INTO public.assessment_templates (id, area, version, name, status, grade_id) VALUES
   ('19700000-0000-4000-8000-0000000000e1', 'personalizacion', '1.0', 'D27F Plantilla Crecimiento (pgTAP 197)', 'published', 919790),
   ('19700000-0000-4000-8000-0000000000e3', 'aprendizaje',     '1.0', 'D27F Plantilla Aprendizaje (pgTAP 197)', 'published', 919790);
@@ -368,7 +396,9 @@ INSERT INTO k VALUES
   ('7A27', '19700000-0000-4000-8000-0000000277a0'), ('1C27', '19700000-0000-4000-8000-0000000271c0'),
   ('u1', '19700000-0000-4000-8000-000000000a01'), ('u2', '19700000-0000-4000-8000-000000000a02'),
   ('u3', '19700000-0000-4000-8000-000000000a03'), ('u4', '19700000-0000-4000-8000-000000000a04'),
-  ('u7', '19700000-0000-4000-8000-000000000a07');
+  ('u5', '19700000-0000-4000-8000-000000000a05'), ('u6', '19700000-0000-4000-8000-000000000a06'),
+  ('u7', '19700000-0000-4000-8000-000000000a07'), ('u8', '19700000-0000-4000-8000-000000000a08'),
+  ('u9', '19700000-0000-4000-8000-000000000a09');
 
 -- ---------------------------------------------------------------------------
 -- 1. S26: the sweep catches up, exactly once (17)
@@ -738,7 +768,7 @@ SELECT ok(NOT EXISTS (SELECT 1 FROM public.diseno WHERE school_id = 919702)
 SELECT pg_temp.as_user('ana');
 SELECT lives_ok($$SELECT public.save_transversal_context(919701, jsonb_build_object(
                     'total_students', 300, 'grade_levels', '["5_basico", "6_basico"]'::jsonb,
-                    'courses_per_level', '{"5_basico": 1, "6_basico": 1}'::jsonb,
+                    'courses_per_level', '{"5_basico": 1, "6_basico": 2}'::jsonb,
                     'implementation_year_2026', 2, 'period_system', 'semestral'))$$,
   'today''s save of the contexto transversal removes the 2026 7 BASICO A, whose legado was delivered');
 SELECT pg_temp.reset_auth();
@@ -769,6 +799,136 @@ SELECT ok(NOT EXISTS (SELECT 1 FROM public.diseno WHERE school_id = 919703)
           AND NOT EXISTS (SELECT 1 FROM public.diseno_delivery WHERE school_id = 919703)
           AND NOT EXISTS (SELECT 1 FROM public.diseno_notice WHERE school_id = 919703),
   'school C''s diseño, its basis and its notices went with it');
+
+-- ---------------------------------------------------------------------------
+-- 10. School D: the setting, the acts, the answers' fields (24)
+-- ---------------------------------------------------------------------------
+UPDATE public.diseno_setting SET value = 'false'::jsonb WHERE key = 'leaver_reads_before_delivery';
+SELECT pg_temp.as_service();
+SELECT pg_temp.reg('u5', 919704, 'nora'), pg_temp.reg('u6', 919704, 'nora'), pg_temp.reg('u8', 919704, 'nora'),
+       pg_temp.reg('u9', 919704, 'nora');
+SELECT pg_temp.as_user('nora');
+SELECT ok((r ->> 'version_no')::int = 1, 'Nora loads the 3 BASICO A of school D while «leaver reads before delivery» is off')
+FROM (SELECT pg_temp.ld(jsonb_build_object('u', 'u5', 'key', '19700000-0000-4000-8000-0000000003d0')) AS r) x;
+SELECT pg_temp.reset_auth();
+INSERT INTO k SELECT 'ID', id FROM public.diseno_informe WHERE legacy_course_key = '19700000-0000-4000-8000-0000000003d0';
+SELECT ok(ARRAY(SELECT person_name FROM public.diseno_informe_person WHERE informe_id = pg_temp.k('ID') AND active) = ARRAY['Inés Rojas']
+          AND pg_temp.told('diseno_informe_disponible', 'informe:' || pg_temp.k('ID')::text) = '{}'::text[],
+  'C1: Inés is a person of the informe but is not told of it: before a delivery she may not read it');
+SELECT pg_temp.as_user('ines');
+SELECT ok(NOT public.diseno_can_read_informe(pg_temp.k('ID')) AND public.diseno_home() -> 'mi_informe' = '[]'::jsonb
+          AND NOT public.diseno_home_has_anything(),
+  'C1: ... and she does not read it');
+SELECT pg_temp.reset_auth();
+DELETE FROM public.diseno_setting WHERE key = 'leaver_reads_before_delivery';
+SELECT pg_temp.as_user('nora');
+SELECT ok((r ->> 'version_no')::int = 2, 'with the setting row missing, Nora loads version 2')
+FROM (SELECT pg_temp.ld(jsonb_build_object('u', 'u6', 'key', '19700000-0000-4000-8000-0000000003d0')) AS r) x;
+SELECT pg_temp.reset_auth();
+SELECT ok(pg_temp.told('diseno_informe_disponible', 'informe:' || pg_temp.k('ID')::text) = '{}'::text[]
+          AND pg_temp.told('diseno_informe_version', 'informe:' || pg_temp.k('ID')::text || ':v2') = '{}'::text[],
+  'C1: a missing setting counts as off: neither event 24 nor event 3 to Inés');
+INSERT INTO k SELECT 'nI', pg_temp.enq(919704, 'ines', 'informe_person', pg_temp.k('ID')::text);
+SELECT is(public.diseno_notice_check(pg_temp.k('nI')), 'lost:informe_person',
+  'C1: the check of an informe_person row: lost while the setting is missing');
+INSERT INTO public.diseno_setting (key, value) VALUES ('leaver_reads_before_delivery', 'false'::jsonb);
+SELECT is(public.diseno_notice_check(pg_temp.k('nI')), 'lost:informe_person', '... lost while it is false');
+UPDATE public.diseno_setting SET value = 'true'::jsonb WHERE key = 'leaver_reads_before_delivery';
+SELECT is(public.diseno_notice_check(pg_temp.k('nI')), 'send', '... sent while it is true');
+SELECT pg_temp.as_user('nora');
+SELECT ok((r ->> 'version_no')::int = 3, 'with the setting true, Nora loads version 3')
+FROM (SELECT pg_temp.ld(jsonb_build_object('u', 'u8', 'key', '19700000-0000-4000-8000-0000000003d0')) AS r) x;
+SELECT pg_temp.reset_auth();
+SELECT ok(pg_temp.told('diseno_informe_disponible', 'informe:' || pg_temp.k('ID')::text) = ARRAY['ines']
+          AND pg_temp.told('diseno_informe_version', 'informe:' || pg_temp.k('ID')::text || ':v3') = ARRAY['ines'],
+  'C1: with the setting true, Inés is told: event 24, and event 3 of version 3');
+UPDATE public.diseno_setting SET value = 'false'::jsonb WHERE key = 'leaver_reads_before_delivery';
+SELECT pg_temp.as_user('nora');
+SELECT ok(public.diseno_prepare_year(919704, 2027::smallint) IS NOT NULL, 'C4: Nora prepares 2027 for school D');
+SELECT pg_temp.reset_auth();
+INSERT INTO k SELECT 'yD', id FROM public.diseno_school_year WHERE school_id = 919704 AND year = 2027;
+INSERT INTO k SELECT '3A27', id FROM public.diseno_course_year WHERE school_year_id = pg_temp.k('yD') AND legacy_course_key = '19700000-0000-4000-8000-0000000003d0';
+SELECT pg_temp.as_user('nora');
+SELECT lives_ok(format('SELECT public.diseno_confirm_stage(%L, 2::smallint)', pg_temp.k('yD')), 'C4: Nora confirms stage 2');
+SELECT lives_ok(format('SELECT public.diseno_assign(%L, %L, NULL, %L)', pg_temp.k('yD'), pg_temp.k('3A27'), pg_temp.uid('raul')),
+  'C4: Nora gives the 3 BASICO A of 2027 to Raúl while the year is being prepared');
+SELECT ok((r ->> 'version_no')::int = 4, 'C4: Nora loads version 4 before the year is confirmed')
+FROM (SELECT pg_temp.ld(jsonb_build_object('u', 'u9', 'key', '19700000-0000-4000-8000-0000000003d0')) AS r) x;
+SELECT pg_temp.reset_auth();
+SELECT ok(NOT EXISTS (SELECT 1 FROM public.diseno WHERE school_id = 919704)
+          AND NOT EXISTS (SELECT 1 FROM public.diseno_delivery WHERE school_id = 919704)
+          AND pg_temp.told('diseno_informe_version', 'informe:' || pg_temp.k('ID')::text || ':v4') = '{}'::text[]
+          AND NOT public.diseno_can_read_informe_for(pg_temp.uid('ines'), pg_temp.k('ID')),
+  'C4: before the confirmation the loading opens nothing and delivers nothing; Inés (setting off) is not told and does not read');
+SELECT pg_temp.as_user('nora');
+SELECT lives_ok(format('SELECT public.diseno_confirm_year(%L)', pg_temp.k('yD')), 'C4: Nora confirms 2027 of school D');
+SELECT pg_temp.reset_auth();
+INSERT INTO k SELECT 'dD', id FROM public.diseno WHERE course_year_id = pg_temp.k('3A27');
+INSERT INTO k SELECT 'delD', id FROM public.diseno_delivery WHERE diseno_id = pg_temp.k('dD');
+SELECT ok((SELECT opened_by_step = 'confirmation' AND subject_label = '3 BASICO A' FROM public.diseno WHERE id = pg_temp.k('dD'))
+          AND (SELECT count(*) = 1 AND bool_and(step = 'confirmation' AND person_key = pg_temp.uid('raul')
+                                                AND informe_id = pg_temp.k('ID'))
+                 FROM public.diseno_delivery WHERE diseno_id = pg_temp.k('dD')),
+  'C4: the confirmation opens Raúl''s diseño and delivers the legado to him (step confirmation)');
+SELECT ok(pg_temp.told('diseno_legado_entregado', 'delivery:' || pg_temp.k('delD')::text) = ARRAY['ines', 'raul']
+          AND (pg_temp.nrow('diseno_legado_entregado', 'raul', 'delivery:' || pg_temp.k('delD')::text)).entitlement = 'a_cargo'
+          AND (SELECT n.entitlement = 'informe_person' AND n.entitlement_ref = pg_temp.k('ID')::text
+                 FROM pg_temp.nrow('diseno_legado_entregado', 'ines', 'delivery:' || pg_temp.k('delD')::text) n),
+  'C4: event 1 to Raúl (a cargo) and to Inés (person of the informe)');
+SELECT is(public.diseno_notice_check((pg_temp.nrow('diseno_legado_entregado', 'ines', 'delivery:' || pg_temp.k('delD')::text)).id),
+  'send', 'C1: with the setting off, the delivery lets Inés read: her event 1 is sent');
+SELECT pg_temp.as_user('ines');
+SELECT ok(public.diseno_can_read_informe(pg_temp.k('ID')) AND public.diseno_home_has_anything()
+          AND jsonb_array_length(public.diseno_home() -> 'mi_informe') = 1
+          AND public.diseno_home() -> 'mi_informe' -> 0 ->> 'informe_id' = pg_temp.k('ID')::text,
+  'C1: once delivered, Inés reads her informe although the setting is off');
+SELECT pg_temp.reset_auth();
+SELECT public.diseno_sweep(10);
+SELECT ok((SELECT count(*) = 1 FROM public.diseno WHERE school_id = 919704)
+          AND (SELECT count(*) = 1 FROM public.diseno_delivery WHERE school_id = 919704)
+          AND pg_temp.ev12(919704) = 2,
+  'C4: the sweep then finds nothing left in school D');
+SELECT pg_temp.as_user('raul');
+SELECT ok(pg_temp.keys(public.diseno_home()) = ARRAY['mi_informe', 'mis_cursos']
+          AND jsonb_array_length(public.diseno_home() -> 'mis_cursos') = 1
+          AND pg_temp.keys(public.diseno_home() -> 'mis_cursos' -> 0)
+              = ARRAY['diseno_id', 'legado_entregado', 'school_id', 'school_name', 'subject_kind', 'subject_label', 'year']
+          AND pg_temp.keys(public.diseno_page(pg_temp.k('dD')))
+              = ARRAY['a_cargo_name', 'area', 'diseno_id', 'legado', 'school_id', 'school_name', 'subject_kind',
+                      'subject_label', 'year']
+          AND public.diseno_page(pg_temp.k('dD')) -> 'legado' ->> 'version_no' = '4'
+          AND pg_temp.no_storage(public.diseno_home()::text || public.diseno_page(pg_temp.k('dD'))::text),
+  'C3: Raúl''s home and page carry exactly their listed fields; no stored file, no upload');
+SELECT pg_temp.as_user('ines');
+SELECT ok(pg_temp.keys(public.diseno_home() -> 'mi_informe' -> 0)
+            = ARRAY['authors', 'informe_id', 'school_id', 'school_name', 'subject_label', 'title', 'version_id',
+                    'written_on', 'year']
+          AND pg_temp.no_storage(public.diseno_home()::text),
+  'C3: an entry of «Mi informe 2026» carries exactly its listed fields; no stored file, no upload');
+SELECT pg_temp.as_user('nora');
+SELECT ok(pg_temp.keys(public.diseno_legados_school(919704)) = ARRAY['school_id', 'subjects', 'year']
+          AND (SELECT count(*) > 0
+                      AND bool_and(pg_temp.keys(x) = ARRAY['area', 'course_year_id', 'current', 'delivered_to', 'earlier',
+                                                           'informe_id', 'legacy_course_key', 'loadable', 'state',
+                                                           'subject_kind', 'subject_label'])
+                 FROM jsonb_array_elements(public.diseno_legados_school(919704) -> 'subjects') x)
+          AND (SELECT pg_temp.keys(x -> 'current') = ARRAY['authors', 'covers_whole_course', 'loaded_at', 'loaded_by_name',
+                                                           'title', 'version_id', 'version_no', 'vias', 'written_on']
+                      AND jsonb_array_length(x -> 'earlier') = 3
+                      AND (SELECT bool_and(pg_temp.keys(e) = ARRAY['loaded_at', 'loaded_by_name', 'title', 'version_id',
+                                                                   'version_no', 'withdraw_reason', 'withdrawn_at',
+                                                                   'withdrawn_by_name'])
+                             FROM jsonb_array_elements(x -> 'earlier') e)
+                 FROM jsonb_array_elements(public.diseno_legados_school(919704) -> 'subjects') x
+                WHERE x ->> 'informe_id' = pg_temp.k('ID')::text)
+          AND (SELECT count(*) = 1
+                      AND bool_and(pg_temp.keys(x) = ARRAY['course_name', 'course_year_id', 'disposition', 'entregado_a',
+                                                           'grade_level', 'legado_cargado'])
+                 FROM jsonb_array_elements(public.diseno_contexto_legados(919704, 2027::smallint)) x)
+          AND pg_temp.no_storage(public.diseno_legados_school(919704)::text
+                                 || public.diseno_contexto_legados(919704, 2027::smallint)::text),
+  'C3: «Legados» (its subjects, current and earlier versions) and the Contexto tab carry exactly their listed fields; no stored file, no upload');
+SELECT pg_temp.reset_auth();
 
 SELECT * FROM finish();
 ROLLBACK;

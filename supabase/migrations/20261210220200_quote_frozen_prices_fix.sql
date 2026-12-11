@@ -1,7 +1,7 @@
 -- =============================================================================
--- 20261126101500_quote_frozen_prices_fix.sql — GENERA fixes F23b, send-back 1 (GES-3.18)
+-- 20261210220200_quote_frozen_prices_fix.sql — GENERA fixes F23b, send-back 1 (GES-3.18)
 --
--- calculate_viaticos_totals as 20261126101000_quote_frozen_prices.sql wrote it,
+-- calculate_viaticos_totals as 20261210220100_quote_frozen_prices.sql wrote it,
 -- with two changes:
 --   * a draft always counts today's active catalogue, even when it keeps frozen
 --     rows from an earlier send (a quote set back to draft by a direct write);

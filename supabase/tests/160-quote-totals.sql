@@ -1,6 +1,6 @@
 -- =============================================================================
 -- 160-quote-totals.sql — GENERA fixes F23a (GES-3.16, GES-3.17).
--- Proves the stored totals of a quote (migration 20261126100000_quote_totals.sql):
+-- Proves the stored totals of a quote (migration 20261210220000_quote_totals.sql):
 --   * a new group quote's grand_total holds every group's flights (a) and the
 --     early-payment discount of its programmes (d);
 --   * daily viáticos count (nights + 1) days per person: from the quote's dates

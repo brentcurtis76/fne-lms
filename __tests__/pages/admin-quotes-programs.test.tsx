@@ -25,6 +25,7 @@ const PROGRAMS = [
   { id: 'p-1', name: 'Programa Inventado Uno', description: 'Primera semana', price: 1200000, pdf_url: null, display_order: 1, is_active: true },
   { id: 'p-2', name: 'Programa Inventado Dos', description: null, price: 900000, pdf_url: 'https://example.invalid/dos.pdf', display_order: 2, is_active: true },
   { id: 'p-3', name: 'Programa Inventado Tres', description: null, price: 500000, pdf_url: 'javascript:alert(1)', display_order: 3, is_active: true },
+  { id: 'p-4', name: 'Programa Inventado Cuatro', description: 'Con enlace antiguo', price: 800000, pdf_url: '/programas/uno.pdf', display_order: 4, is_active: true },
 ];
 
 type Call = { url: string; method: string; body: any };
@@ -33,6 +34,14 @@ let failNext: { status: number; body: unknown } | null = null;
 /** When set, every GET after the first waits until releaseReads() is called. */
 let holdReads = false;
 let heldReads: Array<() => void> = [];
+/** When set, every POST waits until releaseWrites() is called. */
+let holdPosts = false;
+let heldWrites: Array<() => void> = [];
+const releaseWrites = () => {
+  const waiting = heldWrites;
+  heldWrites = [];
+  waiting.forEach((go) => go());
+};
 const releaseReads = () => {
   const waiting = heldReads;
   heldReads = [];
@@ -54,7 +63,9 @@ function fakeFetch(url: string, init?: RequestInit) {
     }
     return Promise.resolve(reply());
   }
-  return Promise.resolve(new Response(JSON.stringify({ success: true }), { status: 200 }));
+  const ok = () => new Response(JSON.stringify({ success: true }), { status: 200 });
+  if (method === 'POST' && holdPosts) return new Promise<Response>((resolve) => heldWrites.push(() => resolve(ok())));
+  return Promise.resolve(ok());
 }
 
 const writes = () => calls.filter((c) => c.method !== 'GET');
@@ -70,6 +81,8 @@ beforeEach(() => {
   failNext = null;
   holdReads = false;
   heldReads = [];
+  holdPosts = false;
+  heldWrites = [];
   toastError.mockReset();
   toastSuccess.mockReset();
   global.fetch = vi.fn(fakeFetch as any) as any;
@@ -94,7 +107,7 @@ describe('«Precios de programas»', () => {
     expect(reads().map((c) => c.url)).toEqual(['/api/quotes/programs']);
   });
 
-  it('«1.300.000» typed sends price 1300000 with PUT, then reads the list again', async () => {
+  it('«1.300.000» typed sends only id and price 1300000 with PUT, then reads the list again', async () => {
     await renderPage();
     const row = screen.getByTestId('program-row-p-1');
     fireEvent.click(within(row).getByRole('button', { name: 'Editar' }));
@@ -106,7 +119,7 @@ describe('«Precios de programas»', () => {
     expect(writes()[0]).toEqual({
       url: '/api/quotes/programs',
       method: 'PUT',
-      body: { id: 'p-1', name: 'Programa Inventado Uno', description: 'Primera semana', price: 1300000, pdf_url: null, display_order: 1 },
+      body: { id: 'p-1', price: 1300000 },
     });
     expect(reads()).toHaveLength(2);
     expect(screen.queryByTestId('program-price-input')).not.toBeInTheDocument();
@@ -177,10 +190,12 @@ describe('«Precios de programas»', () => {
   it("a refusal of the route is shown with the route's error", async () => {
     await renderPage();
     fireEvent.click(within(screen.getByTestId('program-row-p-1')).getByRole('button', { name: 'Editar' }));
+    fireEvent.change(screen.getByLabelText('Programa'), { target: { value: '   ' } });
     failNext = { status: 400, body: { error: 'Datos del programa no válidos', details: 'El nombre del programa no puede quedar vacío.' } };
     await act(async () => {
       fireEvent.click(screen.getByTestId('program-save'));
     });
+    expect(writes()).toEqual([{ url: '/api/quotes/programs', method: 'PUT', body: { id: 'p-1', name: '' } }]);
     expect(toastError).toHaveBeenCalledWith('Datos del programa no válidos: El nombre del programa no puede quedar vacío.');
     expect(screen.getByTestId('program-price-input')).toBeInTheDocument();
     expect(reads()).toHaveLength(2);
@@ -230,6 +245,63 @@ describe('«Precios de programas»', () => {
     expect(create).not.toBeDisabled();
     expect(within(form).getByLabelText('Nombre')).toHaveValue('');
     expect(within(form).getByLabelText('Precio (CLP)')).toHaveValue('');
+  });
+
+  it('a stored legacy link left untouched is not sent: a price change sends exactly { id, price }', async () => {
+    await renderPage();
+    fireEvent.click(within(screen.getByTestId('program-row-p-4')).getByRole('button', { name: 'Editar' }));
+    expect(within(screen.getByTestId('program-row-p-4')).getByLabelText('Enlace al documento')).toHaveValue('/programas/uno.pdf');
+    fireEvent.change(screen.getByTestId('program-price-input'), { target: { value: '1.300.000' } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('program-save'));
+    });
+    expect(writes()).toEqual([{ url: '/api/quotes/programs', method: 'PUT', body: { id: 'p-4', price: 1300000 } }]);
+    expect(screen.queryByTestId('program-price-input')).not.toBeInTheDocument();
+  });
+
+  it('the legacy link replaced by an https address is sent', async () => {
+    await renderPage();
+    fireEvent.click(within(screen.getByTestId('program-row-p-4')).getByRole('button', { name: 'Editar' }));
+    fireEvent.change(within(screen.getByTestId('program-row-p-4')).getByLabelText('Enlace al documento'), { target: { value: 'https://example.org/uno.pdf' } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('program-save'));
+    });
+    expect(writes()).toEqual([
+      { url: '/api/quotes/programs', method: 'PUT', body: { id: 'p-4', pdf_url: 'https://example.org/uno.pdf' } },
+    ]);
+  });
+
+  it('«Guardar» with nothing changed sends nothing and closes the edit', async () => {
+    await renderPage();
+    fireEvent.click(within(screen.getByTestId('program-row-p-4')).getByRole('button', { name: 'Editar' }));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('program-save'));
+    });
+    expect(writes()).toEqual([]);
+    expect(toastError).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('program-price-input')).not.toBeInTheDocument();
+  });
+
+  it('while a create is still being sent, a second submit of the still-filled form (Enter) sends no second POST', async () => {
+    await renderPage();
+    holdPosts = true;
+    const form = screen.getByTestId('program-new');
+    fireEvent.change(within(form).getByLabelText('Nombre'), { target: { value: 'Programa Inventado Cinco' } });
+    fireEvent.change(within(form).getByLabelText('Precio (CLP)'), { target: { value: '750.000' } });
+    await act(async () => {
+      fireEvent.submit(form);
+    });
+    expect(heldWrites).toHaveLength(1);
+    expect(within(form).getByLabelText('Nombre')).toHaveValue('Programa Inventado Cinco');
+    await act(async () => {
+      fireEvent.submit(form);
+    });
+    expect(writes().filter((c) => c.method === 'POST')).toHaveLength(1);
+    await act(async () => {
+      releaseWrites();
+    });
+    expect(writes().filter((c) => c.method === 'POST')).toHaveLength(1);
+    expect(within(form).getByLabelText('Nombre')).toHaveValue('');
   });
 
   it('a document link is shown only when it is an http or https address', async () => {

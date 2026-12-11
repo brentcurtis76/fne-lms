@@ -62,13 +62,33 @@ function bodyOf(draft: ProgramDraft): { body: Record<string, unknown> } | { pric
     order !== undefined && (!Number.isInteger(order) || order < MIN_ORDER || order > MAX_ORDER) ? ORDER_PROBLEM : undefined;
   if (priceProblem || orderProblem) return { priceProblem, orderProblem };
   const body: Record<string, unknown> = {
-    name: draft.name,
+    name: draft.name.trim(),
     description: draft.description.trim() === '' ? null : draft.description,
     price,
     pdf_url: draft.pdf_url.trim() === '' ? null : draft.pdf_url.trim(),
   };
   if (order !== undefined) body.display_order = order;
   return { body };
+}
+
+/**
+ * The fields of an edit that differ from the row as loaded, compared after the same
+ * normalising as bodyOf. A stored value left untouched (for example an old relative
+ * document link the route would now refuse) is not sent again.
+ */
+function changedFields(body: Record<string, unknown>, loaded: Program): Record<string, unknown> {
+  const before: Record<string, unknown> = {
+    name: (loaded.name ?? '').trim(),
+    description: !loaded.description || loaded.description.trim() === '' ? null : loaded.description,
+    price: Number(loaded.price),
+    pdf_url: !loaded.pdf_url || loaded.pdf_url.trim() === '' ? null : loaded.pdf_url.trim(),
+    display_order: loaded.display_order === null || loaded.display_order === undefined ? undefined : loaded.display_order,
+  };
+  const changed: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(body)) {
+    if (value !== before[key]) changed[key] = value;
+  }
+  return changed;
 }
 
 async function routeError(response: Response): Promise<string> {
@@ -166,7 +186,13 @@ export default function ProgramPricesPage() {
       return;
     }
     setDraftProblems({});
-    await send('PUT', { id: editingId, ...result.body }, () => {
+    const loaded = programs.find((p) => p.id === editingId);
+    const changed = loaded ? changedFields(result.body, loaded) : result.body;
+    if (Object.keys(changed).length === 0) {
+      cancelEdit();
+      return;
+    }
+    await send('PUT', { id: editingId, ...changed }, () => {
       toast.success('Programa actualizado');
       cancelEdit();
     });

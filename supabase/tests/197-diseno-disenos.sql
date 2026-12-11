@@ -37,6 +37,9 @@
 --      delivered; the year prepared, given and confirmed through the acts
 --      (no direct hook call) opens the diseño and delivers at the
 --      confirmation; the fields of every reader's answer
+--  11. school E: a person of an informe who could not read it is not told;
+--      once the setting turns true (no loading, no delivery) the sweep tells
+--      her once, with the loading's own row, and a second sweep adds nothing
 --
 -- Invented people and data only (scenario names). Synthetic/local state only.
 -- Rolls back. DO NOT run against production.
@@ -44,7 +47,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(153);
+SELECT plan(159);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -455,7 +458,8 @@ SELECT public.diseno_on_ground_change(919701, NULL, NULL, NULL, 'switch');
 SELECT public.diseno_on_ground_change(919701, 2027::smallint, pg_temp.k('5A27'), NULL, 'assignment');
 UPDATE public.diseno_school_switch SET enabled = false WHERE school_id = 919701;
 UPDATE public.diseno_school_switch SET enabled = true WHERE school_id = 919701;
-SELECT ok(public.diseno_sweep(10) = 0
+CREATE TEMP TABLE w1 AS SELECT public.diseno_sweep(10) AS n;
+SELECT ok((SELECT n FROM w1) = 0
           AND (SELECT count(*) FROM public.diseno) = (SELECT d FROM c1)
           AND pg_temp.ev12(919701) = (SELECT a FROM c1) AND pg_temp.ev12(919703) = (SELECT c FROM c1),
   'S26: the step again from the confirmation, the switch, an assignment, switching off and on, and the sweep: nothing new');
@@ -529,7 +533,8 @@ SELECT ok((SELECT person_key = pg_temp.uid('ana') AND informe_id = pg_temp.k('IV
 CREATE TEMP TABLE c2 AS SELECT (SELECT count(*) FROM public.diseno_delivery) AS dl, pg_temp.ev12(919701) AS a;
 SELECT public.diseno_on_ground_change(919701, 2027::smallint, NULL, NULL, 'confirmation');
 SELECT public.diseno_on_informe_loaded(pg_temp.k('I5'));
-SELECT ok(public.diseno_sweep(10) = 0
+CREATE TEMP TABLE w2 AS SELECT public.diseno_sweep(10) AS n;
+SELECT ok((SELECT n FROM w2) = 0
           AND (SELECT count(*) FROM public.diseno_delivery) = (SELECT dl FROM c2) AND (SELECT dl FROM c2) = 4
           AND pg_temp.ev12(919701) = (SELECT a FROM c2),
   'S26: the step again after the loading (confirmation, loading, sweep): no second delivery, no second notice');
@@ -545,7 +550,7 @@ SELECT throws_ok(format('UPDATE public.diseno_delivery SET person_key = %L WHERE
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.as_user('marta');
 SELECT is(ARRAY(SELECT format('%s:%s:%s:%s', x ->> 'subject_label', x ->> 'year', x ->> 'legado_entregado',
-                              (x ->> 'diseno_id') = pg_temp.k('d5')::text)
+                              ((x ->> 'diseno_id') = pg_temp.k('d5')::text)::text)
                   FROM jsonb_array_elements(public.diseno_home() -> 'mis_cursos') x)
             || ARRAY[jsonb_array_length(public.diseno_home() -> 'mi_informe')::text],
   ARRAY['5 BASICO A:2027:true:true', '0'], 'S5a: Marta''s home: her 5 BASICO A with its legado; no informe of hers');
@@ -568,7 +573,7 @@ SELECT ok(public.diseno_can_read_informe(pg_temp.k('I5')) AND public.diseno_can_
   'Marta reads the informe delivered to her course, not another');
 SELECT pg_temp.as_user('tomas');
 SELECT is(ARRAY[jsonb_array_length(public.diseno_home() -> 'mis_cursos')::text]
-            || ARRAY(SELECT format('%s:%s:%s', x ->> 'subject_label', x ->> 'year', (x ->> 'version_id') = pg_temp.k('V51')::text)
+            || ARRAY(SELECT format('%s:%s:%s', x ->> 'subject_label', x ->> 'year', ((x ->> 'version_id') = pg_temp.k('V51')::text)::text)
                        FROM jsonb_array_elements(public.diseno_home() -> 'mi_informe') x),
   ARRAY['0', '5 BASICO A:2026:true'], 'S25: Tomás, with no 2027 course, has «Mi informe 2026» with the 5 BASICO A');
 SELECT ok(public.diseno_home_has_anything() AND public.diseno_page(pg_temp.k('d5')) IS NULL
@@ -665,11 +670,16 @@ SELECT is(public.diseno_notice_check((pg_temp.nrow('diseno_legado_entregado', 'm
   'send', 'a_cargo: Marta''s event 1 is sent');
 SELECT is(public.diseno_notice_check((pg_temp.nrow('diseno_informe_version', 'sofia', 'informe:' || pg_temp.k('I5')::text || ':v2')).id),
   'send', 'legado_reader: Sofía''s event 3 is sent');
-SELECT is(public.diseno_notice_check(pg_temp.enq(919701, 'tomas', 'legado_reader', pg_temp.k('d5')::text)),
+-- Each row is written by a statement of its own; the check (a pure read)
+-- runs in a later statement, which sees it.
+INSERT INTO k VALUES ('n_tomas_r', pg_temp.enq(919701, 'tomas', 'legado_reader', pg_temp.k('d5')::text));
+INSERT INTO k VALUES ('n_tomas_c', pg_temp.enq(919701, 'tomas', 'a_cargo', pg_temp.k('d5')::text));
+INSERT INTO k VALUES ('n_ana_z', pg_temp.enq(919701, 'ana', 'zz_unknown', '919701'));
+SELECT is(public.diseno_notice_check(pg_temp.k('n_tomas_r')),
   'lost:legado_reader', 'legado_reader: lost for Tomás, who does not read the diseño');
-SELECT is(public.diseno_notice_check(pg_temp.enq(919701, 'tomas', 'a_cargo', pg_temp.k('d5')::text)),
+SELECT is(public.diseno_notice_check(pg_temp.k('n_tomas_c')),
   'lost:a_cargo', 'a_cargo: lost for anyone but the person a cargo now');
-SELECT is(public.diseno_notice_check(pg_temp.enq(919701, 'ana', 'zz_unknown', '919701')),
+SELECT is(public.diseno_notice_check(pg_temp.k('n_ana_z')),
   'lost:unknown_kind', 'an unknown entitlement is still lost:unknown_kind');
 
 -- ---------------------------------------------------------------------------
@@ -929,6 +939,70 @@ SELECT ok(pg_temp.keys(public.diseno_legados_school(919704)) = ARRAY['school_id'
                                  || public.diseno_contexto_legados(919704, 2027::smallint)::text),
   'C3: «Legados» (its subjects, current and earlier versions) and the Contexto tab carry exactly their listed fields; no stored file, no upload');
 SELECT pg_temp.reset_auth();
+
+-- ---------------------------------------------------------------------------
+-- 11. School E: told once when the setting turns true (6)
+-- ---------------------------------------------------------------------------
+-- School E (919705, on; its switch row written before any role of it) has
+-- no 2027 year, so nothing is delivered there: Eva, a cargo of its 3 BASICO
+-- A in 2026, can read its informe only through the setting, which is false
+-- here (section 10).
+INSERT INTO public.schools (id, name) VALUES (919705, 'D27F Escuela Los Robles (pgTAP 197)') ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.diseno_school_switch (school_id, enabled) VALUES (919705, true);
+INSERT INTO ids SELECT 'eva', tests.create_supabase_user('d27f_eva', 'd27f-eva@example.test');
+INSERT INTO public.profiles (id, name) VALUES (pg_temp.uid('eva'), 'Eva Núñez')
+ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name;
+INSERT INTO public.user_roles (user_id, role_type, school_id, is_active)
+VALUES (pg_temp.uid('eva'), 'docente'::public.user_role_type, 919705, true);
+INSERT INTO public.school_transversal_context
+  (id, school_id, total_students, grade_levels, courses_per_level, subjects_per_level, implementation_year_2026, period_system)
+VALUES
+  ('19700000-0000-4000-8000-0000000000e0', 919705, 30, ARRAY['3_basico'], '{"3_basico": 1}', NULL, 1, 'semestral');
+INSERT INTO public.school_course_structure (id, school_id, context_id, grade_level, grade_id, course_name) VALUES
+  ('19700000-0000-4000-8000-0000000003e0', 919705, '19700000-0000-4000-8000-0000000000e0', '3_basico', 919790, '3 BASICO A');
+INSERT INTO public.school_course_docente_assignments (id, course_structure_id, docente_id, is_active, assigned_at) VALUES
+  ('19700000-0000-4000-8000-0000000003e1', '19700000-0000-4000-8000-0000000003e0', pg_temp.uid('eva'), true, '2026-03-02T12:00:00Z');
+INSERT INTO k VALUES ('u10', '19700000-0000-4000-8000-000000000a10');
+SELECT pg_temp.as_service();
+SELECT pg_temp.reg('u10', 919705, 'nora');
+SELECT pg_temp.as_user('nora');
+SELECT ok((r ->> 'version_no')::int = 1, 'B2: Nora loads the 3 BASICO A of school E while «leaver reads before delivery» is false')
+FROM (SELECT pg_temp.ld(jsonb_build_object('u', 'u10', 'key', '19700000-0000-4000-8000-0000000003e0')) AS r) x;
+SELECT pg_temp.reset_auth();
+INSERT INTO k SELECT 'IE', id FROM public.diseno_informe WHERE legacy_course_key = '19700000-0000-4000-8000-0000000003e0';
+SELECT ok(ARRAY(SELECT person_name FROM public.diseno_informe_person WHERE informe_id = pg_temp.k('IE') AND active) = ARRAY['Eva Núñez']
+          AND pg_temp.told('diseno_informe_disponible', 'informe:' || pg_temp.k('IE')::text) = '{}'::text[]
+          AND NOT public.diseno_can_read_informe_for(pg_temp.uid('eva'), pg_temp.k('IE')),
+  'B2: Eva is a person of the informe; she may not read it and is not told');
+SELECT pg_temp.as_user('nora');
+SELECT lives_ok($$SELECT public.diseno_setting_set('leaver_reads_before_delivery', 'true'::jsonb)$$,
+  'B2: Nora turns «leaver reads before delivery» true (no loading, no delivery)');
+SELECT pg_temp.reset_auth();
+CREATE TEMP TABLE c3 AS
+  SELECT count(*)::int AS before_n FROM public.diseno_notice WHERE event_type = 'diseno_informe_disponible';
+SELECT pg_temp.as_service();
+SELECT public.diseno_sweep(10);
+SELECT pg_temp.reset_auth();
+SELECT ok(pg_temp.told('diseno_informe_disponible', 'informe:' || pg_temp.k('IE')::text) = ARRAY['eva']
+          AND (SELECT count(*)::int FROM public.diseno_notice WHERE event_type = 'diseno_informe_disponible')
+              = (SELECT before_n FROM c3) + 1
+          AND (SELECT n.event_no = 24 AND n.channel = 'notice_email' AND n.entitlement = 'informe_person'
+                      AND n.entitlement_ref = pg_temp.k('IE')::text AND n.reactivations = 0
+                      AND n.payload = jsonb_build_object('subject_label', '3 BASICO A', 'year', 2026,
+                                                         'school_name', 'D27F Escuela Los Robles (pgTAP 197)',
+                                                         'path', '/diseno')
+                 FROM pg_temp.nrow('diseno_informe_disponible', 'eva', 'informe:' || pg_temp.k('IE')::text) n),
+  'B2: the sweep then writes ONE event 24, to Eva only, the row a loading writes');
+SELECT is(public.diseno_notice_check((pg_temp.nrow('diseno_informe_disponible', 'eva', 'informe:' || pg_temp.k('IE')::text)).id),
+  'send', 'B2: ... and it is sent, since she may read the informe now');
+SELECT pg_temp.as_service();
+SELECT public.diseno_sweep(10);
+SELECT pg_temp.reset_auth();
+SELECT ok((SELECT count(*)::int FROM public.diseno_notice WHERE event_type = 'diseno_informe_disponible')
+            = (SELECT before_n FROM c3) + 1
+          AND (SELECT count(*) = 1 FROM public.diseno_notice
+                WHERE event_type = 'diseno_informe_disponible' AND recipient_id = pg_temp.uid('eva')),
+  'B2: a second sweep adds nothing');
 
 SELECT * FROM finish();
 ROLLBACK;

@@ -37,6 +37,9 @@ export interface ComunidadTableroProps {
 
 export const COMUNIDAD_PATH = '/diseno/comunidad';
 
+/** The menu's id of «Diseño 2027 de mi comunidad» (`DISENO_COMUNIDAD_CHILD_ID` in the sidebar, not exported there). */
+export const COMUNIDAD_CURRENT_PAGE = 'diseno-comunidad';
+
 export function comunidadTitle(year: number): string {
   return `Diseño ${year} de mi comunidad`;
 }

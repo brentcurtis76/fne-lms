@@ -3,6 +3,7 @@ import type { GetServerSideProps } from 'next';
 import { createPagesServerClient } from '@supabase/auth-helpers-nextjs';
 import MainLayout from '../../components/layout/MainLayout';
 import ComunidadTablero, {
+  COMUNIDAD_CURRENT_PAGE,
   comunidadCrumbs,
   type ComunidadVista,
 } from '../../components/gestor-nuevo/diseno/tableros/ComunidadTablero';
@@ -50,7 +51,7 @@ export const getServerSideProps: GetServerSideProps<ComunidadPageProps> = async 
 
 export default function ComunidadPage({ board, vista }: ComunidadPageProps) {
   return (
-    <MainLayout currentPage="diseno-comunidad" pageTitle="" breadcrumbs={comunidadCrumbs(board.year, vista)}>
+    <MainLayout currentPage={COMUNIDAD_CURRENT_PAGE} pageTitle="" breadcrumbs={comunidadCrumbs(board.year, vista)}>
       <ComunidadTablero board={board} vista={vista} />
     </MainLayout>
   );

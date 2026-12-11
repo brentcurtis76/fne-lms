@@ -29,8 +29,10 @@ const mocks = vi.hoisted(() => ({
   readColegioBoard: vi.fn(),
   resolveYear: vi.fn(),
   checkLegadosAccess: vi.fn(),
+  readLegadosList: vi.fn(),
   readSchoolName: vi.fn(),
-  hasDirectivoPermission: vi.fn(),
+  getUserRoles: vi.fn(),
+  isDisenoOnForCaller: vi.fn(),
 }));
 
 vi.mock('../../../lib/api-auth', () => ({
@@ -45,12 +47,25 @@ vi.mock('../../../lib/diseno/tableros/readers', () => ({
 }));
 vi.mock('../../../lib/diseno/legados', () => ({
   checkLegadosAccess: mocks.checkLegadosAccess,
+  readLegadosList: mocks.readLegadosList,
   readSchoolName: mocks.readSchoolName,
 }));
-vi.mock('../../../lib/permissions/directivo', () => ({ hasDirectivoPermission: mocks.hasDirectivoPermission }));
+vi.mock('../../../utils/roleUtils', () => ({ getUserRoles: mocks.getUserRoles }));
+vi.mock('../../../lib/diseno/switch', async (importOriginal) => ({
+  ...((await importOriginal()) as object),
+  isDisenoOnForCaller: mocks.isDisenoOnForCaller,
+}));
 vi.mock('../../../components/layout/MainLayout', () => ({
-  default: ({ children, breadcrumbs }: { children: React.ReactNode; breadcrumbs: Array<{ label: string }> }) => (
-    <div data-testid="marco">
+  default: ({
+    children,
+    breadcrumbs,
+    currentPage,
+  }: {
+    children: React.ReactNode;
+    breadcrumbs: Array<{ label: string }>;
+    currentPage: string;
+  }) => (
+    <div data-testid="marco" data-current-page={currentPage}>
       <nav aria-label="Migas">{breadcrumbs.map((b) => b.label).join(' / ')}</nav>
       {children}
     </div>
@@ -60,41 +75,77 @@ vi.mock('../../../components/layout/MainLayout', () => ({
 import ColegioPage, { getServerSideProps } from '../../../pages/diseno/colegio';
 
 const SCHOOL_B = 202;
+const SCHOOL_C = 303;
 const SESSION = { session: 'own' };
 const SERVICE = { service: true };
-const DENIED = { hasPermission: false, schoolId: null, isAdmin: false, via: null };
+const NAMES: Record<number, string> = {
+  [SCHOOL_A]: 'Colegio Los Aromos',
+  [SCHOOL_B]: 'Escuela El Maitén',
+  [SCHOOL_C]: 'Escuela Los Robles',
+};
 
-type Person = 'ana' | 'sofia' | 'nora' | 'carla' | 'lucia' | 'diego' | 'hugo' | 'mario' | 'sofia2';
+type Person = 'ana' | 'ana2' | 'sofia' | 'sofia2' | 'nora' | 'carla' | 'lucia' | 'diego' | 'hugo' | 'mario';
+
+/** Active roles as `getUserRoles` gives them (school B is off; school C, invented, is on). */
+const ROLES: Record<Person, Array<{ role_type: string; school_id: number; from_cache?: boolean }>> = {
+  ana: [{ role_type: 'equipo_directivo', school_id: SCHOOL_A }],
+  ana2: [
+    { role_type: 'equipo_directivo', school_id: SCHOOL_C },
+    { role_type: 'equipo_directivo', school_id: SCHOOL_B },
+    { role_type: 'equipo_directivo', school_id: SCHOOL_A },
+  ],
+  sofia: [{ role_type: 'consultor', school_id: SCHOOL_A }],
+  sofia2: [{ role_type: 'consultor', school_id: SCHOOL_A }],
+  nora: [{ role_type: 'admin', school_id: SCHOOL_A }],
+  carla: [{ role_type: 'docente', school_id: SCHOOL_A }],
+  lucia: [{ role_type: 'lider_comunidad', school_id: SCHOOL_A }],
+  diego: [{ role_type: 'docente', school_id: SCHOOL_A }],
+  hugo: [{ role_type: 'docente', school_id: SCHOOL_B }],
+  mario: [{ role_type: 'consultor', school_id: SCHOOL_B }],
+};
 
 /**
- * The invented people under today's rules: «Legados»' rule (admin, assigned consultor of switched-on schools) and
- * the directivo rule; and what `diseno_board_counts` answers (overseers of a switched-on school only).
+ * The invented people under today's rules: «Legados»' rule and list (admin; assigned consultor of switched-on
+ * schools), their own roles, the switch; and what `diseno_board_counts` answers (overseers of a switched-on school).
  */
 function as(person: Person | null, opts: { schoolAOn?: boolean; verdict?: string } = {}) {
-  const on = opts.schoolAOn ?? true;
+  const aOn = opts.schoolAOn ?? true;
+  const isOn = (id: number) => (id === SCHOOL_A ? aOn : id === SCHOOL_C);
   mocks.getServerSideUser.mockResolvedValue(person ? { id: `id-${person}` } : null);
   mocks.getForcedPasswordChangeVerdict.mockResolvedValue(opts.verdict ?? 'allowed');
   mocks.resolveYear.mockResolvedValue(2027);
-  mocks.readSchoolName.mockResolvedValue('Colegio Los Aromos');
+  mocks.readSchoolName.mockImplementation(async (_service: unknown, id: number) => NAMES[id] ?? null);
+  mocks.isDisenoOnForCaller.mockImplementation(async (_session: unknown, id: number) => isOn(id));
+  mocks.getUserRoles.mockResolvedValue(person ? ROLES[person] : []);
+  const consultorSchools = person === 'sofia' ? [SCHOOL_A] : person === 'sofia2' ? [SCHOOL_A, SCHOOL_C] : [];
+  const onConsultor = consultorSchools.filter(isOn);
   mocks.checkLegadosAccess.mockResolvedValue(
     person === 'nora'
       ? { kind: 'admin' }
-      : person === 'sofia' && on
-        ? { kind: 'consultor', schoolIds: [SCHOOL_A] }
-        : person === 'sofia2'
-          ? { kind: 'consultor', schoolIds: [SCHOOL_A, 303] }
-          : { kind: 'none' }
+      : onConsultor.length > 0
+        ? { kind: 'consultor', schoolIds: onConsultor }
+        : { kind: 'none' }
   );
-  mocks.hasDirectivoPermission.mockResolvedValue(
-    person === 'ana'
-      ? { hasPermission: true, schoolId: SCHOOL_A, isAdmin: false, via: 'equipo_directivo' }
-      : person === 'mario'
-        ? { hasPermission: true, schoolId: SCHOOL_B, isAdmin: false, via: 'consultor' }
-        : DENIED
-  );
-  const overseerOfA = person === 'ana' || person === 'sofia' || person === 'sofia2' || person === 'nora';
+  mocks.readLegadosList.mockImplementation(async ({ access }: { access: { kind: string; schoolIds?: number[] } }) => ({
+    kind: 'ok',
+    list:
+      access.kind === 'admin'
+        ? {
+            canSwitch: true,
+            schools: [SCHOOL_A, SCHOOL_B, SCHOOL_C].map((id) => ({ id, name: NAMES[id], enabled: isOn(id), since: null })),
+          }
+        : {
+            canSwitch: false,
+            schools: (access.schoolIds ?? []).map((id) => ({ id, name: NAMES[id], enabled: true, since: null })),
+          },
+  }));
+  const overseer = (id: number) =>
+    person === 'nora' ||
+    (person === 'ana' && id === SCHOOL_A) ||
+    person === 'ana2' ||
+    consultorSchools.includes(id);
   mocks.readColegioBoard.mockImplementation(async (_session: unknown, schoolId: number) =>
-    schoolId === SCHOOL_A && on && overseerOfA ? { kind: 'ok', answer: colegioBoard() } : { kind: 'not_found' }
+    isOn(schoolId) && overseer(schoolId) && schoolId === SCHOOL_A ? { kind: 'ok', answer: colegioBoard() } : { kind: 'not_found' }
   );
 }
 
@@ -143,41 +194,105 @@ async function renderFor(person: Person, query: Record<string, string | string[]
 }
 
 describe('how the page finds its school', () => {
-  it('Ana (equipo directivo, one school): her school, read with her own session for the design year', async () => {
+  it('Ana (equipo directivo, one school): straight to her board, read with her own session for the design year', async () => {
     const result = await propsFor('ana');
     expect(result).toEqual({
       props: { kind: 'tablero', schoolId: SCHOOL_A, schoolName: 'Colegio Los Aromos', board: colegioBoard(), vista: 'cursos' },
     });
     expect(mocks.readColegioBoard).toHaveBeenCalledWith(SESSION, SCHOOL_A, 2027);
-    expect(mocks.hasDirectivoPermission).toHaveBeenCalledWith(SERVICE, 'id-ana');
+    expect(mocks.getUserRoles).toHaveBeenCalledWith(SESSION, 'id-ana');
     expect(mocks.readSchoolName).toHaveBeenCalledWith(SERVICE, SCHOOL_A);
   });
 
-  it('Sofía (consultor of one switched-on school): that school', async () => {
+  it('Sofía (consultor of one switched-on school): straight to its board', async () => {
     const result = await propsFor('sofia');
     expect('props' in result && (await result.props)).toMatchObject({ kind: 'tablero', schoolId: SCHOOL_A });
-    expect(mocks.hasDirectivoPermission).not.toHaveBeenCalled();
   });
 
-  it('Nora (admin) without a school named: the calm sentence; with ?colegio=: the board', async () => {
-    expect(await propsFor('nora')).toEqual({ props: { kind: 'elegir', year: 2027 } });
+  it('Nora (admin) without a school named: the list «Elige un colegio» of the schools that are on, never B', async () => {
+    expect(await propsFor('nora')).toEqual({
+      props: {
+        kind: 'elegir',
+        year: 2027,
+        schools: [
+          { id: SCHOOL_A, name: 'Colegio Los Aromos' },
+          { id: SCHOOL_C, name: 'Escuela Los Robles' },
+        ],
+      },
+    });
     expect(mocks.readColegioBoard).not.toHaveBeenCalled();
-    mocks.checkLegadosAccess.mockClear();
+    expect(mocks.getUserRoles).not.toHaveBeenCalled();
+  });
+
+  it('Nora with ?colegio=: the board; no school list is read', async () => {
     const named = await propsFor('nora', { colegio: String(SCHOOL_A) });
     expect('props' in named && (await named.props)).toMatchObject({ kind: 'tablero', schoolId: SCHOOL_A });
     expect(mocks.checkLegadosAccess).not.toHaveBeenCalled();
+    expect(mocks.readLegadosList).not.toHaveBeenCalled();
   });
 
-  it('a consultor of several switched-on schools: the calm sentence', async () => {
-    expect(await propsFor('sofia2')).toEqual({ props: { kind: 'elegir', year: 2027 } });
+  it('Sofía with two switched-on schools: the list of both', async () => {
+    expect(await propsFor('sofia2')).toEqual({
+      props: {
+        kind: 'elegir',
+        year: 2027,
+        schools: [
+          { id: SCHOOL_A, name: 'Colegio Los Aromos' },
+          { id: SCHOOL_C, name: 'Escuela Los Robles' },
+        ],
+      },
+    });
   });
 
-  it('the calm sentence leads to «Legados»', async () => {
-    render(<ColegioPage kind="elegir" year={2027} />);
+  it('Sofía with two schools of which one is off: straight to the one that is on', async () => {
+    const result = await propsFor('sofia2', {}, { schoolAOn: false });
+    // School A off: only C is left; its board is the database's to answer (here: not found).
+    expect(mocks.readColegioBoard).toHaveBeenCalledWith(SESSION, SCHOOL_C, 2027);
+    expect(result).toEqual({ notFound: true });
+  });
+
+  it('an equipo directivo of several schools: the list of every one that is on (all roles, never the first only)', async () => {
+    expect(await propsFor('ana2')).toEqual({
+      props: {
+        kind: 'elegir',
+        year: 2027,
+        schools: [
+          { id: SCHOOL_A, name: 'Colegio Los Aromos' },
+          { id: SCHOOL_C, name: 'Escuela Los Robles' },
+        ],
+      },
+    });
+    expect(mocks.isDisenoOnForCaller).toHaveBeenCalledWith(SESSION, SCHOOL_B);
+  });
+
+  it('a role served from the roles cache is not trusted', async () => {
+    as('ana');
+    mocks.getUserRoles.mockResolvedValue([{ role_type: 'equipo_directivo', school_id: SCHOOL_A, from_cache: true }]);
+    expect(await getServerSideProps(context())).toEqual({ notFound: true });
+  });
+
+  it('the list: each school a link to its board; the menu id', async () => {
+    const props = await propsFor('ana2');
+    if (!('props' in props)) throw new Error('expected props');
+    render(<ColegioPage {...await props.props} />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Diseño 2027 del colegio');
-    const aviso = screen.getByTestId('colegio-elegir-aviso');
-    expect(aviso.textContent).toBe('Tienes acceso a varios colegios. Abre el diseño de un colegio desde su fila en «Legados».');
-    expect(within(aviso).getByRole('link').getAttribute('href')).toBe('/diseno/legados');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Elige un colegio');
+    const links = screen.getAllByTestId('colegio-elegir-enlace');
+    expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
+      ['Colegio Los Aromos', `/diseno/colegio?colegio=${SCHOOL_A}`],
+      ['Escuela Los Robles', `/diseno/colegio?colegio=${SCHOOL_C}`],
+    ]);
+    expect(document.body.textContent).not.toContain('Escuela El Maitén');
+    expect(screen.getByTestId('marco').getAttribute('data-current-page')).toBe('diseno-colegio');
+  });
+
+  it('a failed list or school name: not found', async () => {
+    as('nora');
+    mocks.readLegadosList.mockResolvedValue({ kind: 'error' });
+    expect(await getServerSideProps(context())).toEqual({ notFound: true });
+    as('ana2');
+    mocks.readSchoolName.mockResolvedValue(null);
+    expect(await getServerSideProps(context())).toEqual({ notFound: true });
   });
 
   it('a malformed school id or vista is not found before anyone is read', async () => {
@@ -288,6 +403,7 @@ describe('the first tab: counters by state and the table', () => {
 describe('the tabs are addresses', () => {
   it('each tab keeps the school and names its view', async () => {
     await renderFor('ana');
+    expect(screen.getByTestId('marco').getAttribute('data-current-page')).toBe('diseno-colegio');
     expect(screen.getByTestId('tab-cursos').getAttribute('href')).toBe(`/diseno/colegio?colegio=${SCHOOL_A}`);
     expect(screen.getByTestId('tab-cursos').getAttribute('aria-current')).toBe('page');
     expect(screen.getByTestId('tab-contrapartes').getAttribute('href')).toBe(`/diseno/colegio?colegio=${SCHOOL_A}&vista=contrapartes`);

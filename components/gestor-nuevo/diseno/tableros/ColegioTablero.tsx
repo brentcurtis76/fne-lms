@@ -4,7 +4,6 @@ import {
   Badge,
   Button,
   EmptyState,
-  Notice,
   PageHeader,
   TabLinks,
   Table,
@@ -39,6 +38,9 @@ export interface ColegioTableroProps {
 }
 
 export const COLEGIO_PATH = '/diseno/colegio';
+
+/** The menu's id of «Diseño 2027 del colegio» (`DISENO_COLEGIO_CHILD_ID` in the sidebar, not exported there). */
+export const COLEGIO_CURRENT_PAGE = 'diseno-colegio';
 
 export function colegioTitle(year: number): string {
   return `Diseño ${year} del colegio`;
@@ -212,18 +214,35 @@ export default function ColegioTablero({ schoolId, schoolName, board, vista }: C
   );
 }
 
-/** For a person who oversees several schools and opened the page without naming one. */
-export function ColegioElegir({ year }: { year: number }) {
+/** A school the person may open, for the list «Elige un colegio». */
+export interface ColegioOpcion {
+  id: number;
+  name: string;
+}
+
+/** For a person who oversees several switched-on schools and opened the page without naming one. */
+export function ColegioElegir({ year, schools }: { year: number; schools: ColegioOpcion[] }) {
   return (
     <div className="space-y-6" data-testid="colegio-elegir">
       <PageHeader eyebrow="Gestor de Cambio" title={colegioTitle(year)} />
-      <Notice tone="neutral" data-testid="colegio-elegir-aviso">
-        Tienes acceso a varios colegios. Abre el diseño de un colegio desde su fila en{' '}
-        <Link href="/diseno/legados" className="underline underline-offset-2">
-          «Legados»
-        </Link>
-        .
-      </Notice>
+      <section className="space-y-3" aria-labelledby="colegio-elegir-titulo">
+        <h2 id="colegio-elegir-titulo" className="text-xl font-semibold text-gray-900">
+          Elige un colegio
+        </h2>
+        <ul className="grid gap-2" data-testid="colegio-elegir-lista">
+          {schools.map((school) => (
+            <li key={school.id}>
+              <Link
+                href={colegioHref(school.id, 'cursos')}
+                className="block rounded-lg border border-gray-200 bg-white px-4 py-3 font-semibold text-gray-900 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand_accent"
+                data-testid="colegio-elegir-enlace"
+              >
+                {school.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

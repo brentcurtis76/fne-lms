@@ -38,8 +38,16 @@ vi.mock('../../../lib/api-auth', () => ({
 vi.mock('@supabase/auth-helpers-nextjs', () => ({ createPagesServerClient: mocks.createPagesServerClient }));
 vi.mock('../../../lib/diseno/tableros/readers', () => ({ readComunidadBoard: mocks.readComunidadBoard }));
 vi.mock('../../../components/layout/MainLayout', () => ({
-  default: ({ children, breadcrumbs }: { children: React.ReactNode; breadcrumbs: Array<{ label: string }> }) => (
-    <div data-testid="marco">
+  default: ({
+    children,
+    breadcrumbs,
+    currentPage,
+  }: {
+    children: React.ReactNode;
+    breadcrumbs: Array<{ label: string }>;
+    currentPage: string;
+  }) => (
+    <div data-testid="marco" data-current-page={currentPage}>
       <nav aria-label="Migas">{breadcrumbs.map((b) => b.label).join(' / ')}</nav>
       {children}
     </div>
@@ -179,6 +187,8 @@ describe('the board', () => {
 
   it('Lucía: the 5° A is a link to its diseño; the two tabs are addresses', async () => {
     await renderFor('lucia');
+    // The menu marks its entry by this id (the sidebar's DISENO_COMUNIDAD_CHILD_ID).
+    expect(screen.getByTestId('marco').getAttribute('data-current-page')).toBe('diseno-comunidad');
     const link = screen.getByTestId('comunidad-curso-enlace');
     expect(link.getAttribute('href')).toBe(`/diseno/${D_5A}`);
     expect(screen.getByTestId('tab-cursos').getAttribute('href')).toBe('/diseno/comunidad');

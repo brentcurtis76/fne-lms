@@ -4,10 +4,13 @@
  * kind of recipient, chosen from the payload the database writes (R2 database, section 4). Invented people,
  * schools and ids only.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NOTIFICATION_CATALOG, buildNotificationUrl, resolveNotificationSource } from '../../../lib/notifications/catalog';
 import { NOTIFICATION_EVENTS } from '../../../lib/notificationEvents';
 import { DISENO_RELEASE_2_EVENTS, renderDisenoNotice } from '../../../lib/diseno/notices/render';
+// The shared email shell the dispatcher uses for these events (`dispatch.ts`, `readEmailGate`), not changed here.
+import { buildNotificationEmail, platformPath } from '../../../lib/email/notifications';
+import { getAppBaseUrl } from '../../../lib/utils/app-url';
 
 const SCHOOL = 'Colegio Los Aromos';
 const DISENO = '11111111-2222-4333-8444-555555555555';
@@ -79,6 +82,65 @@ describe('the words, per event and recipient', () => {
     for (const allowed of ALLOWED_PAYLOAD_TEXT) rest = rest.split(allowed).join('');
     expect(rest).not.toMatch(/\d/);
     expect(rest).not.toMatch(/nivel|puntaje|undefined|null/i);
+  });
+
+  describe('only the shown payload fields reach any rendered form (canaries in every other field)', () => {
+    /**
+     * Fields no notice may show (a level, a score, an informe's title or content, a registro, ids, the version
+     * number, an address), added to every payload, plus each form's own fields the details file does not list as
+     * shown. None of them is a key that chooses the form, so the form stays the same.
+     */
+    const FORBIDDEN = [
+      'level', 'nivel', 'score', 'puntaje', 'informe_title', 'informe_titulo', 'title', 'titulo', 'description',
+      'content', 'contenido', 'registro', 'registro_text', 'body', 'text', 'notes', 'email', 'recipient_email',
+      'version_no', 'version', 'informe_id', 'diseno_id', 'school_id', 'person_id', 'recipient_id', 'url', 'link',
+    ];
+    const UNSHOWN: Record<keyof typeof PAYLOADS, string[]> = {
+      e1ACargo: ['year', 'informe_subject_label', 'informe_year'],
+      e1Leaver: ['diseno_year'],
+      e2ACargo: [],
+      e2Loader: [],
+      e3Reader: ['informe_subject_label', 'year'],
+      e3Person: [],
+      e24: [],
+    };
+    const EVENT_OF: Record<keyof typeof PAYLOADS, string> = {
+      e1ACargo: 'diseno_legado_entregado',
+      e1Leaver: 'diseno_legado_entregado',
+      e2ACargo: 'diseno_sin_legado',
+      e2Loader: 'diseno_sin_legado',
+      e3Reader: 'diseno_informe_version',
+      e3Person: 'diseno_informe_version',
+      e24: 'diseno_informe_disponible',
+    };
+
+    it.each(Object.keys(PAYLOADS) as Array<keyof typeof PAYLOADS>)('%s', (form) => {
+      const event = EVENT_OF[form];
+      const clean = PAYLOADS[form];
+      const canaried: Record<string, unknown> = { ...clean };
+      for (const field of [...FORBIDDEN, ...UNSHOWN[form]]) canaried[field] = `Canario ${field} QX7Z`;
+
+      const rendered = renderDisenoNotice(event, canaried)!;
+      // The canaries change nothing: the same words and link as the clean payload.
+      expect(rendered).toEqual(renderDisenoNotice(event, clean));
+
+      const entry = NOTIFICATION_EVENTS[event];
+      const email = buildNotificationEmail({
+        title: rendered.title,
+        description: rendered.description,
+        url: `https://genera.ejemplo.test${platformPath(rendered.relatedUrl)}`,
+      });
+      const everyForm = [
+        rendered.title,
+        rendered.description,
+        rendered.relatedUrl,
+        entry.defaultTitle(canaried as any),
+        entry.defaultDescription(canaried as any),
+        email.subject,
+        email.html,
+      ].join('\n');
+      expect(everyForm).not.toMatch(/canario|QX7Z/i);
+    });
   });
 
   it('the titles are PRD 10 rows 1, 2, 3 and 24, with the course, the year and the person in place', () => {
@@ -179,6 +241,73 @@ describe('hostile payload values', () => {
     expect(rendered.title.length).toBeLessThan(200);
     // HTML is escaped where it is shown (the email shell, the bell's text node); here it stays plain text.
     expect(rendered.description).toContain('<b>Colegio</b> Inventado');
+  });
+
+  describe('hostile names, course labels and school names through the real email shell, every recipient form', () => {
+    const NAME = 'Ana "<script>alert(1)</script>" & </a> Ríos';
+    const COURSE = '5° A "<script>x()</script>" & </a>';
+    const SCHOOL_HOSTILE = 'Colegio "<script>y()</script>" & </a> Inventado';
+    const HOSTILE = {
+      subject_label: COURSE,
+      diseno_subject_label: COURSE,
+      informe_subject_label: COURSE,
+      school_name: SCHOOL_HOSTILE,
+      from_names: [NAME, NAME],
+      to_name: NAME,
+      a_cargo_name: NAME,
+    };
+    const FORMS: Array<[string, string, Record<string, unknown>]> = [
+      ['event 1, person a cargo', 'diseno_legado_entregado', PAYLOADS.e1ACargo],
+      ['event 1, leaver', 'diseno_legado_entregado', PAYLOADS.e1Leaver],
+      ['event 2, person a cargo', 'diseno_sin_legado', PAYLOADS.e2ACargo],
+      ['event 2, loaders', 'diseno_sin_legado', PAYLOADS.e2Loader],
+      ['event 3, legado readers', 'diseno_informe_version', PAYLOADS.e3Reader],
+      ['event 3, informe people', 'diseno_informe_version', PAYLOADS.e3Person],
+      ['event 24', 'diseno_informe_disponible', PAYLOADS.e24],
+    ];
+    /** Only the fields the form already has become hostile, so the form stays the same. */
+    function hostile(payload: Record<string, unknown>): Record<string, unknown> {
+      const out: Record<string, unknown> = { ...payload };
+      for (const [key, value] of Object.entries(HOSTILE)) if (key in payload) out[key] = value;
+      return out;
+    }
+    /** As the dispatcher builds it (`readEmailGate`): the shared shell, the link on the platform's origin. */
+    function email(event: string, payload: Record<string, unknown>) {
+      const rendered = renderDisenoNotice(event, payload)!;
+      return buildNotificationEmail({
+        title: rendered.title,
+        description: rendered.description,
+        url: `${getAppBaseUrl()}${platformPath(rendered.relatedUrl)}`,
+      });
+    }
+    const tags = (html: string) => html.match(/<\/?[a-z][a-z0-9]*/gi) ?? [];
+    const rawQuotes = (html: string) => (html.match(/"/g) ?? []).length;
+
+    beforeEach(() => {
+      vi.stubEnv('NEXT_PUBLIC_BASE_URL', 'https://genera.ejemplo.test');
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it.each(FORMS)('%s', (_name, event, payload) => {
+      const plain = email(event, payload);
+      const attacked = email(event, hostile(payload));
+
+      // The hostile values are in the message, and only escaped.
+      expect(attacked.html).toContain('&lt;script&gt;');
+      expect(attacked.html).toContain('&quot;');
+      expect(attacked.html).toContain(' &amp; &lt;/a&gt;');
+      expect(attacked.html).not.toMatch(/<script/i);
+      // They add no element, no closing tag and no attribute: the same markup as the plain message.
+      expect(tags(attacked.html)).toEqual(tags(plain.html));
+      expect(rawQuotes(attacked.html)).toBe(rawQuotes(plain.html));
+      // The link is still the row's page, untouched by the values.
+      expect(attacked.html).toContain(`href="https://genera.ejemplo.test${renderDisenoNotice(event, payload)!.relatedUrl}"`);
+      // The subject is a header: one line, the plain title.
+      expect(attacked.subject).not.toMatch(/[\r\n]/);
+      expect(attacked.subject).toBe(renderDisenoNotice(event, hostile(payload))!.title);
+    });
   });
 
   it('a payload key from the prototype chain is not read', () => {

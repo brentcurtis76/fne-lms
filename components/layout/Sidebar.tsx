@@ -44,7 +44,7 @@ import ModernNotificationCenter from '../notifications/ModernNotificationCenter'
 import { navigationManager } from '../../utils/navigationManager';
 import { usePermissions } from '../../contexts/PermissionContext';
 import { useLook } from '../../contexts/LookContext';
-import { fetchDisenoMenu } from '../../lib/diseno/menuClient';
+import { fetchDisenoMenuEntries, type DisenoMenuEntries } from '../../lib/diseno/menuClient';
 // The entry's own logic (children shown, click, floating list) and the superadmin flag: one copy,
 // used by today's entry below and by the new look's entry (redesign 5b).
 import { useSidebarItem, FEATURE_SUPERADMIN_RBAC_ENABLED } from './useSidebarItem';
@@ -120,6 +120,11 @@ const DISENO_LEGADOS_PARENT_ID = 'assessment-builder';
 const DISENO_LEGADOS_LIST_PATH = '/api/diseno/legados';
 /** Diseño 2027's «Diseño 2027» entry: shown only when the person's own answer from the database says yes. */
 const DISENO_INICIO_CHILD_ID = 'diseno-inicio';
+/** Release 3: «Diseño 2027 de mi comunidad» and «Diseño 2027 del colegio», shown only from the same one answer. */
+const DISENO_COMUNIDAD_CHILD_ID = 'diseno-comunidad';
+const DISENO_COLEGIO_CHILD_ID = 'diseno-colegio';
+const DISENO_COMUNIDAD_PATH = '/diseno/comunidad';
+const DISENO_COLEGIO_PATH = '/diseno/colegio';
 
 export const NAVIGATION_ITEMS: NavigationItem[] = [
   {
@@ -337,6 +342,22 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
         description: 'Tus cursos 2027 y tu informe 2026',
         icon: DocumentTextIcon
         // Nobody by role: only after one quiet answer from GET /api/diseno/menu (see the Sidebar below).
+      },
+      {
+        id: DISENO_COMUNIDAD_CHILD_ID,
+        label: 'Diseño 2027 de mi comunidad',
+        href: DISENO_COMUNIDAD_PATH,
+        description: 'Los cursos y las promesas de tu comunidad',
+        icon: UserGroupIcon
+        // Nobody by role: only when the same answer from GET /api/diseno/menu says `comunidad: true`.
+      },
+      {
+        id: DISENO_COLEGIO_CHILD_ID,
+        label: 'Diseño 2027 del colegio',
+        href: DISENO_COLEGIO_PATH,
+        description: 'Las promesas, contrapartes e informe del colegio',
+        icon: OfficeBuildingIcon
+        // Nobody by role: only when the same answer from GET /api/diseno/menu says `colegio: true`.
       },
       {
         id: DISENO_LEGADOS_CHILD_ID,
@@ -1067,9 +1088,13 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
   const showLegados =
     isLegadosAdmin || (asksLegados && legadosAccess?.userId === user?.id && legadosAccess.show === true);
   // «Diseño 2027»: for anybody signed in, shown only after one quiet answer that says yes; never by role.
-  const [disenoMenu, setDisenoMenu] = useState<{ userId: string; show: boolean } | null>(null);
+  // Release 3: the same one answer also says «Diseño 2027 de mi comunidad» and «Diseño 2027 del colegio».
+  const [disenoMenu, setDisenoMenu] = useState<{ userId: string; entries: DisenoMenuEntries } | null>(null);
   const disenoMenuAskedFor = React.useRef<string | null>(null);
-  const showDisenoInicio = !!user?.id && disenoMenu?.userId === user.id && disenoMenu.show === true;
+  const disenoMenuMine = !!user?.id && disenoMenu?.userId === user.id ? disenoMenu.entries : null;
+  const showDisenoInicio = disenoMenuMine?.diseno === true;
+  const showDisenoComunidad = disenoMenuMine?.comunidad === true;
+  const showDisenoColegio = disenoMenuMine?.colegio === true;
 
   const fetchNewFeedbackCount = useCallback(async () => {
     try {
@@ -1271,7 +1296,7 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
     if (!userId || disenoMenuAskedFor.current === userId) return;
     disenoMenuAskedFor.current = userId;
     const askedFor = userId;
-    void fetchDisenoMenu().then((show) => setDisenoMenu({ userId: askedFor, show }));
+    void fetchDisenoMenuEntries().then((entries) => setDisenoMenu({ userId: askedFor, entries }));
   }, [userId]);
 
   // The assignment, not a primary role, determines access to personal assessments.
@@ -1385,6 +1410,16 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
     // entry, so "Mi Perfil" must not light up with it.
     if (hrefBase === '/profile' && currentPathBase === '/profile/pasantia') return false;
 
+    // Diseño 2027: the community and school boards are their own entries, so «Diseño 2027» must not light up there.
+    if (
+      hrefBase === '/diseno' &&
+      [DISENO_COMUNIDAD_PATH, DISENO_COLEGIO_PATH].some(
+        (board) => currentPathBase === board || currentPathBase.startsWith(board + '/')
+      )
+    ) {
+      return false;
+    }
+
     // Check if currentPath starts with href for nested routes
     return currentPathBase.startsWith(hrefBase + '/');
   }, []);
@@ -1472,12 +1507,14 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
             children: item.children.filter(
               child =>
                 (showLegados || child.id !== DISENO_LEGADOS_CHILD_ID) &&
-                (showDisenoInicio || child.id !== DISENO_INICIO_CHILD_ID)
+                (showDisenoInicio || child.id !== DISENO_INICIO_CHILD_ID) &&
+                (showDisenoComunidad || child.id !== DISENO_COMUNIDAD_CHILD_ID) &&
+                (showDisenoColegio || child.id !== DISENO_COLEGIO_CHILD_ID)
             )
           }
         : item
     );
-  }, [isAdmin, userRoles, hasPermission, hasAnyPermission, hasAllPermissions, permissionsLoading, isSuperadmin, superadminCheckDone, hasCommunity, communityCheckDone, canRunQATests, qaCheckDone, hasAssessments, assessmentsCheckDone, hasPasantia, showLegados, showDisenoInicio]);
+  }, [isAdmin, userRoles, hasPermission, hasAnyPermission, hasAllPermissions, permissionsLoading, isSuperadmin, superadminCheckDone, hasCommunity, communityCheckDone, canRunQATests, qaCheckDone, hasAssessments, assessmentsCheckDone, hasPasantia, showLegados, showDisenoInicio, showDisenoComunidad, showDisenoColegio]);
 
   // The new look (redesign 5b) draws the same filtered list, with the same values each entry gets
   // below, in its own markup. Everything above runs once whichever frame is drawn.

@@ -39,7 +39,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(216);
+SELECT plan(217);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -347,12 +347,18 @@ SELECT is(
           'diseno_informe_version_author.author_id>profiles:n',
           'diseno_informe_version_author.version_id>diseno_informe_version:c']) x ORDER BY x COLLATE "C"),
   'every reference: schools and the component''s own rows CASCADE, people, 2026 courses and registros SET NULL, the vía rule plain');
-SELECT ok((SELECT count(*) = 3 FROM pg_indexes WHERE schemaname = 'public'
-            AND ((indexname = 'diseno_informe_course_key_once' AND indexdef LIKE 'CREATE UNIQUE INDEX%(year, legacy_course_key)%')
-              OR (indexname = 'diseno_informe_course_year_once' AND indexdef LIKE 'CREATE UNIQUE INDEX%(course_year_id)%')
-              OR (indexname = 'diseno_informe_via_once'
-                  AND indexdef LIKE 'CREATE UNIQUE INDEX%(school_id, year, area) WHERE (area IS NOT NULL)%'))),
-  'A2: one informe per 2026 course key and year, per later course, and per school vía and year');
+SELECT is(
+  ARRAY(SELECT format('%s:%s:%s', c.conname, CASE WHEN c.condeferrable THEN 'deferrable' ELSE 'immediate' END,
+                      (SELECT string_agg(a.attname, ',' ORDER BY k.ord)
+                         FROM unnest(c.conkey) WITH ORDINALITY AS k(attnum, ord)
+                         JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum))
+          FROM pg_constraint c
+         WHERE c.conrelid = 'public.diseno_informe'::regclass AND c.contype = 'u'
+         ORDER BY c.conname),
+  ARRAY['diseno_informe_course_key_once:immediate:year,legacy_course_key',
+        'diseno_informe_course_year_once:immediate:course_year_id',
+        'diseno_informe_via_once:immediate:school_id,year,area'],
+  'A2: one informe per 2026 course key and year, per later course, and per school vía and year (the table''s three named unique keys, checked at once)');
 SELECT ok((SELECT NOT public AND file_size_limit = 20971520 AND allowed_mime_types = ARRAY['application/pdf']::text[]
              FROM storage.buckets WHERE id = 'diseno-informes'),
   'the bucket diseno-informes exists, private, PDF only, at most 20 MB');
@@ -501,7 +507,7 @@ SELECT ok((SELECT status = 'validated' AND uploaded_by = pg_temp.uid('nora') AND
   'nine uploads registered; the first as first given, waiting to be loaded');
 
 -- ---------------------------------------------------------------------------
--- 3. S3 / S19a: loading (37)
+-- 3. S3 / S19a: loading (38)
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.as_user('tomas');
 SELECT throws_ok($$SELECT pg_temp.ld(jsonb_build_object('u', 'u1', 'key', '19600000-0000-4000-8000-0000000005a0'))$$,
@@ -665,7 +671,11 @@ SELECT throws_ok($$INSERT INTO public.diseno_informe (school_id, year, subject_k
   '23505', NULL, 'A2: a second informe of the 5 BASICO A of 2026 cannot exist, not even for the owner');
 SELECT throws_ok($$INSERT INTO public.diseno_informe (school_id, year, subject_kind, area, subject_label)
                    VALUES (919601, 2026, 'via', 'liderazgo', 'Otro')$$,
-  '23505', NULL, 'A2: nor a second informe of the vía of 2026');
+  '23505', 'duplicate key value violates unique constraint "diseno_informe_via_once"',
+  'A2: nor a second informe of the vía of 2026 (refused by the vía key)');
+SELECT ok((SELECT count(*) = 2 AND bool_and(school_id = 919601 AND year = 2026 AND area IS NULL)
+             FROM public.diseno_informe WHERE id IN (pg_temp.k('I5'), pg_temp.k('I6B'))),
+  'A2: two course informes (no vía) of school A and 2026 stand side by side under the vía key');
 SELECT throws_ok(format('UPDATE public.diseno_informe SET legacy_course_key = %L WHERE id = %L',
                         '19600000-0000-4000-8000-0000000006a0', pg_temp.k('I5')),
   '55000', 'identity_frozen', 'owner: an informe''s course key never changes');

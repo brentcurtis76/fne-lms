@@ -53,7 +53,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(172);
+SELECT plan(173);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -202,11 +202,19 @@ SELECT is(
           'diseno_ruta_basis.area>ab_via_assignment_rules:a', 'diseno_ruta_basis.diseno_id>diseno:c',
           'diseno_ruta_basis.school_id>schools:c']) x ORDER BY x COLLATE "C"),
   'every reference: schools, courses of the year, informes and the component''s own rows CASCADE, people SET NULL, the vía rule plain');
-SELECT ok((SELECT count(*) = 3 FROM pg_indexes WHERE schemaname = 'public'
-            AND ((indexname = 'diseno_course_once' AND indexdef LIKE 'CREATE UNIQUE INDEX%(course_year_id)%')
-              OR (indexname = 'diseno_via_once' AND indexdef LIKE 'CREATE UNIQUE INDEX%(school_id, year, area) WHERE (area IS NOT NULL)%')
-              OR (indexname = 'diseno_delivery_once' AND indexdef LIKE 'CREATE UNIQUE INDEX%(diseno_id, informe_id, person_key)%'))),
-  'one diseño per course of the year, one per school vía and year, one delivery per diseño, informe and person');
+SELECT is(
+  ARRAY(SELECT format('%s.%s:%s:%s', c.conrelid::regclass, c.conname,
+                      CASE WHEN c.condeferrable THEN 'deferrable' ELSE 'immediate' END,
+                      (SELECT string_agg(a.attname, ',' ORDER BY k.ord)
+                         FROM unnest(c.conkey) WITH ORDINALITY AS k(attnum, ord)
+                         JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = k.attnum))
+          FROM pg_constraint c
+         WHERE c.conrelid IN ('public.diseno'::regclass, 'public.diseno_delivery'::regclass) AND c.contype = 'u'
+         ORDER BY c.conname),
+  ARRAY['diseno.diseno_course_once:immediate:course_year_id',
+        'diseno_delivery.diseno_delivery_once:immediate:diseno_id,informe_id,person_key',
+        'diseno.diseno_via_once:immediate:school_id,year,area'],
+  'one diseño per course of the year, one per school vía and year, one delivery per diseño, informe and person (the named unique keys, checked at once)');
 SELECT is(
   ARRAY(SELECT format('%s:%s:%s:%s', polname, polcmd, polpermissive, polroles::regrole[]::text)
           FROM pg_policy WHERE polrelid = 'public.diseno_course_year'::regclass ORDER BY 1),
@@ -410,7 +418,7 @@ INSERT INTO k VALUES
   ('u9', '19700000-0000-4000-8000-000000000a09');
 
 -- ---------------------------------------------------------------------------
--- 1. S26: the sweep catches up, exactly once (17)
+-- 1. S26: the sweep catches up, exactly once (18)
 -- ---------------------------------------------------------------------------
 SELECT ok(NOT EXISTS (SELECT 1 FROM public.diseno WHERE school_id IN (919701, 919702, 919703)),
   'confirmed during release 1: no diseño yet');
@@ -474,7 +482,11 @@ SELECT throws_ok(format($q$INSERT INTO public.diseno (school_id, year, subject_k
   '23505', NULL, 'a second diseño of a course cannot exist, not even for the owner');
 SELECT throws_ok($$INSERT INTO public.diseno (school_id, year, subject_kind, area, subject_label, opened_by_step)
                    VALUES (919701, 2027, 'via', 'liderazgo', 'Otro', 'job')$$,
-  '23505', NULL, 'nor a second diseño of a school vía and year');
+  '23505', 'duplicate key value violates unique constraint "diseno_via_once"',
+  'nor a second diseño of a school vía and year (refused by the vía key)');
+SELECT ok((SELECT count(*) = 2 AND bool_and(school_id = 919701 AND year = 2027 AND area IS NULL)
+             FROM public.diseno WHERE id IN (pg_temp.k('d5'), pg_temp.k('d6B'))),
+  'two course diseños (no vía) of school A and 2027 stand side by side under the vía key');
 SELECT throws_ok(format($q$INSERT INTO public.diseno_ruta_basis (diseno_id, school_id, area, template_snapshot_id, basis)
                            VALUES (%L, 919701, 'personalizacion', gen_random_uuid(), 'published')$q$, pg_temp.k('d5')),
   '23505', NULL, 'nor a second basis of a vía of a diseño');

@@ -34,9 +34,18 @@ vi.mock('../../../components/layout/MainLayout', () => ({
   ),
 }));
 vi.mock('../../../components/gestor-nuevo/diseno/formulario/FormularioPromesa', () => ({
-  default: (props: { view: { state: string } | null; practicaInicial: string | null; subjectLabel: string; year: number }) => (
+  default: (props: {
+    view: { state: string } | null;
+    practicaInicial: string | null;
+    subjectLabel: string;
+    year: number;
+    subjectKind: string;
+    legado: { versionId: string } | null;
+  }) => (
     <div
       data-testid="formulario-falso"
+      data-legado={props.legado?.versionId ?? ''}
+      data-tipo={props.subjectKind}
       data-estado={props.view?.state ?? 'nueva'}
       data-practica={props.practicaInicial ?? ''}
       data-curso={props.subjectLabel}
@@ -167,6 +176,43 @@ describe('getServerSideProps', () => {
     expect(await getServerSideProps(contextFor(DISENO, { promesa: PROMESA }))).toEqual({ notFound: true });
     db.view = null;
     expect(await getServerSideProps(contextFor(DISENO, { promesa: PROMESA }))).toEqual({ notFound: true });
+  });
+});
+
+describe('the legado beside the form (PRD 9 row 5)', () => {
+  it('passes the page’s whole legado and its subjectKind, from the same diseno_page read: no new read', async () => {
+    const result = (await getServerSideProps(contextFor(DISENO))) as { props: Record<string, unknown> };
+    expect(session.rpc.mock.calls.map(([name]) => name)).toEqual(['diseno_promesa_form', 'diseno_page']);
+    expect(service.rpc).not.toHaveBeenCalled();
+    expect(result.props.subjectKind).toBe('course');
+    expect(result.props.legado).toEqual({
+      informeId: PAGE.legado.informe_id,
+      informeYear: 2026,
+      informeSubjectLabel: '5° A',
+      versionId: PAGE.legado.version_id,
+      versionNo: 1,
+      title: 'Informe del 5° A · 2026',
+      authors: [],
+      writtenOn: null,
+      coversWholeCourse: true,
+      viaLabels: [],
+      informePersons: ['Tomás Vera'],
+      deliveredAt: null,
+    });
+  });
+
+  it('a vía passes its subjectKind; no legado passes null', async () => {
+    db.page = { ...PAGE, subject_kind: 'via', subject_label: 'Liderazgo', area: 'liderazgo', legado: null };
+    const result = (await getServerSideProps(contextFor(DISENO))) as { props: Record<string, unknown> };
+    expect(result.props.subjectKind).toBe('via');
+    expect(result.props.legado).toBeNull();
+  });
+
+  it('the form is given the legado and the subjectKind', async () => {
+    const result = (await getServerSideProps(contextFor(DISENO))) as { props: React.ComponentProps<typeof NuevaPromesaPage> };
+    render(<NuevaPromesaPage {...result.props} />);
+    expect(screen.getByTestId('formulario-falso').getAttribute('data-legado')).toBe(PAGE.legado.version_id);
+    expect(screen.getByTestId('formulario-falso').getAttribute('data-tipo')).toBe('course');
   });
 });
 

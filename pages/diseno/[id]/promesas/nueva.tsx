@@ -4,7 +4,7 @@ import { createPagesServerClient } from '@supabase/auth-helpers-nextjs';
 import MainLayout from '../../../../components/layout/MainLayout';
 import FormularioPromesa from '../../../../components/gestor-nuevo/diseno/formulario/FormularioPromesa';
 import { createServiceRoleClient, getForcedPasswordChangeVerdict, getServerSideUser } from '../../../../lib/api-auth';
-import { parseDisenoId, readDisenoPage } from '../../../../lib/diseno/reader';
+import { parseDisenoId, readDisenoPage, type DisenoLegado } from '../../../../lib/diseno/reader';
 import { readPromesaForm, readPromesaView } from '../../../../lib/diseno/promesas/readers';
 import { readFormData, readFormView, type FormView, type PromesaFormData } from '../../../../lib/diseno/promesas/formClient';
 import { subjectShortLabel } from '../../../../lib/diseno/shared';
@@ -16,9 +16,9 @@ import { subjectShortLabel } from '../../../../lib/diseno/shared';
  *
  * Read on the server with the person's own session: `diseno_promesa_form` first, which answers the person a cargo
  * of the diseño only (anybody else, a wrong id, a school switched off: nothing), then `diseno_page` (the year, the
- * course and whether a legado exists) and, when editing, `diseno_promesa_view`. Every refusal, a malformed id,
- * anybody signed out and a failed read get the same "not found" as a wrong address. A promesa of this diseño in
- * any other state, or one the person may read but not edit, sends the person to its own page.
+ * course and its legado, which the form shows beside it) and, when editing, `diseno_promesa_view`. Every refusal,
+ * a malformed id, anybody signed out and a failed read get the same "not found" as a wrong address. A promesa of
+ * this diseño in any other state, or one the person may read but not edit, sends the person to its own page.
  */
 
 interface NuevaPromesaProps {
@@ -29,7 +29,7 @@ interface NuevaPromesaProps {
   form: PromesaFormData;
   view: FormView | null;
   practicaInicial: string | null;
-  legado: { title: string } | null;
+  legado: DisenoLegado | null;
 }
 
 const first = (value: string | string[] | undefined): string | undefined => (Array.isArray(value) ? value[0] : value);
@@ -79,7 +79,7 @@ export const getServerSideProps: GetServerSideProps<NuevaPromesaProps> = async (
         form,
         view,
         practicaInicial: !view && practica && practica.length <= 200 ? practica : null,
-        legado: page.legado ? { title: page.legado.title } : null,
+        legado: page.legado ?? null,
       },
     };
   } catch {

@@ -6,7 +6,7 @@
  * sentence), a refusal's sentence beside its card, the returned promesa, a 409, and proposing. Invented people.
  */
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const router = vi.hoisted(() => ({
@@ -15,10 +15,30 @@ const router = vi.hoisted(() => ({
   events: { on: vi.fn(), off: vi.fn() },
 }));
 vi.mock('next/router', () => ({ useRouter: () => router }));
+// The PDF viewer fetches the file when it is mounted: a fake that says which version it was given.
+vi.mock('../../../../../components/gestor-nuevo/diseno/visor', () => ({
+  default: ({ versionId }: { versionId: string }) => <div data-testid="visor-falso" data-version={versionId} />,
+}));
 
 import FormularioPromesa, { cardForCode } from '../../../../../components/gestor-nuevo/diseno/formulario/FormularioPromesa';
 import { readFormData, readFormView, type FormView, type PromesaFormData } from '../../../../../lib/diseno/promesas/formClient';
 import { DISENO, FORM, PROMESA, PROMESA_OTRA, RAUL, RUTA, TERMS, viewAnswer } from './fixtures';
+import type { DisenoLegado } from '../../../../../lib/diseno/reader';
+
+const LEGADO: DisenoLegado = {
+  informeId: '0c5a0000-0000-4000-8000-000000000003',
+  informeYear: 2026,
+  informeSubjectLabel: '5° A',
+  versionId: '0b5a0000-0000-4000-8000-000000000009',
+  versionNo: 1,
+  title: 'Informe del 5° A · 2026',
+  authors: [],
+  writtenOn: null,
+  coversWholeCourse: true,
+  viaLabels: [],
+  informePersons: ['Tomás Vera'],
+  deliveredAt: null,
+};
 
 type Answer = { status: number; body?: unknown };
 let routes: Record<string, Answer[]>;
@@ -40,18 +60,20 @@ const ACT_URL = `/api/diseno/promesas/${PROMESA}/acto`;
 
 const reload = vi.fn();
 
-function renderForm(options: { form?: Partial<PromesaFormData>; view?: FormView | null; practica?: string | null; legado?: boolean } = {}) {
+function renderForm(
+  options: { form?: Partial<PromesaFormData>; view?: FormView | null; practica?: string | null; legado?: boolean; subjectKind?: 'course' | 'via' } = {}
+) {
   const form = readFormData({ ...FORM, ...(options.form ?? {}) }) as PromesaFormData;
   return render(
     <FormularioPromesa
       disenoId={DISENO}
       year={2027}
-      subjectKind="course"
+      subjectKind={options.subjectKind ?? 'course'}
       subjectLabel="5 BASICO A"
       form={form}
       view={options.view ?? null}
       practicaInicial={options.practica ?? null}
-      legado={options.legado === false ? null : { title: 'Informe del 5° A · 2026' }}
+      legado={options.legado === false ? null : LEGADO}
       reload={reload}
     />
   );
@@ -369,5 +391,105 @@ describe('nothing of release 4', () => {
     renderForm({ view: draftView() });
     const text = screen.getByTestId('formulario-promesa').textContent ?? '';
     expect(text).not.toMatch(/avance|Cerrar hito|cumplimiento|Renegociar|reclamo/i);
+  });
+});
+
+describe('the legado beside the form (PRD 9 row 5)', () => {
+  /** A browser whose width answers `wide` to the large breakpoint, and can change it later. */
+  function stubWidth(wide: boolean) {
+    const listeners: Array<(event: { matches: boolean }) => void> = [];
+    const list = {
+      matches: wide,
+      media: '(min-width: 1024px)',
+      addEventListener: (_type: string, fn: (event: { matches: boolean }) => void) => listeners.push(fn),
+      removeEventListener: vi.fn(),
+    };
+    const matchMedia = vi.fn(() => list);
+    vi.stubGlobal('matchMedia', matchMedia);
+    window.matchMedia = matchMedia as unknown as typeof window.matchMedia;
+    return {
+      matchMedia,
+      change(next: boolean) {
+        list.matches = next;
+        for (const fn of listeners) fn({ matches: next });
+      },
+    };
+  }
+  const original = window.matchMedia;
+  afterEach(() => {
+    window.matchMedia = original;
+  });
+
+  it('on a wide screen the reader is mounted with the page: the page’s legado and its subjectKind', async () => {
+    const width = stubWidth(true);
+    renderForm();
+    await rutaLoaded();
+    expect(width.matchMedia).toHaveBeenCalledWith('(min-width: 1024px)');
+    const lector = screen.getByTestId('legado-lector');
+    expect(lector.getAttribute('data-montaje')).toBe('ancho');
+    expect(within(lector).getByTestId('curso-legado-titulo').textContent).toBe('Informe del 5° A · 2026');
+    expect(within(lector).getByTestId('curso-legado-deja').textContent).toBe('Lo deja Tomás Vera, a cargo del 5° A en 2026');
+    expect(within(lector).getByTestId('visor-falso').getAttribute('data-version')).toBe(LEGADO.versionId);
+    // The link stays; the reader sits in the column beside the form, not inside it.
+    expect(screen.getByTestId('legado-enlace').getAttribute('href')).toBe(`/diseno/${DISENO}?vista=legado`);
+    expect(screen.getByTestId('legado-enlace').getAttribute('target')).toBe('_blank');
+    expect(screen.getByTestId('resumen-legado').closest('aside')).toBe(lector.closest('aside'));
+    expect(lector.closest('fieldset')).toBeNull();
+    // Still one yellow button.
+    expect(screen.getAllByRole('button', { name: 'Proponer promesa' })).toHaveLength(1);
+  });
+
+  it('a vía: the reader is given the vía’s subjectKind', async () => {
+    stubWidth(true);
+    renderForm({ subjectKind: 'via' });
+    await rutaLoaded();
+    expect(within(screen.getByTestId('legado-lector')).getByTestId('curso-legado-deja').textContent).toBe('Lo deja Tomás Vera (5° A, 2026)');
+  });
+
+  it('on a phone the reader waits closed behind «Ver el legado» and is mounted only once it is opened', async () => {
+    const width = stubWidth(false);
+    renderForm();
+    await rutaLoaded();
+    const ver = screen.getByTestId('legado-ver');
+    expect(ver.textContent).toBe('Ver el legado');
+    expect(ver.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByTestId('legado-lector')).toBeNull();
+    expect(screen.queryByTestId('visor-falso')).toBeNull();
+    expect(within(screen.getByTestId('resumen-legado')).getByText('Informe del 5° A · 2026')).toBeTruthy();
+    expect(screen.getByTestId('legado-enlace').textContent).toBe('Abrir el legado en otra pestaña');
+    // The form comes first on the page.
+    const form = screen.getByTestId('tarjeta-1');
+    expect(form.compareDocumentPosition(ver) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(ver);
+    expect(ver.getAttribute('aria-expanded')).toBe('true');
+    const lector = screen.getByTestId('legado-lector');
+    expect(lector.getAttribute('data-montaje')).toBe('abierto');
+    expect(ver.getAttribute('aria-controls')).toBe(lector.id);
+    expect(within(lector).getByTestId('visor-falso').getAttribute('data-version')).toBe(LEGADO.versionId);
+    fireEvent.click(ver);
+    expect(screen.queryByTestId('legado-lector')).toBeNull();
+    // Turned to a wide screen: the reader is mounted.
+    act(() => width.change(true));
+    expect(screen.getByTestId('legado-lector').getAttribute('data-montaje')).toBe('ancho');
+  });
+
+  it('a browser that cannot tell its width is treated as a phone: nothing is mounted early', async () => {
+    // jsdom has no matchMedia of its own.
+    window.matchMedia = undefined as unknown as typeof window.matchMedia;
+    renderForm();
+    await rutaLoaded();
+    expect(screen.queryByTestId('legado-lector')).toBeNull();
+    expect(screen.getByTestId('legado-ver')).toBeTruthy();
+  });
+
+  it('without a legado: the calm sentence, no reader, no disclosure, no link', async () => {
+    stubWidth(true);
+    renderForm({ legado: false });
+    await rutaLoaded();
+    expect(screen.getByTestId('sin-legado').textContent).toBe('Este curso aún no tiene legado.');
+    expect(screen.queryByTestId('legado-lector')).toBeNull();
+    expect(screen.queryByTestId('curso-legado')).toBeNull();
+    expect(screen.queryByTestId('legado-ver')).toBeNull();
+    expect(screen.queryByTestId('legado-enlace')).toBeNull();
   });
 });

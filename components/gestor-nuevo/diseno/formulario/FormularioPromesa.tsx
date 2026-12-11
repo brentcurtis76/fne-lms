@@ -4,6 +4,7 @@ import { Notice, PageHeader } from '../../../ui/kit';
 import { subjectShortLabel } from '../../../../lib/diseno/shared';
 import type { Level } from '../../../../lib/diseno/shared';
 import type { RutaCurso } from '../../../../lib/diseno/ruta/shapes';
+import type { DisenoLegado } from '../../../../lib/diseno/reader';
 import {
   createPromesa,
   fetchPromesaView,
@@ -64,7 +65,8 @@ export interface FormularioPromesaProps {
   view: FormView | null;
   /** `?practica=` of the address (the tab «Ruta» links here with it). */
   practicaInicial: string | null;
-  legado: { title: string } | null;
+  /** The course's legado as `diseno_page` gives it (read beside the form); null when there is none. */
+  legado: DisenoLegado | null;
   /** «Recargar»: the whole page again (a test gives its own). */
   reload?: () => void;
 }
@@ -450,7 +452,7 @@ export default function FormularioPromesa(props: FormularioPromesaProps) {
             error={cardErrors[6]}
           />
         </fieldset>
-        <aside className="min-w-0 lg:sticky lg:top-4 lg:self-start">
+        <aside className="min-w-0 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
           <Resumen
             sentence={sentence}
             contraparteName={form.contraparte.name}

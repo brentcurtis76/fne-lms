@@ -7,14 +7,16 @@ import { levelName } from '../../../../lib/diseno/shared';
 import type { Level } from '../../../../lib/diseno/shared';
 import type { SaveStatus } from './autosave';
 import { sentenceParts, type SentenceInput } from './sentence';
-import { legadoHref } from './tarjetas';
+import type { DisenoLegado } from '../../../../lib/diseno/reader';
+import LegadoAlLado from './LegadoAlLado';
 import * as T from './textos';
 
 /**
  * Diseño 2027, release 3: the summary beside the form (picture 04, «Tu promesa»): the sentence as it forms, the
  * two levels with their marks, when it will be made, the screen's ONE yellow button «Proponer promesa» (or, with no
- * contraparte, the sentence of PRD 3.2 in its place), «Guardar borrador», the save's state; under it the legado as a
- * link that opens in another tab. It stays in view on a desktop and ends the page on a phone.
+ * contraparte, the sentence of PRD 3.2 in its place), «Guardar borrador», the save's state; under it the legado
+ * (`./LegadoAlLado.tsx`: its reader, and the link that opens it in another tab). It stays in view on a desktop and
+ * ends the page on a phone.
  */
 
 export type Bloqueo = 'no_contraparte' | 'choice_pending' | null;
@@ -35,7 +37,7 @@ export interface ResumenProps {
   onProponer: () => void;
   onGuardar: () => void;
   onRecargar: () => void;
-  legado: { title: string } | null;
+  legado: DisenoLegado | null;
   subject: string;
   subjectKind: 'course' | 'via';
 }
@@ -136,29 +138,7 @@ export default function Resumen(props: ResumenProps) {
           </p>
         </CardBody>
       </Card>
-      <Card data-testid="resumen-legado">
-        <CardBody className="space-y-2 px-4 py-4 sm:px-5">
-          <h2 className="font-semibold uppercase tracking-wide text-gray-900">{T.LEGADO_DEL(props.subject, props.subjectKind)}</h2>
-          {props.legado ? (
-            <>
-              <p className="break-words text-sm text-gray-700">{props.legado.title}</p>
-              <a
-                className="text-sm font-semibold underline"
-                href={legadoHref(props.disenoId)}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-testid="legado-enlace"
-              >
-                {T.ABRIR_LEGADO_PESTANA}
-              </a>
-            </>
-          ) : (
-            <p className="text-sm text-gray-700" data-testid="sin-legado">
-              {props.subjectKind === 'via' ? T.SIN_LEGADO_VIA : T.SIN_LEGADO}
-            </p>
-          )}
-        </CardBody>
-      </Card>
+      <LegadoAlLado legado={props.legado} disenoId={props.disenoId} subject={props.subject} subjectKind={props.subjectKind} />
     </div>
   );
 }

@@ -159,6 +159,8 @@ export const SIN_COMENTARIO = 'Sin comentario.';
 // The legado beside the form
 export const LEGADO_DEL = (subject: string, kind: 'course' | 'via') => (kind === 'via' ? `Legado de ${subject}` : `Legado del ${subject}`);
 export const ABRIR_LEGADO_PESTANA = 'Abrir el legado en otra pestaña';
+/** The disclosure that holds the legado's reader on a phone (brief R3-U2b). */
+export const VER_LEGADO = 'Ver el legado';
 export const SIN_LEGADO = 'Este curso aún no tiene legado.';
 export const SIN_LEGADO_VIA = 'Esta vía aún no tiene legado.';
 

@@ -1,13 +1,31 @@
 import React from 'react';
-import { Card, CardBody, EmptyState, PageHeader, Tab, TabList, TabPanel, Tabs } from '../../ui/kit';
+import { Button, Card, CardBody, EmptyState, PageHeader, TabLinks } from '../../ui/kit';
 import type { DisenoLegado, DisenoPage } from '../../../lib/diseno/reader';
 import { dayText, joinNames, momentText } from './archivo';
 import VisorPdf from './visor';
+import RutaCurso from './ruta/RutaCurso';
+import PersonasCurso from './personas/PersonasCurso';
+import Conversacion from './conversacion/Conversacion';
+import PromesasCurso from './curso/PromesasCurso';
+import {
+  ASIDE_LABEL,
+  CURSO_VISTAS,
+  HACER_PROMESA,
+  TABS_LABEL,
+  VISTA_LABEL,
+  nuevaPromesaHref,
+  vistaHref,
+  type CursoPromesa,
+  type CursoVista,
+} from './curso/textos';
 
 /**
- * Diseño 2027, release 2: the page of one course's diseño with its one tab, «Legado». Either «Este curso aún no
- * tiene legado» or the inherited informe, read inside the page, with «Descargar». Kit pieces only, so both looks
- * hold.
+ * Diseño 2027: the page of one course's diseño (PRD 9 screen 2). Release 2 drew its one tab «Legado»; release 3
+ * makes it the shell: release 2's header, the tabs «Promesas», «Legado» and «Ruta» as addresses (only the current
+ * tab is drawn, and only it reads anything), the aside with the people, the contraparte and the course's
+ * conversation (each reads its own answer and draws nothing for a person the database does not answer), and the
+ * page's one yellow button «Hacer una promesa», drawn only for the person a cargo (the page's server learnt it from
+ * the database with the person's own session). Kit pieces only, so both looks hold. Nothing of release 4 is drawn.
  */
 
 export function disenoCrumbs(page: Pick<DisenoPage, 'year' | 'subjectLabel'>) {
@@ -27,7 +45,16 @@ export function dejaLine(legado: DisenoLegado, subjectKind: DisenoPage['subjectK
     : `${who} (${legado.informeSubjectLabel}, ${legado.informeYear})`;
 }
 
-function Legado({ legado, subjectKind }: { legado: DisenoLegado; subjectKind: DisenoPage['subjectKind'] }) {
+export interface LegadoLectorProps {
+  legado: DisenoLegado;
+  subjectKind: DisenoPage['subjectKind'];
+}
+
+/**
+ * The legado's reader, as the tab «Legado» draws it (release 2): «Lo deja …», the informe's title and facts, and the
+ * PDF read inside the page with «Descargar». Exported so that another screen (the form, PRD 9 row 5) can mount it.
+ */
+export function LegadoLector({ legado, subjectKind }: LegadoLectorProps) {
   const written = dayText(legado.writtenOn);
   const delivered = momentText(legado.deliveredAt);
   const facts = [
@@ -56,27 +83,82 @@ function Legado({ legado, subjectKind }: { legado: DisenoLegado; subjectKind: Di
   );
 }
 
-export default function CursoLegado({ page }: { page: DisenoPage }) {
+function LegadoTab({ page }: { page: DisenoPage }) {
+  return page.legado ? (
+    <LegadoLector legado={page.legado} subjectKind={page.subjectKind} />
+  ) : (
+    <EmptyState
+      headingLevel={2}
+      title="Este curso aún no tiene legado"
+      description="Cuando se cargue el informe 2026 de este curso, lo leerás aquí."
+      data-testid="curso-sin-legado"
+    />
+  );
+}
+
+export interface CursoLegadoProps {
+  page: DisenoPage;
+  vista: CursoVista;
+  /** Learnt on the server from the database's answer to the person's own session; false when unsure. */
+  isACargo: boolean;
+  /** The signed-in person's id (their profile id), for «Salir de este curso». */
+  callerPersonId: string;
+  /** The tab «Promesas»'s list, read on the server; null on the other tabs. */
+  promesas: CursoPromesa[] | null;
+}
+
+export default function CursoLegado({ page, vista, isACargo, callerPersonId, promesas }: CursoLegadoProps) {
   return (
-    <div data-testid="curso" className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
-      <PageHeader eyebrow={`Diseño ${page.year}`} title={page.subjectLabel} description={headerLine(page)} />
-      <Tabs defaultValue="legado" className="mt-6">
-        <TabList label="Secciones del diseño">
-          <Tab value="legado">Legado</Tab>
-        </TabList>
-        <TabPanel value="legado" className="pt-4">
-          {page.legado ? (
-            <Legado legado={page.legado} subjectKind={page.subjectKind} />
+    <div data-testid="curso" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
+      <PageHeader
+        eyebrow={`Diseño ${page.year}`}
+        title={page.subjectLabel}
+        description={headerLine(page)}
+        actions={
+          isACargo ? (
+            <Button variant="primary" href={nuevaPromesaHref(page.disenoId)} data-testid="curso-hacer-promesa">
+              {HACER_PROMESA}
+            </Button>
+          ) : undefined
+        }
+      />
+      <TabLinks
+        className="mt-6"
+        label={TABS_LABEL}
+        data-testid="curso-tabs"
+        items={CURSO_VISTAS.map((v) => ({
+          href: vistaHref(page.disenoId, v),
+          label: VISTA_LABEL[v],
+          current: vista === v,
+          'data-testid': `curso-tab-${v}`,
+        }))}
+      />
+      <div className="mt-4 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
+        <div className="min-w-0" data-testid="curso-vista" data-vista={vista}>
+          {vista === 'legado' ? (
+            <LegadoTab page={page} />
+          ) : vista === 'ruta' ? (
+            <RutaCurso disenoId={page.disenoId} subjectLabel={page.subjectLabel} isACargo={isACargo} />
           ) : (
-            <EmptyState
-              headingLevel={2}
-              title="Este curso aún no tiene legado"
-              description="Cuando se cargue el informe 2026 de este curso, lo leerás aquí."
-              data-testid="curso-sin-legado"
+            <PromesasCurso
+              promesas={promesas ?? []}
+              subjectLabel={page.subjectLabel}
+              subjectKind={page.subjectKind}
+              isACargo={isACargo}
             />
           )}
-        </TabPanel>
-      </Tabs>
+        </div>
+        <aside className="min-w-0 space-y-4" aria-label={ASIDE_LABEL} data-testid="curso-aside">
+          <PersonasCurso
+            disenoId={page.disenoId}
+            subjectLabel={page.subjectLabel}
+            isACargo={isACargo}
+            callerPersonId={callerPersonId}
+            year={page.year}
+          />
+          <Conversacion disenoId={page.disenoId} />
+        </aside>
+      </div>
     </div>
   );
 }

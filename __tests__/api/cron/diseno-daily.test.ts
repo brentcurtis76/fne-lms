@@ -22,8 +22,12 @@ import handler, { config } from '../../../pages/api/cron/diseno-daily';
 const SECRET = 'secreto-de-prueba-inventado';
 const ENV = { CRON_SECRET: process.env.CRON_SECRET, CRON_API_KEY: process.env.CRON_API_KEY };
 
-function client(sweeps: Array<number | { error: unknown }>) {
+function client(sweeps: Array<number | { error: unknown }>, discard: Array<{ id: string; object_name: string }> = []) {
   const queue = [...sweeps];
+  const bucket = {
+    list: vi.fn(async () => ({ data: [], error: null })),
+    remove: vi.fn(async (names: string[]) => ({ data: names.map((name) => ({ name })), error: null })),
+  };
   return {
     rpc: vi.fn(async (fn: string) => {
       if (fn === 'diseno_sweep') {
@@ -31,8 +35,12 @@ function client(sweeps: Array<number | { error: unknown }>) {
         return typeof next === 'number' ? { data: next, error: null } : { data: null, error: next.error };
       }
       if (fn === 'diseno_job_log') return { data: null, error: null };
+      if (fn === 'diseno_uploads_to_discard') return { data: discard, error: null };
+      if (fn === 'diseno_upload_discarded') return { data: true, error: null };
       return { data: null, error: { code: 'PGRST202' } };
     }),
+    bucket,
+    storage: { from: vi.fn(() => bucket) },
   };
 }
 
@@ -105,6 +113,27 @@ describe('GET /api/cron/diseno-daily', () => {
     expect(logs[0][1]).toMatchObject({ p_job: 'hourly', p_outcome: 'ok' });
     expect(typeof logs[0][1].p_started_at).toBe('string');
     expect(logs[0][1].p_counts).toMatchObject({ swept: 4, claimed: 2 });
+  });
+
+  it('release 2: the discard step runs between the dispatch and the log, and its counts are logged', async () => {
+    const upload = '0b000000-0000-4000-8000-000000000001';
+    const db = client([0], [{ id: upload, object_name: `501/${upload}.pdf` }]);
+    mocks.dispatch.mockImplementation(async () => {
+      db.rpc.mock.calls.push(['(dispatch)', {}]);
+      return { claimed: 0, processed: 0, bellsCreated: 0, emailsSent: 0, errors: 0 };
+    });
+    mocks.createServiceRoleClient.mockReturnValue(db);
+    const answer = await call('GET', { authorization: `Bearer ${SECRET}` });
+    expect(answer.body).toMatchObject({ outcome: 'ok', discardClaimed: 1, discarded: 1, piecesRemoved: 0 });
+    const order = db.rpc.mock.calls.map(([fn]) => fn);
+    expect(order.indexOf('(dispatch)')).toBeLessThan(order.indexOf('diseno_uploads_to_discard'));
+    expect(order.indexOf('diseno_upload_discarded')).toBeLessThan(order.indexOf('diseno_job_log'));
+    expect(db.rpc).toHaveBeenCalledWith('diseno_uploads_to_discard', { p_limit: 50 });
+    expect(db.bucket.remove).toHaveBeenCalledWith([`501/${upload}.pdf`]);
+    const log = db.rpc.mock.calls.find(([fn]) => fn === 'diseno_job_log');
+    expect(log?.[1].p_counts).toMatchObject({ discardClaimed: 1, discarded: 1, piecesRemoved: 0 });
+    // The dispatcher leaves time for the discard step.
+    expect(mocks.dispatch.mock.calls[0][1].budgetMs).toBeLessThanOrEqual(42_000);
   });
 
   it('a failed sweep still dispatches and logs the run as failed', async () => {

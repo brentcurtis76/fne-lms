@@ -19,6 +19,7 @@ import { getUserRoles } from '@/utils/roleUtils';
 import { uuidSchema } from '@/lib/validation/schemas';
 import { generateActaDocument } from '@/lib/actaGenerator';
 import { todayInChile } from '@/lib/uf-service';
+import { empateEnPrimerLugar, MENSAJE_EMPATE } from '@/lib/licitaciones/empate';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   logApiRequest(req, 'licitaciones-generate-acta');
@@ -99,6 +100,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     if (!atesData || atesData.length === 0) {
       return sendAuthError(res, 'No hay ATEs con propuestas para incluir en el Acta.', 422);
+    }
+
+    // LIC-D16 (Brent, 20 Nov 2026: "Commission breaks it"): no Acta while the stored totals tie at the top;
+    // nothing is generated or stored until the commission's scores break the tie.
+    if (empateEnPrimerLugar(atesData).length > 0) {
+      return sendAuthError(res, MENSAJE_EMPATE, 409);
     }
 
     // Fetch criterios

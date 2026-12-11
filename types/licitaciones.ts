@@ -253,6 +253,8 @@ export interface LicitacionAte {
   puntaje_economico_ponderado?: number | null;
   puntaje_total?: number | null;
   es_ganador?: boolean | null;
+  /** F24b, LIC-D3: this provider is the Fundación (FNE); set in the award step. */
+  es_fne?: boolean | null;
   notas?: string | null;
   created_at: string;
   updated_at: string;
@@ -284,6 +286,8 @@ export const UpdateAteSchema = z.object({
   propuesta_size: z.number().int().positive().optional().nullable(),
   propuesta_mime_type: z.string().max(100).optional().nullable(),
   fecha_propuesta: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
+  // F24b, LIC-D3: the Fundación tick (a change of only this field is accepted up to adjudicacion_pendiente)
+  es_fne: z.boolean().optional(),
 });
 
 export type UpdateAteInput = z.infer<typeof UpdateAteSchema>;

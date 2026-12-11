@@ -81,7 +81,7 @@ beforeEach(() => {
       });
     }
     if (url.endsWith('/ates')) {
-      return Promise.resolve(ok({ data: { ates: [{ id: 'ate-1', nombre_ate: 'ATE Inventada', puntaje_total: 90 }] } }));
+      return Promise.resolve(ok({ data: { ates: [{ id: 'ate-1', nombre_ate: 'ATE Inventada', puntaje_total: 90, es_fne: true }] } }));
     }
     if (url.endsWith('/adjudicacion')) return Promise.resolve(ok({ data: {} }));
     if (url.endsWith('/generate-carta')) {

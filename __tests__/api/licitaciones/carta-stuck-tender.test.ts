@@ -31,7 +31,8 @@ vi.mock('@/lib/api-auth', async () => {
       return { data: { ...h.licitacion, ...(opArgs(req, 'update')?.[0] as object) }, error: null };
     }
     if (req.target === 'licitaciones') return { data: h.licitacion, error: null };
-    if (req.target === 'licitacion_ates') return { data: { nombre_ate: 'ATE Sintética', rut_ate: '1-9', nombre_contacto: 'Persona Inventada' }, error: null };
+    // F24b: es_fne answers the confirmation's read of the winner's Fundación tick (both cases confirm es_fne true)
+    if (req.target === 'licitacion_ates') return { data: { nombre_ate: 'ATE Sintética', rut_ate: '1-9', nombre_contacto: 'Persona Inventada', es_fne: true }, error: null };
     if (req.target === 'schools') return { data: { name: 'Escuela Inventada' }, error: null };
     if (req.target === 'clientes') return { data: { ciudad: 'Ciudad Ficticia', nombre_representante: 'Representante Inventado' }, error: null };
     if (req.target === 'licitacion_documentos' && has(req, 'insert')) return { data: { id: 'doc-1' }, error: null };

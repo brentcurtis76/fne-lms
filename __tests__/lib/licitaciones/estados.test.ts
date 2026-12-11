@@ -95,8 +95,8 @@ describe.each(TODOS)('puedeEliminarLicitacion in %s', (estado) => {
   it('not historical: allowed only before contrato_pendiente', () => {
     expect(puedeEliminarLicitacion(estado, false)).toBe(ANTES_DE_ADJUDICAR.includes(estado));
   });
-  it('a historical record: always allowed', () => {
-    expect(puedeEliminarLicitacion(estado, true)).toBe(true);
+  it('a historical record: the same rule, allowed only before contrato_pendiente', () => {
+    expect(puedeEliminarLicitacion(estado, true)).toBe(ANTES_DE_ADJUDICAR.includes(estado));
   });
 });
 
@@ -115,5 +115,23 @@ describe('puedeGenerarBases: a state that is not in the list is never refused', 
   });
   it('the sentence', () => {
     expect(MENSAJE_BASES_ADJUDICADA).toBe('La licitación ya fue adjudicada: no se pueden generar nuevas Bases.');
+  });
+});
+
+// F24b, LIC-D3: the Fundación tick may change until the tender is awarded
+import { puedeMarcarFundacion, MENSAJE_OTRA_FUNDACION } from '@/lib/licitaciones/estados';
+
+describe.each(TODOS)('puedeMarcarFundacion in %s', (estado) => {
+  it('allowed only before contrato_pendiente (adjudicacion_pendiente included)', () => {
+    expect(puedeMarcarFundacion(estado)).toBe(ANTES_DE_ADJUDICAR.includes(estado));
+  });
+});
+
+describe('puedeMarcarFundacion: a state that is not in the list is never refused', () => {
+  it.each([undefined, null, '', 'desconocido'])('%s', (estado) => {
+    expect(puedeMarcarFundacion(estado)).toBe(true);
+  });
+  it('the sentence for a second tick', () => {
+    expect(MENSAJE_OTRA_FUNDACION).toBe('Otra ATE de esta licitación ya está marcada como la Fundación.');
   });
 });

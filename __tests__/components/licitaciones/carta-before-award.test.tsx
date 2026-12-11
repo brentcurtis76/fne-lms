@@ -17,7 +17,9 @@ import Step6Adjudicacion from '@/components/licitaciones/Step6Adjudicacion';
 import Step7Contrato from '@/components/licitaciones/Step7Contrato';
 
 const fetchMock = vi.fn();
-const ATE = { id: 'ate-1', nombre_ate: 'ATE Inventada', puntaje_total: 90 };
+const ATE = { id: 'ate-1', nombre_ate: 'ATE Inventada', puntaje_total: 90, es_fne: false };
+// F24b (LIC-D3): the button offered follows the winner's Fundación tick.
+let atesList: Array<typeof ATE> = [ATE];
 
 function lic(over: Partial<LicitacionDetail> = {}): LicitacionDetail {
   return {
@@ -28,9 +30,10 @@ function lic(over: Partial<LicitacionDetail> = {}): LicitacionDetail {
 }
 
 beforeEach(() => {
+  atesList = [ATE];
   vi.stubGlobal('fetch', fetchMock);
   fetchMock.mockImplementation(async (url: string) => {
-    if (url.endsWith('/ates')) return { ok: true, json: async () => ({ data: { ates: [ATE] } }) };
+    if (url.endsWith('/ates')) return { ok: true, json: async () => ({ data: { ates: atesList } }) };
     if (url.endsWith('/generate-carta')) return { ok: true, json: async () => ({ data: { url: null } }) };
     return { ok: true, json: async () => ({ data: {} }) };
   });
@@ -38,15 +41,21 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 describe('Step 6 — the foundation award waits for the Carta', () => {
-  it('disables «Sí — Proveedor FNE» with the reason while no Carta exists; external stays enabled', async () => {
+  it('disables «Sí — Proveedor FNE» with the reason while no Carta exists (winner ticked as the Fundación)', async () => {
+    atesList = [{ ...ATE, es_fne: true }];
     render(<Step6Adjudicacion licitacion={lic()} isAdmin onRefresh={vi.fn()} />);
     const fne = await screen.findByRole('button', { name: /Proveedor FNE/ });
     expect(fne).toBeDisabled();
     expect(screen.getByText('Genere la Carta de adjudicación antes de confirmar la adjudicación.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Proveedor Externo/ })).toBeEnabled();
+  });
+
+  it('an external winner (not ticked): «Proveedor Externo» stays enabled while no Carta exists', async () => {
+    render(<Step6Adjudicacion licitacion={lic()} isAdmin onRefresh={vi.fn()} />);
+    expect(await screen.findByRole('button', { name: /Proveedor Externo/ })).toBeEnabled();
   });
 
   it('enables it once the tender carries a generated Carta', async () => {
+    atesList = [{ ...ATE, es_fne: true }];
     render(<Step6Adjudicacion licitacion={lic({ carta_adjudicacion_url: 'licitaciones/x/c.docx' })} isAdmin onRefresh={vi.fn()} />);
     expect(await screen.findByRole('button', { name: /Proveedor FNE/ })).toBeEnabled();
     expect(screen.queryByText('Genere la Carta de adjudicación antes de confirmar la adjudicación.')).not.toBeInTheDocument();

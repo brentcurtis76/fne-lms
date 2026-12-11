@@ -153,3 +153,52 @@ describe('generate-acta — a programme without active criteria (LIC-B5)', () =>
     expect(h.db.writes).toEqual([]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// F24c, LIC-D16 (Brent, 20 Nov 2026: "Commission breaks it"): no Acta for a tie at the top
+// ---------------------------------------------------------------------------
+describe('generate-acta — a tie at the top (LIC-D16)', () => {
+  const MENSAJE = 'Hay un empate en el primer lugar de la evaluación: la comisión debe resolverlo antes de generar el Acta.';
+  const ate = (id: string) => h.db.tables.licitacion_ates.find((a: any) => a.id === id);
+  const tie = () => {
+    ate(ATE_B).puntaje_total = 86;
+    ate(ATE_B).es_ganador = true;
+  };
+
+  it.each(['evaluacion_pendiente', 'adjudicacion_pendiente'])(
+    'in %s: 409 with the sentence, no file stored, no document row, no history row',
+    async (estado) => {
+      tender().estado = estado;
+      tie();
+      const r = await call();
+      expect(r.status).toBe(409);
+      expect(r.json.error).toBe(MENSAJE);
+      expect(h.db.uploads).toHaveLength(0);
+      expect(h.db.client.lastUpload).toBeNull();
+      expect(h.db.writes).toEqual([]);
+      expect(h.db.tables.licitacion_documentos).toEqual([]);
+      expect(h.db.tables.licitacion_historial).toEqual([]);
+    }
+  );
+
+  it('a provider without a proposal does not count for the tie', async () => {
+    h.db.tables.licitacion_ates.push({
+      id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', licitacion_id: LIC, nombre_ate: 'ATE Inventada C', propuesta_url: null,
+      puntaje_total: 86, es_ganador: false,
+    });
+    const r = await call();
+    expect(r.status).toBe(200);
+  });
+
+  it('a tie on second place: the Acta is generated as today', async () => {
+    h.db.tables.licitacion_ates.push({
+      id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', licitacion_id: LIC, nombre_ate: 'ATE Inventada C', rut_ate: '3-5',
+      propuesta_url: 'x/c.pdf', puntaje_total: 70, puntaje_tecnico: 70, puntaje_economico: 70, puntaje_tecnico_ponderado: 49,
+      puntaje_economico_ponderado: 21, monto_propuesto: 640.25, es_ganador: false,
+    });
+    const r = await call();
+    expect(r.status).toBe(200);
+    expect(h.db.uploads).toHaveLength(1);
+    expect(await storedXml()).toContain('ATE Inventada A');
+  });
+});

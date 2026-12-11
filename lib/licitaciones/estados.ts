@@ -48,6 +48,7 @@ export const MENSAJE_CERRADA = 'La licitación está cerrada: no se pueden agreg
 export const MENSAJE_SOLO_ANEXOS = 'La licitación está cerrada: solo se pueden agregar anexos u otros documentos.';
 export const MENSAJE_NO_ELIMINAR = 'La licitación ya fue adjudicada: no se puede eliminar.';
 export const MENSAJE_BASES_ADJUDICADA = 'La licitación ya fue adjudicada: no se pueden generar nuevas Bases.';
+export const MENSAJE_OTRA_FUNDACION = 'Otra ATE de esta licitación ya está marcada como la Fundación.';
 
 /** True when `estado` is a known state at or after `desde` in the ordered list. */
 function alcanzo(estado: string | null | undefined, desde: LicitacionEstado): boolean {
@@ -75,12 +76,18 @@ export function puedeEditarDatos(estado: string | null | undefined): boolean {
   return !alcanzo(estado, INICIO_ADJUDICADA);
 }
 
+/** F24b, LIC-D3: the Fundación tick of a provider may change until the tender is awarded (adjudicacion_pendiente included). */
+export function puedeMarcarFundacion(estado: string | null | undefined): boolean {
+  return !alcanzo(estado, INICIO_ADJUDICADA);
+}
+
 /**
  * Send-back 1: the whole tender may be deleted (with its files and rows) only
- * before it is awarded; a historical record may always be deleted by an admin.
+ * before it is awarded; a historical record follows the same rule (Brent, 20 Nov
+ * 2026: "Never deleted either"). esHistorica is kept so the callers stay as they are.
  */
 export function puedeEliminarLicitacion(estado: string | null | undefined, esHistorica: boolean): boolean {
-  return esHistorica || !alcanzo(estado, INICIO_ADJUDICADA);
+  return !alcanzo(estado, INICIO_ADJUDICADA);
 }
 
 /** Join fix 1: new bases («Generar Bases») may be generated only before the tender is awarded. */

@@ -5,6 +5,7 @@
  */
 
 import { NextApiRequest, NextApiResponse } from 'next';
+import { z } from 'zod';
 import {
   getApiUser,
   createServiceRoleClient,
@@ -25,6 +26,17 @@ import {
   calculateWeightedScores,
   rankATEs,
 } from '@/lib/evaluacionService';
+import { empateEnPrimerLugar } from '@/lib/licitaciones/empate';
+
+/**
+ * F24c send-back 1: the scores the screen cleared (a stored score whose field is now empty). They are
+ * removed, so the saved totals treat that provider as one never scored on that criterion, as the live
+ * ranking does. Optional: a request without it (an older client) removes nothing.
+ */
+const ClearedScoresSchema = z.array(z.object({
+  ate_id: z.string().uuid('UUID invalido'),
+  criterio_id: z.string().uuid('UUID invalido'),
+})).optional();
 
 /** Send-back 1 (c): the answer when any write of a save fails. */
 const INCOMPLETE_SAVE = 'No se pudo guardar la evaluación completa. Vuelva a guardar antes de generar el Acta.';
@@ -151,6 +163,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const { committee, hora_inicio, hora_fin, fecha_evaluacion, scores, montos } = parseResult.data;
 
+    const clearedParse = ClearedScoresSchema.safeParse(rawBody.cleared_scores);
+    if (!clearedParse.success) {
+      const errors = clearedParse.error.errors.map(e => `cleared_scores.${e.path.join('.')}: ${e.message}`).join('; ');
+      return sendAuthError(res, `Datos invalidos: ${errors}`, 400);
+    }
+    const clearedScores = clearedParse.data ?? [];
+
     // N46: every amount must name a provider of THIS tender (with a proposal); checked before anything is written
     const { data: atesData, error: atesError } = await serviceClient
       .from('licitacion_ates')
@@ -166,6 +185,27 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (montos.some(m => !tenderAteIds.has(m.ate_id))) {
       return sendAuthError(res, 'Datos invalidos: hay un monto para una ATE que no pertenece a esta licitación.', 400);
     }
+
+    // F24c send-back 2: every provider and criterion named in the sent and the cleared scores must belong
+    // to this tender (its providers with a proposal, its program's criteria), checked before anything is
+    // written, so a score the database would refuse never follows a removal that already happened.
+    const { data: criteriosData, error: criteriosError } = await serviceClient
+      .from('programa_evaluacion_criterios')
+      .select('id')
+      .eq('programa_id', licitacion.programa_id);
+
+    if (criteriosError) {
+      throw new Error(`Error al leer los criterios de la licitacion: ${criteriosError.message}`);
+    }
+
+    const tenderCriterioIds = new Set((criteriosData || []).map(c => String(c.id)));
+    const scoreRefs = [...scores, ...clearedScores];
+    if (scoreRefs.some(s => !tenderAteIds.has(s.ate_id) || !tenderCriterioIds.has(s.criterio_id))) {
+      return sendAuthError(res, 'Datos invalidos: hay un puntaje para una ATE o un criterio que no pertenece a esta licitación.', 400);
+    }
+
+    // LIC-D16: the providers tied at the top after this save ([] without a tie), named in the answer
+    let empate: string[] = [];
 
     // Send-back 1 (c): every write below is checked; the first failure answers 500 and nothing further is written.
     try {
@@ -202,6 +242,27 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           comentario: s.comentario ?? null,
         }));
         await saveEvaluationScores(serviceClient, licitacionId, scoresMapped, user.id);
+      }
+
+      // F24c send-back 2: the scores the screen cleared are removed only now, after the sent scores were
+      // written, so a refused write loses nothing stored. A score both cleared and sent is kept. Only this
+      // tender's rows can match. A failed removal answers 500 and leaves the cleared rows stored.
+      const sentPairs = new Set(scores.map(s => `${s.ate_id}|${s.criterio_id}`));
+      const clearedByAte = new Map<string, string[]>();
+      for (const c of clearedScores) {
+        if (sentPairs.has(`${c.ate_id}|${c.criterio_id}`)) continue;
+        clearedByAte.set(c.ate_id, [...(clearedByAte.get(c.ate_id) ?? []), c.criterio_id]);
+      }
+      for (const [ateId, criterioIds] of clearedByAte) {
+        const { error: clearError } = await serviceClient
+          .from('licitacion_evaluaciones')
+          .delete()
+          .eq('licitacion_id', licitacionId)
+          .eq('ate_id', ateId)
+          .in('criterio_id', criterioIds);
+        if (clearError) {
+          throw new Error(`Error al quitar puntajes borrados: ${clearError.message}`);
+        }
       }
 
       const atesWithMontos = montos.filter(m => m.monto_propuesto > 0);
@@ -254,16 +315,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
         // Rank ATEs
         const ranked = rankATEs(calculatedAtes.map(a => ({ id: a.id, puntaje_total: a.puntaje_total })));
+        // LIC-D16 (Brent, 20 Nov 2026: "Commission breaks it"): a tie at the top marks NO winner.
+        // The scores and totals are stored as calculated; the commission breaks the tie by its scores.
+        empate = empateEnPrimerLugar(calculatedAtes);
         const finalAtes = calculatedAtes.map(a => {
           const rank = ranked.find(r => r.id === a.id);
-          return { ...a, es_ganador: rank?.es_ganador || false };
+          return { ...a, es_ganador: empate.length > 0 ? false : (rank?.es_ganador || false) };
         });
 
         await saveCalculatedScores(serviceClient, licitacionId, finalAtes);
 
-        // A tie at the top is the owner's question (F20, 19 Nov 2026): unchanged, rankATEs marks every
-        // top score and the tender's winner is the first of them in the amounts list's order.
-        winnerId = finalAtes.find(a => a.es_ganador)?.id ?? null;
+        winnerId = empate.length > 0 ? null : (finalAtes.find(a => a.es_ganador)?.id ?? null);
       }
 
       // Update ganador_ate_id on licitacion: the winner, or empty when nobody has an amount
@@ -290,7 +352,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       user_id: user.id,
     });
 
-    return sendApiResponse(res, { saved: true }, 200);
+    return sendApiResponse(res, { saved: true, empate }, 200);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Error inesperado';
     return sendAuthError(res, 'Error al procesar evaluacion', 500, message);

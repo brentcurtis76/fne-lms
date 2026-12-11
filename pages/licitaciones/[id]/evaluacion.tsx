@@ -28,6 +28,7 @@ import {
   calculateWeightedScores,
   rankATEs,
 } from '@/lib/evaluacionService';
+import { empateEnPrimerLugar, MENSAJE_EMPATE } from '@/lib/licitaciones/empate';
 import { todayInChile } from '@/lib/uf-service';
 
 // ============================================================
@@ -102,10 +103,13 @@ function RankingPanel({
   rows,
   pesoTecnico,
   pesoEconomico,
+  empate,
 }: {
   rows: LiveRankRow[];
   pesoTecnico: number;
   pesoEconomico: number;
+  /** LIC-D16: the ids tied at the top; each reads «Empate» in the star's place */
+  empate: string[];
 }) {
   if (rows.length === 0) {
     return (
@@ -141,7 +145,9 @@ function RankingPanel({
                 className={`border-b border-gray-100 ${row.es_ganador ? 'bg-yellow-50' : ''}`}
               >
                 <td className="px-2 py-2 max-w-24 truncate">
-                  {row.es_ganador && (
+                  {empate.includes(row.id) ? (
+                    <span className="mr-1 text-yellow-700 font-semibold">Empate</span>
+                  ) : row.es_ganador && (
                     <span className="mr-1 text-yellow-500">★</span>
                   )}
                   <span className={row.es_ganador ? 'font-semibold' : ''}>{row.nombre_ate}</span>
@@ -425,6 +431,11 @@ export default function EvaluacionPage() {
 
   const liveRanking = computeLiveRanking();
 
+  // LIC-D16 (Brent, 20 Nov 2026: "Commission breaks it"): while the live totals tie at the top there is
+  // no winner, and the Acta is neither generated nor uploaded until a changed score breaks the tie.
+  const empateEnVivo = empateEnPrimerLugar(liveRanking);
+  const hayEmpate = empateEnVivo.length > 0;
+
   // ============================================================
   // Validation
   // ============================================================
@@ -472,8 +483,13 @@ export default function EvaluacionPage() {
   // ============================================================
 
   // Returns true only when the evaluation was saved (LIC-B5: «Generar Acta» stops otherwise)
-  const handleSave = async (): Promise<boolean> => {
-    if (!id || typeof id !== 'string') return false;
+  const handleSave = async (): Promise<boolean> => (await saveEvaluation()).saved;
+
+  // Saves what is on the screen; `empate` is the server's answer about a tie at the top of the saved
+  // totals (LIC-D16), [] when there is none or the save failed.
+  const saveEvaluation = async (): Promise<{ saved: boolean; empate: string[] }> => {
+    const notSaved = { saved: false, empate: [] as string[] };
+    if (!id || typeof id !== 'string') return notSaved;
 
     setSaving(true);
     try {
@@ -486,7 +502,10 @@ export default function EvaluacionPage() {
       })).filter(m => m.nombre);
 
       // Build scores array
+      // An empty score field is sent as cleared (F24c send-back 1): a stored score is then removed, so the
+      // saved totals count it as the live ranking does, as a criterion never scored.
       const scoresArr: EvaluationScore[] = [];
+      const clearedArr: Array<{ ate_id: string; criterio_id: string }> = [];
       for (const [ateId, ateScores] of Object.entries(scores)) {
         for (const [criterioId, sc] of Object.entries(ateScores)) {
           const puntaje = parseFloat(sc.puntaje);
@@ -497,6 +516,8 @@ export default function EvaluacionPage() {
               puntaje,
               comentario: sc.comentario || null,
             });
+          } else {
+            clearedArr.push({ ate_id: ateId, criterio_id: criterioId });
           }
         }
       }
@@ -515,6 +536,7 @@ export default function EvaluacionPage() {
         hora_fin: horaFin || null,
         fecha_evaluacion: fechaEvaluacion || null,
         scores: scoresArr,
+        cleared_scores: clearedArr,
         montos: montosArr,
       };
 
@@ -527,14 +549,15 @@ export default function EvaluacionPage() {
       const json = await res.json();
       if (!res.ok) {
         toast.error(json.error || 'Error al guardar evaluacion');
-        return false;
+        return notSaved;
       }
 
       toast.success('Evaluacion guardada exitosamente');
-      return true;
+      const empate: unknown = json?.data?.empate;
+      return { saved: true, empate: Array.isArray(empate) ? empate.map(String) : [] };
     } catch {
       toast.error('Error al guardar evaluacion');
-      return false;
+      return notSaved;
     } finally {
       setSaving(false);
     }
@@ -594,8 +617,20 @@ export default function EvaluacionPage() {
       return;
     }
 
+    // The same file may be chosen again after a refusal below (the control stays for another try).
+    if (fileInputRef.current) fileInputRef.current.value = '';
+
     setUploadingActa(true);
     try {
+      // LIC-D16: the advance reads the STORED totals, so what is on the screen (for example a score the
+      // commission changed to break a tie) is saved first; a failed save or a tie in the saved totals stops here.
+      const savedEval = await saveEvaluation();
+      if (!savedEval.saved) return;
+      if (savedEval.empate.length > 0) {
+        toast.error(MENSAJE_EMPATE);
+        return;
+      }
+
       // Upload the file
       const formData = new FormData();
       formData.append('file', file);
@@ -613,7 +648,6 @@ export default function EvaluacionPage() {
         return;
       }
 
-      setActaSigned(true);
       toast.success('Acta firmada subida. Avanzando estado...');
 
       // Advance state
@@ -626,10 +660,12 @@ export default function EvaluacionPage() {
 
       const advanceJson = await advanceRes.json();
       if (!advanceRes.ok) {
+        // Not marked as done: the upload control stays so the person can try again.
         toast.error(advanceJson.error || 'Error al avanzar estado');
         return;
       }
 
+      setActaSigned(true);
       toast.success('Estado avanzado a Adjudicacion Pendiente');
       router.push(`/licitaciones/${id}`);
     } catch {
@@ -1037,10 +1073,12 @@ export default function EvaluacionPage() {
                   {hasCriterios && (
                   <button
                     onClick={handleGenerateActa}
-                    disabled={generatingActa || !canGenerateActa()}
+                    disabled={generatingActa || !canGenerateActa() || hayEmpate}
                     className={BTN_SECONDARY}
                     title={
-                      !canGenerateActa()
+                      hayEmpate
+                        ? MENSAJE_EMPATE
+                        : !canGenerateActa()
                         ? 'Complete la comision y los puntajes de al menos 1 ATE para generar el Acta'
                         : undefined
                     }
@@ -1099,7 +1137,7 @@ export default function EvaluacionPage() {
                       />
                       <button
                         onClick={() => fileInputRef.current?.click()}
-                        disabled={uploadingActa || advancing}
+                        disabled={uploadingActa || advancing || hayEmpate}
                         className={BTN_PRIMARY}
                       >
                         <span className="flex items-center gap-2">
@@ -1126,7 +1164,14 @@ export default function EvaluacionPage() {
                 rows={liveRanking}
                 pesoTecnico={licitacion.peso_evaluacion_tecnica}
                 pesoEconomico={licitacion.peso_evaluacion_economica}
+                empate={empateEnVivo}
               />
+              {hayEmpate && (
+                <p className="mt-3 text-sm text-gray-700 flex items-start gap-1">
+                  <AlertTriangle size={14} className="flex-shrink-0 mt-0.5" />
+                  {MENSAJE_EMPATE}
+                </p>
+              )}
             </div>
           </div>
         </div>

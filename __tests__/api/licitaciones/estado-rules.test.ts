@@ -462,11 +462,12 @@ describe('DELETE of the whole tender (send-back 1, point 1)', () => {
     expect(wrote('licitaciones', 'delete')).toBe(true);
   });
 
-  it('a closed HISTORICAL record → 200, as today', async () => {
+  it('a closed HISTORICAL record → 409, nothing removed (Brent, 20 Nov: "Never deleted either")', async () => {
     h.estado = 'cerrada';
     const res = await del();
-    expect(res._getStatusCode()).toBe(200);
-    expect(wrote('licitaciones', 'delete')).toBe(true);
+    expect(res._getStatusCode()).toBe(409);
+    expect(res._getJSONData()).toEqual({ error: MENSAJE_NO_ELIMINAR });
+    nothingWritten();
   });
 
   it('an encargado is still refused with 403', async () => {

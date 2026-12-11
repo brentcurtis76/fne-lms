@@ -12,6 +12,7 @@ import { uuidSchema } from '@/lib/validation/schemas';
 import { AdvanceStateSchema } from '@/types/licitaciones';
 import { advanceState } from '@/lib/licitacionService';
 import notificationService from '@/lib/notificationService';
+import { empateEnPrimerLugar, MENSAJE_EMPATE } from '@/lib/licitaciones/empate';
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   logApiRequest(req, 'licitaciones-advance');
@@ -71,6 +72,22 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     const { target_estado } = parseResult.data;
+
+    // LIC-D16 (Brent, 20 Nov 2026: "Commission breaks it"): a signed Acta does not carry a tie at the top
+    // into the award; the stored totals of the providers with a proposal must not tie.
+    if (target_estado === 'adjudicacion_pendiente') {
+      const { data: atesTotales, error: atesError } = await serviceClient
+        .from('licitacion_ates')
+        .select('id, puntaje_total')
+        .eq('licitacion_id', licitacionId)
+        .not('propuesta_url', 'is', null);
+      if (atesError) {
+        return sendAuthError(res, 'Error al verificar los puntajes de la evaluacion', 500, atesError.message);
+      }
+      if (empateEnPrimerLugar(atesTotales || []).length > 0) {
+        return sendAuthError(res, MENSAJE_EMPATE, 409);
+      }
+    }
 
     // Execute state transition (validates prerequisites in service layer)
     const updated = await advanceState(serviceClient, licitacionId, target_estado, user.id);

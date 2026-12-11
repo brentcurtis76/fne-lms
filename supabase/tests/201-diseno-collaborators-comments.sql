@@ -31,11 +31,18 @@
 --   7. Bruno added again (a new row); «Salir de este curso» by Irene
 --   8. diseno_notice_check: the three new entitlements, and one case of each
 --      earlier entitlement as before
+--  8b. fourth mend of the third reading: one reminder per person and Chile
+--      day, owned by one row (diseno_reminder_day): a second row of the same
+--      day is refused for the bell and the email; the next day a new one is
+--      sent
 --   9. the readers of the legado (blocker 7: a contraparte stored on an open
---      promesa); blocker 9: the locks come before the checks; school A
---      switched off: every function refuses or answers nothing
---  10. deleting the people (authors, collaborators, the person a cargo) and
---      the schools succeeds and keeps the names
+--      promesa); blocker 9 and the first mend of the third reading: the
+--      locks (the diseño row, then the rows every check reads) come before
+--      the checks; school A switched off: every function refuses or answers
+--      nothing
+--  10. deleting the people (authors, collaborators, the person a cargo, a
+--      person reminded) and the schools succeeds and keeps the names; the
+--      reminder days go with their person and their school
 --
 -- Invented people and data only (scenario names). Synthetic/local state only.
 -- Rolls back. DO NOT run against production.
@@ -43,7 +50,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(108);
+SELECT plan(121);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -399,7 +406,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- ---------------------------------------------------------------------------
--- 0. Catalog (28)
+-- 0. Catalog (33)
 -- ---------------------------------------------------------------------------
 CREATE TEMP TABLE tb (t text PRIMARY KEY) ON COMMIT DROP;
 INSERT INTO tb VALUES ('diseno_collaborator'), ('diseno_comment');
@@ -507,6 +514,47 @@ SELECT ok(
   AND 'search_path=public, pg_temp' = ANY ((SELECT proconfig FROM pg_proc WHERE oid = f.sig::regprocedure)::text[]),
   format('%s: SECURITY DEFINER, search path pinned, EXECUTE authenticated=%s and nobody else', f.sig, f.auth_x))
 FROM fn f ORDER BY f.sig;
+
+-- The reminder day (fourth mend of the third reading; the table is created by
+-- the promesas migration, its first user): row security, no rule but the
+-- forced-password-change guard, no right for any API role, its references,
+-- its one key inside the table.
+SELECT tests.rls_enabled('public', 'diseno_reminder_day');
+SELECT is(pg_temp.sorted(ARRAY(SELECT format('%s:%s:%s', p.polname, p.polcmd, p.polroles::regrole[]::text)
+                                 FROM pg_policy p WHERE p.polrelid = 'public.diseno_reminder_day'::regclass)),
+  ARRAY['forced_password_change_guard:*:{authenticated}'],
+  'diseno_reminder_day: no rule but the forced-password-change guard');
+SELECT ok(NOT EXISTS (SELECT 1 FROM pg_class c, aclexplode(c.relacl) a
+                       WHERE c.oid = 'public.diseno_reminder_day'::regclass
+                         AND a.grantee IN (0, 'anon'::regrole, 'authenticated'::regrole, 'service_role'::regrole))
+          AND NOT EXISTS (SELECT 1 FROM unnest(ARRAY['anon', 'authenticated', 'service_role']) r,
+                                        unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) op
+                           WHERE has_table_privilege(r, 'public.diseno_reminder_day', op)),
+  'diseno_reminder_day: no API role reads or writes it');
+SELECT is(pg_temp.sorted(ARRAY(SELECT format('%s.%s>%s:%s', c.conrelid::regclass, a.attname, c.confrelid::regclass, c.confdeltype)
+                                 FROM pg_constraint c
+                                 JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+                                WHERE c.conrelid = 'public.diseno_reminder_day'::regclass AND c.contype = 'f')),
+  ARRAY['diseno_reminder_day.notice_id>diseno_notice:c', 'diseno_reminder_day.recipient_id>profiles:c'],
+  'diseno_reminder_day: it goes with its ledger row (and so with its school) and with its person');
+SELECT ok((SELECT array_agg(format('%s:%s:%s', c.conname,
+                                   CASE WHEN c.condeferrable THEN 'deferrable' ELSE 'immediate' END,
+                                   (SELECT string_agg(a.attname, ',' ORDER BY x.ord)
+                                      FROM unnest(c.conkey) WITH ORDINALITY AS x(attnum, ord)
+                                      JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = x.attnum)))
+             FROM pg_constraint c WHERE c.conrelid = 'public.diseno_reminder_day'::regclass AND c.contype = 'u')
+          = ARRAY['diseno_reminder_day_once:immediate:recipient_id,chile_day']
+          AND NOT EXISTS (SELECT 1 FROM pg_index i
+                           WHERE i.indrelid = 'public.diseno_reminder_day'::regclass
+                             AND i.indisunique AND NOT i.indisprimary
+                             AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = i.indexrelid))
+          AND obj_description('public.diseno_reminder_day'::regclass, 'pg_class') IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM pg_attribute a
+                           WHERE a.attrelid = 'public.diseno_reminder_day'::regclass AND a.attnum > 0
+                             AND NOT a.attisdropped AND a.attname <> 'id'
+                             AND col_description(a.attrelid, a.attnum) IS NULL)
+          AND NOT EXISTS (SELECT 1 FROM public.diseno_reminder_day),
+  'diseno_reminder_day: one owner per person and Chile day, a named key of the table and no other unique index; described in words; empty');
 
 -- ---------------------------------------------------------------------------
 -- Fixtures (as postgres). School A (920101) on, school B (920102) off.
@@ -999,6 +1047,83 @@ SELECT is(ARRAY[pg_temp.chk(1, 'school_directivo', 'ana', '920101'),
   'every earlier entitlement answers as before (one case each); a collaborator is a legado reader, a person who left is not');
 
 -- ---------------------------------------------------------------------------
+-- 8b. Fourth mend of the third reading: one reminder per person and Chile
+--     day (5)
+-- ---------------------------------------------------------------------------
+-- A daily reminder row written as the sweep writes it (event 11, one item:
+-- P1, still waiting for Raúl's condición and for Lucía's acceptance), leased
+-- and with its text frozen as the dispatcher leaves it before the bell. Its
+-- name goes into k.
+CREATE OR REPLACE FUNCTION pg_temp.rem(nm text, who text, occ text, waits text) RETURNS text AS $$
+DECLARE
+  v uuid;
+BEGIN
+  v := public.diseno_notice_enqueue(
+         920101, 11::smallint, 'diseno_recordatorios', occ, pg_temp.uid(who), 'notice_email', 'reminder', substr(occ, 5),
+         jsonb_build_object('count', 1, 'path', '/diseno', 'items', jsonb_build_array(jsonb_build_object(
+           'subject_label', '5 BASICO A', 'realizador_name', 'Marta Ríos', 'as', waits, 'days', 5,
+           'path', '/diseno/promesas/' || pg_temp.k('P1')))),
+         false);
+  INSERT INTO public.diseno_reminder_item
+    (item_key, recipient_id, notice_id, school_id, promesa_id, reminder_no, proposal_round, waits_as)
+  SELECT 't201r:' || nm, pg_temp.uid(who), v, 920101, p.id, 11, p.proposal_round, waits
+    FROM public.diseno_promesa p WHERE p.id = pg_temp.k('P1');
+  UPDATE public.diseno_notice n
+     SET lease_owner = 't201', lease_until = now() + interval '300 seconds',
+         title = 'Recordatorio', idempotency_key = 't201-' || v::text
+   WHERE n.id = v;
+  INSERT INTO k VALUES (nm, v);
+  RETURN nm;
+END;
+$$ LANGUAGE plpgsql;
+CREATE OR REPLACE FUNCTION pg_temp.msg() RETURNS jsonb AS $$
+  SELECT '{"from": "avisos@example.test", "to": "persona@example.test", "subject": "Recordatorio", "html": "<p>Hola</p>"}'::jsonb;
+$$ LANGUAGE sql;
+-- The name (in k) of the reminder row that owns a person's Chile day today.
+CREATE OR REPLACE FUNCTION pg_temp.day_owner(who text) RETURNS text AS $$
+  SELECT COALESCE((SELECT COALESCE(kk.name, '?')
+                     FROM public.diseno_reminder_day rd LEFT JOIN k kk ON kk.id = rd.notice_id
+                    WHERE rd.recipient_id = pg_temp.uid(who)
+                      AND rd.chile_day = (now() AT TIME ZONE 'America/Santiago')::date), '<none>');
+$$ LANGUAGE sql;
+INSERT INTO snap VALUES ('remA', pg_temp.rem('rA', 'raul', 'day:2027-03-01', 'provider'));
+INSERT INTO snap VALUES ('bellA', public.diseno_notice_bell_begin(pg_temp.k('rA'), 't201', 'ok'));
+INSERT INTO snap VALUES ('remL', pg_temp.rem('rL', 'lucia', 'day:2027-03-01', 'contraparte'));
+INSERT INTO snap VALUES ('chkL', public.diseno_notice_check(pg_temp.k('rL')));
+SELECT is(ARRAY[(SELECT v FROM snap WHERE name = 'bellA'), (SELECT v FROM snap WHERE name = 'chkL'),
+                pg_temp.day_owner('raul'), pg_temp.day_owner('lucia')],
+  ARRAY['send', 'send', 'rA', 'rL'],
+  'fourth mend: the first reminder row of a person let through on a Chile day takes the day (Raúl''s, at its bell; Lucía''s, at its check)');
+-- Before Raúl's bell is recorded, a newer reminder row of his is written.
+INSERT INTO snap VALUES ('remB', pg_temp.rem('rB', 'raul', 'day:2027-03-02', 'provider'));
+SELECT is(ARRAY[public.diseno_notice_check(pg_temp.k('rB')), public.diseno_notice_check(pg_temp.k('rA'))],
+  ARRAY['lost:reminder', 'send'],
+  '... a second reminder row of Raúl on the same day, although newer, is refused; the row that took the day keeps it');
+INSERT INTO snap VALUES ('bellB', public.diseno_notice_bell_begin(pg_temp.k('rB'), 't201', 'ok'));
+INSERT INTO snap VALUES ('mailB', public.diseno_notice_email_begin(pg_temp.k('rB'), 't201', 'ok', pg_temp.msg()) ->> 'verdict');
+SELECT is(ARRAY[(SELECT v FROM snap WHERE name = 'bellB'), (SELECT v FROM snap WHERE name = 'mailB'),
+                (SELECT concat_ws('/', n.bell_status || ':' || n.bell_code, n.email_status || ':' || n.email_code,
+                                  n.email_attempts::text)
+                   FROM public.diseno_notice n WHERE n.id = pg_temp.k('rB'))],
+  ARRAY['final', 'final', 'dropped:reminder/dropped:reminder/0'],
+  '... at dispatch its bell and its email are both dropped (lost:reminder): no second reminder bell that day');
+INSERT INTO snap VALUES ('mailA', public.diseno_notice_email_begin(pg_temp.k('rA'), 't201', 'ok', pg_temp.msg()) ->> 'verdict');
+SELECT is(ARRAY[(SELECT v FROM snap WHERE name = 'mailA'),
+                (SELECT n.email_status || '/' || n.email_attempts FROM public.diseno_notice n WHERE n.id = pg_temp.k('rA'))],
+  ARRAY['send', 'sealed/1'],
+  '... and the email of the row that owns the day still leaves: one reminder bell and one reminder email that day, of the same row');
+-- The next Chile day comes: the day taken and the email that left move back
+-- one day.
+UPDATE public.diseno_reminder_day rd SET chile_day = rd.chile_day - 1 WHERE rd.recipient_id = pg_temp.uid('raul');
+UPDATE public.diseno_notice n SET email_attempted_at = n.email_attempted_at - interval '1 day' WHERE n.id = pg_temp.k('rA');
+INSERT INTO snap VALUES ('remC', pg_temp.rem('rC', 'raul', 'day:2027-03-03', 'provider'));
+INSERT INTO snap VALUES ('chkC', public.diseno_notice_check(pg_temp.k('rC')));
+SELECT is(ARRAY[(SELECT v FROM snap WHERE name = 'chkC'), pg_temp.day_owner('raul'),
+                (SELECT count(*)::text FROM public.diseno_reminder_day rd WHERE rd.recipient_id = pg_temp.uid('raul'))],
+  ARRAY['send', 'rC', '2'],
+  '... the next Chile day a new reminder row of Raúl may be sent: it takes that day');
+
+-- ---------------------------------------------------------------------------
 -- 9. The readers of the legado; school A switched off (6)
 -- ---------------------------------------------------------------------------
 SELECT is(ARRAY(SELECT i.p || ':' || lr.entitlement
@@ -1020,22 +1145,44 @@ SELECT is(ARRAY[pg_temp.q('carla', format('SELECT public.diseno_can_read_legado(
   'blocker 7: Carla, contraparte stored on the open P2 though not the one resolved, reads the legado and diseno_legado_readers lists her once');
 UPDATE public.diseno_promesa p SET contraparte_id = pg_temp.uid('pablo'), contraparte_name = 'Pablo Rey'
  WHERE p.id = pg_temp.k('P2');
--- Blocker 9: the per-diseño lock comes before every check, and in the
--- removal the row lock too (a concurrent pair cannot run in pgTAP; the order
--- is proved on the function's text).
-SELECT ok((SELECT position('pg_advisory_xact_lock' IN p.prosrc) > 0
-                  AND position('pg_advisory_xact_lock' IN p.prosrc) < position('diseno_switch_enabled' IN p.prosrc)
-                  AND position('pg_advisory_xact_lock' IN p.prosrc) < position('diseno_is_a_cargo_for' IN p.prosrc)
-                  AND position('pg_advisory_xact_lock' IN p.prosrc) < position('diseno_resolve_contraparte' IN p.prosrc)
-                  AND position('pg_advisory_xact_lock' IN p.prosrc) < position('diseno_has_school_role_for' IN p.prosrc)
-                  AND position('pg_advisory_xact_lock' IN p.prosrc) < position('diseno_person_communities' IN p.prosrc)
+-- Blocker 9 and the first mend of the third reading: the add and the
+-- removal lock, in one fixed order, the diseño row (FOR NO KEY UPDATE, as
+-- every writer of a diseño), the people's profiles, the switch, the setting,
+-- the caller's assignment and the role rows (FOR SHARE), and only then check
+-- anything; the removal locks the collaborator row last. No advisory lock is
+-- left. A concurrent pair cannot run in pgTAP; the order is proved on the
+-- functions' text (the answers of both acts are the checks above).
+SELECT ok((SELECT position('pg_advisory_xact_lock' IN p.prosrc) = 0
+                  AND position('FROM public.diseno d WHERE d.id = p_diseno_id FOR NO KEY UPDATE;' IN p.prosrc) > 0
+                  AND position('FROM public.diseno d WHERE d.id = p_diseno_id FOR NO KEY UPDATE;' IN p.prosrc)
+                      < position('ORDER BY pf.id FOR KEY SHARE;' IN p.prosrc)
+                  AND position('ORDER BY pf.id FOR KEY SHARE;' IN p.prosrc)
+                      < position('WHERE sw.school_id = v_school FOR SHARE;' IN p.prosrc)
+                  AND position('WHERE sw.school_id = v_school FOR SHARE;' IN p.prosrc)
+                      < position('WHERE st.key = ''collaborator_scope'' FOR SHARE;' IN p.prosrc)
+                  AND position('WHERE st.key = ''collaborator_scope'' FOR SHARE;' IN p.prosrc)
+                      < position('FOR SHARE OF a;' IN p.prosrc)
+                  AND position('FOR SHARE OF a;' IN p.prosrc) < position('ORDER BY ur.id' IN p.prosrc)
+                  AND position('ORDER BY ur.id' IN p.prosrc) < position('diseno_switch_enabled' IN p.prosrc)
+                  AND position('ORDER BY ur.id' IN p.prosrc) < position('diseno_is_a_cargo_for' IN p.prosrc)
+                  AND position('ORDER BY ur.id' IN p.prosrc) < position('diseno_resolve_contraparte' IN p.prosrc)
+                  AND position('ORDER BY ur.id' IN p.prosrc) < position('diseno_has_school_role_for' IN p.prosrc)
+                  AND position('ORDER BY ur.id' IN p.prosrc) < position('diseno_person_communities' IN p.prosrc)
              FROM pg_proc p WHERE p.oid = 'public.diseno_collaborators_add(uuid, uuid[])'::regprocedure)
-          AND (SELECT position('pg_advisory_xact_lock' IN p.prosrc) > 0
-                      AND position('pg_advisory_xact_lock' IN p.prosrc) < position('FOR UPDATE' IN p.prosrc)
-                      AND position('FOR UPDATE' IN p.prosrc) < position('diseno_switch_enabled' IN p.prosrc)
-                      AND position('FOR UPDATE' IN p.prosrc) < position('diseno_is_a_cargo_for' IN p.prosrc)
+          AND (SELECT position('pg_advisory_xact_lock' IN p.prosrc) = 0
+                      AND position('FROM public.diseno d WHERE d.id = p_diseno_id FOR NO KEY UPDATE;' IN p.prosrc) > 0
+                      AND position('FROM public.diseno d WHERE d.id = p_diseno_id FOR NO KEY UPDATE;' IN p.prosrc)
+                          < position('ORDER BY pf.id FOR KEY SHARE;' IN p.prosrc)
+                      AND position('ORDER BY pf.id FOR KEY SHARE;' IN p.prosrc)
+                          < position('WHERE sw.school_id = v_school FOR SHARE;' IN p.prosrc)
+                      AND position('WHERE sw.school_id = v_school FOR SHARE;' IN p.prosrc)
+                          < position('FOR SHARE OF a;' IN p.prosrc)
+                      AND position('FOR SHARE OF a;' IN p.prosrc) < position('ORDER BY ur.id' IN p.prosrc)
+                      AND position('ORDER BY ur.id' IN p.prosrc) < position('FOR UPDATE;' IN p.prosrc)
+                      AND position('FOR UPDATE;' IN p.prosrc) < position('diseno_switch_enabled' IN p.prosrc)
+                      AND position('FOR UPDATE;' IN p.prosrc) < position('diseno_is_a_cargo_for' IN p.prosrc)
                  FROM pg_proc p WHERE p.oid = 'public.diseno_collaborator_remove(uuid, uuid)'::regprocedure),
-  'blocker 9: «Agregar personas» takes its per-diseño lock before it checks anything; the removal takes that lock and the row lock before it checks the caller''s right');
+  'first mend: «Agregar personas» locks the diseño row, the people, the switch, the setting, the caller''s assignment and the role rows, in that order, before it checks anything; the removal the diseño row, the people, the switch, the assignment and the role rows, then the collaborator row, before it checks the caller''s right; no advisory lock');
 UPDATE public.diseno_school_switch SET enabled = false WHERE school_id = 920101;
 SELECT pg_temp.snap('off');
 SELECT is(ARRAY[pg_temp.add('marta', ARRAY['carla']), pg_temp.rm('marta', 'bruno'), pg_temp.rm('bruno', 'bruno'),
@@ -1060,7 +1207,7 @@ SELECT ok(pg_temp.same('off')
   '... nothing written; an unsent notice waits');
 
 -- ---------------------------------------------------------------------------
--- 10. Deletions that work today keep working (9)
+-- 10. Deletions that work today keep working (12)
 -- ---------------------------------------------------------------------------
 UPDATE public.diseno_school_switch SET enabled = true WHERE school_id = 920101;
 SELECT is(pg_temp.add('marta', ARRAY['elena']), 'added=elena;skipped=', 'Marta adds Elena (school scope)');
@@ -1083,7 +1230,18 @@ SELECT ok((SELECT c.author_id IS NULL AND c.author_name = 'Irene Soto' AND c.res
                  FROM public.diseno_collaborator c WHERE c.person_id = pg_temp.uid('elena'))
           AND NOT EXISTS (SELECT 1 FROM public.diseno_collaborator c WHERE c.person_name = 'Irene Soto'),
   '... the comments, the resolution and Elena''s row keep the names');
+SELECT lives_ok(format('DELETE FROM public.profiles WHERE id = %L', pg_temp.uid('raul')),
+  'deleting Raúl''s profile (a person reminded, owner of two reminder days) succeeds');
+SELECT ok(NOT EXISTS (SELECT 1 FROM public.diseno_reminder_day rd
+                       WHERE rd.notice_id IN (pg_temp.k('rA'), pg_temp.k('rB'), pg_temp.k('rC')))
+          AND NOT EXISTS (SELECT 1 FROM public.diseno_notice n
+                           WHERE n.id IN (pg_temp.k('rA'), pg_temp.k('rB'), pg_temp.k('rC')))
+          AND (SELECT count(*) = 1 FROM public.diseno_reminder_day rd WHERE rd.recipient_id = pg_temp.uid('lucia')),
+  '... his reminder rows and their days went with him; Lucía''s day stays');
 SELECT lives_ok('DELETE FROM public.schools WHERE id = 920101', 'deleting school A succeeds');
+SELECT ok(NOT EXISTS (SELECT 1 FROM public.diseno_reminder_day rd WHERE rd.recipient_id = pg_temp.uid('lucia'))
+          AND NOT EXISTS (SELECT 1 FROM public.diseno_notice n WHERE n.id = pg_temp.k('rL')),
+  '... Lucía''s reminder row of school A and its day went with the school');
 SELECT ok(NOT EXISTS (SELECT 1 FROM public.diseno_collaborator WHERE school_id = 920101)
           AND NOT EXISTS (SELECT 1 FROM public.diseno_comment WHERE school_id = 920101)
           AND NOT EXISTS (SELECT 1 FROM public.diseno_comment WHERE diseno_id = pg_temp.k('d5'))

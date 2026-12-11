@@ -10,7 +10,9 @@
 --       how many promesas, drafts included, as numbers only; for the
 --       overseers of a switched-on school only
 --   * diseno_community_board(p_year)             «Diseño 2027 de mi
---       comunidad»: per growth community of the caller, the courses and vías
+--       comunidad»: per growth community of the caller (one they belong to,
+--       lead as lider_comunidad, or lead as lider_generacion of its
+--       generation), the courses and vías
 --       whose person a cargo belongs to it, their promesas from «Prometida»
 --       on as numbers, and the ones the caller may read
 --   * diseno_menu()                              which of the three entries
@@ -60,11 +62,16 @@
 -- -----------------------------------------------------------------------------
 -- 1. Internal steps (EXECUTE: nobody)
 -- -----------------------------------------------------------------------------
--- The growth communities a person belongs to now, in switched-on schools: an
--- active role at a school among the six roles of the school tie, whose
--- community is of that same school (the rule of the contrapartes migration
--- and of diseno_person_communities). A role with no community belongs to no
--- community. leads: one of those roles is lider_comunidad.
+-- The growth communities of a person now, in switched-on schools, each once:
+-- (a) those they belong to: an active role at a school among the six roles
+-- of the school tie, whose community is of that same school (the rule of the
+-- contrapartes migration and of diseno_person_communities; a role with no
+-- community belongs to no community); and (b) those they lead as
+-- lider_generacion: the communities of a generation they lead through an
+-- active lider_generacion role, of the role's own school (PRD 3.1: a
+-- lider_generacion reads «Diseño 2027 de mi comunidad»; the same person
+-- diseno_combined_can_ask_for lets ask the community's informe). leads: one
+-- of the roles of (a) is lider_comunidad of that community.
 CREATE FUNCTION public.diseno_communities_for(p_person uuid)
 RETURNS TABLE (community_id uuid, school_id integer, community_name text, leads boolean)
 LANGUAGE sql
@@ -72,23 +79,33 @@ STABLE
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
-  SELECT gc.id, gc.school_id, left(gc.name, 200),
-         bool_or(ur.role_type = 'lider_comunidad'::public.user_role_type)
-    FROM public.user_roles ur
-    JOIN public.growth_communities gc ON gc.id = ur.community_id AND gc.school_id = ur.school_id
-   WHERE p_person IS NOT NULL
-     AND ur.user_id = p_person
-     AND ur.is_active IS TRUE
-     AND ur.community_id IS NOT NULL
-     AND ur.role_type IN ('docente'::public.user_role_type, 'admin'::public.user_role_type,
-                          'consultor'::public.user_role_type, 'equipo_directivo'::public.user_role_type,
-                          'lider_generacion'::public.user_role_type, 'lider_comunidad'::public.user_role_type)
-     AND public.diseno_switch_enabled(gc.school_id)
+  SELECT gc.id, gc.school_id, left(gc.name, 200), bool_or(m.leads)
+    FROM (SELECT ur.community_id AS cid, ur.school_id AS sid,
+                 (ur.role_type = 'lider_comunidad'::public.user_role_type) AS leads
+            FROM public.user_roles ur
+           WHERE p_person IS NOT NULL
+             AND ur.user_id = p_person
+             AND ur.is_active IS TRUE
+             AND ur.community_id IS NOT NULL
+             AND ur.role_type IN ('docente'::public.user_role_type, 'admin'::public.user_role_type,
+                                  'consultor'::public.user_role_type, 'equipo_directivo'::public.user_role_type,
+                                  'lider_generacion'::public.user_role_type, 'lider_comunidad'::public.user_role_type)
+          UNION ALL
+          SELECT g.id, ur.school_id, false
+            FROM public.user_roles ur
+            JOIN public.growth_communities g ON g.generation_id = ur.generation_id AND g.school_id = ur.school_id
+           WHERE p_person IS NOT NULL
+             AND ur.user_id = p_person
+             AND ur.is_active IS TRUE
+             AND ur.role_type = 'lider_generacion'::public.user_role_type
+             AND ur.generation_id IS NOT NULL) m
+    JOIN public.growth_communities gc ON gc.id = m.cid AND gc.school_id = m.sid
+   WHERE public.diseno_switch_enabled(gc.school_id)
    GROUP BY gc.id, gc.school_id, gc.name
 $$;
 
 COMMENT ON FUNCTION public.diseno_communities_for(uuid) IS
-  'Diseño 2027, internal: the growth communities a given person belongs to now, only in switched-on schools: an active role at a school among docente, admin, consultor, equipo_directivo, lider_generacion, lider_comunidad whose community is of that school (a role with no community gives none). leads is true when one of those roles is lider_comunidad. No API role may call it.';
+  'Diseño 2027, internal: the growth communities of a given person now, only in switched-on schools, each once: those they belong to (an active role at a school among docente, admin, consultor, equipo_directivo, lider_generacion, lider_comunidad whose community is of that school; a role with no community gives none) and those they lead as lider_generacion (the communities of a generation of an active lider_generacion role of theirs, of that role''s school). leads is true when one of their roles is lider_comunidad of that community (a lider_generacion who only leads it through the generation: false). No API role may call it.';
 
 REVOKE ALL ON FUNCTION public.diseno_communities_for(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
@@ -270,7 +287,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION public.diseno_menu_for(uuid) IS
-  'Diseño 2027, internal: the menu answer for a given person: {"diseno": diseno_home_has_anything_for, "comunidad": they lead or belong to a growth community of a switched-on school (diseno_communities_for), "colegio": they oversee at least one switched-on school (an active admin: any school switched on), "year": the design year}. No API role may call it.';
+  'Diseño 2027, internal: the menu answer for a given person: {"diseno": diseno_home_has_anything_for, "comunidad": they belong to a growth community of a switched-on school or lead it, as its lider_comunidad or as lider_generacion of its generation (diseno_communities_for), "colegio": they oversee at least one switched-on school (an active admin: any school switched on), "year": the design year}. No API role may call it.';
 
 REVOKE ALL ON FUNCTION public.diseno_menu_for(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
@@ -439,7 +456,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_community_board(integer) IS
-  'Diseño 2027: «Diseño 2027 de mi comunidad» for the caller, for a year (default: the design year). {"year", "comunidades": [{"community_id", "community_name", "school_id", "school_name", "is_leader", "puede_pedir_informe" (diseno_combined_can_ask for that community), "cursos": [{"diseno_id" (only when the caller reads its legado, else null), "subject_kind", "subject_label", "a_cargo_name", "por_estado": {state: number} (from «Prometida» on only), "promesas": [{"promesa_id", "practica_name", "state", "proximo_hito": null or {"nombre", "fecha_fin"}}] (only those the caller may read)}]}]}. Communities: those the caller belongs to or leads through an active role, in switched-on schools; courses and vías: those whose person a cargo now belongs to the community. No draft, proposal or returned promesa, not even as a number. {"year", "comunidades": []} for anybody without a community.';
+  'Diseño 2027: «Diseño 2027 de mi comunidad» for the caller, for a year (default: the design year). {"year", "comunidades": [{"community_id", "community_name", "school_id", "school_name", "is_leader", "puede_pedir_informe" (diseno_combined_can_ask for that community), "cursos": [{"diseno_id" (only when the caller reads its legado, else null), "subject_kind", "subject_label", "a_cargo_name", "por_estado": {state: number} (from «Prometida» on only), "promesas": [{"promesa_id", "practica_name", "state", "proximo_hito": null or {"nombre", "fecha_fin"}}] (only those the caller may read)}]}]}. Communities: those the caller belongs to or leads through an active role (a lider_generacion: every community of their generation in the role''s school; is_leader stays true only for a lider_comunidad of the community), in switched-on schools; courses and vías: those whose person a cargo now belongs to the community. No draft, proposal or returned promesa, not even as a number. {"year", "comunidades": []} for anybody without a community.';
 
 REVOKE ALL ON FUNCTION public.diseno_community_board(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_community_board(integer) TO authenticated;
@@ -566,7 +583,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION public.diseno_menu() IS
-  'Diseño 2027: which menu entries the caller gets: {"diseno": «Diseño 2027» (diseno_home_has_anything), "comunidad": «Diseño 2027 de mi comunidad» (the caller leads or belongs to a growth community of a switched-on school), "colegio": «Diseño 2027 del colegio» (the caller oversees a switched-on school: equipo directivo, assigned consultor; an FNE admin when any school is on), "year": the year for the names}. A person tied only to switched-off schools gets three times false.';
+  'Diseño 2027: which menu entries the caller gets: {"diseno": «Diseño 2027» (diseno_home_has_anything), "comunidad": «Diseño 2027 de mi comunidad» (the caller belongs to a growth community of a switched-on school or leads it, as its lider_comunidad or as lider_generacion of its generation), "colegio": «Diseño 2027 del colegio» (the caller oversees a switched-on school: equipo directivo, assigned consultor; an FNE admin when any school is on), "year": the year for the names}. A person tied only to switched-off schools gets three times false.';
 
 REVOKE ALL ON FUNCTION public.diseno_menu() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_menu() TO authenticated;

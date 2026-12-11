@@ -23,6 +23,11 @@
 --   6. a new draft changes no number on the community board; another
 --      community, the outsider of a switched-off school and people with no
 --      community get nothing
+--  6b. fifth mend of the third reading: a lider_generacion with no community
+--      role gets «de mi comunidad» and the communities of the generation
+--      they lead (of the role's school, switched on), not another
+--      generation's, not a switched-off school's; each community once; the
+--      same communities diseno_combined_can_ask_for lets them ask
 --   7. comments to answer for the person a cargo
 --   8. a removed collaborator: false again
 --   9. school A switched off: everybody three times false, empty homes (both
@@ -35,7 +40,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(66);
+SELECT plan(69);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -834,6 +839,63 @@ SELECT ok(strpos(r, pg_temp.k('P1')::text) > 0
           AND pg_temp.cbt(pg_temp.cbraw('carla', 2028)) = 'C1[false,false]{}',
   'Carla''s answer holds no draft, no condición, no evidence and no hito evidence; another year lists no course')
 FROM (SELECT pg_temp.cbraw('carla')::text AS r) z;
+
+-- ---------------------------------------------------------------------------
+-- 6b. Fifth mend of the third reading: the generation's leader (3)
+-- ---------------------------------------------------------------------------
+-- Two more schools with generations: C (920203, on) with generations GA and
+-- GX, D (920204, off) with generation GB; one community per generation.
+-- Gema leads GA (at C) and GB (at D) and has no community role; Olga leads
+-- only GB (at D); Teresa leads GA and teaches in its community CGA.
+INSERT INTO ids SELECT p, tests.create_supabase_user('d27e_' || p, 'd27e-' || p || '@example.test')
+FROM unnest(ARRAY['gema', 'olga', 'tere']) p;
+INSERT INTO public.profiles (id, name, email)
+SELECT pg_temp.uid(p), n, 'd27e-' || p || '@example.test' FROM (VALUES
+  ('gema', 'Gema Ortiz'), ('olga', 'Olga Pino'), ('tere', 'Teresa Vega')) v(p, n)
+ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, email = EXCLUDED.email;
+INSERT INTO public.schools (id, name) VALUES
+  (920203, 'D27E Colegio Los Boldos (pgTAP 202)'),
+  (920204, 'D27E Escuela El Quillay (pgTAP 202)')
+ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.diseno_school_switch (school_id, enabled) VALUES (920203, true), (920204, false);
+INSERT INTO k VALUES
+  ('GA', '20200000-0000-4000-8000-0000000006a1'), ('GX', '20200000-0000-4000-8000-0000000006a2'),
+  ('GB', '20200000-0000-4000-8000-0000000006b1'),
+  ('CGA', '20200000-0000-4000-8000-0000000007a1'), ('CGX', '20200000-0000-4000-8000-0000000007a2'),
+  ('CGB', '20200000-0000-4000-8000-0000000007b1');
+INSERT INTO public.generations (id, school_id, name) VALUES
+  (pg_temp.k('GA'), 920203, 'D27E Generación Tractor (pgTAP 202)'),
+  (pg_temp.k('GX'), 920203, 'D27E Generación Innova (pgTAP 202)'),
+  (pg_temp.k('GB'), 920204, 'D27E Generación Quillay (pgTAP 202)');
+INSERT INTO public.growth_communities (id, generation_id, school_id, name) VALUES
+  (pg_temp.k('CGA'), pg_temp.k('GA'), 920203, 'D27E Comunidad Boldos Norte (pgTAP 202)'),
+  (pg_temp.k('CGX'), pg_temp.k('GX'), 920203, 'D27E Comunidad Boldos Sur (pgTAP 202)'),
+  (pg_temp.k('CGB'), pg_temp.k('GB'), 920204, 'D27E Comunidad Quillay (pgTAP 202)');
+INSERT INTO public.user_roles (user_id, role_type, school_id, generation_id, community_id, is_active)
+SELECT pg_temp.uid(p), r::public.user_role_type, s, pg_temp.k(g), pg_temp.k(c), true FROM (VALUES
+  ('gema', 'lider_generacion', 920203, 'GA',      NULL::text),
+  ('gema', 'lider_generacion', 920204, 'GB',      NULL),
+  ('olga', 'lider_generacion', 920204, 'GB',      NULL),
+  ('tere', 'lider_generacion', 920203, 'GA',      NULL),
+  ('tere', 'docente',          920203, NULL,      'CGA')) v(p, r, s, g, c);
+SELECT is(ARRAY[pg_temp.menu('gema'), pg_temp.menu('olga'), pg_temp.menu('tere')],
+  ARRAY['false/true/false/2027', 'false/false/false/2027', 'false/true/false/2027'],
+  'fifth mend: Gema, who only leads generations, gets «de mi comunidad»; Olga, who leads only a generation of a switched-off school, does not');
+SELECT is(ARRAY[pg_temp.cb('gema'), pg_temp.cb('olga'), pg_temp.cb('tere')],
+  ARRAY['CGA[false,true]{}', '', 'CGA[false,true]{}'],
+  '... her board lists the community of the generation she leads at the switched-on school (not another generation''s, not the switched-off school''s), as no lider_comunidad, able to ask its informe; Teresa, who also belongs to it, gets it once');
+SELECT ok(public.diseno_combined_can_ask_for(pg_temp.uid('gema'), 920203, pg_temp.k('CGA'))
+          AND NOT public.diseno_combined_can_ask_for(pg_temp.uid('gema'), 920203, pg_temp.k('CGX'))
+          AND NOT public.diseno_combined_can_ask_for(pg_temp.uid('gema'), 920204, pg_temp.k('CGB'))
+          AND NOT public.diseno_combined_can_ask_for(pg_temp.uid('olga'), 920204, pg_temp.k('CGB'))
+          AND ARRAY(SELECT c.community_id || ':' || c.leads FROM public.diseno_communities_for(pg_temp.uid('gema')) c)
+              = ARRAY[pg_temp.k('CGA') || ':false']
+          AND NOT EXISTS (SELECT 1 FROM public.diseno_communities_for(pg_temp.uid('olga')))
+          AND ARRAY(SELECT c.community_id || ':' || c.leads FROM public.diseno_communities_for(pg_temp.uid('tere')) c)
+              = ARRAY[pg_temp.k('CGA') || ':false'],
+  '... exactly the communities diseno_combined_can_ask_for lets them ask, each once, none led as lider_comunidad');
+-- School C goes off again: the later sections count switched-on schools.
+UPDATE public.diseno_school_switch SET enabled = false WHERE school_id = 920203;
 
 -- ---------------------------------------------------------------------------
 -- 7. Comments to answer, for the person a cargo (6)

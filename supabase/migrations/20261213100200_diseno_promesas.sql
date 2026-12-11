@@ -18,6 +18,8 @@
 --   * public.diseno_transition       the whole state table, rows of release 4
 --                                    included and marked with their release
 --   * public.diseno_reminder_item    which reminder items were already sent
+--   * public.diseno_reminder_day     which reminder row owns a person's Chile
+--                                    day (one reminder per person per day)
 --   * diseno_promesa_save (writing a draft) and diseno_promesa_act (every
 --     other act of release 3, revocation included)
 --   * the helpers diseno_is_promesa_contraparte(_for),
@@ -39,14 +41,14 @@
 --   Schools: CASCADE. Every reference between the new rows: CASCADE, except
 --   «en apoyo de» and «nace de», which are information only (SET NULL). People
 --   named in a promesa (its contraparte, a provider, the frozen realizador,
---   who acted): SET NULL, with the name kept beside it. A reminder item goes
---   with its person and its ledger row. Nothing references a course, a
+--   who acted): SET NULL, with the name kept beside it. A reminder item and
+--   a reminder day go with their person and their ledger row. Nothing references a course, a
 --   community or a registro; the práctica's module id is a copy, no link.
 --
 -- RIGHTS
 --   Every new table: row security on, the forced-password-change guard,
 --   everything revoked, then SELECT to authenticated under one rule (none for
---   the reminder items). No role writes them directly; only the definer acts
+--   the reminder items and the reminder days). No role writes them directly; only the definer acts
 --   do. Every function: fixed search path, everything revoked, then only the
 --   EXECUTE grants named beside it. With a school's switch off every function
 --   refuses or answers nothing for it, exactly as for a school that is not
@@ -310,6 +312,23 @@ CREATE INDEX diseno_reminder_item_recipient_idx ON public.diseno_reminder_item (
 CREATE INDEX diseno_reminder_item_promesa_idx ON public.diseno_reminder_item (promesa_id);
 CREATE INDEX diseno_reminder_item_school_idx ON public.diseno_reminder_item (school_id);
 
+-- The Chile day of a person's reminder: the one daily reminder row that owns
+-- it. The first reminder row of a person that the check lets through on a
+-- Chile day takes the day here; every other reminder row of that person and
+-- day is then refused, for the bell and the email alike.
+CREATE TABLE public.diseno_reminder_day (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  recipient_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  chile_day    date NOT NULL,
+  notice_id    uuid NOT NULL REFERENCES public.diseno_notice(id) ON DELETE CASCADE,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  -- One owner per person and Chile day; a second one is refused with 23505
+  -- (the check inserts with ON CONFLICT DO NOTHING and reads the owner).
+  CONSTRAINT diseno_reminder_day_once UNIQUE (recipient_id, chile_day)
+);
+
+CREATE INDEX diseno_reminder_day_notice_idx ON public.diseno_reminder_day (notice_id);
+
 ALTER TABLE public.diseno_promesa ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.diseno_promesa_terms ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.diseno_condicion ENABLE ROW LEVEL SECURITY;
@@ -317,6 +336,7 @@ ALTER TABLE public.diseno_hito ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.diseno_promesa_act ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.diseno_transition ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.diseno_reminder_item ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.diseno_reminder_day ENABLE ROW LEVEL SECURITY;
 SELECT public.apply_forced_password_change_guard('public', 'diseno_promesa');
 SELECT public.apply_forced_password_change_guard('public', 'diseno_promesa_terms');
 SELECT public.apply_forced_password_change_guard('public', 'diseno_condicion');
@@ -324,6 +344,7 @@ SELECT public.apply_forced_password_change_guard('public', 'diseno_hito');
 SELECT public.apply_forced_password_change_guard('public', 'diseno_promesa_act');
 SELECT public.apply_forced_password_change_guard('public', 'diseno_transition');
 SELECT public.apply_forced_password_change_guard('public', 'diseno_reminder_item');
+SELECT public.apply_forced_password_change_guard('public', 'diseno_reminder_day');
 
 REVOKE ALL ON TABLE public.diseno_promesa FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.diseno_promesa_terms FROM PUBLIC, anon, authenticated, service_role;
@@ -333,6 +354,7 @@ REVOKE ALL ON TABLE public.diseno_promesa_act FROM PUBLIC, anon, authenticated, 
 REVOKE ALL ON SEQUENCE public.diseno_promesa_act_id_seq FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.diseno_transition FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON TABLE public.diseno_reminder_item FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON TABLE public.diseno_reminder_day FROM PUBLIC, anon, authenticated, service_role;
 
 COMMENT ON TABLE public.diseno_promesa IS
   'Diseño 2027: a promesa of the person a cargo of a diseño for one práctica of its ruta. Written only by diseno_promesa_save and diseno_promesa_act (and the contraparte hook). The realizador of an open promesa is not stored: it is the person a cargo of the diseño now; a final promesa (revocada, cumplida, cerrada_con_reparacion) keeps the realizador and the growth communities frozen when it closed. One open promesa per práctica and diseño. A draft is read by its person a cargo (and, from the next release part, the collaborators) only; from «Propuesta» also by its contraparte and the people named in its condiciones; from «Prometida» on also by its audience and the overseers of the school. Never deleted except with its school: a deleted draft is marked.';
@@ -471,6 +493,13 @@ COMMENT ON COLUMN public.diseno_reminder_item.reminder_no IS 'The reminder (11; 
 COMMENT ON COLUMN public.diseno_reminder_item.proposal_round IS 'The round of the proposal the item is about.';
 COMMENT ON COLUMN public.diseno_reminder_item.waits_as IS 'contraparte (an answer to the proposal) or provider (an answer to a condición).';
 COMMENT ON COLUMN public.diseno_reminder_item.created_at IS 'When it was listed in its ledger row (moved: when it was listed again).';
+
+COMMENT ON TABLE public.diseno_reminder_day IS
+  'Diseño 2027: which daily reminder row owns a person''s Chile day. The first reminder row of a person that diseno_notice_check lets through on a Chile day takes the day here (under the check''s per-person lock); from then on that row may be sent that day, by bell and by email, and every other reminder row of the same person and day is refused (lost:reminder) for both. So a person gets at most one reminder bell and one reminder email per Chile day, both of the same row. Written only by diseno_notice_check; no API role reads or writes it. Rows go with their person and with their ledger row (and so with the school).';
+COMMENT ON COLUMN public.diseno_reminder_day.recipient_id IS 'The person reminded. The row goes with that person.';
+COMMENT ON COLUMN public.diseno_reminder_day.chile_day IS 'The day in Chile (America/Santiago) the check ran on.';
+COMMENT ON COLUMN public.diseno_reminder_day.notice_id IS 'The reminder row (diseno_notice) that owns the day. The row goes with it.';
+COMMENT ON COLUMN public.diseno_reminder_day.created_at IS 'When the day was taken.';
 
 -- -----------------------------------------------------------------------------
 -- 2. The state table (the whole of the data design's 7.1; release 4 rows are
@@ -797,24 +826,6 @@ COMMENT ON FUNCTION public.diseno_in_audience_for(uuid, uuid) IS
 
 REVOKE ALL ON FUNCTION public.diseno_in_audience_for(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
 
-CREATE FUNCTION public.diseno_in_audience(p_promesa_id uuid)
-RETURNS boolean
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = public, pg_temp
-AS $$
-  SELECT public.diseno_in_audience_for(auth.uid(), p_promesa_id)
-     AND EXISTS (SELECT 1 FROM public.diseno_promesa pr
-                  WHERE pr.id = p_promesa_id AND public.diseno_switch_enabled(pr.school_id))
-$$;
-
-COMMENT ON FUNCTION public.diseno_in_audience(uuid) IS
-  'Diseño 2027: whether the caller belongs to the audience of a promesa of a switched-on school (diseno_in_audience_for). False alike for "does not exist", "off" and "not yours".';
-
-REVOKE ALL ON FUNCTION public.diseno_in_audience(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.diseno_in_audience(uuid) TO authenticated;
-
 -- Who may read a promesa now (DD 8.2, the sketch).
 CREATE FUNCTION public.diseno_can_read_promesa_for(p_person uuid, p_promesa_id uuid)
 RETURNS boolean
@@ -859,6 +870,30 @@ COMMENT ON FUNCTION public.diseno_can_read_promesa(uuid) IS
 
 REVOKE ALL ON FUNCTION public.diseno_can_read_promesa(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_can_read_promesa(uuid) TO authenticated;
+
+-- The caller form of the audience (after the reader it needs).
+CREATE FUNCTION public.diseno_in_audience(p_promesa_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  -- Only for a promesa the caller may read now: a draft, a proposal or a
+  -- returned promesa they may not read answers exactly as an id that does
+  -- not exist. diseno_in_audience_for stays as it is for the rules that need
+  -- it.
+  SELECT public.diseno_in_audience_for(auth.uid(), p_promesa_id)
+     AND EXISTS (SELECT 1 FROM public.diseno_promesa pr
+                  WHERE pr.id = p_promesa_id AND public.diseno_switch_enabled(pr.school_id))
+     AND public.diseno_can_read_promesa_for(auth.uid(), p_promesa_id)
+$$;
+
+COMMENT ON FUNCTION public.diseno_in_audience(uuid) IS
+  'Diseño 2027: whether the caller belongs to the audience of a promesa of a switched-on school (diseno_in_audience_for) that the caller may read now (diseno_can_read_promesa_for). False alike for "does not exist", "off", "not yours" and a promesa the caller may not read now (a draft, a proposal or a returned promesa of which they are only audience).';
+
+REVOKE ALL ON FUNCTION public.diseno_in_audience(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.diseno_in_audience(uuid) TO authenticated;
 
 -- Who reads the whole history of a promesa, earlier steps included: the
 -- people of the course and of the promesa (DD 8.2; For Brent 15.3 point 2,
@@ -1979,7 +2014,9 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-  r record;
+  r       record;
+  v_day   date;
+  v_owner uuid;
 BEGIN
   SELECT n.school_id, n.recipient_id, n.entitlement, n.entitlement_ref, n.occurrence
     INTO r
@@ -2144,9 +2181,11 @@ BEGIN
   -- A daily reminder row (event 11).
   --   One reminder per person per Chile day, also after an outage: it is
   --   refused when another reminder row of the same person was already sent
-  --   (its email attempted, or its bell created) on this Chile day, or when a
-  --   newer reminder row of that person is still pending: only the newest
-  --   pending one may be sent.
+  --   (its email attempted, or its bell created) on this Chile day; then the
+  --   day is reserved (diseno_reminder_day): the first reminder row of the
+  --   person that gets this far on a Chile day, being the newest one still
+  --   pending, takes the day, and from then on only that row may be sent that
+  --   day, by bell and by email alike; every other one is refused.
   --   And it is sent only when EVERY item it lists still holds for this
   --   person: the promesa still waits, in the same round, for them in the
   --   part the item names (as contraparte: not yet accepted, a valid
@@ -2161,6 +2200,7 @@ BEGIN
     -- reads what the first wrote (the function is VOLATILE, so each query
     -- below reads after the wait).
     PERFORM pg_advisory_xact_lock(hashtext('diseno_reminder_send'), hashtext(r.recipient_id::text));
+    v_day := (now() AT TIME ZONE 'America/Santiago')::date;
     IF EXISTS (SELECT 1 FROM public.diseno_notice o
                 WHERE o.event_type = 'diseno_recordatorios'
                   AND o.recipient_id = r.recipient_id
@@ -2171,13 +2211,6 @@ BEGIN
                        OR (o.bell_status IN ('created', 'duplicate') AND o.bell_at IS NOT NULL
                            AND (o.bell_at AT TIME ZONE 'America/Santiago')::date
                                = (now() AT TIME ZONE 'America/Santiago')::date)))
-       OR EXISTS (SELECT 1 FROM public.diseno_notice o
-                   WHERE o.event_type = 'diseno_recordatorios'
-                     AND o.recipient_id = r.recipient_id
-                     AND o.id <> p_notice_id
-                     AND o.status <> 'closed'
-                     AND (o.bell_status = 'pending' OR o.email_status = 'pending')
-                     AND o.occurrence COLLATE "C" > r.occurrence COLLATE "C")
        OR NOT EXISTS (SELECT 1 FROM public.diseno_reminder_item ri WHERE ri.notice_id = p_notice_id)
        OR EXISTS (
             SELECT 1
@@ -2216,6 +2249,38 @@ BEGIN
                                   AND '/diseno/promesas/' || ri.promesa_id::text = i.item ->> 'path')) THEN
       RETURN 'lost:reminder';
     END IF;
+    -- The day's owner, when the day is taken already: that row is sent (its
+    -- bell and its email, even if a newer row waits meanwhile); any other
+    -- reminder row of the person is refused for this day.
+    SELECT rd.notice_id INTO v_owner
+      FROM public.diseno_reminder_day rd
+     WHERE rd.recipient_id = r.recipient_id AND rd.chile_day = v_day;
+    IF v_owner IS NOT NULL THEN
+      IF v_owner = p_notice_id THEN
+        RETURN 'send';
+      END IF;
+      RETURN 'lost:reminder';
+    END IF;
+    -- The day is free: only the newest pending reminder row of the person
+    -- may take it.
+    IF EXISTS (SELECT 1 FROM public.diseno_notice o
+                WHERE o.event_type = 'diseno_recordatorios'
+                  AND o.recipient_id = r.recipient_id
+                  AND o.id <> p_notice_id
+                  AND o.status <> 'closed'
+                  AND (o.bell_status = 'pending' OR o.email_status = 'pending')
+                  AND o.occurrence COLLATE "C" > r.occurrence COLLATE "C") THEN
+      RETURN 'lost:reminder';
+    END IF;
+    INSERT INTO public.diseno_reminder_day (recipient_id, chile_day, notice_id)
+    VALUES (r.recipient_id, v_day, p_notice_id)
+    ON CONFLICT (recipient_id, chile_day) DO NOTHING;
+    SELECT rd.notice_id INTO v_owner
+      FROM public.diseno_reminder_day rd
+     WHERE rd.recipient_id = r.recipient_id AND rd.chile_day = v_day;
+    IF v_owner IS DISTINCT FROM p_notice_id THEN
+      RETURN 'lost:reminder';
+    END IF;
     RETURN 'send';
   END IF;
 
@@ -2224,7 +2289,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_notice_check(uuid) IS
-  'Diseño 2027, internal: whether a ledger row may be sent now. send; defer:off (school switched off) or defer:no_tie (no tie to the school: the row waits); lost:<entitlement> (the entitlement no longer holds: the channel ends). Knows school_directivo (an active equipo directivo of the school), informe_person (an active person of the informe named by the reference, while it has a current version and the person may read it), fne_loader (an active admin, or an assigned consultor of the school), a_cargo (the person a cargo now of the diseño named by the reference), legado_reader (reads the legado of that diseño now), contraparte_assignment (the person a cargo or the contraparte of the assignment named by the reference: while it is active for a cp: occurrence, once ended for a cpend: occurrence), directivo_waiting (an active equipo directivo of the school, while the diseño named by the reference has a person a cargo and no contraparte resolves), promesa_contraparte (the contraparte of the promesa named by the reference, not a draft, not deleted), provider (named in the condición referenced, not removed, of open or agreed terms of a promesa that is not a draft), realizador (of the promesa referenced: the person a cargo now while open, the frozen realizador once final), audience (may read the promesa referenced now) and reminder (a daily reminder row, sent only when every item it lists still holds: the promesa still waits, in the same round, for this person in the part the item names, they may read it now and its realizador has an active role; and only one per person per Chile day: refused when another reminder row of the person was already sent that Chile day, its email attempted or its bell created, or when a newer reminder row of the person is still pending; the check of a reminder row takes a per-person transaction lock first, so two reminder rows of one person are checked one after the other); an unknown kind answers lost:unknown_kind. Called only by the two _begin functions.';
+  'Diseño 2027, internal: whether a ledger row may be sent now. send; defer:off (school switched off) or defer:no_tie (no tie to the school: the row waits); lost:<entitlement> (the entitlement no longer holds: the channel ends). Knows school_directivo (an active equipo directivo of the school), informe_person (an active person of the informe named by the reference, while it has a current version and the person may read it), fne_loader (an active admin, or an assigned consultor of the school), a_cargo (the person a cargo now of the diseño named by the reference), legado_reader (reads the legado of that diseño now), contraparte_assignment (the person a cargo or the contraparte of the assignment named by the reference: while it is active for a cp: occurrence, once ended for a cpend: occurrence), directivo_waiting (an active equipo directivo of the school, while the diseño named by the reference has a person a cargo and no contraparte resolves), promesa_contraparte (the contraparte of the promesa named by the reference, not a draft, not deleted), provider (named in the condición referenced, not removed, of open or agreed terms of a promesa that is not a draft), realizador (of the promesa referenced: the person a cargo now while open, the frozen realizador once final), audience (may read the promesa referenced now) and reminder (a daily reminder row, sent only when every item it lists still holds: the promesa still waits, in the same round, for this person in the part the item names, they may read it now and its realizador has an active role; and only one per person per Chile day: refused when another reminder row of the person was already sent that Chile day, its email attempted or its bell created; then the Chile day is reserved in diseno_reminder_day: the first reminder row of the person that gets this far on a day, being the newest one still pending, takes the day, and from then on that row alone may be sent that day, by bell and by email, every other reminder row of the person answering lost:reminder for that day; the check of a reminder row takes a per-person transaction lock first, so two reminder rows of one person are checked one after the other); an unknown kind answers lost:unknown_kind. Called only by the two _begin functions.';
 
 REVOKE ALL ON FUNCTION public.diseno_notice_check(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
@@ -2299,6 +2364,8 @@ DECLARE
   v_total integer;
   v_pay   jsonb;
   v_nid   uuid;
+  v_people uuid[];
+  v_locked uuid[];
 BEGIN
   FOR r IN
     SELECT a.school_id, a.year, a.course_year_id, a.area
@@ -2361,27 +2428,58 @@ BEGIN
   -- items no longer held, or a newer row was sent instead): such an item is
   -- free again and moves to the new row.
   v_day := to_char(v_today, 'YYYY-MM-DD');
+  -- The people of this batch.
+  SELECT COALESCE(array_agg(x.person_id ORDER BY x.person_id), '{}'::uuid[])
+    INTO v_people
+    FROM (SELECT u.person_id
+            FROM public.diseno_reminder11_due(v_today) u
+           WHERE NOT EXISTS (SELECT 1 FROM public.diseno_reminder_item ri
+                               JOIN public.diseno_notice rn ON rn.id = ri.notice_id
+                              WHERE ri.item_key = u.item_key
+                                AND NOT (rn.bell_status IN ('dropped', 'expired')
+                                         AND rn.email_status IN ('dropped', 'expired', 'not_applicable')))
+             AND NOT EXISTS (SELECT 1 FROM public.diseno_notice n
+                              WHERE n.event_type = 'diseno_recordatorios'
+                                AND n.occurrence = 'day:' || v_day
+                                AND n.recipient_id = u.person_id)
+           GROUP BY u.person_id
+           ORDER BY u.person_id
+           LIMIT v_max) x;
+  -- The whole lock set of the batch, BEFORE any item is written, in the
+  -- order every writer of a contraparte or a promesa keeps (the assign act
+  -- and row 30): first the diseño rows of every promesa an item of the batch
+  -- may name, in id order, then those promesa rows, diseño by diseño in id
+  -- order (the share lock the items' references take anyway). FOR SHARE on
+  -- a diseño row makes an assignment, a choice, a save or an act on it wait
+  -- until this step ends (and this step waits for one already running); the
+  -- items written below name only these promesas, so no lock is taken later
+  -- in another order. A promesa that becomes due meanwhile waits for the
+  -- next run.
+  SELECT COALESCE(array_agg(DISTINCT u.promesa_id), '{}'::uuid[])
+    INTO v_locked
+    FROM public.diseno_reminder11_due(v_today) u
+   WHERE u.person_id = ANY (v_people);
+  PERFORM 1
+     FROM public.diseno d
+    WHERE d.id IN (SELECT pr.diseno_id FROM public.diseno_promesa pr WHERE pr.id = ANY (v_locked))
+    ORDER BY d.id
+      FOR SHARE OF d;
+  PERFORM 1
+     FROM public.diseno_promesa pr
+    WHERE pr.id = ANY (v_locked)
+    ORDER BY pr.diseno_id, pr.id
+      FOR KEY SHARE;
   FOR r IN
-    SELECT u.person_id
-      FROM public.diseno_reminder11_due(v_today) u
-     WHERE NOT EXISTS (SELECT 1 FROM public.diseno_reminder_item ri
-                         JOIN public.diseno_notice rn ON rn.id = ri.notice_id
-                        WHERE ri.item_key = u.item_key
-                          AND NOT (rn.bell_status IN ('dropped', 'expired')
-                                   AND rn.email_status IN ('dropped', 'expired', 'not_applicable')))
-       AND NOT EXISTS (SELECT 1 FROM public.diseno_notice n
-                        WHERE n.event_type = 'diseno_recordatorios'
-                          AND n.occurrence = 'day:' || v_day
-                          AND n.recipient_id = u.person_id)
-     GROUP BY u.person_id
-     ORDER BY u.person_id
-     LIMIT v_max
+    SELECT x.person_id
+      FROM unnest(v_people) AS x(person_id)
+     ORDER BY x.person_id
   LOOP
     -- The ledger row belongs to one school: the school of the person's
     -- longest-waiting item; items of another school wait for a later day.
     SELECT u.school_id INTO v_sid
       FROM public.diseno_reminder11_due(v_today) u
      WHERE u.person_id = r.person_id
+       AND u.promesa_id = ANY (v_locked)
        AND NOT EXISTS (SELECT 1 FROM public.diseno_reminder_item ri
                          JOIN public.diseno_notice rn ON rn.id = ri.notice_id
                         WHERE ri.item_key = u.item_key
@@ -2389,6 +2487,11 @@ BEGIN
                                    AND rn.email_status IN ('dropped', 'expired', 'not_applicable')))
      ORDER BY u.days DESC, u.promesa_id
      LIMIT 1;
+    -- Nothing of this person is due any more among the locked promesas (an
+    -- act ended it meanwhile): nothing is written for them in this run.
+    IF v_sid IS NULL THEN
+      CONTINUE;
+    END IF;
 
     SELECT COALESCE(jsonb_agg(jsonb_build_object(
                       'subject_label', left(d.subject_label, 100),
@@ -2403,6 +2506,7 @@ BEGIN
               FROM public.diseno_reminder11_due(v_today) x
              WHERE x.person_id = r.person_id
                AND x.school_id = v_sid
+               AND x.promesa_id = ANY (v_locked)
                AND NOT EXISTS (SELECT 1 FROM public.diseno_reminder_item ri
                                 JOIN public.diseno_notice rn ON rn.id = ri.notice_id
                                WHERE ri.item_key = x.item_key
@@ -2428,18 +2532,19 @@ BEGIN
          SET notice_id = v_nid, waits_as = u.waits_as, created_at = now()
         FROM public.diseno_reminder11_due(v_today) u
        WHERE u.person_id = r.person_id AND u.school_id = v_sid
+         AND u.promesa_id = ANY (v_locked)
          AND ri.item_key = u.item_key
          AND EXISTS (SELECT 1 FROM public.diseno_notice rn
                       WHERE rn.id = ri.notice_id
                         AND rn.bell_status IN ('dropped', 'expired')
                         AND rn.email_status IN ('dropped', 'expired', 'not_applicable'));
-      -- Rows in promesa order, the order the promesa rows are locked in
-      -- elsewhere (the references of the new rows take a share lock on them).
+      -- Only items of promesas locked above (their rows are held already).
       INSERT INTO public.diseno_reminder_item
         (item_key, recipient_id, notice_id, school_id, promesa_id, reminder_no, proposal_round, waits_as)
       SELECT u.item_key, u.person_id, v_nid, u.school_id, u.promesa_id, 11, u.proposal_round, u.waits_as
         FROM public.diseno_reminder11_due(v_today) u
        WHERE u.person_id = r.person_id AND u.school_id = v_sid
+         AND u.promesa_id = ANY (v_locked)
        ORDER BY u.promesa_id, u.item_key
       ON CONFLICT (item_key) DO NOTHING;
       v_done := v_done + 1;
@@ -2451,7 +2556,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_sweep(integer) IS
-  'Diseño 2027: the hourly catch-up step (service role only). Takes at most p_limit (up to 500) effective assignments of switched-on schools whose subject has no diseño yet, or whose diseño has not delivered the inherited current informe to the person a cargo now (so a change of person inside the year is caught too), runs diseno_ensure_diseno for each and counts them. Then, separately and also at most p_limit, it writes event 24 (the row the loading writes: notice_email, informe_person, the informe as reference, never reactivated) for each active person of an informe with a current version, in a switched-on school, who may read it now (diseno_can_read_informe_for) and has no event 24 row for that informe; these rows are not counted. Then reminder 11 (diseno_reminder11_due): for at most p_limit people with an item due and not yet sent and no reminder row for today (Chile), one ledger row (event 11, diseno_recordatorios, day:<Chile date>, notice and email, entitlement reminder, reference the date) with the items of one school: payload {"count" (all the items), "items" (at most 15, fewer if the 4096-byte limit needs it: {"subject_label", "realizador_name", "as" (contraparte or provider), "days", "path"}), "path": "/diseno"}, and every item recorded in diseno_reminder_item in the same transaction (an item already recorded is not listed again, unless the row it was recorded in ended with both channels dropped or expired: it is then free again and moves to the new row); each person so reminded is counted. Whether a row may be sent (every item still holds; one per person per Chile day; only the newest pending one) is decided at dispatch by diseno_notice_check. Returns the count; called until it returns 0; an interrupted batch is continued by the next call.';
+  'Diseño 2027: the hourly catch-up step (service role only). Takes at most p_limit (up to 500) effective assignments of switched-on schools whose subject has no diseño yet, or whose diseño has not delivered the inherited current informe to the person a cargo now (so a change of person inside the year is caught too), runs diseno_ensure_diseno for each and counts them. Then, separately and also at most p_limit, it writes event 24 (the row the loading writes: notice_email, informe_person, the informe as reference, never reactivated) for each active person of an informe with a current version, in a switched-on school, who may read it now (diseno_can_read_informe_for) and has no event 24 row for that informe; these rows are not counted. Then reminder 11 (diseno_reminder11_due): for at most p_limit people with an item due and not yet sent and no reminder row for today (Chile), one ledger row (event 11, diseno_recordatorios, day:<Chile date>, notice and email, entitlement reminder, reference the date) with the items of one school: payload {"count" (all the items), "items" (at most 15, fewer if the 4096-byte limit needs it: {"subject_label", "realizador_name", "as" (contraparte or provider), "days", "path"}), "path": "/diseno"}, and every item recorded in diseno_reminder_item in the same transaction; before it writes any reminder row or item it locks, for the whole batch, the diseño rows of every promesa an item of the batch may name (FOR SHARE, in id order) and then those promesa rows (FOR KEY SHARE, diseño by diseño in id order), the order of diseno_contraparte_assign and row 30, and writes only items of those promesas in this run (an item already recorded is not listed again, unless the row it was recorded in ended with both channels dropped or expired: it is then free again and moves to the new row); each person so reminded is counted. Whether a row may be sent (every item still holds; one per person per Chile day; only the newest pending one) is decided at dispatch by diseno_notice_check. Returns the count; called until it returns 0; an interrupted batch is continued by the next call.';
 
 REVOKE ALL ON FUNCTION public.diseno_sweep(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_sweep(integer) TO service_role;

@@ -50,7 +50,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(232);
+SELECT plan(234);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -866,7 +866,7 @@ SELECT ok((SELECT bool_and(CASE WHEN n.recipient_id = pg_temp.uid('marta')
   '... Marta by notice and email as realizador, the audience by notice; each entitled now');
 
 -- ---------------------------------------------------------------------------
--- 4. Made: S10, S11b, S29; the readers (14)
+-- 4. Made: S10, S11b, S29; the readers (15)
 -- ---------------------------------------------------------------------------
 SELECT is(pg_temp.sees_all(ARRAY['ana', 'pablo', 'sofia', 'nora', 'lucia', 'raul', 'carla', 'bruno'], 'P1'),
           pg_temp.all_as(ARRAY['ana', 'pablo', 'sofia', 'nora', 'lucia', 'raul', 'carla', 'bruno'], 'all'),
@@ -875,6 +875,18 @@ SELECT is(pg_temp.sees_all(ARRAY['diego', 'hugo', 'mario', 'elena'], 'P1'),
           pg_temp.all_as(ARRAY['diego', 'hugo', 'mario', 'elena'], 'none'),
   'S11b: Diego (another community), Hugo and Mario (school B), and Elena (no community, no longer named) read nothing');
 SELECT is(pg_temp.hist('carla', 'P1'), 'cuenta_conmigo:prometida', 'S10: Carla reads the history from the making on');
+-- Second mend of the third reading (2): the caller form of the audience
+-- answers only for a promesa the caller may read now. Carla belongs to the
+-- audience of Marta's draft P2 (the internal rule says so), yet asked about
+-- it she gets the answer of an id that does not exist; about P1, made, she
+-- gets true as before.
+SELECT is(ARRAY[public.diseno_in_audience_for(pg_temp.uid('carla'), pg_temp.k('P2'))::text,
+                (SELECT p.state FROM public.diseno_promesa p WHERE p.id = pg_temp.k('P2')),
+                pg_temp.q('carla', format('SELECT public.diseno_in_audience(%L)::text', pg_temp.k('P2'))),
+                pg_temp.q('carla', format('SELECT public.diseno_in_audience(%L)::text', gen_random_uuid())),
+                pg_temp.q('carla', format('SELECT public.diseno_in_audience(%L)::text', pg_temp.k('P1')))],
+  ARRAY['true', 'borrador', 'false', 'false', 'true'],
+  'diseno_in_audience: Carla, audience of the draft P2, gets for its id exactly the answer of an unknown id; for the made P1, true');
 SELECT is(pg_temp.q('carla', format('SELECT count(*)::text FROM public.diseno_promesa_act WHERE promesa_id = %L',
                                     pg_temp.k('P1'))), '1', '... also by a direct read');
 SELECT is(pg_temp.q('marta', format('SELECT count(*)::text FROM public.diseno_promesa_act WHERE promesa_id = %L',
@@ -1216,7 +1228,7 @@ SELECT ok(pg_temp.q('marta', format('UPDATE public.diseno_promesa SET state = %L
 -- ---------------------------------------------------------------------------
 -- 12b. The mends of the first reading: the revision (blocker 5), row 29
 --      (blocker 4), the lock order (blocker 2), reminder 11 (blockers 1
---      and 6) (17)
+--      and 6) (18)
 -- ---------------------------------------------------------------------------
 SELECT is(pg_temp.save_x('marta', 'd5', 'PR', NULL,
             '{"practica_key": "evaluacion:retroalimentacion oportuna", "expected_revision": 0}'::jsonb),
@@ -1297,6 +1309,21 @@ SELECT ok((SELECT position('PERFORM 1 FROM public.diseno d WHERE d.id = v_lock_d
                           < position('FOR UPDATE' IN p.prosrc)
                  FROM pg_proc p WHERE p.oid = 'public.diseno_on_contraparte_changed(uuid)'::regprocedure),
   'blocker 2: the act, the save and the move of row 30 lock the diseño row before the promesa rows (and row 30 before it resolves the new contraparte)');
+-- Third mend of the third reading (3): the reminder step takes the lock set
+-- of its whole batch (the diseño rows in id order, then the promesa rows
+-- diseño by diseño) before it writes any reminder row or item. A concurrent
+-- pair cannot run in pgTAP; the order is proved on the function's text (the
+-- step itself is exercised by the reminder checks above and below).
+SELECT ok((SELECT position('ORDER BY d.id' IN p.prosrc) > 0
+                  AND position('FOR SHARE OF d' IN p.prosrc) > position('ORDER BY d.id' IN p.prosrc)
+                  AND position('ORDER BY pr.diseno_id, pr.id' IN p.prosrc) > position('FOR SHARE OF d' IN p.prosrc)
+                  AND position('FOR KEY SHARE' IN p.prosrc) > position('ORDER BY pr.diseno_id, pr.id' IN p.prosrc)
+                  AND position('FOR KEY SHARE' IN p.prosrc) < position('diseno_notice_enqueue(' || chr(10) || '      v_sid, 11::smallint' IN p.prosrc)
+                  AND position('FOR KEY SHARE' IN p.prosrc) < position('INSERT INTO public.diseno_reminder_item' IN p.prosrc)
+                  AND position('FOR KEY SHARE' IN p.prosrc) < position('UPDATE public.diseno_reminder_item' IN p.prosrc)
+                  AND position('u.promesa_id = ANY (v_locked)' IN p.prosrc) > 0
+             FROM pg_proc p WHERE p.oid = 'public.diseno_sweep(integer)'::regprocedure),
+  'third mend: the reminder step locks the diseño rows (id order) and then their promesa rows before it writes any reminder row or item, and writes items of those promesas only');
 -- Blocker 1: Pablo, contraparte of P1c (still waiting for him) and of PX
 -- (made since), has a reminder row that lists both (written as the owner).
 INSERT INTO k SELECT 'rem1', public.diseno_notice_enqueue(
@@ -1344,6 +1371,8 @@ UPDATE public.diseno_notice n
    SET bell_status = 'dropped', email_status = 'dropped', status = 'closed', closed_at = now(),
        last_verdict = 'lost:reminder', occurrence = pg_temp.day(-3)
  WHERE n.id = (pg_temp.nrow('diseno_recordatorios', 'bruno', pg_temp.day(0))).id;
+-- The day his newest row took (diseno_reminder_day) moves back with it.
+UPDATE public.diseno_reminder_day rd SET chile_day = rd.chile_day - 1 WHERE rd.recipient_id = pg_temp.uid('bruno');
 SELECT public.diseno_sweep(50) AS swept_after_refusal;
 SELECT ok((pg_temp.nrow('diseno_recordatorios', 'bruno', pg_temp.day(0))).id IS NOT NULL
           AND (SELECT count(*) = 1 AND bool_and(ri.notice_id = (pg_temp.nrow('diseno_recordatorios', 'bruno', pg_temp.day(0))).id)

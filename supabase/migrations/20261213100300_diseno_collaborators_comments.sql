@@ -14,7 +14,9 @@
 --                                  one empties its text and marks it
 --   * the acts diseno_collaborators_add, diseno_collaborator_remove,
 --     diseno_comment_write, diseno_comment_edit, diseno_comment_delete and
---     diseno_comment_resolve
+--     diseno_comment_resolve (the two collaborator acts lock the diseño row
+--     first, as every writer of a diseño, then the rows their checks read,
+--     in one fixed order, and only then check anything)
 --   * the helpers diseno_can_read_comments(_for) (who reads and writes a
 --     thread) and the internal diseno_people_payload and
 --     diseno_school_role_of
@@ -25,7 +27,9 @@
 --     diseno_legado_readers (adds the active collaborators),
 --     diseno_promesa_notify_collaborators (the collaborators' notices of
 --     events 6, 9, 10 and 17) and diseno_notice_check (every earlier branch
---     kept; adds collaborator, former_collaborator and comment_thread)
+--     kept but the reminder's, which reserves the person's Chile day in
+--     diseno_reminder_day exactly as the promesas migration's body does;
+--     adds collaborator, former_collaborator and comment_thread)
 --
 --   Through the new diseno_is_collaborator_for, the committed helpers
 --   diseno_can_read_legado_for and diseno_can_read_promesa_for open the
@@ -364,18 +368,61 @@ DECLARE
   v_added   uuid[] := '{}'::uuid[];
   v_skipped uuid[] := '{}'::uuid[];
   v_base    jsonb;
+  v_lock    uuid[];
 BEGIN
   IF v_uid IS NULL OR p_diseno_id IS NULL THEN
     RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
   END IF;
-  -- The per-diseño lock FIRST: every check below (the person a cargo, the
-  -- switch, each person's role, the community scope, the contraparte) and the
-  -- write run under it, so nothing checked can be stale by the time it is
-  -- written because this call waited. Two clicks at once give the same
-  -- answer: the second waits here and then finds the rows the first wrote.
-  -- The table's key is the last word.
-  PERFORM pg_advisory_xact_lock(hashtext('diseno_collaborator'), hashtext(p_diseno_id::text));
-  SELECT d.school_id, d.year INTO v_school, v_year FROM public.diseno d WHERE d.id = p_diseno_id;
+  -- The locks FIRST, in one fixed order, then every check, so each check is
+  -- read after any wait and holds through the write. A change committed by
+  -- another transaction to a row locked here waits until this call ends;
+  -- nothing is refused because of a lock.
+  --   1. the diseño row, FOR NO KEY UPDATE: the protocol of every writer of
+  --      a diseño (save, act, assign, choose, add, remove). Two clicks at once
+  --      give the same answer: the second waits here and then finds the rows
+  --      the first wrote; the table's key is the last word;
+  SELECT d.school_id, d.year INTO v_school, v_year FROM public.diseno d WHERE d.id = p_diseno_id FOR NO KEY UPDATE;
+  IF v_school IS NOT NULL THEN
+    SELECT array_agg(DISTINCT u.x ORDER BY u.x) INTO v_lock
+      FROM unnest(COALESCE(p_person_ids, '{}'::uuid[]) || v_uid) AS u(x)
+     WHERE u.x IS NOT NULL;
+    --   2. the profiles of the caller and of the people named (the rows the
+    --      new rows' references share anyway), in id order, before their
+    --      role rows: a deletion of one of them is waited for, not met
+    --      halfway (a list too long to be accepted locks no person);
+    IF cardinality(v_lock) <= 101 THEN
+      PERFORM 1 FROM public.profiles pf WHERE pf.id = ANY (v_lock) ORDER BY pf.id FOR KEY SHARE;
+    END IF;
+    --   3. the school's switch row; 4. the setting collaborator_scope;
+    PERFORM 1 FROM public.diseno_school_switch sw WHERE sw.school_id = v_school FOR SHARE;
+    PERFORM 1 FROM public.diseno_setting st WHERE st.key = 'collaborator_scope' FOR SHARE;
+    --   5. the caller's active assignment that makes them the person a cargo;
+    PERFORM 1
+       FROM public.diseno d
+       JOIN public.diseno_assignment a
+         ON a.is_active AND a.school_id = d.school_id AND a.year = d.year
+        AND ((d.course_year_id IS NOT NULL AND a.course_year_id = d.course_year_id)
+             OR (d.area IS NOT NULL AND a.area = d.area))
+      WHERE d.id = p_diseno_id AND a.person_id = v_uid
+      ORDER BY a.id
+        FOR SHARE OF a;
+    --   6. the active role rows at the school (the six roles) of the caller
+    --      (their tie, and their growth communities under the community
+    --      scope) and of every person named (their role, and their growth
+    --      communities), in id order.
+    IF cardinality(v_lock) <= 101 THEN
+      PERFORM 1
+         FROM public.user_roles ur
+        WHERE ur.user_id = ANY (v_lock)
+          AND ur.school_id = v_school
+          AND ur.is_active IS TRUE
+          AND ur.role_type IN ('docente'::public.user_role_type, 'admin'::public.user_role_type,
+                              'consultor'::public.user_role_type, 'equipo_directivo'::public.user_role_type,
+                              'lider_generacion'::public.user_role_type, 'lider_comunidad'::public.user_role_type)
+        ORDER BY ur.id
+          FOR SHARE;
+    END IF;
+  END IF;
   -- Only the person a cargo of the diseño now, school on; anybody else, and a
   -- diseño that does not exist, get the same answer.
   IF v_school IS NULL
@@ -449,7 +496,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_collaborators_add(uuid, uuid[]) IS
-  'Diseño 2027: «Agregar personas». Only the person a cargo of a diseño (course or school vía) of a switched-on school. Every person of the list is checked first and one refusal refuses the whole list, writing nothing: the person a cargo (cannot_add_self), the contraparte resolved for the diseño (already_contraparte), a person without an active role at the school among docente, admin, consultor, equipo_directivo, lider_generacion, lider_comunidad, an id that is not a person, and, when the setting collaborator_scope is community, a person who shares no growth community of the school with the person a cargo (person_not_eligible). A person who is already an active collaborator is skipped silently. Each person added gets a new row and event 4 (diseno_colaborador, collab:<row id>, notice and email, entitlement collaborator). Takes the per-diseño lock (one transaction advisory lock) before any check, so every check and the write run under it. Returns {"diseno_id", "added": [person ids], "skipped": [person ids]}. Errors: P0002 not_found (not signed in, no such diseño, school off, not its person a cargo); 22023 no_people (empty list), too_many_people (more than 100 different people), cannot_add_self, already_contraparte, person_not_eligible.';
+  'Diseño 2027: «Agregar personas». Only the person a cargo of a diseño (course or school vía) of a switched-on school. Every person of the list is checked first and one refusal refuses the whole list, writing nothing: the person a cargo (cannot_add_self), the contraparte resolved for the diseño (already_contraparte), a person without an active role at the school among docente, admin, consultor, equipo_directivo, lider_generacion, lider_comunidad, an id that is not a person, and, when the setting collaborator_scope is community, a person who shares no growth community of the school with the person a cargo (person_not_eligible). A person who is already an active collaborator is skipped silently. Each person added gets a new row and event 4 (diseno_colaborador, collab:<row id>, notice and email, entitlement collaborator). Before any check it locks, in this order: the diseño row (FOR NO KEY UPDATE, as every writer of a diseño), the profiles of the caller and of the people named (FOR KEY SHARE, id order), the school''s switch row and the setting collaborator_scope (FOR SHARE), the caller''s active assignment of the diseño''s subject (FOR SHARE), and the active role rows at the school of the caller and of the people named (FOR SHARE, id order); every check and the write run under those locks, so a change of any of them waits until the call ends. Returns {"diseno_id", "added": [person ids], "skipped": [person ids]}. Errors: P0002 not_found (not signed in, no such diseño, school off, not its person a cargo); 22023 no_people (empty list), too_many_people (more than 100 different people), cannot_add_self, already_contraparte, person_not_eligible.';
 
 REVOKE ALL ON FUNCTION public.diseno_collaborators_add(uuid, uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_collaborators_add(uuid, uuid[]) TO authenticated;
@@ -470,10 +517,40 @@ BEGIN
   IF v_uid IS NULL OR p_diseno_id IS NULL OR p_person_id IS NULL THEN
     RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
   END IF;
-  -- The locks FIRST (the per-diseño lock diseno_collaborators_add takes, then
-  -- the collaborator row), then every check of the caller's right, so the
-  -- right is read after any wait and holds through the write.
-  PERFORM pg_advisory_xact_lock(hashtext('diseno_collaborator'), hashtext(p_diseno_id::text));
+  -- The locks FIRST, in the order diseno_collaborators_add keeps, then every
+  -- check of the caller's right, so the right is read after any wait and
+  -- holds through the write: the diseño row (FOR NO KEY UPDATE, as every
+  -- writer of a diseño), the profiles of the caller and of the person named
+  -- (FOR KEY SHARE, id order: the rows the end and its notice reference),
+  -- the school's switch row (FOR SHARE); for «Quitar» also the caller's active assignment
+  -- of the diseño's subject and their active role rows at the school (FOR
+  -- SHARE, id order); then the collaborator row (FOR UPDATE).
+  SELECT d.school_id INTO v_school FROM public.diseno d WHERE d.id = p_diseno_id FOR NO KEY UPDATE;
+  IF v_school IS NOT NULL THEN
+    PERFORM 1 FROM public.profiles pf WHERE pf.id IN (v_uid, p_person_id) ORDER BY pf.id FOR KEY SHARE;
+    PERFORM 1 FROM public.diseno_school_switch sw WHERE sw.school_id = v_school FOR SHARE;
+    IF p_person_id <> v_uid THEN
+      PERFORM 1
+         FROM public.diseno d
+         JOIN public.diseno_assignment a
+           ON a.is_active AND a.school_id = d.school_id AND a.year = d.year
+          AND ((d.course_year_id IS NOT NULL AND a.course_year_id = d.course_year_id)
+               OR (d.area IS NOT NULL AND a.area = d.area))
+        WHERE d.id = p_diseno_id AND a.person_id = v_uid
+        ORDER BY a.id
+          FOR SHARE OF a;
+      PERFORM 1
+         FROM public.user_roles ur
+        WHERE ur.user_id = v_uid
+          AND ur.school_id = v_school
+          AND ur.is_active IS TRUE
+          AND ur.role_type IN ('docente'::public.user_role_type, 'admin'::public.user_role_type,
+                              'consultor'::public.user_role_type, 'equipo_directivo'::public.user_role_type,
+                              'lider_generacion'::public.user_role_type, 'lider_comunidad'::public.user_role_type)
+        ORDER BY ur.id
+          FOR SHARE;
+    END IF;
+  END IF;
   SELECT c.* INTO v_c
     FROM public.diseno_collaborator c
    WHERE c.diseno_id = p_diseno_id AND c.person_id = p_person_id AND c.removed_at IS NULL
@@ -481,7 +558,6 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
   END IF;
-  SELECT d.school_id INTO v_school FROM public.diseno d WHERE d.id = p_diseno_id;
   IF v_school IS NULL OR NOT public.diseno_switch_enabled(v_school) THEN
     RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
   END IF;
@@ -518,7 +594,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_collaborator_remove(uuid, uuid) IS
-  'Diseño 2027: «Quitar» (the person a cargo of the diseño now removes a collaborator: removal removed) or «Salir de este curso» (the collaborator names themself: removal left). Takes the per-diseño lock and then the collaborator row lock before it checks the caller''s right. Ends the active row (nothing is removed); the person''s comments stay with their name. A removal by the person a cargo writes event 4 to the person removed (diseno_colaborador, collabend:<row id>, notice and email, entitlement former_collaborator); leaving tells nobody. Returns {"diseno_id", "person_id", "removal"}. Errors: P0002 not_found (not signed in, no such diseño, school off, the caller is neither the person a cargo nor the person named, or that person is not an active collaborator).';
+  'Diseño 2027: «Quitar» (the person a cargo of the diseño now removes a collaborator: removal removed) or «Salir de este curso» (the collaborator names themself: removal left). Before it checks the caller''s right it locks the diseño row (FOR NO KEY UPDATE, as every writer of a diseño), the profiles of the caller and of the person named (FOR KEY SHARE, id order), the school''s switch row (FOR SHARE), for «Quitar» the caller''s active assignment of the diseño''s subject and their active role rows at the school (FOR SHARE, id order), and then the collaborator row (FOR UPDATE). Ends the active row (nothing is removed); the person''s comments stay with their name. A removal by the person a cargo writes event 4 to the person removed (diseno_colaborador, collabend:<row id>, notice and email, entitlement former_collaborator); leaving tells nobody. Returns {"diseno_id", "person_id", "removal"}. Errors: P0002 not_found (not signed in, no such diseño, school off, the caller is neither the person a cargo nor the person named, or that person is not an active collaborator).';
 
 REVOKE ALL ON FUNCTION public.diseno_collaborator_remove(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_collaborator_remove(uuid, uuid) TO authenticated;
@@ -921,7 +997,9 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-  r record;
+  r       record;
+  v_day   date;
+  v_owner uuid;
 BEGIN
   SELECT n.school_id, n.recipient_id, n.entitlement, n.entitlement_ref, n.occurrence
     INTO r
@@ -1086,9 +1164,11 @@ BEGIN
   -- A daily reminder row (event 11).
   --   One reminder per person per Chile day, also after an outage: it is
   --   refused when another reminder row of the same person was already sent
-  --   (its email attempted, or its bell created) on this Chile day, or when a
-  --   newer reminder row of that person is still pending: only the newest
-  --   pending one may be sent.
+  --   (its email attempted, or its bell created) on this Chile day; then the
+  --   day is reserved (diseno_reminder_day): the first reminder row of the
+  --   person that gets this far on a Chile day, being the newest one still
+  --   pending, takes the day, and from then on only that row may be sent that
+  --   day, by bell and by email alike; every other one is refused.
   --   And it is sent only when EVERY item it lists still holds for this
   --   person: the promesa still waits, in the same round, for them in the
   --   part the item names (as contraparte: not yet accepted, a valid
@@ -1103,6 +1183,7 @@ BEGIN
     -- reads what the first wrote (the function is VOLATILE, so each query
     -- below reads after the wait).
     PERFORM pg_advisory_xact_lock(hashtext('diseno_reminder_send'), hashtext(r.recipient_id::text));
+    v_day := (now() AT TIME ZONE 'America/Santiago')::date;
     IF EXISTS (SELECT 1 FROM public.diseno_notice o
                 WHERE o.event_type = 'diseno_recordatorios'
                   AND o.recipient_id = r.recipient_id
@@ -1113,13 +1194,6 @@ BEGIN
                        OR (o.bell_status IN ('created', 'duplicate') AND o.bell_at IS NOT NULL
                            AND (o.bell_at AT TIME ZONE 'America/Santiago')::date
                                = (now() AT TIME ZONE 'America/Santiago')::date)))
-       OR EXISTS (SELECT 1 FROM public.diseno_notice o
-                   WHERE o.event_type = 'diseno_recordatorios'
-                     AND o.recipient_id = r.recipient_id
-                     AND o.id <> p_notice_id
-                     AND o.status <> 'closed'
-                     AND (o.bell_status = 'pending' OR o.email_status = 'pending')
-                     AND o.occurrence COLLATE "C" > r.occurrence COLLATE "C")
        OR NOT EXISTS (SELECT 1 FROM public.diseno_reminder_item ri WHERE ri.notice_id = p_notice_id)
        OR EXISTS (
             SELECT 1
@@ -1156,6 +1230,38 @@ BEGIN
                AND NOT EXISTS (SELECT 1 FROM public.diseno_reminder_item ri
                                 WHERE ri.notice_id = p_notice_id
                                   AND '/diseno/promesas/' || ri.promesa_id::text = i.item ->> 'path')) THEN
+      RETURN 'lost:reminder';
+    END IF;
+    -- The day's owner, when the day is taken already: that row is sent (its
+    -- bell and its email, even if a newer row waits meanwhile); any other
+    -- reminder row of the person is refused for this day.
+    SELECT rd.notice_id INTO v_owner
+      FROM public.diseno_reminder_day rd
+     WHERE rd.recipient_id = r.recipient_id AND rd.chile_day = v_day;
+    IF v_owner IS NOT NULL THEN
+      IF v_owner = p_notice_id THEN
+        RETURN 'send';
+      END IF;
+      RETURN 'lost:reminder';
+    END IF;
+    -- The day is free: only the newest pending reminder row of the person
+    -- may take it.
+    IF EXISTS (SELECT 1 FROM public.diseno_notice o
+                WHERE o.event_type = 'diseno_recordatorios'
+                  AND o.recipient_id = r.recipient_id
+                  AND o.id <> p_notice_id
+                  AND o.status <> 'closed'
+                  AND (o.bell_status = 'pending' OR o.email_status = 'pending')
+                  AND o.occurrence COLLATE "C" > r.occurrence COLLATE "C") THEN
+      RETURN 'lost:reminder';
+    END IF;
+    INSERT INTO public.diseno_reminder_day (recipient_id, chile_day, notice_id)
+    VALUES (r.recipient_id, v_day, p_notice_id)
+    ON CONFLICT (recipient_id, chile_day) DO NOTHING;
+    SELECT rd.notice_id INTO v_owner
+      FROM public.diseno_reminder_day rd
+     WHERE rd.recipient_id = r.recipient_id AND rd.chile_day = v_day;
+    IF v_owner IS DISTINCT FROM p_notice_id THEN
       RETURN 'lost:reminder';
     END IF;
     RETURN 'send';
@@ -1209,7 +1315,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_notice_check(uuid) IS
-  'Diseño 2027, internal: whether a ledger row may be sent now. send; defer:off (school switched off) or defer:no_tie (no tie to the school: the row waits); lost:<entitlement> (the entitlement no longer holds: the channel ends). Knows school_directivo (an active equipo directivo of the school), informe_person (an active person of the informe named by the reference, while it has a current version and the person may read it), fne_loader (an active admin, or an assigned consultor of the school), a_cargo (the person a cargo now of the diseño named by the reference), legado_reader (reads the legado of that diseño now), contraparte_assignment (the person a cargo or the contraparte of the assignment named by the reference: while it is active for a cp: occurrence, once ended for a cpend: occurrence), directivo_waiting (an active equipo directivo of the school, while the diseño named by the reference has a person a cargo and no contraparte resolves), promesa_contraparte (the contraparte of the promesa named by the reference, not a draft, not deleted), provider (named in the condición referenced, not removed, of open or agreed terms of a promesa that is not a draft), realizador (of the promesa referenced: the person a cargo now while open, the frozen realizador once final), audience (may read the promesa referenced now), reminder (a daily reminder row, sent only when every item it lists still holds: the promesa still waits, in the same round, for this person in the part the item names, they may read it now and its realizador has an active role; and only one per person per Chile day: refused when another reminder row of the person was already sent that Chile day, its email attempted or its bell created, or when a newer reminder row of the person is still pending; the check of a reminder row takes a per-person transaction lock first, so two reminder rows of one person are checked one after the other), collaborator (an active collaborator of the diseño named by the reference; for a collab:<row id> occurrence that very row still active), former_collaborator (the person of the collaborator row named by the reference, once the person a cargo removed it) and comment_thread (reads now the thread of the comment named by the reference); an unknown kind answers lost:unknown_kind. Called only by the two _begin functions.';
+  'Diseño 2027, internal: whether a ledger row may be sent now. send; defer:off (school switched off) or defer:no_tie (no tie to the school: the row waits); lost:<entitlement> (the entitlement no longer holds: the channel ends). Knows school_directivo (an active equipo directivo of the school), informe_person (an active person of the informe named by the reference, while it has a current version and the person may read it), fne_loader (an active admin, or an assigned consultor of the school), a_cargo (the person a cargo now of the diseño named by the reference), legado_reader (reads the legado of that diseño now), contraparte_assignment (the person a cargo or the contraparte of the assignment named by the reference: while it is active for a cp: occurrence, once ended for a cpend: occurrence), directivo_waiting (an active equipo directivo of the school, while the diseño named by the reference has a person a cargo and no contraparte resolves), promesa_contraparte (the contraparte of the promesa named by the reference, not a draft, not deleted), provider (named in the condición referenced, not removed, of open or agreed terms of a promesa that is not a draft), realizador (of the promesa referenced: the person a cargo now while open, the frozen realizador once final), audience (may read the promesa referenced now), reminder (a daily reminder row, sent only when every item it lists still holds: the promesa still waits, in the same round, for this person in the part the item names, they may read it now and its realizador has an active role; and only one per person per Chile day: refused when another reminder row of the person was already sent that Chile day, its email attempted or its bell created; then the Chile day is reserved in diseno_reminder_day: the first reminder row of the person that gets this far on a day, being the newest one still pending, takes the day, and from then on that row alone may be sent that day, by bell and by email, every other reminder row of the person answering lost:reminder for that day; the check of a reminder row takes a per-person transaction lock first, so two reminder rows of one person are checked one after the other), collaborator (an active collaborator of the diseño named by the reference; for a collab:<row id> occurrence that very row still active), former_collaborator (the person of the collaborator row named by the reference, once the person a cargo removed it) and comment_thread (reads now the thread of the comment named by the reference); an unknown kind answers lost:unknown_kind. Called only by the two _begin functions.';
 
 REVOKE ALL ON FUNCTION public.diseno_notice_check(uuid) FROM PUBLIC, anon, authenticated, service_role;
 

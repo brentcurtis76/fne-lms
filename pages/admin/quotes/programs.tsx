@@ -72,23 +72,36 @@ function bodyOf(draft: ProgramDraft): { body: Record<string, unknown> } | { pric
 }
 
 /**
- * The fields of an edit that differ from the row as loaded, compared after the same
- * normalising as bodyOf. A stored value left untouched (for example an old relative
- * document link the route would now refuse) is not sent again.
+ * The fields of an edit the admin changed: a field counts as changed only when its
+ * text differs from the text the edit opened with (the name after trimming both).
+ * Untouched fields are neither read, checked nor sent, whatever is stored (an old
+ * relative document link, a price with decimals). A cleared order is left out: an
+ * edit cannot store "no order".
  */
-function changedFields(body: Record<string, unknown>, loaded: Program): Record<string, unknown> {
-  const before: Record<string, unknown> = {
-    name: (loaded.name ?? '').trim(),
-    description: !loaded.description || loaded.description.trim() === '' ? null : loaded.description,
-    price: Number(loaded.price),
-    pdf_url: !loaded.pdf_url || loaded.pdf_url.trim() === '' ? null : loaded.pdf_url.trim(),
-    display_order: loaded.display_order === null || loaded.display_order === undefined ? undefined : loaded.display_order,
-  };
-  const changed: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(body)) {
-    if (value !== before[key]) changed[key] = value;
+function editOf(opened: ProgramDraft, draft: ProgramDraft): { body: Record<string, unknown> } | { priceProblem?: string; orderProblem?: string } {
+  const body: Record<string, unknown> = {};
+  let priceProblem: string | undefined;
+  let orderProblem: string | undefined;
+  if (draft.name.trim() !== opened.name.trim()) body.name = draft.name.trim();
+  if (draft.description !== opened.description) {
+    body.description = draft.description.trim() === '' ? null : draft.description;
   }
-  return changed;
+  if (draft.pdf_url !== opened.pdf_url) body.pdf_url = draft.pdf_url.trim() === '' ? null : draft.pdf_url.trim();
+  if (draft.price !== opened.price) {
+    const price = parseEsCl(draft.price, { decimals: 0 });
+    priceProblem = price === null ? PRICE_PROBLEM : price > MAX_PRICE ? PRICE_LIMIT_PROBLEM : undefined;
+    if (!priceProblem) body.price = price;
+  }
+  if (draft.display_order !== opened.display_order) {
+    const orderText = draft.display_order.trim();
+    if (orderText !== '') {
+      const order = Number(orderText);
+      if (!Number.isInteger(order) || order < MIN_ORDER || order > MAX_ORDER) orderProblem = ORDER_PROBLEM;
+      else body.display_order = order;
+    }
+  }
+  if (priceProblem || orderProblem) return { priceProblem, orderProblem };
+  return { body };
 }
 
 async function routeError(response: Response): Promise<string> {
@@ -107,6 +120,8 @@ export default function ProgramPricesPage() {
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<ProgramDraft>(EMPTY_DRAFT);
+  /** The edit row's texts as it opened: what «Guardar» compares each field with. */
+  const [openedDraft, setOpenedDraft] = useState<ProgramDraft>(EMPTY_DRAFT);
   const [draftProblems, setDraftProblems] = useState<{ priceProblem?: string; orderProblem?: string }>({});
   const [newDraft, setNewDraft] = useState<ProgramDraft>(EMPTY_DRAFT);
   const [newProblems, setNewProblems] = useState<{ priceProblem?: string; orderProblem?: string }>({});
@@ -169,25 +184,26 @@ export default function ProgramPricesPage() {
   const startEdit = (program: Program) => {
     setEditingId(program.id);
     setDraft(draftOf(program));
+    setOpenedDraft(draftOf(program));
     setDraftProblems({});
   };
 
   const cancelEdit = () => {
     setEditingId(null);
     setDraft(EMPTY_DRAFT);
+    setOpenedDraft(EMPTY_DRAFT);
     setDraftProblems({});
   };
 
   const saveEdit = async () => {
     if (!editingId) return;
-    const result = bodyOf(draft);
+    const result = editOf(openedDraft, draft);
     if (!('body' in result)) {
       setDraftProblems(result);
       return;
     }
     setDraftProblems({});
-    const loaded = programs.find((p) => p.id === editingId);
-    const changed = loaded ? changedFields(result.body, loaded) : result.body;
+    const changed = result.body;
     if (Object.keys(changed).length === 0) {
       cancelEdit();
       return;

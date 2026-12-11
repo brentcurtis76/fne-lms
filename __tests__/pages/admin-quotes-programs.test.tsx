@@ -28,6 +28,9 @@ const PROGRAMS = [
   { id: 'p-4', name: 'Programa Inventado Cuatro', description: 'Con enlace antiguo', price: 800000, pdf_url: '/programas/uno.pdf', display_order: 4, is_active: true },
 ];
 
+/** The programmes the fake GET returns; a test may replace it before rendering. */
+let listed: Array<Record<string, unknown>> = PROGRAMS;
+
 type Call = { url: string; method: string; body: any };
 let calls: Call[] = [];
 let failNext: { status: number; body: unknown } | null = null;
@@ -57,7 +60,7 @@ function fakeFetch(url: string, init?: RequestInit) {
     return Promise.resolve(new Response(JSON.stringify(f.body), { status: f.status }));
   }
   if (method === 'GET') {
-    const reply = () => new Response(JSON.stringify({ programs: PROGRAMS }), { status: 200 });
+    const reply = () => new Response(JSON.stringify({ programs: listed }), { status: 200 });
     if (holdReads && calls.filter((c) => c.method === 'GET').length > 1) {
       return new Promise<Response>((resolve) => heldReads.push(() => resolve(reply())));
     }
@@ -77,6 +80,7 @@ async function renderPage() {
 }
 
 beforeEach(() => {
+  listed = PROGRAMS;
   calls = [];
   failNext = null;
   holdReads = false;
@@ -308,5 +312,50 @@ describe('«Precios de programas»', () => {
     await renderPage();
     expect(within(screen.getByTestId('program-row-p-2')).getByRole('link', { name: 'Documento' })).toHaveAttribute('href', 'https://example.invalid/dos.pdf');
     expect(within(screen.getByTestId('program-row-p-3')).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  describe('a stored price with decimals left untouched never blocks an edit', () => {
+    const withStoredPrice = (price: number | string) => {
+      listed = [
+        ...PROGRAMS,
+        { id: 'p-5', name: 'Programa Inventado Cinco', description: null, price, pdf_url: null, display_order: 5, is_active: true },
+      ];
+    };
+    const editFive = () => fireEvent.click(within(screen.getByTestId('program-row-p-5')).getByRole('button', { name: 'Editar' }));
+    const save = async () => {
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('program-save'));
+      });
+    };
+
+    it.each([1300000.5, '1300000.50'])('stored price %s: only the name changed sends exactly { id, name }', async (price) => {
+      withStoredPrice(price);
+      await renderPage();
+      editFive();
+      fireEvent.change(within(screen.getByTestId('program-row-p-5')).getByLabelText('Programa'), { target: { value: 'Programa Inventado Cinco B' } });
+      await save();
+      expect(screen.queryByText('Escriba el precio en pesos, sin decimales.')).not.toBeInTheDocument();
+      expect(writes()).toEqual([{ url: '/api/quotes/programs', method: 'PUT', body: { id: 'p-5', name: 'Programa Inventado Cinco B' } }]);
+    });
+
+    it('the same row: a price changed to «1.400.000» sends price 1400000', async () => {
+      withStoredPrice(1300000.5);
+      await renderPage();
+      editFive();
+      fireEvent.change(screen.getByTestId('program-price-input'), { target: { value: '1.400.000' } });
+      await save();
+      expect(writes()).toEqual([{ url: '/api/quotes/programs', method: 'PUT', body: { id: 'p-5', price: 1400000 } }]);
+    });
+
+    it('the same row: a price changed to «1.400.000,5» shows the sentence and sends nothing', async () => {
+      withStoredPrice(1300000.5);
+      await renderPage();
+      editFive();
+      fireEvent.change(screen.getByTestId('program-price-input'), { target: { value: '1.400.000,5' } });
+      await save();
+      expect(screen.getByText('Escriba el precio en pesos, sin decimales.')).toBeInTheDocument();
+      expect(writes()).toEqual([]);
+      expect(screen.getByTestId('program-price-input')).toBeInTheDocument();
+    });
   });
 });

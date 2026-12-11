@@ -16,10 +16,13 @@
 --   * diseno_menu()                              which of the three entries
 --       «Diseño 2027», «Diseño 2027 de mi comunidad» and «Diseño 2027 del
 --       colegio» the caller gets, and the year in their names
---   * new bodies, with the same signatures, of diseno_home() (new keys only:
---       every key it answered before keeps its value) and
---       diseno_home_has_anything() (also true for an active collaborator and
---       for a contraparte or a provider for whom something waits)
+--   * diseno_home_more()                         what release 3 adds to the
+--       home, next to diseno_home(), which stays release 2's untouched: per
+--       diseño a cargo the collaborators, the promesas by state and the
+--       contraparte; «Donde colaboro»; «Esperan tu respuesta»
+--   * a new body, with the same signature, of diseno_home_has_anything()
+--       (also true for an active collaborator and for a contraparte or a
+--       provider for whom something waits)
 --   * internal steps (EXECUTE: nobody): diseno_communities_for,
 --     diseno_a_cargo_name, diseno_home_card_extra, diseno_esperan_any_for,
 --     diseno_home_has_anything_for, diseno_menu_for
@@ -49,8 +52,9 @@
 -- TEST
 --   supabase/tests/202-diseno-boards.sql
 --
--- Additive only: new functions and comments. The two replaced functions were
--- created by release 2 of this component; their signatures do not change.
+-- Additive only: new functions and comments. The one replaced function,
+-- diseno_home_has_anything(), was created by release 2 of this component; its
+-- signature does not change.
 -- =============================================================================
 
 -- -----------------------------------------------------------------------------
@@ -112,9 +116,10 @@ COMMENT ON FUNCTION public.diseno_a_cargo_name(uuid) IS
 
 REVOKE ALL ON FUNCTION public.diseno_a_cargo_name(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
--- What a card of the home adds to release 2's card, for a person who reads
--- the diseño's drafts (its person a cargo, an active collaborator): the names
--- of the active collaborators and how many, the promesas (not deleted) by
+-- What release 3 adds to a card of the home, for a person who reads the
+-- diseño's drafts (its person a cargo, an active collaborator): the names of
+-- the active collaborators and how many (never the contraparte resolved now,
+-- who counts as the contraparte only, as in diseno_people), the promesas (not deleted) by
 -- state as numbers, and the name of the contraparte resolved now. The caller
 -- of this step checks who reads.
 CREATE FUNCTION public.diseno_home_card_extra(p_diseno_id uuid)
@@ -127,10 +132,13 @@ AS $$
   SELECT jsonb_build_object(
     'colaboradores', COALESCE((SELECT jsonb_agg(c.person_name ORDER BY c.person_name, c.added_at, c.id)
                                  FROM public.diseno_collaborator c
-                                WHERE c.diseno_id = p_diseno_id AND c.removed_at IS NULL), '[]'::jsonb),
+                                WHERE c.diseno_id = p_diseno_id AND c.removed_at IS NULL
+                                  AND c.person_id IS DISTINCT FROM public.diseno_resolve_contraparte(p_diseno_id)),
+                              '[]'::jsonb),
     'colaboradores_count', (SELECT count(*)::integer
                               FROM public.diseno_collaborator c
-                             WHERE c.diseno_id = p_diseno_id AND c.removed_at IS NULL),
+                             WHERE c.diseno_id = p_diseno_id AND c.removed_at IS NULL
+                               AND c.person_id IS DISTINCT FROM public.diseno_resolve_contraparte(p_diseno_id)),
     'promesas_por_estado', COALESCE((SELECT jsonb_object_agg(g.st, g.n)
                                        FROM (SELECT pr.state AS st, count(*)::integer AS n
                                                FROM public.diseno_promesa pr
@@ -142,7 +150,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION public.diseno_home_card_extra(uuid) IS
-  'Diseño 2027, internal: the keys a home card adds in release 3: {"colaboradores": [names of the active collaborators, by name], "colaboradores_count", "promesas_por_estado": {state: number} (promesas not deleted, drafts included), "contraparte_name" (the contraparte resolved now, or null)}. Only for a caller who reads the drafts of the diseño (its person a cargo, an active collaborator); the caller of this step checks it. No API role may call it.';
+  'Diseño 2027, internal: the keys a home card adds in release 3: {"colaboradores": [names of the active collaborators, by name; never the contraparte resolved now], "colaboradores_count", "promesas_por_estado": {state: number} (promesas not deleted, drafts included), "contraparte_name" (the contraparte resolved now, or null)}. Only for a caller who reads the drafts of the diseño (its person a cargo, an active collaborator); the caller of this step checks it. No API role may call it.';
 
 REVOKE ALL ON FUNCTION public.diseno_home_card_extra(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
@@ -170,8 +178,8 @@ AS $$
                AND public.diseno_has_school_tie_for(p_person, pr.school_id)
                AND public.diseno_has_school_tie_for(public.diseno_a_cargo_person(pr.diseno_id), pr.school_id))
     OR EXISTS (SELECT 1
-                 FROM public.diseno_condicion c
-                 JOIN public.diseno_promesa pr ON pr.id = c.promesa_id AND c.terms_id = pr.current_terms_id
+                 FROM public.diseno_promesa pr
+                 JOIN public.diseno_condicion c ON c.terms_id = pr.current_terms_id
                 WHERE c.provider_key = p_person
                   AND c.provider_id IS NOT NULL
                   AND c.removed_at IS NULL
@@ -193,7 +201,8 @@ REVOKE ALL ON FUNCTION public.diseno_esperan_any_for(uuid) FROM PUBLIC, anon, au
 -- theirs they may read), then release 3's: an active collaborator of a
 -- diseño; a contraparte or a provider for whom something waits. Each case
 -- is exactly a list the home shows, so the menu entry never leads to an
--- empty home. Cheap cases first.
+-- empty home (diseno_home() and diseno_home_more() together). Cheap cases
+-- first.
 CREATE FUNCTION public.diseno_home_has_anything_for(p_person uuid)
 RETURNS boolean
 LANGUAGE plpgsql
@@ -436,17 +445,20 @@ REVOKE ALL ON FUNCTION public.diseno_community_board(integer) FROM PUBLIC, anon,
 GRANT EXECUTE ON FUNCTION public.diseno_community_board(integer) TO authenticated;
 
 -- -----------------------------------------------------------------------------
--- 4. The home «Diseño 2027» (new body, same signature)
+-- 4. The rest of the home «Diseño 2027»: diseno_home_more()
 -- -----------------------------------------------------------------------------
--- Release 2's two lists are built exactly as before. Release 3 adds, inside
--- each card of mis_cursos, the keys of diseno_home_card_extra; and two keys
--- that appear only when they hold something, so the answer of a person with
--- nothing new is release 2's answer:
+-- diseno_home() stays release 2's, untouched (its answer and each card's keys
+-- are fixed by release 2's test). What release 3 adds to the home comes from
+-- this second function, which the screen calls next to it:
+--   cursos          per diseño a cargo (the same diseños, in the same order,
+--                   as diseno_home()'s mis_cursos): the keys of
+--                   diseno_home_card_extra, with diseno_id to join the two
 --   donde_colaboro  the diseños of which the caller is an active collaborator
---                   (the same card, with the name of the person a cargo)
+--                   (a whole card, with the name of the person a cargo)
 --   esperan         {"promesas": diseno_esperan_respuesta(), "comentarios":
 --                   per diseño a cargo, the open comments of others}
-CREATE OR REPLACE FUNCTION public.diseno_home()
+-- Every key is always there; the lists are empty when nothing holds.
+CREATE FUNCTION public.diseno_home_more()
 RETURNS jsonb
 LANGUAGE sql
 STABLE
@@ -454,11 +466,8 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
   WITH cursos AS (
-    SELECT d.id, d.school_id, left(s.name, 200) AS school_name, d.year, d.subject_kind, d.subject_label,
-           EXISTS (SELECT 1 FROM public.diseno_delivery dl
-                    WHERE dl.diseno_id = d.id
-                      AND dl.informe_id = public.diseno_inherited_informe_id(d.school_id, d.year, d.course_year_id, d.area))
-             AS entregado
+    -- The diseños a cargo exactly as diseno_home() lists them.
+    SELECT d.id, left(s.name, 200) AS school_name, d.year, d.subject_kind, d.subject_label
       FROM public.diseno_assignment a
       JOIN public.diseno d
         ON d.school_id = a.school_id AND d.year = a.year
@@ -470,19 +479,6 @@ AS $$
        AND a.is_active
        AND public.diseno_switch_enabled(d.school_id)
        AND public.diseno_has_school_tie_for(auth.uid(), d.school_id)
-  ), informes AS (
-    SELECT i.id, v.id AS version_id, i.school_id, left(s.name, 200) AS school_name, i.subject_label, i.year,
-           v.title, v.written_on,
-           COALESCE((SELECT jsonb_agg(au.author_name ORDER BY au.author_order)
-                       FROM public.diseno_informe_version_author au WHERE au.version_id = v.id), '[]'::jsonb) AS authors
-      FROM public.diseno_informe_person ip
-      JOIN public.diseno_informe i ON i.id = ip.informe_id
-      JOIN public.diseno_informe_version v ON v.informe_id = i.id AND v.version_no = i.current_version_no
-      JOIN public.schools s ON s.id = i.school_id
-     WHERE auth.uid() IS NOT NULL
-       AND ip.person_id = auth.uid()
-       AND ip.active
-       AND public.diseno_can_read_informe_version_for(auth.uid(), v.id)
   ), colabora AS (
     SELECT d.id, d.school_id, left(s.name, 200) AS school_name, d.year, d.subject_kind, d.subject_label,
            EXISTS (SELECT 1 FROM public.diseno_delivery dl
@@ -496,8 +492,6 @@ AS $$
        AND cl.person_id = auth.uid()
        AND cl.removed_at IS NULL
        AND public.diseno_is_collaborator_for(auth.uid(), d.id)
-  ), respuestas AS (
-    SELECT COALESCE(public.diseno_esperan_respuesta(), '[]'::jsonb) AS j
   ), comentarios AS (
     SELECT c.id, c.school_name, c.subject_kind, c.subject_label,
            (SELECT count(*)::integer
@@ -513,47 +507,33 @@ AS $$
       FROM cursos c
   )
   SELECT jsonb_build_object(
-    'mis_cursos', COALESCE((SELECT jsonb_agg(jsonb_build_object(
-                                     'diseno_id', c.id, 'school_id', c.school_id, 'school_name', c.school_name,
-                                     'year', c.year, 'subject_kind', c.subject_kind, 'subject_label', c.subject_label,
-                                     'legado_entregado', c.entregado)
-                                   || public.diseno_home_card_extra(c.id)
-                                   ORDER BY c.school_name, c.year, c.subject_label, c.id)
-                              FROM cursos c), '[]'::jsonb),
-    'mi_informe', COALESCE((SELECT jsonb_agg(jsonb_build_object(
-                                     'informe_id', x.id, 'version_id', x.version_id, 'school_id', x.school_id,
-                                     'school_name', x.school_name, 'subject_label', x.subject_label, 'year', x.year,
-                                     'title', x.title, 'authors', x.authors, 'written_on', x.written_on)
-                                   ORDER BY x.year, x.subject_label, x.id)
-                              FROM informes x), '[]'::jsonb))
-  || CASE WHEN EXISTS (SELECT 1 FROM colabora) THEN
-       jsonb_build_object('donde_colaboro', (SELECT jsonb_agg(jsonb_build_object(
-                                                    'diseno_id', k.id, 'school_id', k.school_id,
-                                                    'school_name', k.school_name, 'year', k.year,
-                                                    'subject_kind', k.subject_kind, 'subject_label', k.subject_label,
-                                                    'legado_entregado', k.entregado,
-                                                    'a_cargo_name', public.diseno_a_cargo_name(k.id))
-                                                  || public.diseno_home_card_extra(k.id)
-                                                  ORDER BY k.school_name, k.year, k.subject_label, k.id)
-                                               FROM colabora k))
-     ELSE '{}'::jsonb END
-  || CASE WHEN (SELECT r.j FROM respuestas r) <> '[]'::jsonb OR EXISTS (SELECT 1 FROM comentarios m WHERE m.n > 0) THEN
-       jsonb_build_object('esperan', jsonb_build_object(
-         'promesas', (SELECT r.j FROM respuestas r),
-         'comentarios', COALESCE((SELECT jsonb_agg(jsonb_build_object(
-                                           'diseno_id', m.id, 'school_name', m.school_name,
-                                           'subject_kind', m.subject_kind, 'subject_label', m.subject_label,
-                                           'open', m.n)
-                                         ORDER BY m.school_name, m.subject_label, m.id)
-                                    FROM comentarios m WHERE m.n > 0), '[]'::jsonb)))
-     ELSE '{}'::jsonb END
+    'cursos', COALESCE((SELECT jsonb_agg(jsonb_build_object('diseno_id', c.id) || public.diseno_home_card_extra(c.id)
+                                         ORDER BY c.school_name, c.year, c.subject_label, c.id)
+                          FROM cursos c), '[]'::jsonb),
+    'donde_colaboro', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+                                                   'diseno_id', k.id, 'school_id', k.school_id,
+                                                   'school_name', k.school_name, 'year', k.year,
+                                                   'subject_kind', k.subject_kind, 'subject_label', k.subject_label,
+                                                   'legado_entregado', k.entregado,
+                                                   'a_cargo_name', public.diseno_a_cargo_name(k.id))
+                                                 || public.diseno_home_card_extra(k.id)
+                                                 ORDER BY k.school_name, k.year, k.subject_label, k.id)
+                                  FROM colabora k), '[]'::jsonb),
+    'esperan', jsonb_build_object(
+      'promesas', COALESCE(public.diseno_esperan_respuesta(), '[]'::jsonb),
+      'comentarios', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+                                                'diseno_id', m.id, 'school_name', m.school_name,
+                                                'subject_kind', m.subject_kind, 'subject_label', m.subject_label,
+                                                'open', m.n)
+                                              ORDER BY m.school_name, m.subject_label, m.id)
+                                 FROM comentarios m WHERE m.n > 0), '[]'::jsonb)))
 $$;
 
-COMMENT ON FUNCTION public.diseno_home() IS
-  'Diseño 2027: the caller''s home. {"mis_cursos": [{"diseno_id", "school_id", "school_name", "year", "subject_kind", "subject_label", "legado_entregado", "colaboradores": [names], "colaboradores_count", "promesas_por_estado": {state: number}, "contraparte_name"}], "mi_informe": [{"informe_id", "version_id", "school_id", "school_name", "subject_label", "year", "title", "authors": [names], "written_on"}]}: the diseños of which the caller is the person a cargo now, and the informes of which the caller is a person and whose current version they may read; only switched-on schools tied to the caller. Two keys appear only when they hold something: "donde_colaboro" (the diseños of which the caller is an active collaborator: the same card plus "a_cargo_name") and "esperan" ({"promesas": diseno_esperan_respuesta(), "comentarios": [{"diseno_id", "school_name", "subject_kind", "subject_label", "open"}]: per diseño a cargo, the comments of others not resolved and not deleted, in threads the person a cargo reads}). Empty lists, and no other key, for anybody else; the release 2 keys keep their values.';
+COMMENT ON FUNCTION public.diseno_home_more() IS
+  'Diseño 2027: what release 3 adds to the caller''s home, called next to diseno_home() (which stays release 2''s). {"cursos": [{"diseno_id", "colaboradores": [names of the active collaborators, by name; never the contraparte resolved now], "colaboradores_count", "promesas_por_estado": {state: number} (promesas not deleted, drafts included), "contraparte_name" (the contraparte resolved now, or null)}] (the diseños a cargo, the same and in the same order as diseno_home()''s mis_cursos), "donde_colaboro": [{"diseno_id", "school_id", "school_name", "year", "subject_kind", "subject_label", "legado_entregado", "a_cargo_name", "colaboradores", "colaboradores_count", "promesas_por_estado", "contraparte_name"}] (the diseños of which the caller is an active collaborator), "esperan": {"promesas": diseno_esperan_respuesta(), "comentarios": [{"diseno_id", "school_name", "subject_kind", "subject_label", "open"}] (per diseño a cargo, the comments of others not resolved and not deleted, in threads the person a cargo reads)}}. Only switched-on schools tied to the caller. Every key always present; empty lists for anybody with nothing, for a switched-off school, and for a caller not signed in.';
 
-REVOKE ALL ON FUNCTION public.diseno_home() FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.diseno_home() TO authenticated;
+REVOKE ALL ON FUNCTION public.diseno_home_more() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.diseno_home_more() TO authenticated;
 
 -- The menu entry «Diseño 2027» (new body, same signature).
 CREATE OR REPLACE FUNCTION public.diseno_home_has_anything()

@@ -4,11 +4,11 @@
 --
 --   0. catalog: who may execute each of the 11 functions, definer, fixed
 --      search path, all STABLE; the school board's columns
---   1. the home before any act: release 2's keys keep their values for
---      everybody (against a copy of release 2's body); a person with nothing
---      new gets release 2's answer exactly; Marta's card (Irene and Bruno as
---      collaborators, the drafts counted, Lucía as contraparte); Irene's
---      «Donde colaboro»; the vía cards with the three legado states
+--   1. the home before any act: diseno_home() is release 2's untouched, for
+--      everybody (against a copy of release 2's body); diseno_home_more()
+--      gives empty lists to a person with nothing new; Marta's card (Irene
+--      and Bruno as collaborators, the drafts counted, Lucía as contraparte);
+--      Irene's «Donde colaboro»; the vía cards with the legado states
 --   2. S29: Ana, Sofía and Nora get the 5° A's counts with the drafts
 --      counted, and no id, text or name of a promesa; Marta, Lucía, Carla,
 --      Hugo and Mario are refused exactly as for a school that does not
@@ -25,8 +25,8 @@
 --      community get nothing
 --   7. comments to answer for the person a cargo
 --   8. a removed collaborator: false again
---   9. school A switched off: everybody three times false, empty homes, no
---      board
+--   9. school A switched off: everybody three times false, empty homes (both
+--      functions), no board
 --  10. deleting a person, a community and the schools succeeds
 --
 -- Invented people and data only (scenario names). Synthetic/local state only.
@@ -196,16 +196,6 @@ BEGIN
   RETURN v::text;
 END;
 $$ LANGUAGE plpgsql;
--- Release 2's part of a new home: the two lists, each card without the four
--- keys release 3 adds; every other key dropped.
-CREATE OR REPLACE FUNCTION pg_temp.r2_of(h jsonb) RETURNS jsonb AS $$
-  SELECT jsonb_build_object(
-    'mis_cursos', COALESCE((SELECT jsonb_agg(x - ARRAY['colaboradores', 'colaboradores_count', 'promesas_por_estado',
-                                                       'contraparte_name'] ORDER BY o)
-                              FROM jsonb_array_elements(h -> 'mis_cursos') WITH ORDINALITY AS t(x, o)), '[]'::jsonb),
-    'mi_informe', h -> 'mi_informe');
-$$ LANGUAGE sql;
-
 -- The new readers, as a person.
 CREATE OR REPLACE FUNCTION pg_temp.home(who text) RETURNS jsonb AS $$
 DECLARE
@@ -217,6 +207,20 @@ BEGIN
   RETURN v;
 END;
 $$ LANGUAGE plpgsql;
+CREATE OR REPLACE FUNCTION pg_temp.more(who text) RETURNS jsonb AS $$
+DECLARE
+  v jsonb;
+BEGIN
+  PERFORM pg_temp.as_user(who);
+  v := public.diseno_home_more();
+  PERFORM pg_temp.reset_auth();
+  RETURN v;
+END;
+$$ LANGUAGE plpgsql;
+-- diseno_home_more() of a person with nothing new.
+CREATE OR REPLACE FUNCTION pg_temp.more_empty() RETURNS jsonb AS $$
+  SELECT '{"cursos": [], "donde_colaboro": [], "esperan": {"promesas": [], "comentarios": []}}'::jsonb;
+$$ LANGUAGE sql;
 CREATE OR REPLACE FUNCTION pg_temp.has(who text) RETURNS text AS $$
 DECLARE
   v boolean;
@@ -268,10 +272,13 @@ BEGIN
   RETURN out;
 END;
 $$ LANGUAGE plpgsql;
--- Whether a home shows anything at all.
-CREATE OR REPLACE FUNCTION pg_temp.shows(h jsonb) RETURNS boolean AS $$
+-- Whether a person's home (diseno_home and diseno_home_more together) shows
+-- anything at all.
+CREATE OR REPLACE FUNCTION pg_temp.shows(who text) RETURNS boolean AS $$
   SELECT jsonb_array_length(h -> 'mis_cursos') > 0 OR jsonb_array_length(h -> 'mi_informe') > 0
-      OR h ? 'donde_colaboro' OR h ? 'esperan';
+      OR jsonb_array_length(m -> 'cursos') > 0 OR jsonb_array_length(m -> 'donde_colaboro') > 0
+      OR jsonb_array_length(m -> 'esperan' -> 'promesas') > 0 OR jsonb_array_length(m -> 'esperan' -> 'comentarios') > 0
+    FROM (SELECT pg_temp.home(who) AS h, pg_temp.more(who) AS m) z;
 $$ LANGUAGE sql;
 -- A home card: 'label|legado_entregado|collaborators|count|by state|contraparte|a cargo'.
 CREATE OR REPLACE FUNCTION pg_temp.card(c jsonb) RETURNS text AS $$
@@ -279,13 +286,22 @@ CREATE OR REPLACE FUNCTION pg_temp.card(c jsonb) RETURNS text AS $$
                    c ->> 'colaboradores_count', c -> 'promesas_por_estado', COALESCE(c ->> 'contraparte_name', '-'),
                    COALESCE(c ->> 'a_cargo_name', '-'));
 $$ LANGUAGE sql;
+-- The first card of mis_cursos (diseno_home) with the first entry of cursos
+-- (diseno_home_more) laid over it, as one card; 'ids differ' when the two are
+-- not the same diseño.
+CREATE OR REPLACE FUNCTION pg_temp.mcard(who text) RETURNS text AS $$
+  SELECT CASE WHEN (h -> 'mis_cursos' -> 0 ->> 'diseno_id') IS NOT DISTINCT FROM (m -> 'cursos' -> 0 ->> 'diseno_id')
+              THEN pg_temp.card((h -> 'mis_cursos' -> 0) || (m -> 'cursos' -> 0))
+              ELSE 'ids differ' END
+    FROM (SELECT pg_temp.home(who) AS h, pg_temp.more(who) AS m) z;
+$$ LANGUAGE sql;
 -- «Esperan tu respuesta» of a home: '<as>:<promesa>,...|<diseño>=<open>,...',
--- or '<none>' when the home has no such key.
+-- or '<none>' when both of its lists are empty.
 CREATE OR REPLACE FUNCTION pg_temp.esp(who text) RETURNS text AS $$
 DECLARE
-  h jsonb := pg_temp.home(who);
+  h jsonb := pg_temp.more(who);
 BEGIN
-  IF NOT (h ? 'esperan') THEN
+  IF h -> 'esperan' = '{"promesas": [], "comentarios": []}'::jsonb THEN
     RETURN '<none>';
   END IF;
   RETURN COALESCE((SELECT string_agg((x ->> 'as') || ':' || COALESCE(kk.name, '?'), ',' ORDER BY o)
@@ -489,7 +505,7 @@ INSERT INTO fn VALUES
   ('public.diseno_menu_for(uuid)',                false),
   ('public.diseno_board_counts(integer, integer)', true),
   ('public.diseno_community_board(integer)',      true),
-  ('public.diseno_home()',                        true),
+  ('public.diseno_home_more()',                   true),
   ('public.diseno_home_has_anything()',           true),
   ('public.diseno_menu()',                        true);
 SELECT ok(
@@ -638,49 +654,55 @@ INSERT INTO setup VALUES ('add', pg_temp.add('marta', ARRAY['irene', 'bruno']));
 -- ---------------------------------------------------------------------------
 -- 1. The home before any act (7)
 -- ---------------------------------------------------------------------------
-SELECT ok((SELECT array_agg(s.result ORDER BY s.step) FROM setup s) = ARRAY['saved', 'saved', 'added=2']
-          AND (SELECT count(*) = 2 AND bool_and(p.state = 'borrador') FROM public.diseno_promesa p
-                WHERE p.diseno_id = pg_temp.k('d5'))
-          AND public.diseno_resolve_contraparte(pg_temp.k('d5')) = pg_temp.uid('lucia')
-          AND (SELECT count(*) = 2 FROM public.diseno_collaborator c
-                WHERE c.diseno_id = pg_temp.k('d5') AND c.removed_at IS NULL)
-          AND public.diseno_inherited_informe_id(920201, 2027::smallint, NULL::uuid, 'liderazgo') = pg_temp.k('IL')
-          AND public.diseno_inherited_informe_id(920201, 2027::smallint, NULL::uuid, 'proposito') = pg_temp.k('IP')
-          AND public.diseno_inherited_informe_id(920201, 2027::smallint, pg_temp.k('cy5'), NULL::text) IS NULL,
+SELECT is(ARRAY[(SELECT string_agg(s.step || '=' || s.result, ',' ORDER BY s.step COLLATE "C") FROM setup s),
+                (SELECT count(*)::text || ':' || COALESCE(bool_and(p.state = 'borrador')::text, 'null')
+                   FROM public.diseno_promesa p WHERE p.diseno_id = pg_temp.k('d5')),
+                COALESCE((public.diseno_resolve_contraparte(pg_temp.k('d5')) = pg_temp.uid('lucia'))::text, 'null'),
+                (SELECT COALESCE(string_agg(c.person_name, ',' ORDER BY c.person_name COLLATE "C"), '')
+                   FROM public.diseno_collaborator c WHERE c.diseno_id = pg_temp.k('d5') AND c.removed_at IS NULL),
+                COALESCE((public.diseno_inherited_informe_id(920201, 2027::smallint, NULL::uuid, 'liderazgo')
+                          = pg_temp.k('IL'))::text, 'null'),
+                COALESCE((public.diseno_inherited_informe_id(920201, 2027::smallint, NULL::uuid, 'proposito')
+                          = pg_temp.k('IP'))::text, 'null'),
+                (public.diseno_inherited_informe_id(920201, 2027::smallint, pg_temp.k('cy5'), NULL::text) IS NULL)::text],
+  ARRAY['P1=saved,P2=saved,add=added=2', '2:true', 'true', 'Bruno Lagos,Irene Soto', 'true', 'true', 'true'],
   'fixtures: Marta''s two drafts, Irene and Bruno her collaborators, Lucía the contraparte of the 5° A; the vías have a legado, the courses none');
-SELECT is(ARRAY(SELECT p || ':' || (pg_temp.r2_of(pg_temp.home(p)) = pg_temp.r2(p))::text
+SELECT is(ARRAY(SELECT p || ':' || (pg_temp.home(p) = pg_temp.r2(p))::text
                   FROM unnest(pg_temp.all_ps()) WITH ORDINALITY AS t(p, o) ORDER BY o),
   pg_temp.all_as(pg_temp.all_ps(), 'true'),
-  'for everybody, every key and value of release 2 is kept: the two lists and each card''s seven keys equal release 2''s body');
-SELECT is(ARRAY(SELECT p || ':' || (h = '{"mis_cursos": [], "mi_informe": []}'::jsonb AND h = pg_temp.r2(p))::text
+  'for everybody, diseno_home() is release 2''s: its whole answer equals release 2''s body, every key and value');
+SELECT is(ARRAY(SELECT p || ':' || (pg_temp.more(p) = pg_temp.more_empty())::text
                   FROM unnest(ARRAY['lucia', 'raul', 'carla', 'diego', 'sofia', 'nora', 'hugo', 'mario'])
-                       WITH ORDINALITY AS t(p, o),
-                       LATERAL (SELECT pg_temp.home(p) AS h) z
+                       WITH ORDINALITY AS t(p, o)
                  ORDER BY o),
   pg_temp.all_as(ARRAY['lucia', 'raul', 'carla', 'diego', 'sofia', 'nora', 'hugo', 'mario'], 'true'),
-  'a person with nothing new gets release 2''s answer exactly, with no other key');
-SELECT ok(pg_temp.keys(h) = 'mi_informe,mis_cursos'
-          AND jsonb_array_length(h -> 'mis_cursos') = 1
-          AND (h -> 'mis_cursos' -> 0) - ARRAY['diseno_id', 'school_id', 'school_name', 'year', 'subject_kind',
-                                               'subject_label', 'legado_entregado']
-              = '{"colaboradores": [], "colaboradores_count": 0, "promesas_por_estado": {}, "contraparte_name": null}'::jsonb
-          AND pg_temp.r2_of(h) = pg_temp.r2('elena'),
-  'Elena (her 6° B, nothing new): release 2''s answer, the card adding only the four new keys, empty')
-FROM (SELECT pg_temp.home('elena') AS h) z;
-SELECT is(ARRAY[pg_temp.keys(h), jsonb_array_length(h -> 'mis_cursos')::text, pg_temp.card(h -> 'mis_cursos' -> 0),
-                ((h -> 'mis_cursos' -> 0 ->> 'diseno_id') = pg_temp.k('d5')::text)::text],
-  ARRAY['mi_informe,mis_cursos', '1', '5 BASICO A|false|["Bruno Lagos", "Irene Soto"]|2|{"borrador": 2}|Lucía Mena|-', 'true'],
+  'diseno_home_more(): a person with nothing new gets its three keys with empty lists, and no other key');
+SELECT is(ARRAY[pg_temp.keys(m), jsonb_array_length(m -> 'cursos')::text,
+                ((m -> 'cursos' -> 0 ->> 'diseno_id') = pg_temp.k('d6')::text)::text,
+                ((m -> 'cursos' -> 0) - 'diseno_id')::text,
+                jsonb_array_length(m -> 'donde_colaboro')::text, (m -> 'esperan')::text],
+  ARRAY['cursos,donde_colaboro,esperan', '1', 'true',
+        '{"colaboradores": [], "contraparte_name": null, "colaboradores_count": 0, "promesas_por_estado": {}}',
+        '0', '{"promesas": [], "comentarios": []}'],
+  'Elena (her 6° B, nothing new): one entry for her diseño, its four keys empty; nothing else')
+FROM (SELECT pg_temp.more('elena') AS m) z;
+SELECT is(ARRAY[pg_temp.keys(m), jsonb_array_length(m -> 'cursos')::text, pg_temp.keys(m -> 'cursos' -> 0),
+                pg_temp.mcard('marta'), jsonb_array_length(m -> 'donde_colaboro')::text, pg_temp.esp('marta')],
+  ARRAY['cursos,donde_colaboro,esperan', '1', 'colaboradores,colaboradores_count,contraparte_name,diseno_id,promesas_por_estado',
+        '5 BASICO A|false|["Bruno Lagos", "Irene Soto"]|2|{"borrador": 2}|Lucía Mena|-', '0', '<none>'],
   'Marta''s card: Irene and Bruno as collaborators, her two drafts counted, Lucía as contraparte; nothing waits for her')
-FROM (SELECT pg_temp.home('marta') AS h) z;
-SELECT is(ARRAY[pg_temp.keys(h), jsonb_array_length(h -> 'mis_cursos')::text, jsonb_array_length(h -> 'donde_colaboro')::text,
-                pg_temp.card(h -> 'donde_colaboro' -> 0),
-                ((h -> 'donde_colaboro' -> 0 ->> 'diseno_id') = pg_temp.k('d5')::text)::text,
-                pg_temp.keys(h -> 'donde_colaboro' -> 0)],
-  ARRAY['donde_colaboro,mi_informe,mis_cursos', '0', '1',
+FROM (SELECT pg_temp.more('marta') AS m) z;
+SELECT is(ARRAY[jsonb_array_length(m -> 'cursos')::text, jsonb_array_length(m -> 'donde_colaboro')::text,
+                pg_temp.card(m -> 'donde_colaboro' -> 0),
+                ((m -> 'donde_colaboro' -> 0 ->> 'diseno_id') = pg_temp.k('d5')::text)::text,
+                pg_temp.keys(m -> 'donde_colaboro' -> 0), (pg_temp.home('irene') = pg_temp.r2('irene'))::text],
+  ARRAY['0', '1',
         '5 BASICO A|false|["Bruno Lagos", "Irene Soto"]|2|{"borrador": 2}|Lucía Mena|Marta Ríos', 'true',
-        'a_cargo_name,colaboradores,colaboradores_count,contraparte_name,diseno_id,legado_entregado,promesas_por_estado,school_id,school_name,subject_kind,subject_label,year'],
-  'Irene: «Donde colaboro» holds the 5° A with Marta''s name, the same card');
-SELECT is(ARRAY[pg_temp.card(pg_temp.home('ana') -> 'mis_cursos' -> 0), pg_temp.card(pg_temp.home('pablo') -> 'mis_cursos' -> 0)],
+        'a_cargo_name,colaboradores,colaboradores_count,contraparte_name,diseno_id,legado_entregado,promesas_por_estado,school_id,school_name,subject_kind,subject_label,year',
+        'true'],
+  'Irene: «Donde colaboro» holds the 5° A with Marta''s name, the same card; her diseno_home() is release 2''s')
+FROM (SELECT pg_temp.more('irene') AS m) z;
+SELECT is(ARRAY[pg_temp.mcard('ana'), pg_temp.mcard('pablo')],
   ARRAY['Liderazgo|true|[]|0|{}|-|-', 'Propósito|false|[]|0|{}|-|-'],
   'the vía cards: Liderazgo''s legado delivered, Propósito''s not; no contraparte chosen yet');
 
@@ -722,7 +744,7 @@ SELECT is(ARRAY(SELECT p || ':' || pg_temp.r2h(p) || ':' || pg_temp.has(p)
         'carla:false:false', 'bruno:false:true', 'irene:false:true', 'elena:true:true', 'diego:false:false',
         'sofia:false:false', 'nora:false:false', 'hugo:false:false', 'mario:false:false'],
   'diseno_home_has_anything (release 2 : now): every true stays true, the collaborators Irene and Bruno are added, nobody else changes');
-SELECT is(ARRAY(SELECT p || ':' || (pg_temp.has(p)::boolean = pg_temp.shows(pg_temp.home(p)))::text
+SELECT is(ARRAY(SELECT p || ':' || (pg_temp.has(p)::boolean = pg_temp.shows(p))::text
                   FROM unnest(pg_temp.all_ps()) WITH ORDINALITY AS t(p, o) ORDER BY o),
   pg_temp.all_as(pg_temp.all_ps(), 'true'),
   'the entry «Diseño 2027» shows exactly when the home shows something');
@@ -782,7 +804,7 @@ SELECT is(ARRAY[pg_temp.cb('lucia'), pg_temp.cb('carla')],
   ARRAY['C1[true,true]{5 BASICO A/Marta Ríos/d5/{"prometida": 1}/P1@prometida@Primera aplicación@2027-05-31}',
         'C1[false,false]{5 BASICO A/Marta Ríos/-/{"prometida": 1}/P1@prometida@Primera aplicación@2027-05-31}'],
   'S10: Lucía and Carla see Marta''s promesa from «Prometida» on, with its next hito; only the leader may ask the community''s informe');
-SELECT is(pg_temp.card(pg_temp.home('marta') -> 'mis_cursos' -> 0),
+SELECT is(pg_temp.mcard('marta'),
   '5 BASICO A|false|["Bruno Lagos", "Irene Soto"]|2|{"borrador": 1, "prometida": 1}|Lucía Mena|-',
   'Marta''s card counts her promesas by state');
 SELECT is(pg_temp.esp_mismatch(), '{}'::text[], '... the cheap test agrees with the reader for everybody');
@@ -822,18 +844,20 @@ SELECT is(ARRAY[pg_temp.esp('marta'), pg_temp.esp('irene'), pg_temp.has('marta')
 SELECT is(pg_temp.cw('marta', 'cm', 'Sí, el jueves.'), 'written', 'Marta answers in the same thread');
 SELECT is(pg_temp.esp('marta'), '|d5=1', '... her own comment does not count');
 SELECT is(pg_temp.resolve('marta', 'ci'), 'resolved', 'Marta marks Irene''s comment «Resuelto»');
-SELECT is(ARRAY[pg_temp.esp('marta'), pg_temp.keys(pg_temp.home('marta'))], ARRAY['<none>', 'mi_informe,mis_cursos'],
-  '... nothing waits, and her home has release 2''s two keys again');
+SELECT is(ARRAY[pg_temp.esp('marta'), (pg_temp.more('marta') -> 'esperan')::text],
+  ARRAY['<none>', '{"promesas": [], "comentarios": []}'],
+  '... nothing waits: both lists of «Esperan tu respuesta» are empty again');
 
 -- ---------------------------------------------------------------------------
 -- 8. A removed collaborator (3)
 -- ---------------------------------------------------------------------------
 SELECT is(pg_temp.rm('marta', 'bruno'), 'removal=removed', 'Marta removes Bruno');
 SELECT is(ARRAY[pg_temp.has('bruno'), pg_temp.menu('bruno'),
-                (pg_temp.home('bruno') = '{"mis_cursos": [], "mi_informe": []}'::jsonb)::text],
+                (pg_temp.home('bruno') = '{"mis_cursos": [], "mi_informe": []}'::jsonb
+                 AND pg_temp.more('bruno') = pg_temp.more_empty())::text],
   ARRAY['false', 'false/true/false/2027', 'true'],
-  'Bruno: false again; his home is release 2''s empty answer; he keeps «de mi comunidad»');
-SELECT is(ARRAY[pg_temp.card(pg_temp.home('marta') -> 'mis_cursos' -> 0), pg_temp.card(pg_temp.home('irene') -> 'donde_colaboro' -> 0)],
+  'Bruno: false again; both parts of his home are empty; he keeps «de mi comunidad»');
+SELECT is(ARRAY[pg_temp.mcard('marta'), pg_temp.card(pg_temp.more('irene') -> 'donde_colaboro' -> 0)],
   ARRAY['5 BASICO A|false|["Irene Soto"]|1|{"borrador": 2, "prometida": 1}|Lucía Mena|-',
         '5 BASICO A|false|["Irene Soto"]|1|{"borrador": 2, "prometida": 1}|Lucía Mena|Marta Ríos'],
   'the cards list Irene only');
@@ -849,10 +873,11 @@ SELECT is(ARRAY(SELECT p || ':' || pg_temp.menu(p) FROM unnest(pg_temp.all_ps())
                || '/2027'
           FROM unnest(pg_temp.all_ps()) WITH ORDINALITY AS t(p, o) ORDER BY o),
   'school A off: every one of them gets three times false (an FNE admin keeps «del colegio» only while some school is on)');
-SELECT is(ARRAY(SELECT p || ':' || (pg_temp.home(p) = '{"mis_cursos": [], "mi_informe": []}'::jsonb)::text
+SELECT is(ARRAY(SELECT p || ':' || (pg_temp.home(p) = '{"mis_cursos": [], "mi_informe": []}'::jsonb
+                                    AND pg_temp.more(p) = pg_temp.more_empty())::text
                   FROM unnest(pg_temp.all_ps()) WITH ORDINALITY AS t(p, o) ORDER BY o),
   pg_temp.all_as(pg_temp.all_ps(), 'true'),
-  '... every home is empty');
+  '... every home is empty: diseno_home() and diseno_home_more() alike');
 SELECT is(ARRAY[pg_temp.board('ana'), pg_temp.board('sofia'), pg_temp.board('nora')],
   ARRAY['ERR:P0002:not_found', 'ERR:P0002:not_found', 'ERR:P0002:not_found'],
   '... the school board refuses its overseers as for a school that does not exist');

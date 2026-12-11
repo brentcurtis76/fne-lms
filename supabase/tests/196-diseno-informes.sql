@@ -39,7 +39,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(203);
+SELECT plan(216);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -122,6 +122,28 @@ $$ LANGUAGE sql;
 CREATE OR REPLACE FUNCTION pg_temp.nid(t text, who text, occ text) RETURNS uuid AS $$
   SELECT id FROM public.diseno_notice WHERE event_type = t AND recipient_id = pg_temp.uid(who) AND occurrence = occ;
 $$ LANGUAGE sql;
+-- A test-only step run inside a loading, right after the informe row is
+-- written and locked, to show what a loading does when a concurrent change
+-- lands while it waits: 'archive' makes the registro i6 no longer completed,
+-- 'unassign' ends Sofía's assignment to school A. Off unless the setting asks.
+CREATE OR REPLACE FUNCTION public.d27e196_during_load() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF current_setting('d27e196.during_load', true) = 'archive' THEN
+    UPDATE public.assessment_instances SET status = 'archived' WHERE id = '19600000-0000-4000-8000-000000000106';
+  ELSIF current_setting('d27e196.during_load', true) = 'unassign' THEN
+    UPDATE public.consultant_assignments SET is_active = false
+     WHERE consultant_id = (SELECT id FROM pg_temp.ids WHERE p = 'sofia') AND school_id = 919601;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+CREATE TRIGGER d27e196_during_load AFTER INSERT ON public.diseno_informe
+  FOR EACH ROW EXECUTE FUNCTION public.d27e196_during_load();
+-- The keys of a JSON object, in byte order (so the expected lists below do
+-- not depend on the database's collation).
+CREATE OR REPLACE FUNCTION pg_temp.keys(j jsonb) RETURNS text[] AS $$
+  SELECT ARRAY(SELECT x FROM jsonb_object_keys(j) AS x ORDER BY x COLLATE "C");
+$$ LANGUAGE sql;
 
 -- ---------------------------------------------------------------------------
 -- Fixtures (as postgres). School A (919601) on, school B (919602) off,
@@ -200,7 +222,8 @@ INSERT INTO public.school_via_responsibles (school_id, area, user_id, assigned_b
   (919601, 'liderazgo', pg_temp.uid('ana'),   pg_temp.uid('nora'), '2026-03-20T12:00:00Z', true,  NULL, NULL);
 
 -- Registros: of the 5 BASICO A, one completed in 2026 (i1), one pending (i2),
--- one completed in 2025 (i3); of the vía Liderazgo, one completed in 2026 (i4).
+-- one completed in 2025 (i3); of the vía Liderazgo, one completed in 2026 (i4);
+-- of the 6 BASICO B, one completed in 2026 (i6).
 INSERT INTO public.assessment_templates (id, area, version, name, status, grade_id) VALUES
   ('19600000-0000-4000-8000-0000000000e1', 'personalizacion', '1.0', 'D27E Plantilla curso (pgTAP 196)', 'published', 919690),
   ('19600000-0000-4000-8000-0000000000e2', 'liderazgo',       '1.0', 'D27E Plantilla vía (pgTAP 196)',   'published', NULL);
@@ -219,7 +242,9 @@ VALUES
   ('19600000-0000-4000-8000-000000000103', '19600000-0000-4000-8000-0000000000f3', 919601,
    '19600000-0000-4000-8000-0000000005a0', 2, 'completed', '2025-11-01T12:00:00Z', '2025-12-01T12:00:00Z'),
   ('19600000-0000-4000-8000-000000000104', '19600000-0000-4000-8000-0000000000f4', 919601,
-   NULL, 2, 'completed', '2026-05-01T12:00:00Z', '2026-07-01T12:00:00Z');
+   NULL, 2, 'completed', '2026-05-01T12:00:00Z', '2026-07-01T12:00:00Z'),
+  ('19600000-0000-4000-8000-000000000106', '19600000-0000-4000-8000-0000000000f1', 919601,
+   '19600000-0000-4000-8000-0000000006b0', 2, 'completed', '2026-05-04T12:00:00Z', '2026-06-15T12:00:00Z');
 INSERT INTO public.school_via_instance_links (instance_id, school_id, area, template_id)
 VALUES ('19600000-0000-4000-8000-000000000104', 919601, 'liderazgo', '19600000-0000-4000-8000-0000000000e2');
 
@@ -229,10 +254,11 @@ INSERT INTO k VALUES
   ('u3', '19600000-0000-4000-8000-000000000a03'), ('u4', '19600000-0000-4000-8000-000000000a04'),
   ('u5', '19600000-0000-4000-8000-000000000a05'), ('u6', '19600000-0000-4000-8000-000000000a06'),
   ('u7', '19600000-0000-4000-8000-000000000a07'), ('u8', '19600000-0000-4000-8000-000000000a08'),
-  ('u9', '19600000-0000-4000-8000-000000000a09'), ('ux', '19600000-0000-4000-8000-000000000a0f');
+  ('u9', '19600000-0000-4000-8000-000000000a09'), ('ub', '19600000-0000-4000-8000-000000000a0b'),
+  ('ux', '19600000-0000-4000-8000-000000000a0f');
 
 -- ---------------------------------------------------------------------------
--- 0. Catalog (69)
+-- 0. Catalog (70)
 -- ---------------------------------------------------------------------------
 CREATE TEMP TABLE tb (t text PRIMARY KEY, readable boolean, table_grant boolean) ON COMMIT DROP;
 INSERT INTO tb VALUES
@@ -277,22 +303,33 @@ SELECT ok(has_column_privilege('authenticated', 'public.diseno_informe_version',
           AND NOT has_column_privilege('authenticated', 'public.diseno_informe_upload', 'id', 'SELECT')
           AND NOT has_column_privilege('authenticated', 'public.diseno_informe_text', 'text', 'SELECT'),
   'versions: every column but storage_object_name and upload_id to authenticated; uploads and texts: no column to anyone');
-SELECT ok(NOT EXISTS (
+SELECT ok(NOT has_function_privilege('authenticated', 'public.diseno_informe_object(uuid)', 'EXECUTE')
+          AND NOT has_function_privilege('anon', 'public.diseno_informe_object(uuid)', 'EXECUTE')
+          AND NOT has_function_privilege('authenticated', 'public.diseno_uploads_to_discard(integer)', 'EXECUTE')
+          AND NOT has_function_privilege('anon', 'public.diseno_uploads_to_discard(integer)', 'EXECUTE')
+          AND NOT has_function_privilege('authenticated', 'public.diseno_upload_objects_known(text[])', 'EXECUTE')
+          AND NOT has_function_privilege('anon', 'public.diseno_upload_objects_known(text[])', 'EXECUTE'),
+  'the three functions that answer with a storage name (the file''s place, the job''s claim, the known objects) have no EXECUTE for a browser role');
+SELECT ok((SELECT p.prosrc ~ '''object_name''' FROM pg_proc p WHERE p.oid = 'public.diseno_informe_object(uuid)'::regprocedure)
+          AND NOT EXISTS (
   SELECT 1 FROM pg_proc p
    WHERE p.pronamespace = 'public'::regnamespace AND p.proname LIKE 'diseno%'
      AND (has_function_privilege('authenticated', p.oid, 'EXECUTE') OR has_function_privilege('anon', p.oid, 'EXECUTE'))
-     AND p.proargnames && ARRAY['object_name', 'storage_object_name', 'upload_id']::text[]),
-  'no function a browser role may call has an object name or an upload id among its arguments or columns');
+     AND (p.prosrc ~ '''(storage_object_name|object_name|upload_id)'''
+          OR EXISTS (SELECT 1 FROM unnest(p.proargnames, p.proargmodes) AS a (n, m)
+                      WHERE a.m IN ('o', 'b', 't') AND a.n IN ('object_name', 'storage_object_name', 'upload_id')))),
+  'no function a browser role may call answers a field or a column named for a storage name or an upload id');
 SELECT has_trigger('public', 'diseno_informe', 'diseno_informe_identity', 'the identity guard is on diseno_informe');
 SELECT has_trigger('public', 'diseno_informe_person', 'diseno_informe_person_identity', 'the identity guard is on diseno_informe_person');
 SELECT has_trigger('public', 'diseno_informe_person_change', 'diseno_informe_person_change_append_only',
   'the history guard is on diseno_informe_person_change');
 SELECT is(
-  ARRAY(SELECT format('%s.%s>%s:%s', c.conrelid::regclass, a.attname, c.confrelid::regclass, c.confdeltype)
-          FROM pg_constraint c
-          JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
-         WHERE c.contype = 'f' AND c.conrelid IN (SELECT ('public.' || t)::regclass FROM tb)
-         ORDER BY 1),
+  ARRAY(SELECT f FROM (
+          SELECT format('%s.%s>%s:%s', c.conrelid::regclass, a.attname, c.confrelid::regclass, c.confdeltype)::text AS f
+            FROM pg_constraint c
+            JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+           WHERE c.contype = 'f' AND c.conrelid IN (SELECT ('public.' || t)::regclass FROM tb)) fk
+         ORDER BY f COLLATE "C"),
   ARRAY(SELECT x FROM unnest(ARRAY[
           'diseno_informe.area>ab_via_assignment_rules:a', 'diseno_informe.course_year_id>diseno_course_year:c',
           'diseno_informe.created_by>profiles:n', 'diseno_informe.legacy_course_id>school_course_structure:n',
@@ -308,7 +345,7 @@ SELECT is(
           'diseno_informe_version.informe_id>diseno_informe:c', 'diseno_informe_version.loaded_by>profiles:n',
           'diseno_informe_version.upload_id>diseno_informe_upload:c', 'diseno_informe_version.withdrawn_by>profiles:n',
           'diseno_informe_version_author.author_id>profiles:n',
-          'diseno_informe_version_author.version_id>diseno_informe_version:c']) x ORDER BY 1),
+          'diseno_informe_version_author.version_id>diseno_informe_version:c']) x ORDER BY x COLLATE "C"),
   'every reference: schools and the component''s own rows CASCADE, people, 2026 courses and registros SET NULL, the vía rule plain');
 SELECT ok((SELECT count(*) = 3 FROM pg_indexes WHERE schemaname = 'public'
             AND ((indexname = 'diseno_informe_course_key_once' AND indexdef LIKE 'CREATE UNIQUE INDEX%(year, legacy_course_key)%')
@@ -464,7 +501,7 @@ SELECT ok((SELECT status = 'validated' AND uploaded_by = pg_temp.uid('nora') AND
   'nine uploads registered; the first as first given, waiting to be loaded');
 
 -- ---------------------------------------------------------------------------
--- 3. S3 / S19a: loading (33)
+-- 3. S3 / S19a: loading (37)
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.as_user('tomas');
 SELECT throws_ok($$SELECT pg_temp.ld(jsonb_build_object('u', 'u1', 'key', '19600000-0000-4000-8000-0000000005a0'))$$,
@@ -588,12 +625,33 @@ SELECT ok((r ->> 'version_no')::int = 1 AND r ->> 'subject_label' = 'Liderazgo',
 FROM (SELECT pg_temp.ld(jsonb_build_object('u', 'u3', 'kind', 'via', 'area', 'liderazgo',
                                            'srcs', '["19600000-0000-4000-8000-000000000104"]'::jsonb)) AS r) x;
 SELECT pg_temp.as_user('sofia');
+SELECT is(ARRAY(SELECT x ->> 'instance_id' FROM jsonb_array_elements(
+              public.diseno_informe_proposed_sources(919601, 'course', '19600000-0000-4000-8000-0000000006b0', NULL, 2026::smallint)) x),
+  ARRAY['19600000-0000-4000-8000-000000000106'],
+  'the 6 BASICO B proposes its registro of 2026 to Sofía');
+SELECT set_config('d27e196.during_load', 'archive', true);
+SELECT throws_ok($$SELECT pg_temp.ld(jsonb_build_object('u', 'u8', 'key', '19600000-0000-4000-8000-0000000006b0',
+                                                        'srcs', '["19600000-0000-4000-8000-000000000106"]'::jsonb))$$,
+  '22023', 'bad_sources', 'a confirmed registro that stops being a proposal while the loading waits for the informe is refused');
+SELECT set_config('d27e196.during_load', '', true);
+SELECT pg_temp.reset_auth();
+SELECT ok((SELECT status = 'validated' FROM public.diseno_informe_upload WHERE id = pg_temp.k('u8'))
+          AND NOT EXISTS (SELECT 1 FROM public.diseno_informe WHERE legacy_course_key = '19600000-0000-4000-8000-0000000006b0')
+          AND (SELECT status = 'completed' FROM public.assessment_instances WHERE id = '19600000-0000-4000-8000-000000000106'),
+  '... nothing was written and the upload is still usable');
+SELECT pg_temp.as_user('sofia');
 SELECT ok((r ->> 'version_no')::int = 1 AND r ->> 'subject_label' = '6 BASICO B', 'S19a: Sofía loads the 6 BASICO B')
-FROM (SELECT pg_temp.ld(jsonb_build_object('u', 'u8', 'key', '19600000-0000-4000-8000-0000000006b0')) AS r) x;
+FROM (SELECT pg_temp.ld(jsonb_build_object('u', 'u8', 'key', '19600000-0000-4000-8000-0000000006b0',
+                                           'srcs', '["19600000-0000-4000-8000-000000000106"]'::jsonb)) AS r) x;
 SELECT pg_temp.reset_auth();
 INSERT INTO k SELECT 'IV', id FROM public.diseno_informe WHERE school_id = 919601 AND area = 'liderazgo';
 INSERT INTO k SELECT 'I6B', id FROM public.diseno_informe WHERE legacy_course_key = '19600000-0000-4000-8000-0000000006b0';
 INSERT INTO k SELECT 'V6B', id FROM public.diseno_informe_version WHERE informe_id = pg_temp.k('I6B');
+SELECT ok((SELECT count(*) = 1 AND bool_and(instance_id = '19600000-0000-4000-8000-000000000106')
+             FROM public.diseno_informe_source WHERE version_id = pg_temp.k('V6B'))
+          AND (SELECT detail ->> 'sources' = '1' FROM public.diseno_ground_log
+                WHERE school_id = 919601 AND act = 'informe_load' AND detail ->> 'informe' = pg_temp.k('I6B')::text),
+  'its registro is kept as its one source, and the log counts the sources written');
 SELECT ok((SELECT NOT covers_whole_course AND vias = ARRAY['liderazgo'] FROM public.diseno_informe_version
             WHERE informe_id = pg_temp.k('IV'))
           AND ARRAY(SELECT format('%s:%s', person_name, active::text) FROM public.diseno_informe_person
@@ -681,7 +739,7 @@ SELECT is(public.diseno_notice_check(pg_temp.enq(919602, 'hugo', 'school_directi
   'a switched-off school defers');
 
 -- ---------------------------------------------------------------------------
--- 6. S3b: version 2, withdrawal (15)
+-- 6. S3b: version 2, withdrawal (16)
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.as_user('nora');
 SELECT throws_ok(format($q$SELECT pg_temp.ld(jsonb_build_object('u', 'u4', 'key', '19600000-0000-4000-8000-0000000005a0',
@@ -725,8 +783,9 @@ SELECT throws_ok(format('SELECT public.diseno_informe_withdraw(%L, %L)', pg_temp
 SELECT pg_temp.as_user('olga');
 SELECT throws_ok(format('SELECT public.diseno_informe_withdraw(%L, %L)', pg_temp.k('I5'), '  '),
   '22023', 'bad_reason', 'a withdrawal needs a written reason');
-SELECT ok((r ->> 'version_no')::int = 2 AND r ->> 'version_id' = pg_temp.k('V52')::text AND r ? 'withdrawn_at',
-  'S3b: Olga (admin) withdraws version 2')
+SELECT ok((r ->> 'version_no')::int = 2 AND r ->> 'version_id' = pg_temp.k('V52')::text
+          AND pg_temp.keys(r) = ARRAY['informe_id', 'version_id', 'version_no', 'withdrawn_at'],
+  'S3b: Olga (admin) withdraws version 2; the answer has those four fields only')
 FROM (SELECT public.diseno_informe_withdraw(pg_temp.k('I5'), 'El PDF era de otro curso') AS r) x;
 SELECT throws_ok(format('SELECT public.diseno_informe_withdraw(%L, %L)', pg_temp.k('I5'), 'Otra vez'),
   '55000', 'nothing_current', 'nothing is left to withdraw');
@@ -750,6 +809,20 @@ SELECT ok((SELECT withdrawn_at IS NOT NULL AND withdrawn_by = pg_temp.uid('olga'
   'the withdrawal is recorded on the version and in the ground log (without the reason); no current version');
 SELECT is(public.diseno_notice_check(pg_temp.nid('diseno_informe_disponible', 'pia', 'informe:' || pg_temp.k('I5')::text)),
   'lost:informe_person', 'with no current version an unsent «informe disponible» is lost');
+SELECT pg_temp.as_user('nora');
+SELECT ok((SELECT count(*) = 4
+                  AND bool_and(pg_temp.keys(x) = ARRAY['is_current', 'name', 'on_informe', 'person_id', 'removed', 'source'])
+             FROM jsonb_array_elements(public.diseno_informe_proposed_persons(
+                    919601, 'course', '19600000-0000-4000-8000-0000000005a0', NULL, 2026::smallint)) x)
+          AND NOT EXISTS (
+            SELECT 1 FROM (SELECT public.diseno_informe_proposed_sources(919601, 'course', '19600000-0000-4000-8000-0000000005a0', NULL, 2026::smallint)::text
+                                  || public.diseno_informe_proposed_persons(919601, 'course', '19600000-0000-4000-8000-0000000005a0', NULL, 2026::smallint)::text
+                                  || public.diseno_informe_proposed_sources(919601, 'via', NULL, 'liderazgo', 2026::smallint)::text
+                                  || public.diseno_informe_proposed_persons(919601, 'via', NULL, 'liderazgo', 2026::smallint)::text AS t) a
+             WHERE position('919601/' IN a.t) > 0
+                OR EXISTS (SELECT 1 FROM k WHERE k.name ~ '^u' AND position(k.id::text IN a.t) > 0)),
+  'C3: each proposed person carries exactly its id, name, source and three flags; no proposal names an upload or a stored file');
+SELECT pg_temp.reset_auth();
 
 -- ---------------------------------------------------------------------------
 -- 7. Uploads: expiry, the job, the server's lookups (12)
@@ -813,8 +886,19 @@ SELECT is((SELECT count(*)::int FROM storage.objects WHERE bucket_id = 'diseno-i
 SELECT pg_temp.reset_auth();
 
 -- ---------------------------------------------------------------------------
--- 9. S27 and S28 (4)
+-- 9. S27 and S28 (6)
 -- ---------------------------------------------------------------------------
+SELECT pg_temp.as_service();
+SELECT pg_temp.reg('ub', 919601, 'sofia');
+SELECT pg_temp.as_user('sofia');
+SELECT set_config('d27e196.during_load', 'unassign', true);
+SELECT throws_ok($$SELECT pg_temp.ld(jsonb_build_object('u', 'ub', 'key', '19600000-0000-4000-8000-0000000006a0'))$$,
+  'P0002', 'not_found', 'S27: an assignment removed while the loading waits for the informe stops the loading');
+SELECT set_config('d27e196.during_load', '', true);
+SELECT pg_temp.reset_auth();
+SELECT ok((SELECT status = 'validated' FROM public.diseno_informe_upload WHERE id = pg_temp.k('ub'))
+          AND NOT EXISTS (SELECT 1 FROM public.diseno_informe WHERE legacy_course_key = '19600000-0000-4000-8000-0000000006a0'),
+  '... and writes nothing');
 UPDATE public.consultant_assignments SET is_active = false WHERE consultant_id = pg_temp.uid('sofia') AND school_id = 919601;
 SELECT pg_temp.as_user('sofia');
 SELECT ok(NOT public.diseno_can_load_informe(919601)
@@ -894,7 +978,7 @@ SELECT ok(NOT EXISTS (SELECT 1 FROM public.diseno_informe WHERE school_id = 9196
   'school C''s uploads, informe, versions, people and notices went with it');
 
 -- ---------------------------------------------------------------------------
--- 11. School A switched off (6)
+-- 11. School A switched off (11)
 -- ---------------------------------------------------------------------------
 UPDATE public.diseno_school_switch SET enabled = false WHERE school_id = 919601;
 SELECT pg_temp.as_user('nora');
@@ -920,6 +1004,23 @@ SELECT ok((SELECT count(*) = 4 FROM public.diseno_informe WHERE school_id = 9196
           AND (SELECT count(*) = 5 FROM public.diseno_informe_version v JOIN public.diseno_informe i ON i.id = v.informe_id
                 WHERE i.school_id = 919601),
   'school A off: its four informes and five versions are kept');
+UPDATE public.diseno_informe_upload SET created_at = now() - interval '25 hours' WHERE id = pg_temp.k('ub');
+UPDATE public.diseno_informe_upload SET discard_claimed_at = now() - interval '1 hour' WHERE id = pg_temp.k('u5');
+SELECT pg_temp.as_service();
+SELECT is(cardinality(ARRAY(SELECT d.id FROM public.diseno_uploads_to_discard(10) d)), 0,
+  'school A off: the job claims none of its uploads (an old one never loaded, a claim that did not finish)');
+SELECT ok(NOT public.diseno_upload_discarded(pg_temp.k('u5')), 'school A off: the job records no removal');
+SELECT is(public.diseno_upload_objects_known(ARRAY['919601/huerfano.pdf', '919603/huerfano.pdf', NULL,
+                                                   '919601/' || pg_temp.k('u1')::text || '.pdf']),
+  ARRAY['919601/' || pg_temp.k('u1')::text || '.pdf', '919601/huerfano.pdf'],
+  'school A off: every object under its folder is to be kept; an object of the deleted school C is not');
+SELECT ok(public.diseno_informe_owned_by_upload(pg_temp.k('u1')) IS NULL
+          AND public.diseno_informe_object(pg_temp.k('V51')) IS NULL,
+  'school A off: the route learns neither the version of an upload nor where a file is stored');
+SELECT pg_temp.reset_auth();
+SELECT ok((SELECT status = 'validated' FROM public.diseno_informe_upload WHERE id = pg_temp.k('ub'))
+          AND (SELECT status = 'discarding' FROM public.diseno_informe_upload WHERE id = pg_temp.k('u5')),
+  'school A off: its uploads are left as they were');
 
 SELECT * FROM finish();
 ROLLBACK;

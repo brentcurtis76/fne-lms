@@ -898,10 +898,11 @@ AS $$
   WITH claim AS (
     SELECT u.id AS upload_id
       FROM public.diseno_informe_upload u
-     WHERE (u.status = 'validated'
-            AND u.created_at < now() - interval '24 hours'
-            AND NOT EXISTS (SELECT 1 FROM public.diseno_informe_version v WHERE v.upload_id = u.id))
-        OR (u.status = 'discarding' AND u.discard_claimed_at < now() - interval '15 minutes')
+     WHERE ((u.status = 'validated'
+             AND u.created_at < now() - interval '24 hours'
+             AND NOT EXISTS (SELECT 1 FROM public.diseno_informe_version v WHERE v.upload_id = u.id))
+            OR (u.status = 'discarding' AND u.discard_claimed_at < now() - interval '15 minutes'))
+       AND public.diseno_switch_enabled(u.school_id)
      ORDER BY u.created_at, u.id
      LIMIT GREATEST(LEAST(COALESCE(p_limit, 0), 500), 0)
      FOR UPDATE OF u SKIP LOCKED
@@ -914,7 +915,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION public.diseno_uploads_to_discard(integer) IS
-  'Diseño 2027: the hourly job (service role only) claims at most p_limit (up to 500) uploads to remove: still validated 24 hours after registration with no version made from them, or claimed more than 15 minutes ago by a run that did not finish. In one statement they are locked (skipping rows a loading holds), set to discarding and returned with their object names. Only then does the job delete each file and call diseno_upload_discarded. A loading takes the same row lock and accepts only validated uploads, so a loading and a removal never both take one upload.';
+  'Diseño 2027: the hourly job (service role only) claims at most p_limit (up to 500; NULL or below 1 claims none) uploads to remove, only of switched-on schools: still validated 24 hours after registration with no version made from them, or claimed more than 15 minutes ago by a run that did not finish. In one statement they are locked (skipping rows a loading holds), set to discarding and returned with their object names. Only then does the job delete each file and call diseno_upload_discarded. A loading takes the same row lock and accepts only validated uploads, so a loading and a removal never both take one upload. An upload of a school that is off is neither returned nor changed.';
 
 REVOKE ALL ON FUNCTION public.diseno_uploads_to_discard(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_uploads_to_discard(integer) TO service_role;
@@ -929,13 +930,14 @@ AS $$
 BEGIN
   UPDATE public.diseno_informe_upload u
      SET status = 'discarded', discarded_at = now(), extracted_text = NULL
-   WHERE u.id = p_upload_id AND u.status = 'discarding';
+   WHERE u.id = p_upload_id AND u.status = 'discarding'
+     AND public.diseno_switch_enabled(u.school_id);
   RETURN FOUND;
 END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_upload_discarded(uuid) IS
-  'Diseño 2027: the hourly job (service role only) records that the file of a claimed upload was deleted: discarding becomes discarded. Returns false (nothing written) for an upload that is not discarding.';
+  'Diseño 2027: the hourly job (service role only) records that the file of a claimed upload was deleted: discarding becomes discarded. Returns false (nothing written) for an upload that is not discarding, for an unknown upload and for an upload of a school that is off (the row stays discarding and is claimed again once the school is on).';
 
 REVOKE ALL ON FUNCTION public.diseno_upload_discarded(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_upload_discarded(uuid) TO service_role;
@@ -947,13 +949,17 @@ STABLE
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
-  SELECT COALESCE(array_agg(u.object_name ORDER BY u.object_name), '{}'::text[])
-    FROM public.diseno_informe_upload u
-   WHERE u.object_name = ANY (COALESCE(p_object_names, '{}'::text[]))
+  SELECT COALESCE(array_agg(DISTINCT n.obj ORDER BY n.obj), '{}'::text[])
+    FROM unnest(COALESCE(p_object_names, '{}'::text[])) AS n (obj)
+   WHERE n.obj IS NOT NULL
+     AND (EXISTS (SELECT 1 FROM public.diseno_informe_upload u WHERE u.object_name = n.obj)
+          OR EXISTS (SELECT 1 FROM public.schools s
+                      WHERE s.id::text = substring(n.obj FROM '^([0-9]+)/')
+                        AND NOT public.diseno_switch_enabled(s.id)))
 $$;
 
 COMMENT ON FUNCTION public.diseno_upload_objects_known(text[]) IS
-  'Diseño 2027: the hourly job (service role only) gives the names of bucket objects it found; the answer is those that have an upload row. An object older than 24 hours with no upload row (a request that stored a file and failed before registering it) may then be deleted.';
+  'Diseño 2027: the hourly job (service role only) gives the names of bucket objects it found; the answer is the names it must keep: those that have an upload row, and every name under the folder (<school_id>/) of an existing school that is off, whether or not it has a row. The job may delete only an object older than 24 hours whose name is NOT in the answer (a request that stored a file and failed before registering it, in a school that is on or no longer exists).';
 
 REVOKE ALL ON FUNCTION public.diseno_upload_objects_known(text[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_upload_objects_known(text[]) TO service_role;
@@ -965,11 +971,15 @@ STABLE
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
-  SELECT v.id FROM public.diseno_informe_version v WHERE v.upload_id = p_upload_id
+  SELECT v.id
+    FROM public.diseno_informe_version v
+    JOIN public.diseno_informe i ON i.id = v.informe_id
+   WHERE v.upload_id = p_upload_id
+     AND public.diseno_switch_enabled(i.school_id)
 $$;
 
 COMMENT ON FUNCTION public.diseno_informe_owned_by_upload(uuid) IS
-  'Diseño 2027: the upload route (service role only), after an uncertain failure of a loading, asks whether a version was made from the upload: its id, or NULL (then the person may try again with the same upload).';
+  'Diseño 2027: the upload route (service role only), after an uncertain failure of a loading, asks whether a version was made from the upload: its id, or NULL (then the person may try again with the same upload). NULL also for a school that is off.';
 
 REVOKE ALL ON FUNCTION public.diseno_informe_owned_by_upload(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_informe_owned_by_upload(uuid) TO service_role;
@@ -983,11 +993,13 @@ SET search_path = public, pg_temp
 AS $$
   SELECT jsonb_build_object('object_name', v.storage_object_name, 'byte_size', v.byte_size)
     FROM public.diseno_informe_version v
+    JOIN public.diseno_informe i ON i.id = v.informe_id
    WHERE v.id = p_version_id
+     AND public.diseno_switch_enabled(i.school_id)
 $$;
 
 COMMENT ON FUNCTION public.diseno_informe_object(uuid) IS
-  'Diseño 2027: the file route (service role only) reads where a version''s file is stored ({"object_name", "byte_size"}), only after the person''s own session answered diseno_can_read_informe_version true. NULL for an unknown version. Never called for a browser.';
+  'Diseño 2027: the file route (service role only) reads where a version''s file is stored ({"object_name", "byte_size"}), only after the person''s own session answered diseno_can_read_informe_version true. NULL for an unknown version and for a school that is off. Never called for a browser.';
 
 REVOKE ALL ON FUNCTION public.diseno_informe_object(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_informe_object(uuid) TO service_role;
@@ -1148,6 +1160,7 @@ DECLARE
   v_prev_active uuid[];
   v_prev_removed uuid[];
   v_final       uuid[];
+  v_inserted    integer;
   r             record;
   k             integer;
 BEGIN
@@ -1208,8 +1221,8 @@ BEGIN
       FROM unnest(COALESCE(p_vias, '{}'::text[])) AS x;
     IF (v_covers AND cardinality(v_vias) > 0) OR (NOT v_covers AND cardinality(v_vias) = 0)
        OR EXISTS (SELECT 1 FROM unnest(v_vias) AS x
-                   WHERE NOT EXISTS (SELECT 1 FROM public.ab_via_assignment_rules r
-                                      WHERE r.area = x AND r.target = 'course_docente')) THEN
+                   WHERE NOT EXISTS (SELECT 1 FROM public.ab_via_assignment_rules vr
+                                      WHERE vr.area = x AND vr.target = 'course_docente')) THEN
       RAISE EXCEPTION 'bad_vias' USING ERRCODE = '22023';
     END IF;
   END IF;
@@ -1277,6 +1290,20 @@ BEGIN
   IF v_informe IS NULL OR v_inf_school <> v_school THEN
     RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
   END IF;
+
+  -- Read again with the informe held: the switch and the caller's right to
+  -- load may have changed while this call waited for the lock.
+  IF NOT public.diseno_switch_enabled(v_school) OR NOT public.diseno_is_fne_loader_for(v_actor, v_school) THEN
+    RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
+  END IF;
+
+  -- The confirmed registros are held (no deletion until this transaction
+  -- ends); they are written below from the proposal as it reads now, and
+  -- every one must still be in it.
+  PERFORM 1 FROM public.assessment_instances ai
+   WHERE ai.id = ANY (v_sources)
+   ORDER BY ai.id
+   FOR KEY SHARE;
 
   SELECT COALESCE(max(v.version_no), 0) + 1 INTO v_no
     FROM public.diseno_informe_version v WHERE v.informe_id = v_informe;
@@ -1415,6 +1442,10 @@ BEGIN
          sp.area, sp.assigned_at, sp.completed_at
     FROM public.diseno_informe_source_proposal(v_school, p_subject_kind, p_legacy_course_key, p_area, p_year) sp
    WHERE sp.instance_id = ANY (v_sources);
+  GET DIAGNOSTICS v_inserted = ROW_COUNT;
+  IF v_inserted <> cardinality(v_sources) THEN
+    RAISE EXCEPTION 'bad_sources' USING ERRCODE = '22023';
+  END IF;
 
   -- The people of the informe.
   FOR k IN 1 .. cardinality(v_cand_ids) LOOP
@@ -1473,24 +1504,27 @@ BEGIN
   VALUES (v_school, NULL, 'informe_load', p_area, v_actor, v_actor_name,
           jsonb_build_object('informe', v_informe, 'version_no', v_no, 'year', p_year,
                              'subject_kind', p_subject_kind, 'legacy_course_key', p_legacy_course_key,
-                             'sources', cardinality(v_sources), 'persons', cardinality(v_final)));
+                             'sources', v_inserted, 'persons', cardinality(v_final)));
 
   -- Notices: event 24 to each person of the informe (once per person, ever);
   -- from the second version on, event 3 to the people already told before.
+  -- Only a person who may read the informe at this moment is told.
   SELECT left(s.name, 200) INTO v_school_name FROM public.schools s WHERE s.id = v_school;
   FOREACH v_pid IN ARRAY v_final LOOP
-    PERFORM public.diseno_notice_enqueue(
-      v_school, 24::smallint, 'diseno_informe_disponible', 'informe:' || v_informe::text, v_pid, 'notice_email',
-      'informe_person', v_informe::text,
-      jsonb_build_object('subject_label', v_label, 'year', p_year, 'school_name', v_school_name, 'path', '/diseno'),
-      false);
-    IF v_no >= 2 AND v_pid = ANY (v_prev_active) THEN
+    IF public.diseno_can_read_informe_for(v_pid, v_informe) THEN
       PERFORM public.diseno_notice_enqueue(
-        v_school, 3::smallint, 'diseno_informe_version', 'informe:' || v_informe::text || ':v' || v_no::text, v_pid,
-        'notice_email', 'informe_person', v_informe::text,
-        jsonb_build_object('subject_label', v_label, 'year', p_year, 'version_no', v_no,
-                           'school_name', v_school_name, 'path', '/diseno'),
+        v_school, 24::smallint, 'diseno_informe_disponible', 'informe:' || v_informe::text, v_pid, 'notice_email',
+        'informe_person', v_informe::text,
+        jsonb_build_object('subject_label', v_label, 'year', p_year, 'school_name', v_school_name, 'path', '/diseno'),
         false);
+      IF v_no >= 2 AND v_pid = ANY (v_prev_active) THEN
+        PERFORM public.diseno_notice_enqueue(
+          v_school, 3::smallint, 'diseno_informe_version', 'informe:' || v_informe::text || ':v' || v_no::text, v_pid,
+          'notice_email', 'informe_person', v_informe::text,
+          jsonb_build_object('subject_label', v_label, 'year', p_year, 'version_no', v_no,
+                             'school_name', v_school_name, 'path', '/diseno'),
+          false);
+      END IF;
     END IF;
   END LOOP;
 
@@ -1502,7 +1536,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_informe_load(uuid, text, uuid, uuid, text, smallint, text, boolean, text[], jsonb, date, uuid[], jsonb) IS
-  'Diseño 2027 act «Cargar informe»: an FNE admin or an assigned consultor of a switched-on school makes the next version of the ONE informe of a 2026 course or school vía from an upload the server registered for that same person less than 24 hours ago. Writes the version (current), its text, authors, confirmed sources, the people of the informe and their changes with reasons, the ground log and the notices (event 24 to each person of the informe once; from version 2 event 3 to those told before), then runs diseno_on_informe_loaded. Returns {"informe_id", "version_id", "version_no", "subject_label", "year"}. Errors: P0002 not_found (no such upload, another person''s upload, school off or not the caller''s); 55000 upload_used, upload_expired; 22023 bad_subject, bad_year, unknown_subject, bad_title, bad_written_on, bad_vias, bad_authors, bad_sources, bad_persons, bad_reason, reason_required, cannot_remove_current, person_not_eligible. Any error writes nothing and leaves the upload usable.';
+  'Diseño 2027 act «Cargar informe»: an FNE admin or an assigned consultor of a switched-on school makes the next version of the ONE informe of a 2026 course or school vía from an upload the server registered for that same person less than 24 hours ago. Writes the version (current), its text, authors, confirmed sources, the people of the informe and their changes with reasons, the ground log and the notices (event 24 to each person of the informe once; from version 2 event 3 to those active before; each only to a person who may read the informe at that moment), then runs diseno_on_informe_loaded. The switch and the caller''s right are read again once the informe is locked, and the sources are written from the proposal as it reads then: a confirmed source no longer in it is 22023 bad_sources. Returns {"informe_id", "version_id", "version_no", "subject_label", "year"}. Errors: P0002 not_found (no such upload, another person''s upload, school off or not the caller''s); 55000 upload_used, upload_expired; 22023 bad_subject, bad_year, unknown_subject, bad_title, bad_written_on, bad_vias, bad_authors, bad_sources, bad_persons, bad_reason, reason_required, cannot_remove_current, person_not_eligible. Any error writes nothing and leaves the upload usable.';
 
 REVOKE ALL ON FUNCTION public.diseno_informe_load(uuid, text, uuid, uuid, text, smallint, text, boolean, text[], jsonb, date, uuid[], jsonb)
   FROM PUBLIC, anon, authenticated, service_role;
@@ -1635,7 +1669,8 @@ BEGIN
                   AND i.school_id = r.school_id
                   AND i.current_version_no IS NOT NULL
                   AND ip.person_id = r.recipient_id
-                  AND ip.active) THEN
+                  AND ip.active
+                  AND public.diseno_can_read_informe_for(r.recipient_id, i.id)) THEN
       RETURN 'send';
     END IF;
     RETURN 'lost:informe_person';
@@ -1654,6 +1689,6 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_notice_check(uuid) IS
-  'Diseño 2027, internal: whether a ledger row may be sent now. send; defer:off (school switched off) or defer:no_tie (no tie to the school: the row waits); lost:<entitlement> (the entitlement no longer holds: the channel ends). Knows school_directivo (an active equipo directivo of the school), informe_person (an active person of the informe named by the reference, while it has a current version) and fne_loader (an active admin, or an assigned consultor of the school); an unknown kind answers lost:unknown_kind. Called only by the two _begin functions.';
+  'Diseño 2027, internal: whether a ledger row may be sent now. send; defer:off (school switched off) or defer:no_tie (no tie to the school: the row waits); lost:<entitlement> (the entitlement no longer holds: the channel ends). Knows school_directivo (an active equipo directivo of the school), informe_person (an active person of the informe named by the reference, while it has a current version and the person may read it, diseno_can_read_informe_for) and fne_loader (an active admin, or an assigned consultor of the school); an unknown kind answers lost:unknown_kind. Called only by the two _begin functions.';
 
 REVOKE ALL ON FUNCTION public.diseno_notice_check(uuid) FROM PUBLIC, anon, authenticated, service_role;

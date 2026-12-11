@@ -378,6 +378,22 @@ export default function CargarInforme({ schoolId, year, subject, onClose, onLoad
   const footer =
     fase === 'subiendo' ? (
       <>
+        {/* In the dialog's fixed foot, on a line of its own, so it stays in view during the whole upload. */}
+        <div className="grid w-full min-w-full gap-2" data-testid="cargar-progreso">
+          <p className="text-sm text-gray-700">
+            {progreso.total > 0 ? `Subiendo el archivo: ${progreso.hechas} de ${progreso.total} partes` : 'Preparando la subida…'}
+          </p>
+          <div
+            role="progressbar"
+            aria-label="Subida del archivo"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={porcentaje}
+            className="h-2 w-full overflow-hidden rounded bg-gray-200"
+          >
+            <div className="h-full bg-brand_primary" style={{ width: `${porcentaje}%` }} />
+          </div>
+        </div>
         <Button variant="outline" onClick={() => cancelar.current?.abort()} data-testid="cargar-cancelar-subida">
           Cancelar subida
         </Button>
@@ -606,23 +622,6 @@ export default function CargarInforme({ schoolId, year, subject, onClose, onLoad
           </>
         )}
 
-        {fase === 'subiendo' && (
-          <div className="grid gap-2" data-testid="cargar-progreso">
-            <p className="text-sm text-gray-700">
-              {progreso.total > 0 ? `Subiendo el archivo: ${progreso.hechas} de ${progreso.total} partes` : 'Preparando la subida…'}
-            </p>
-            <div
-              role="progressbar"
-              aria-label="Subida del archivo"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={porcentaje}
-              className="h-2 w-full overflow-hidden rounded bg-gray-200"
-            >
-              <div className="h-full bg-brand_primary" style={{ width: `${porcentaje}%` }} />
-            </div>
-          </div>
-        )}
         {fase === 'cargando' && (
           <p className="text-sm text-gray-700" role="status" data-testid="cargar-cargando">
             Cargando el informe…

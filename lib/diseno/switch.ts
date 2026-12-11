@@ -33,23 +33,28 @@ export function parseSchoolId(raw: unknown): number | null {
   return null;
 }
 
-async function askBoolean(client: SupabaseClient, fn: string, schoolId: number): Promise<boolean> {
+/** True only for an answer without error whose data is exactly `true`. */
+function isTrueAnswer(answer: { data: unknown; error: unknown }): boolean {
+  if (answer.error) return false;
+  return answer.data === true;
+}
+
+/** True only when the school is on AND the caller (the session the client carries) is tied to it. */
+export async function isDisenoOnForCaller(sessionClient: SupabaseClient, schoolId: number): Promise<boolean> {
   if (parseSchoolId(schoolId) === null) return false;
   try {
-    const { data, error } = await client.rpc(fn, { p_school_id: schoolId });
-    if (error) return false;
-    return data === true;
+    return isTrueAnswer(await sessionClient.rpc('diseno_school_is_on', { p_school_id: schoolId }));
   } catch {
     return false;
   }
 }
 
-/** True only when the school is on AND the caller (the session the client carries) is tied to it. */
-export async function isDisenoOnForCaller(sessionClient: SupabaseClient, schoolId: number): Promise<boolean> {
-  return askBoolean(sessionClient, 'diseno_school_is_on', schoolId);
-}
-
 /** The bare switch bit, through the service client. For server code that has checked the person itself. */
 export async function isDisenoEnabled(serviceClient: SupabaseClient, schoolId: number): Promise<boolean> {
-  return askBoolean(serviceClient, 'diseno_switch_enabled', schoolId);
+  if (parseSchoolId(schoolId) === null) return false;
+  try {
+    return isTrueAnswer(await serviceClient.rpc('diseno_switch_enabled', { p_school_id: schoolId }));
+  } catch {
+    return false;
+  }
 }

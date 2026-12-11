@@ -14,6 +14,26 @@ export type GroundAct =
   | 'diseno_assign'
   | 'diseno_confirm_year';
 
+/** One literal database call per act, so every call names its database function where it is made. */
+function callGroundAct(session: SupabaseClient, act: GroundAct, args: Record<string, unknown>) {
+  switch (act) {
+    case 'diseno_prepare_year':
+      return session.rpc('diseno_prepare_year', args);
+    case 'diseno_confirm_stage':
+      return session.rpc('diseno_confirm_stage', args);
+    case 'diseno_course_open':
+      return session.rpc('diseno_course_open', args);
+    case 'diseno_course_set_disposition':
+      return session.rpc('diseno_course_set_disposition', args);
+    case 'diseno_assign':
+      return session.rpc('diseno_assign', args);
+    case 'diseno_confirm_year':
+      return session.rpc('diseno_confirm_year', args);
+    default:
+      throw new Error('unknown ground act');
+  }
+}
+
 export async function runGroundAct(
   res: NextApiResponse,
   session: SupabaseClient,
@@ -21,7 +41,7 @@ export async function runGroundAct(
   args: Record<string, unknown>
 ): Promise<void> {
   try {
-    const { data, error } = await session.rpc(act, args);
+    const { data, error } = await callGroundAct(session, act, args);
     if (error) {
       sendGroundError(res, error);
       return;

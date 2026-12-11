@@ -43,6 +43,9 @@
 --  12. school F: event 24 names the informe by the label kept at its first
 --      loading, whether the sweep writes it or a loading after the course was
 --      renamed; a reload writes nothing new for a person already told
+--  13. school G: a person of an informe who loaded its version 1 (and was
+--      not told of that act) is told by the sweep once able to read it after
+--      a later loading by somebody else; a second sweep adds nothing
 --
 -- Invented people and data only (scenario names). Synthetic/local state only.
 -- Rolls back. DO NOT run against production.
@@ -50,7 +53,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(166);
+SELECT plan(172);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -1078,6 +1081,77 @@ SELECT ok(pg_temp.told('diseno_informe_disponible', 'informe:' || pg_temp.k('IF'
           AND (pg_temp.nrow('diseno_informe_disponible', 'hector', 'informe:' || pg_temp.k('IF')::text)).payload
               = (pg_temp.nrow('diseno_informe_disponible', 'gala', 'informe:' || pg_temp.k('IF')::text)).payload,
   'the reload writes nothing new for Gala (already told, her row unchanged); Héctor''s event 24 from the loading carries the kept label, the same payload the sweep wrote');
+
+-- ---------------------------------------------------------------------------
+-- 13. School G: a person who loaded a version is told by the sweep too (6)
+-- ---------------------------------------------------------------------------
+-- School G (919707, on; its switch row written before any role of it) has
+-- no 2027 year. Federico, a consultor assigned to it and also a docente
+-- there, a cargo of its 2 BASICO A in 2026, loads version 1 (not told of his
+-- own act); his assignment as consultor then ends, Nora loads version 2
+-- while the setting is false, and only when Nora turns it true may he read
+-- the informe again.
+UPDATE public.diseno_setting SET value = 'false'::jsonb WHERE key = 'leaver_reads_before_delivery';
+INSERT INTO public.schools (id, name) VALUES (919707, 'D27F Escuela Las Acacias (pgTAP 197)') ON CONFLICT (id) DO NOTHING;
+INSERT INTO public.diseno_school_switch (school_id, enabled) VALUES (919707, true);
+INSERT INTO ids SELECT 'fede', tests.create_supabase_user('d27f_fede', 'd27f-fede@example.test');
+INSERT INTO public.profiles (id, name) VALUES (pg_temp.uid('fede'), 'Federico Araya')
+ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name;
+INSERT INTO public.user_roles (user_id, role_type, school_id, is_active) VALUES
+  (pg_temp.uid('fede'), 'docente'::public.user_role_type, 919707, true),
+  (pg_temp.uid('fede'), 'consultor'::public.user_role_type, NULL, true);
+INSERT INTO public.consultant_assignments (consultant_id, school_id, is_active, assignment_type) VALUES
+  (pg_temp.uid('fede'), 919707, true, 'monitoring');
+INSERT INTO public.school_transversal_context
+  (id, school_id, total_students, grade_levels, courses_per_level, subjects_per_level, implementation_year_2026, period_system)
+VALUES
+  ('19700000-0000-4000-8000-00000000f0e7', 919707, 30, ARRAY['2_basico'], '{"2_basico": 1}', NULL, 1, 'semestral');
+INSERT INTO public.school_course_structure (id, school_id, context_id, grade_level, grade_id, course_name) VALUES
+  ('19700000-0000-4000-8000-00000000f2a7', 919707, '19700000-0000-4000-8000-00000000f0e7', '2_basico', 919790, '2 BASICO A');
+INSERT INTO public.school_course_docente_assignments (id, course_structure_id, docente_id, is_active, assigned_at) VALUES
+  ('19700000-0000-4000-8000-00000000f2a8', '19700000-0000-4000-8000-00000000f2a7', pg_temp.uid('fede'), true, '2026-03-02T12:00:00Z');
+INSERT INTO k VALUES ('u14', '19700000-0000-4000-8000-000000000a14'), ('u15', '19700000-0000-4000-8000-000000000a15');
+SELECT pg_temp.as_service();
+SELECT pg_temp.reg('u14', 919707, 'fede'), pg_temp.reg('u15', 919707, 'nora');
+SELECT pg_temp.as_user('fede');
+SELECT ok((r ->> 'version_no')::int = 1, 'Federico, consultor of school G, loads its 2 BASICO A, of which he is a person')
+FROM (SELECT pg_temp.ld(jsonb_build_object('u', 'u14', 'key', '19700000-0000-4000-8000-00000000f2a7')) AS r) x;
+SELECT pg_temp.reset_auth();
+INSERT INTO k SELECT 'IG', id FROM public.diseno_informe WHERE legacy_course_key = '19700000-0000-4000-8000-00000000f2a7';
+UPDATE public.consultant_assignments SET is_active = false WHERE consultant_id = pg_temp.uid('fede') AND school_id = 919707;
+SELECT pg_temp.as_user('nora');
+SELECT ok((r ->> 'version_no')::int = 2, 'his assignment ended, Nora loads version 2 while the setting is false')
+FROM (SELECT pg_temp.ld(jsonb_build_object('u', 'u15', 'key', '19700000-0000-4000-8000-00000000f2a7')) AS r) x;
+SELECT pg_temp.as_service();
+SELECT public.diseno_sweep(500);
+SELECT pg_temp.reset_auth();
+SELECT ok((SELECT loaded_by = pg_temp.uid('fede') FROM public.diseno_informe_version
+            WHERE informe_id = pg_temp.k('IG') AND version_no = 1)
+          AND ARRAY(SELECT person_name FROM public.diseno_informe_person WHERE informe_id = pg_temp.k('IG') AND active)
+              = ARRAY['Federico Araya']
+          AND pg_temp.told('diseno_informe_disponible', 'informe:' || pg_temp.k('IG')::text) = '{}'::text[]
+          AND NOT public.diseno_can_read_informe_for(pg_temp.uid('fede'), pg_temp.k('IG')),
+  'Federico loaded version 1 and is the informe''s person; now he may not read it, and neither loading nor the sweep told him');
+SELECT pg_temp.as_user('nora');
+SELECT lives_ok($$SELECT public.diseno_setting_set('leaver_reads_before_delivery', 'true'::jsonb)$$,
+  'Nora turns «leaver reads before delivery» true (no loading, no delivery)');
+SELECT pg_temp.as_service();
+SELECT public.diseno_sweep(500);
+SELECT pg_temp.reset_auth();
+SELECT ok(pg_temp.told('diseno_informe_disponible', 'informe:' || pg_temp.k('IG')::text) = ARRAY['fede']
+          AND (SELECT n.event_no = 24 AND n.channel = 'notice_email' AND n.entitlement = 'informe_person'
+                      AND n.entitlement_ref = pg_temp.k('IG')::text AND n.reactivations = 0
+                      AND n.payload = jsonb_build_object('subject_label', '2 BASICO A', 'year', 2026,
+                                                         'school_name', 'D27F Escuela Las Acacias (pgTAP 197)',
+                                                         'path', '/diseno')
+                 FROM pg_temp.nrow('diseno_informe_disponible', 'fede', 'informe:' || pg_temp.k('IG')::text) n),
+  'the sweep then writes ONE event 24 to Federico, although he loaded version 1');
+SELECT pg_temp.as_service();
+SELECT public.diseno_sweep(500);
+SELECT pg_temp.reset_auth();
+SELECT ok((SELECT count(*) = 1 AND bool_and(reactivations = 0) FROM public.diseno_notice
+            WHERE event_type = 'diseno_informe_disponible' AND occurrence = 'informe:' || pg_temp.k('IG')::text),
+  'a second sweep adds nothing for him');
 
 SELECT * FROM finish();
 ROLLBACK;

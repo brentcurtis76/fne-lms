@@ -117,11 +117,13 @@ CREATE TABLE public.diseno_informe (
     subject_kind = 'course' OR (legacy_course_key IS NULL AND course_year_id IS NULL)),
   CONSTRAINT diseno_informe_key_2026 CHECK ((year = 2026) = (legacy_course_key IS NOT NULL) OR subject_kind = 'via'),
   CONSTRAINT diseno_informe_course_key_once UNIQUE (year, legacy_course_key),
-  CONSTRAINT diseno_informe_course_year_once UNIQUE (course_year_id)
+  CONSTRAINT diseno_informe_course_year_once UNIQUE (course_year_id),
+  -- One informe per school vía and year. school_id and year are never empty;
+  -- a unique key never compares empty values, so course informes (no vía)
+  -- never collide. A second vía informe is refused with 23505.
+  CONSTRAINT diseno_informe_via_once UNIQUE (school_id, year, area)
 );
 
-CREATE UNIQUE INDEX diseno_informe_via_once
-  ON public.diseno_informe (school_id, year, area) WHERE area IS NOT NULL;
 CREATE INDEX diseno_informe_school_idx ON public.diseno_informe (school_id, year);
 CREATE INDEX diseno_informe_legacy_id_idx ON public.diseno_informe (legacy_course_id);
 CREATE INDEX diseno_informe_created_by_idx ON public.diseno_informe (created_by);

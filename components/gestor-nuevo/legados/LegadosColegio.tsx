@@ -64,7 +64,7 @@ function Estado({ subject }: { subject: LegadoSubject }) {
     return (
       <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1" data-testid="legado-estado">
         <Badge tone="success">Entregado</Badge>{' '}
-        <span className="whitespace-normal text-sm [overflow-wrap:anywhere]">{subject.delivered_to.length > 0 ? `a ${unirNombres(subject.delivered_to)}` : ''}</span>
+        <span className="whitespace-normal break-words text-sm">{subject.delivered_to.length > 0 ? `a ${unirNombres(subject.delivered_to)}` : ''}</span>
       </span>
     );
   }
@@ -91,19 +91,19 @@ function Versiones({ subject }: { subject: LegadoSubject }) {
   if (earlier.length === 0) return null;
   const listId = `versiones-${subjectKey(subject).replace(/[^a-zA-Z0-9_-]/g, '-')}`;
   return (
-    <div className="grid gap-2">
+    <div className="grid min-w-0 gap-2">
       <div>
         <Button variant="quiet" size="sm" aria-expanded={abierta} aria-controls={listId} onClick={() => setAbierta((v) => !v)}>
           {`Versiones anteriores (${earlier.length})`}
         </Button>
       </div>
       {abierta && (
-        <ul id={listId} className="grid gap-3" data-testid="legado-versiones">
+        <ul id={listId} className="grid min-w-0 gap-3" data-testid="legado-versiones">
           {earlier.map((v) => (
-            <li key={v.version_id} className="grid gap-0.5 text-sm" data-testid="legado-version">
-              <span className="font-semibold">{`Versión ${v.version_no ?? '—'} · ${v.title}`}</span>
+            <li key={v.version_id} className="grid min-w-0 gap-0.5 text-sm" data-testid="legado-version">
+              <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{`Versión ${v.version_no ?? '—'} · ${v.title}`}</span>
               <span className="text-gray-600">{`Cargada el ${momentoTexto(v.loaded_at)}${v.loaded_by_name ? ` por ${v.loaded_by_name}` : ''}`}</span>
-              <span className="text-gray-600">
+              <span className="min-w-0 text-gray-600 [overflow-wrap:anywhere]" data-testid="legado-version-estado">
                 {v.withdrawn_at
                   ? `Retirada el ${momentoTexto(v.withdrawn_at)}${v.withdrawn_by_name ? ` por ${v.withdrawn_by_name}` : ''}. Motivo: ${v.withdraw_reason ?? '—'}`
                   : 'Reemplazada por una versión posterior.'}
@@ -124,12 +124,12 @@ function Versiones({ subject }: { subject: LegadoSubject }) {
 function Informe({ subject, isCourse }: { subject: LegadoSubject; isCourse: boolean }) {
   const current = subject.current;
   return (
-    <div className="grid gap-2 whitespace-normal [overflow-wrap:anywhere]" data-testid="legado-informe">
+    <div className="grid min-w-0 gap-2 whitespace-normal" data-testid="legado-informe">
       {current ? (
-        <div className="grid gap-0.5 text-sm" data-testid="legado-vigente">
-          <span className="font-semibold">{current.title}</span>
+        <div className="grid min-w-0 gap-0.5 text-sm" data-testid="legado-vigente">
+          <span className="min-w-0 font-semibold [overflow-wrap:anywhere]" data-testid="legado-vigente-titulo">{current.title}</span>
           <span>{`Versión ${current.version_no ?? '—'} · escrito el ${diaTexto(current.written_on)}`}</span>
-          {current.authors.length > 0 && <span>{`Autores: ${unirNombres(current.authors)}`}</span>}
+          {current.authors.length > 0 && <span className="min-w-0 [overflow-wrap:anywhere]">{`Autores: ${unirNombres(current.authors)}`}</span>}
           {isCourse && (
             <span>{`Cubre: ${current.covers_whole_course ? 'Todo el curso' : current.vias.map(viaNombre).join(', ') || '—'}`}</span>
           )}
@@ -186,7 +186,7 @@ export default function LegadosColegio({ schoolId, schoolName, canWithdraw, init
         {rows.map((s) => (
           <TableRow key={subjectKey(s)} data-testid="legado-fila" data-subject={subjectKey(s)}>
             <TableCell primary label={isCourse ? 'Curso' : 'Vía'}>
-              <span className="whitespace-normal font-semibold [overflow-wrap:anywhere]">{s.subject_label}</span>
+              <span className="whitespace-normal break-words font-semibold">{s.subject_label}</span>
             </TableCell>
             <TableCell label="Estado">
               <Estado subject={s} />

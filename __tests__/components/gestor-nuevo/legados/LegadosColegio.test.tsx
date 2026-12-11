@@ -50,7 +50,7 @@ const COURSE: LegadoSubject = {
 afterEach(() => cleanup());
 
 describe('the legados table wraps long lines', () => {
-  it('the informe, its earlier versions, the name list and the subject wrap instead of widening the table', () => {
+  it('the informe\'s free text breaks anywhere and its boxes may shrink; the subject and names wrap only between words', () => {
     render(
       <LegadosColegio schoolId={501} schoolName="Colegio Inventado" canWithdraw initial={{ school_id: 501, year: 2026, subjects: [COURSE] }} />
     );
@@ -58,12 +58,24 @@ describe('the legados table wraps long lines', () => {
     fireEvent.click(within(row).getByRole('button', { name: 'Versiones anteriores (1)' }));
     const informe = within(row).getByTestId('legado-informe');
     expect(informe.classList.contains('whitespace-normal')).toBe(true);
-    expect(informe.classList.contains('[overflow-wrap:anywhere]')).toBe(true);
     expect(informe.contains(within(row).getByTestId('legado-vigente'))).toBe(true);
     expect(informe.contains(within(row).getByTestId('legado-versiones'))).toBe(true);
-    expect(within(row).getByText(/Motivo: Se cargó por error/).closest('[data-testid="legado-informe"]')).toBe(informe);
-    expect(within(row).getByText('a Marta Inventada y Tomás Ficticio').classList.contains('whitespace-normal')).toBe(true);
-    expect(within(row).getByText('4° Básico A').classList.contains('whitespace-normal')).toBe(true);
+    // Only the informe's free text may break inside a word; every grid box on its way may shrink to the column.
+    const motivo = within(row).getByTestId('legado-version-estado');
+    for (const free of [within(row).getByTestId('legado-vigente-titulo'), motivo, within(row).getByText(/^Autores:/)]) {
+      expect(free.classList.contains('[overflow-wrap:anywhere]')).toBe(true);
+    }
+    for (let box: HTMLElement | null = motivo; box && box !== informe.parentElement; box = box.parentElement) {
+      expect(box.classList.contains('min-w-0')).toBe(true);
+    }
+    // The subject and the list of names wrap only between words: no break inside an ordinary word.
+    const nombres = within(row).getByText('a Marta Inventada y Tomás Ficticio');
+    const asunto = within(row).getByText('4° Básico A');
+    for (const words of [nombres, asunto]) {
+      expect(words.classList.contains('whitespace-normal')).toBe(true);
+      expect(words.classList.contains('[overflow-wrap:anywhere]')).toBe(false);
+      expect(words.closest('[class*="anywhere"]')).toBeNull();
+    }
     expect(within(row).getByRole('button', { name: 'Retirar' })).toBeTruthy();
   });
 });

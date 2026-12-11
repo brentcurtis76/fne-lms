@@ -64,7 +64,7 @@ function Estado({ subject }: { subject: LegadoSubject }) {
     return (
       <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1" data-testid="legado-estado">
         <Badge tone="success">Entregado</Badge>{' '}
-        <span className="text-sm">{subject.delivered_to.length > 0 ? `a ${unirNombres(subject.delivered_to)}` : ''}</span>
+        <span className="whitespace-normal text-sm [overflow-wrap:anywhere]">{subject.delivered_to.length > 0 ? `a ${unirNombres(subject.delivered_to)}` : ''}</span>
       </span>
     );
   }
@@ -80,7 +80,7 @@ function Estado({ subject }: { subject: LegadoSubject }) {
       <span>
         <Badge tone="warning">Sin legado</Badge>
       </span>
-      {!subject.loadable && <span className="text-sm text-gray-600">Abre en 2027: no tiene informe de 2026.</span>}
+      {!subject.loadable && <span className="whitespace-normal text-sm text-gray-600">Abre en 2027: no tiene informe de 2026.</span>}
     </span>
   );
 }
@@ -124,7 +124,7 @@ function Versiones({ subject }: { subject: LegadoSubject }) {
 function Informe({ subject, isCourse }: { subject: LegadoSubject; isCourse: boolean }) {
   const current = subject.current;
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-2 whitespace-normal [overflow-wrap:anywhere]" data-testid="legado-informe">
       {current ? (
         <div className="grid gap-0.5 text-sm" data-testid="legado-vigente">
           <span className="font-semibold">{current.title}</span>
@@ -186,7 +186,7 @@ export default function LegadosColegio({ schoolId, schoolName, canWithdraw, init
         {rows.map((s) => (
           <TableRow key={subjectKey(s)} data-testid="legado-fila" data-subject={subjectKey(s)}>
             <TableCell primary label={isCourse ? 'Curso' : 'Vía'}>
-              <span className="font-semibold">{s.subject_label}</span>
+              <span className="whitespace-normal font-semibold [overflow-wrap:anywhere]">{s.subject_label}</span>
             </TableCell>
             <TableCell label="Estado">
               <Estado subject={s} />

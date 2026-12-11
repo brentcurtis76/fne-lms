@@ -405,6 +405,10 @@ describe('the upload in pieces and the loading', () => {
     const bar = screen.getByRole('progressbar', { name: 'Subida del archivo' });
     expect(bar.getAttribute('aria-valuenow')).toBe('0');
     expect(screen.getByTestId('cargar-progreso').textContent).toContain('Subiendo el archivo: 0 de 1 partes');
+    // The progress sits in the dialog's fixed foot beside «Cancelar subida», not in the scrolling form.
+    const foot = screen.getByRole('button', { name: 'Cancelar subida' }).parentElement;
+    expect(screen.getByTestId('cargar-progreso').parentElement).toBe(foot);
+    expect(foot?.contains(screen.getByRole('textbox', { name: 'Título' }))).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar subida' }));
     await settle();
     expect(screen.getByTestId('cargar-aviso').textContent).toBe('Se canceló la subida. No se cargó nada.');

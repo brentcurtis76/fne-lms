@@ -959,7 +959,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION public.diseno_upload_objects_known(text[]) IS
-  'Diseño 2027: the hourly job (service role only) gives the names of bucket objects it found; the answer is the names it must keep: those that have an upload row, and every name under the folder (<school_id>/) of an existing school that is off, whether or not it has a row. The job may delete only an object older than 24 hours whose name is NOT in the answer (a request that stored a file and failed before registering it, in a school that is on or no longer exists).';
+  'Diseño 2027: the hourly job (service role only) gives the names of bucket objects it found; the answer is the names that have an upload row, and every name under the folder (<school_id>/) of an existing school that is off, whether or not it has a row. A name not in the answer is not thereby removable: the job removes a stored file only for an upload claimed by diseno_uploads_to_discard.';
 
 REVOKE ALL ON FUNCTION public.diseno_upload_objects_known(text[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_upload_objects_known(text[]) TO service_role;
@@ -1305,6 +1305,12 @@ BEGIN
    ORDER BY ai.id
    FOR KEY SHARE;
 
+  -- And once more with the registros held: this call may also have waited
+  -- for them.
+  IF NOT public.diseno_switch_enabled(v_school) OR NOT public.diseno_is_fne_loader_for(v_actor, v_school) THEN
+    RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
+  END IF;
+
   SELECT COALESCE(max(v.version_no), 0) + 1 INTO v_no
     FROM public.diseno_informe_version v WHERE v.informe_id = v_informe;
 
@@ -1536,7 +1542,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_informe_load(uuid, text, uuid, uuid, text, smallint, text, boolean, text[], jsonb, date, uuid[], jsonb) IS
-  'Diseño 2027 act «Cargar informe»: an FNE admin or an assigned consultor of a switched-on school makes the next version of the ONE informe of a 2026 course or school vía from an upload the server registered for that same person less than 24 hours ago. Writes the version (current), its text, authors, confirmed sources, the people of the informe and their changes with reasons, the ground log and the notices (event 24 to each person of the informe once; from version 2 event 3 to those active before; each only to a person who may read the informe at that moment), then runs diseno_on_informe_loaded. The switch and the caller''s right are read again once the informe is locked, and the sources are written from the proposal as it reads then: a confirmed source no longer in it is 22023 bad_sources. Returns {"informe_id", "version_id", "version_no", "subject_label", "year"}. Errors: P0002 not_found (no such upload, another person''s upload, school off or not the caller''s); 55000 upload_used, upload_expired; 22023 bad_subject, bad_year, unknown_subject, bad_title, bad_written_on, bad_vias, bad_authors, bad_sources, bad_persons, bad_reason, reason_required, cannot_remove_current, person_not_eligible. Any error writes nothing and leaves the upload usable.';
+  'Diseño 2027 act «Cargar informe»: an FNE admin or an assigned consultor of a switched-on school makes the next version of the ONE informe of a 2026 course or school vía from an upload the server registered for that same person less than 24 hours ago. Writes the version (current), its text, authors, confirmed sources, the people of the informe and their changes with reasons, the ground log and the notices (event 24 to each person of the informe once; from version 2 event 3 to those active before; each only to a person who may read the informe at that moment), then runs diseno_on_informe_loaded. The switch and the caller''s right are read again once the informe is locked and once more once the confirmed registros are held, and the sources are written from the proposal as it reads then: a confirmed source no longer in it is 22023 bad_sources. Returns {"informe_id", "version_id", "version_no", "subject_label", "year"}. Errors: P0002 not_found (no such upload, another person''s upload, school off or not the caller''s); 55000 upload_used, upload_expired; 22023 bad_subject, bad_year, unknown_subject, bad_title, bad_written_on, bad_vias, bad_authors, bad_sources, bad_persons, bad_reason, reason_required, cannot_remove_current, person_not_eligible. Any error writes nothing and leaves the upload as it was: a validated upload less than 24 hours old stays usable; an upload already consumed, older than 24 hours, or claimed by the job for removal stays unusable.';
 
 REVOKE ALL ON FUNCTION public.diseno_informe_load(uuid, text, uuid, uuid, text, smallint, text, boolean, text[], jsonb, date, uuid[], jsonb)
   FROM PUBLIC, anon, authenticated, service_role;

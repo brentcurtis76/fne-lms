@@ -724,18 +724,27 @@ SELECT pg_temp.reset_auth();
 -- ---------------------------------------------------------------------------
 SELECT is(public.diseno_notice_check(pg_temp.nid('diseno_informe_disponible', 'pia', 'informe:' || pg_temp.k('I5')::text)),
   'send', 'informe_person: Pía''s notice is sent');
-SELECT is(public.diseno_notice_check(pg_temp.enq(919601, 'rosa', 'informe_person', pg_temp.k('I5')::text)),
+-- Each row is written by a statement of its own; the check (a pure read)
+-- runs in a later statement, which sees it.
+INSERT INTO k VALUES ('n_rosa', pg_temp.enq(919601, 'rosa', 'informe_person', pg_temp.k('I5')::text));
+INSERT INTO k VALUES ('n_sofia_a', pg_temp.enq(919601, 'sofia', 'fne_loader', '919601'));
+INSERT INTO k VALUES ('n_ana_l', pg_temp.enq(919601, 'ana', 'fne_loader', '919601'));
+INSERT INTO k VALUES ('n_sofia_c', pg_temp.enq(919601, 'sofia', 'fne_loader', '919603'));
+INSERT INTO k VALUES ('n_ana_d', pg_temp.enq(919601, 'ana', 'school_directivo', '919601'));
+INSERT INTO k VALUES ('n_ana_z', pg_temp.enq(919601, 'ana', 'zz_unknown', '919601'));
+INSERT INTO k VALUES ('n_hugo', pg_temp.enq(919602, 'hugo', 'school_directivo', '919602'));
+SELECT is(public.diseno_notice_check(pg_temp.k('n_rosa')),
   'lost:informe_person', 'informe_person: lost for Rosa, unticked');
-SELECT is(ARRAY[public.diseno_notice_check(pg_temp.enq(919601, 'sofia', 'fne_loader', '919601')),
-                public.diseno_notice_check(pg_temp.enq(919601, 'ana', 'fne_loader', '919601')),
-                public.diseno_notice_check(pg_temp.enq(919601, 'sofia', 'fne_loader', '919603'))],
+SELECT is(ARRAY[public.diseno_notice_check(pg_temp.k('n_sofia_a')),
+                public.diseno_notice_check(pg_temp.k('n_ana_l')),
+                public.diseno_notice_check(pg_temp.k('n_sofia_c'))],
   ARRAY['send', 'lost:fne_loader', 'lost:fne_loader'],
   'fne_loader: sent to an assigned consultor; lost for an equipo directivo and for a reference to another school');
-SELECT is(public.diseno_notice_check(pg_temp.enq(919601, 'ana', 'school_directivo', '919601')), 'send',
+SELECT is(public.diseno_notice_check(pg_temp.k('n_ana_d')), 'send',
   'school_directivo answers as before');
-SELECT is(public.diseno_notice_check(pg_temp.enq(919601, 'ana', 'zz_unknown', '919601')), 'lost:unknown_kind',
+SELECT is(public.diseno_notice_check(pg_temp.k('n_ana_z')), 'lost:unknown_kind',
   'an unknown entitlement is still lost:unknown_kind');
-SELECT is(public.diseno_notice_check(pg_temp.enq(919602, 'hugo', 'school_directivo', '919602')), 'defer:off',
+SELECT is(public.diseno_notice_check(pg_temp.k('n_hugo')), 'defer:off',
   'a switched-off school defers');
 
 -- ---------------------------------------------------------------------------

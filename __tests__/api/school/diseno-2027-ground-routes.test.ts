@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
   createServiceRoleClient: vi.fn(),
   hasDirectivoPermissionForSchool: vi.fn(),
   isDisenoOnForCaller: vi.fn(),
+  dispatchDisenoNotices: vi.fn(),
 }));
 
 vi.mock('@/lib/api-auth', () => ({
@@ -29,6 +30,11 @@ vi.mock('@/lib/permissions/directivo', async () => {
   const actual = await vi.importActual<any>('@/lib/permissions/directivo');
   return { ...actual, hasDirectivoPermissionForSchool: h.hasDirectivoPermissionForSchool };
 });
+// Release 2: assign and confirm send what their act wrote; the dispatcher itself is tested in __tests__/lib/diseno.
+vi.mock('@/lib/diseno/notices/dispatch', () => ({
+  dispatchDisenoNotices: h.dispatchDisenoNotices,
+  newDispatchOwner: (origin: string) => `prueba:${origin}`,
+}));
 vi.mock('@/lib/diseno/switch', async () => {
   const actual = await vi.importActual<any>('@/lib/diseno/switch');
   return { ...actual, isDisenoOnForCaller: h.isDisenoOnForCaller };
@@ -170,6 +176,7 @@ beforeEach(() => {
   h.createApiSupabaseClient.mockResolvedValue(session);
   h.createServiceRoleClient.mockReturnValue(service);
   h.isDisenoOnForCaller.mockResolvedValue(true);
+  h.dispatchDisenoNotices.mockResolvedValue({ claimed: 0, processed: 0, bellsCreated: 0, emailsSent: 0, errors: 0 });
   as('ana');
 });
 
@@ -495,5 +502,76 @@ describe('candidates', () => {
     const out = await read();
     expect(out).toEqual({ status: 404, json: { error: 'No encontrado' } });
     expect(service.queries.map((q) => q.table)).not.toContain('user_roles');
+  });
+});
+
+describe('release 2: assign and confirm send what their act wrote', () => {
+  const SENDING = WRITE_CALLS.filter((w) => w.fn === 'diseno_assign' || w.fn === 'diseno_confirm_year');
+  const NOT_SENDING = WRITE_CALLS.filter((w) => !SENDING.includes(w));
+
+  for (const w of SENDING) {
+    it(`${w.name}: after a successful act, one dispatcher run with the service client (25 rows, 20 s), then the same answer`, async () => {
+      const order: string[] = [];
+      session.rpc.mockImplementation(async (fn: string, args?: unknown) => {
+        order.push(fn);
+        return rpcAnswer(fn, args);
+      });
+      h.dispatchDisenoNotices.mockImplementation(async () => {
+        order.push('dispatch');
+        return { claimed: 1, processed: 1, bellsCreated: 1, emailsSent: 1, errors: 0 };
+      });
+      const out = await call(w.route, w.method, { body: w.body });
+      expect(out).toEqual({ status: 200, json: { ok: true, id: 'nuevo-id' } });
+      expect(h.dispatchDisenoNotices).toHaveBeenCalledTimes(1);
+      expect(h.dispatchDisenoNotices).toHaveBeenCalledWith(service, { owner: 'prueba:ground', limit: 25, budgetMs: 20_000 });
+      expect(order.indexOf('dispatch')).toBeGreaterThan(order.indexOf(w.fn));
+      expect(actCalls()).toEqual([[w.fn, w.args]]);
+    });
+
+    it(`${w.name}: a refusal sends nothing and answers as before`, async () => {
+      rpcAnswer = (fn) => (fn === 'diseno_design_year' ? { data: 2027, error: null } : { data: null, error: { code: '22023', message: 'no_context' } });
+      const before = await call(w.route, w.method, { body: w.body });
+      expect(before).toEqual({ status: 400, json: { error: INVALID_SENTENCES.no_context, code: 'no_context' } });
+      expect(h.dispatchDisenoNotices).not.toHaveBeenCalled();
+    });
+
+    it(`${w.name}: a thrown act sends nothing (500 as before)`, async () => {
+      rpcAnswer = (fn) => {
+        if (fn === 'diseno_design_year') return { data: 2027, error: null };
+        throw new Error('caída');
+      };
+      const out = await call(w.route, w.method, { body: w.body });
+      expect(out).toEqual({ status: 500, json: { error: GENERAL_SENTENCE } });
+      expect(h.dispatchDisenoNotices).not.toHaveBeenCalled();
+    });
+
+    it(`${w.name}: a failing dispatcher or service client never changes the answer`, async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      h.dispatchDisenoNotices.mockRejectedValueOnce(new Error('sin red'));
+      expect(await call(w.route, w.method, { body: w.body })).toEqual({ status: 200, json: { ok: true, id: 'nuevo-id' } });
+      // The service client fails only when asked for after the act (the door's own use of it is unchanged).
+      h.createServiceRoleClient.mockImplementation(() => {
+        if (actCalls().length > 1) throw new Error('sin clave');
+        return service;
+      });
+      expect(await call(w.route, w.method, { body: w.body })).toEqual({ status: 200, json: { ok: true, id: 'nuevo-id' } });
+      expect(log.mock.calls.flat().join(' ')).not.toMatch(/sin red|sin clave|aaaaaaaa|bbbbbbbb|cccccccc/);
+      log.mockRestore();
+    });
+  }
+
+  for (const w of NOT_SENDING) {
+    it(`${w.name}: sends nothing (unchanged)`, async () => {
+      const out = await call(w.route, w.method, { body: w.body });
+      expect(out.status).toBe(200);
+      expect(h.dispatchDisenoNotices).not.toHaveBeenCalled();
+    });
+  }
+
+  it('assign and confirm allow 60 seconds', async () => {
+    const assign = await import('@/pages/api/school/diseno-2027/assign');
+    const confirm = await import('@/pages/api/school/diseno-2027/confirm');
+    expect(assign.config).toEqual({ maxDuration: 60 });
+    expect(confirm.config).toEqual({ maxDuration: 60 });
   });
 });

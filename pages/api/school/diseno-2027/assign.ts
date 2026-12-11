@@ -8,7 +8,12 @@ import { isUuid } from '@/lib/diseno/ground/shapes';
  * person a cargo of a course in 2027, or the responsible of a school vía. Calls
  * `diseno_assign(p_school_year_id, p_course_year_id, p_area, p_person_id)` with the caller's session. It never
  * touches today's docente assignments.
+ *
+ * Release 2: after a successful assignment the notices it wrote (in a confirmed year, event 1 or 2) are sent
+ * once, best effort, before the answer (`runGroundAct` with `sendNotices`); the answer itself does not change.
  */
+export const config = { maxDuration: 60 };
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   const caller = await openGroundRoute(req, res, { methods: ['POST'], write: true });
   if (!caller) return;
@@ -30,5 +35,5 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     p_course_year_id: hasCourse ? courseYearId : null,
     p_area: hasArea ? area : null,
     p_person_id: personId,
-  });
+  }, { sendNotices: true });
 }

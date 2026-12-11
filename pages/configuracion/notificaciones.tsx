@@ -86,6 +86,8 @@ const AUDIENCE_APPLIES: Record<Audience, (scope: Scope) => boolean> = {
   feedback_reporter: () => false,
   // Diseño 2027 (event 23): no settings row in release 1
   diseno_directivos: () => false,
+  // Diseño 2027, release 2 (events 1, 2, 3, 24): no settings row either, as for event 23
+  diseno_ledger: () => false,
   unwired: () => false,
 };
 

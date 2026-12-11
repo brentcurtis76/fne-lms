@@ -10,7 +10,13 @@
  * - If DB template substitution fails, code defaults are used
  */
 
-import { DISENO_ACTIVADO_PATH, DISENO_ACTIVADO_TITLE, disenoActivadoDescription } from './diseno/notices/render';
+import {
+  DISENO_ACTIVADO_PATH,
+  DISENO_ACTIVADO_TITLE,
+  DISENO_HOME_PATH,
+  disenoActivadoDescription,
+  renderDisenoNotice,
+} from './diseno/notices/render';
 
 // ============================================
 // EVENT DATA INTERFACES
@@ -233,6 +239,18 @@ export interface NotificationEventConfig {
  * 2. Ensure the API route passes the expected data structure
  * 3. Optionally add a database template to override
  */
+
+/** A Diseño 2027 event of release 2, worded by `lib/diseno/notices/render.ts` (which words every one of them). */
+function disenoLedgerEvent(eventType: string): NotificationEventConfig {
+  return {
+    defaultTitle: (d) => renderDisenoNotice(eventType, d)?.title ?? 'Diseño 2027',
+    defaultDescription: (d) => renderDisenoNotice(eventType, d)?.description ?? '',
+    defaultUrl: DISENO_HOME_PATH,
+    importance: 'normal',
+    category: 'assignments',
+  };
+}
+
 export const NOTIFICATION_EVENTS: Record<string, NotificationEventConfig> = {
   // ============================================
   // COURSE EVENTS
@@ -846,6 +864,12 @@ export const NOTIFICATION_EVENTS: Record<string, NotificationEventConfig> = {
     importance: 'normal',
     category: 'assignments',
   },
+
+  // Release 2, events 1, 2, 3 and 24: the same words as the dispatcher, chosen from the payload's own fields.
+  diseno_legado_entregado: disenoLedgerEvent('diseno_legado_entregado'),
+  diseno_sin_legado: disenoLedgerEvent('diseno_sin_legado'),
+  diseno_informe_version: disenoLedgerEvent('diseno_informe_version'),
+  diseno_informe_disponible: disenoLedgerEvent('diseno_informe_disponible'),
 };
 
 /**

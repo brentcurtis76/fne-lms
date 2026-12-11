@@ -50,6 +50,6 @@ describe('diseno_activado', () => {
   });
 
   it('words no other event type', () => {
-    expect(renderDisenoNotice('diseno_legado_entregado', { school_name: 'X' })).toBeNull();
+    expect(renderDisenoNotice('diseno_evento_de_otra_entrega', { school_name: 'X' })).toBeNull();
   });
 });

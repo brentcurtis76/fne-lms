@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   Badge,
   Button,
@@ -18,7 +19,8 @@ import {
 
 /**
  * «Legados» (Diseño 2027, release 1): the list of schools and, for an FNE admin only, the switch of each.
- * Until the loading of legados exists this page holds only this list. Kit pieces only, so both looks hold.
+ * Release 2: each school that is on leads to its own page of legados (`/diseno/legados/<school id>`), where the
+ * informes are loaded. Kit pieces only, so both looks hold.
  */
 
 export interface LegadosSchoolRow {
@@ -30,6 +32,11 @@ export interface LegadosSchoolRow {
 
 export const LEGADOS_API = '/api/diseno/legados';
 export const LEGADOS_CRUMBS = [{ label: 'Gestor de Cambio' }, { label: 'Legados' }];
+
+/** The page of legados of one school (release 2). */
+export function legadosColegioHref(schoolId: number): string {
+  return `/diseno/legados/${schoolId}`;
+}
 
 const DATE = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Santiago' });
 
@@ -164,7 +171,17 @@ export default function LegadosLista({ canSwitch }: { canSwitch: boolean }) {
               {schools.map((school) => (
                 <TableRow key={school.id} data-testid="legados-fila" data-school-id={school.id}>
                   <TableCell primary label="Colegio">
-                    <span className="font-semibold">{school.name}</span>
+                    {school.enabled ? (
+                      <Link
+                        href={legadosColegioHref(school.id)}
+                        className="font-semibold underline underline-offset-2"
+                        data-testid="legados-colegio-enlace"
+                      >
+                        {school.name}
+                      </Link>
+                    ) : (
+                      <span className="font-semibold">{school.name}</span>
+                    )}
                   </TableCell>
                   <TableCell label="Estado">
                     {school.enabled ? <Badge tone="success">Activo</Badge> : <Badge tone="neutral">Inactivo</Badge>}

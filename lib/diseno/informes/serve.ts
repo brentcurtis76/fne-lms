@@ -163,7 +163,7 @@ export async function serveInformeFile(
   const timer = setTimeout(() => controller.abort(), STORAGE_HEADERS_BUDGET_MS);
   let upstream: Response;
   try {
-    upstream = await fetch(url, { method: 'GET', headers, signal: controller.signal, cache: 'no-store' });
+    upstream = await fetch(url, { method: 'GET', headers, signal: controller.signal });
   } catch {
     clearTimeout(timer);
     return sendGeneralError(res);

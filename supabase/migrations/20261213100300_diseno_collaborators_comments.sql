@@ -187,7 +187,11 @@ COMMENT ON COLUMN public.diseno_comment.resolved_by_name IS 'The name of who mar
 -- 2. Helpers (DD 8.1): the internal form and the caller form
 -- -----------------------------------------------------------------------------
 -- A collaborator of a diseño now: an active row, the diseño's school switched
--- on, and the person still tied to the school.
+-- on, the person still tied to the school, and the person NOT the contraparte
+-- resolved now for the diseño (PRD 3.2: the contraparte is never also a
+-- collaborator of the same course). A collaborator later assigned, chosen or
+-- resolved as its contraparte keeps the row, but counts as the contraparte
+-- only while that holds, and as a collaborator again once it ends.
 CREATE OR REPLACE FUNCTION public.diseno_is_collaborator_for(p_person uuid, p_diseno_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -203,11 +207,12 @@ AS $$
        AND c.person_id = p_person
        AND c.removed_at IS NULL
        AND public.diseno_switch_enabled(d.school_id)
-       AND public.diseno_has_school_tie_for(p_person, d.school_id))
+       AND public.diseno_has_school_tie_for(p_person, d.school_id)
+       AND public.diseno_resolve_contraparte(d.id) IS DISTINCT FROM p_person)
 $$;
 
 COMMENT ON FUNCTION public.diseno_is_collaborator_for(uuid, uuid) IS
-  'Diseño 2027, internal: whether a given person is a collaborator of a diseño now: an active (not removed) collaborator row, the diseño''s school switched on, and the person tied to the school. No API role may call it.';
+  'Diseño 2027, internal: whether a given person is a collaborator of a diseño now: an active (not removed) collaborator row, the diseño''s school switched on, the person tied to the school, and the person not the contraparte resolved now for the diseño (diseno_resolve_contraparte, the rule diseno_collaborators_add refuses with already_contraparte). A collaborator who becomes the contraparte keeps the row but reads, is listed and is told as the contraparte only, and counts as a collaborator again once that ends. No API role may call it.';
 
 REVOKE ALL ON FUNCTION public.diseno_is_collaborator_for(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
 
@@ -363,6 +368,13 @@ BEGIN
   IF v_uid IS NULL OR p_diseno_id IS NULL THEN
     RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
   END IF;
+  -- The per-diseño lock FIRST: every check below (the person a cargo, the
+  -- switch, each person's role, the community scope, the contraparte) and the
+  -- write run under it, so nothing checked can be stale by the time it is
+  -- written because this call waited. Two clicks at once give the same
+  -- answer: the second waits here and then finds the rows the first wrote.
+  -- The table's key is the last word.
+  PERFORM pg_advisory_xact_lock(hashtext('diseno_collaborator'), hashtext(p_diseno_id::text));
   SELECT d.school_id, d.year INTO v_school, v_year FROM public.diseno d WHERE d.id = p_diseno_id;
   -- Only the person a cargo of the diseño now, school on; anybody else, and a
   -- diseño that does not exist, get the same answer.
@@ -407,9 +419,6 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- Two clicks at once give the same answer: the second waits here and then
-  -- finds the rows the first wrote. The table's key is the last word.
-  PERFORM pg_advisory_xact_lock(hashtext('diseno_collaborator'), hashtext(p_diseno_id::text));
   v_base := public.diseno_people_payload(p_diseno_id, v_uid);
   FOREACH v_pid IN ARRAY v_ids LOOP
     v_row := NULL;
@@ -440,7 +449,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_collaborators_add(uuid, uuid[]) IS
-  'Diseño 2027: «Agregar personas». Only the person a cargo of a diseño (course or school vía) of a switched-on school. Every person of the list is checked first and one refusal refuses the whole list, writing nothing: the person a cargo (cannot_add_self), the contraparte resolved for the diseño (already_contraparte), a person without an active role at the school among docente, admin, consultor, equipo_directivo, lider_generacion, lider_comunidad, an id that is not a person, and, when the setting collaborator_scope is community, a person who shares no growth community of the school with the person a cargo (person_not_eligible). A person who is already an active collaborator is skipped silently. Each person added gets a new row and event 4 (diseno_colaborador, collab:<row id>, notice and email, entitlement collaborator). Returns {"diseno_id", "added": [person ids], "skipped": [person ids]}. Errors: P0002 not_found (not signed in, no such diseño, school off, not its person a cargo); 22023 no_people (empty list), too_many_people (more than 100 different people), cannot_add_self, already_contraparte, person_not_eligible.';
+  'Diseño 2027: «Agregar personas». Only the person a cargo of a diseño (course or school vía) of a switched-on school. Every person of the list is checked first and one refusal refuses the whole list, writing nothing: the person a cargo (cannot_add_self), the contraparte resolved for the diseño (already_contraparte), a person without an active role at the school among docente, admin, consultor, equipo_directivo, lider_generacion, lider_comunidad, an id that is not a person, and, when the setting collaborator_scope is community, a person who shares no growth community of the school with the person a cargo (person_not_eligible). A person who is already an active collaborator is skipped silently. Each person added gets a new row and event 4 (diseno_colaborador, collab:<row id>, notice and email, entitlement collaborator). Takes the per-diseño lock (one transaction advisory lock) before any check, so every check and the write run under it. Returns {"diseno_id", "added": [person ids], "skipped": [person ids]}. Errors: P0002 not_found (not signed in, no such diseño, school off, not its person a cargo); 22023 no_people (empty list), too_many_people (more than 100 different people), cannot_add_self, already_contraparte, person_not_eligible.';
 
 REVOKE ALL ON FUNCTION public.diseno_collaborators_add(uuid, uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_collaborators_add(uuid, uuid[]) TO authenticated;
@@ -461,6 +470,17 @@ BEGIN
   IF v_uid IS NULL OR p_diseno_id IS NULL OR p_person_id IS NULL THEN
     RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
   END IF;
+  -- The locks FIRST (the per-diseño lock diseno_collaborators_add takes, then
+  -- the collaborator row), then every check of the caller's right, so the
+  -- right is read after any wait and holds through the write.
+  PERFORM pg_advisory_xact_lock(hashtext('diseno_collaborator'), hashtext(p_diseno_id::text));
+  SELECT c.* INTO v_c
+    FROM public.diseno_collaborator c
+   WHERE c.diseno_id = p_diseno_id AND c.person_id = p_person_id AND c.removed_at IS NULL
+     FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
+  END IF;
   SELECT d.school_id INTO v_school FROM public.diseno d WHERE d.id = p_diseno_id;
   IF v_school IS NULL OR NOT public.diseno_switch_enabled(v_school) THEN
     RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
@@ -472,14 +492,6 @@ BEGIN
   ELSIF public.diseno_is_a_cargo_for(v_uid, p_diseno_id) THEN
     v_kind := 'removed';
   ELSE
-    RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
-  END IF;
-
-  SELECT c.* INTO v_c
-    FROM public.diseno_collaborator c
-   WHERE c.diseno_id = p_diseno_id AND c.person_id = p_person_id AND c.removed_at IS NULL
-     FOR UPDATE;
-  IF NOT FOUND THEN
     RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
   END IF;
 
@@ -506,7 +518,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_collaborator_remove(uuid, uuid) IS
-  'Diseño 2027: «Quitar» (the person a cargo of the diseño now removes a collaborator: removal removed) or «Salir de este curso» (the collaborator names themself: removal left). Ends the active row (nothing is removed); the person''s comments stay with their name. A removal by the person a cargo writes event 4 to the person removed (diseno_colaborador, collabend:<row id>, notice and email, entitlement former_collaborator); leaving tells nobody. Returns {"diseno_id", "person_id", "removal"}. Errors: P0002 not_found (not signed in, no such diseño, school off, the caller is neither the person a cargo nor the person named, or that person is not an active collaborator).';
+  'Diseño 2027: «Quitar» (the person a cargo of the diseño now removes a collaborator: removal removed) or «Salir de este curso» (the collaborator names themself: removal left). Takes the per-diseño lock and then the collaborator row lock before it checks the caller''s right. Ends the active row (nothing is removed); the person''s comments stay with their name. A removal by the person a cargo writes event 4 to the person removed (diseno_colaborador, collabend:<row id>, notice and email, entitlement former_collaborator); leaving tells nobody. Returns {"diseno_id", "person_id", "removal"}. Errors: P0002 not_found (not signed in, no such diseño, school off, the caller is neither the person a cargo nor the person named, or that person is not an active collaborator).';
 
 REVOKE ALL ON FUNCTION public.diseno_collaborator_remove(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_collaborator_remove(uuid, uuid) TO authenticated;
@@ -777,7 +789,8 @@ GRANT EXECUTE ON FUNCTION public.diseno_comment_resolve(uuid) TO authenticated;
 -- -----------------------------------------------------------------------------
 -- Who reads a diseño's legado, for the notice of a new version (event 3): the
 -- person a cargo (a_cargo); then the overseers of the school, the contraparte
--- resolved now and, from now on, the active collaborators (legado_reader).
+-- resolved now, from now on the active collaborators, and the contrapartes
+-- stored on its open promesas who may read the legado (legado_reader).
 CREATE OR REPLACE FUNCTION public.diseno_legado_readers(p_diseno_id uuid)
 RETURNS TABLE (person_id uuid, entitlement text)
 LANGUAGE sql
@@ -813,6 +826,17 @@ AS $$
     SELECT DISTINCT c.person_id AS pid
       FROM d
       JOIN public.diseno_collaborator c ON c.diseno_id = d.id AND c.removed_at IS NULL
+  ), pcp AS (
+    -- The contraparte stored on an open promesa of the diseño (not a draft,
+    -- not deleted, not final), who may read the legado now: it may differ
+    -- from the contraparte resolved now.
+    SELECT DISTINCT pr.contraparte_id AS pid
+      FROM d
+      JOIN public.diseno_promesa pr ON pr.diseno_id = d.id
+     WHERE pr.contraparte_id IS NOT NULL
+       AND pr.deleted_at IS NULL
+       AND pr.state NOT IN ('borrador', 'revocada', 'cumplida', 'cerrada_con_reparacion')
+       AND public.diseno_can_read_legado_for(pr.contraparte_id, d.id)
   )
   SELECT c.pid, 'a_cargo'::text FROM cargo c
   UNION ALL
@@ -829,10 +853,17 @@ AS $$
      AND NOT EXISTS (SELECT 1 FROM cargo c WHERE c.pid = l.pid)
      AND NOT EXISTS (SELECT 1 FROM overseer o WHERE o.pid = l.pid)
      AND NOT EXISTS (SELECT 1 FROM cp k WHERE k.pid = l.pid)
+  UNION ALL
+  SELECT q.pid, 'legado_reader'::text FROM pcp q
+   WHERE q.pid IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM cargo c WHERE c.pid = q.pid)
+     AND NOT EXISTS (SELECT 1 FROM overseer o WHERE o.pid = q.pid)
+     AND NOT EXISTS (SELECT 1 FROM cp k WHERE k.pid = q.pid)
+     AND NOT EXISTS (SELECT 1 FROM collab l WHERE l.pid = q.pid)
 $$;
 
 COMMENT ON FUNCTION public.diseno_legado_readers(uuid) IS
-  'Diseño 2027, internal: the people who read a diseño''s legado, with the entitlement their notice carries: its person a cargo (a_cargo); every active admin, active equipo directivo of the school and assigned consultor of the school (legado_reader); the contraparte resolved now for the diseño, when not already listed (legado_reader); every active collaborator of the diseño, when not already listed (legado_reader). No API role may call it.';
+  'Diseño 2027, internal: the people who read a diseño''s legado, with the entitlement their notice carries: its person a cargo (a_cargo); every active admin, active equipo directivo of the school and assigned consultor of the school (legado_reader); the contraparte resolved now for the diseño, when not already listed (legado_reader); every active collaborator of the diseño, when not already listed (legado_reader; a collaborator who is now the contraparte resolved for the diseño is listed once, as that contraparte); the contraparte stored on an open promesa of the diseño (not a draft, not deleted, not final) who may read the legado now (diseno_can_read_legado_for), when not already listed (legado_reader). Each person once. No API role may call it.';
 
 REVOKE ALL ON FUNCTION public.diseno_legado_readers(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
@@ -885,7 +916,7 @@ REVOKE ALL ON FUNCTION public.diseno_promesa_notify_collaborators(uuid, smallint
 CREATE OR REPLACE FUNCTION public.diseno_notice_check(p_notice_id uuid)
 RETURNS text
 LANGUAGE plpgsql
-STABLE
+VOLATILE
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
@@ -1052,29 +1083,82 @@ BEGIN
     RETURN 'lost:audience';
   END IF;
 
-  -- A daily reminder row: at least one of its items still holds (the promesa
-  -- still waits, in the same round, for this person as its contraparte or as
-  -- the provider of a pending condición).
+  -- A daily reminder row (event 11).
+  --   One reminder per person per Chile day, also after an outage: it is
+  --   refused when another reminder row of the same person was already sent
+  --   (its email attempted, or its bell created) on this Chile day, or when a
+  --   newer reminder row of that person is still pending: only the newest
+  --   pending one may be sent.
+  --   And it is sent only when EVERY item it lists still holds for this
+  --   person: the promesa still waits, in the same round, for them in the
+  --   part the item names (as contraparte: not yet accepted, a valid
+  --   contraparte; as provider: a pending condición), they may read it now,
+  --   and its realizador has an active role. One item that no longer holds
+  --   refuses the whole row (the payload is never rebuilt here); its items
+  --   are free again for the next day's sweep.
   IF r.entitlement = 'reminder' THEN
-    IF EXISTS (SELECT 1
-                 FROM public.diseno_reminder_item ri
-                 JOIN public.diseno_promesa pr ON pr.id = ri.promesa_id
-                WHERE ri.notice_id = p_notice_id
-                  AND ri.recipient_id = r.recipient_id
-                  AND ri.reminder_no = 11
-                  AND pr.deleted_at IS NULL
-                  AND pr.state = 'propuesta'
-                  AND pr.proposal_round = ri.proposal_round
-                  AND ((public.diseno_is_promesa_contraparte_for(r.recipient_id, pr.id)
-                        AND pr.contraparte_accepted_round IS DISTINCT FROM pr.proposal_round)
-                       OR EXISTS (SELECT 1 FROM public.diseno_condicion c
-                                   WHERE c.terms_id = pr.current_terms_id
-                                     AND c.removed_at IS NULL
-                                     AND c.answer = 'pending'
-                                     AND c.provider_id = r.recipient_id))) THEN
-      RETURN 'send';
+    -- One dispatch claim per person at a time, held until the dispatching
+    -- transaction ends (it seals the email in the same transaction): a second
+    -- reminder row of the same person checked meanwhile waits here, then
+    -- reads what the first wrote (the function is VOLATILE, so each query
+    -- below reads after the wait).
+    PERFORM pg_advisory_xact_lock(hashtext('diseno_reminder_send'), hashtext(r.recipient_id::text));
+    IF EXISTS (SELECT 1 FROM public.diseno_notice o
+                WHERE o.event_type = 'diseno_recordatorios'
+                  AND o.recipient_id = r.recipient_id
+                  AND o.id <> p_notice_id
+                  AND ((o.email_attempted_at IS NOT NULL
+                        AND (o.email_attempted_at AT TIME ZONE 'America/Santiago')::date
+                            = (now() AT TIME ZONE 'America/Santiago')::date)
+                       OR (o.bell_status IN ('created', 'duplicate') AND o.bell_at IS NOT NULL
+                           AND (o.bell_at AT TIME ZONE 'America/Santiago')::date
+                               = (now() AT TIME ZONE 'America/Santiago')::date)))
+       OR EXISTS (SELECT 1 FROM public.diseno_notice o
+                   WHERE o.event_type = 'diseno_recordatorios'
+                     AND o.recipient_id = r.recipient_id
+                     AND o.id <> p_notice_id
+                     AND o.status <> 'closed'
+                     AND (o.bell_status = 'pending' OR o.email_status = 'pending')
+                     AND o.occurrence COLLATE "C" > r.occurrence COLLATE "C")
+       OR NOT EXISTS (SELECT 1 FROM public.diseno_reminder_item ri WHERE ri.notice_id = p_notice_id)
+       OR EXISTS (
+            SELECT 1
+              FROM public.diseno_reminder_item ri
+             WHERE ri.notice_id = p_notice_id
+               AND NOT EXISTS (
+                 SELECT 1
+                   FROM public.diseno_promesa pr
+                  WHERE pr.id = ri.promesa_id
+                    AND ri.recipient_id = r.recipient_id
+                    AND ri.reminder_no = 11
+                    AND pr.deleted_at IS NULL
+                    AND pr.state = 'propuesta'
+                    AND pr.proposal_round = ri.proposal_round
+                    AND public.diseno_can_read_promesa_for(r.recipient_id, pr.id)
+                    AND public.diseno_has_school_tie_for(public.diseno_a_cargo_person(pr.diseno_id), pr.school_id)
+                    AND ((ri.waits_as = 'contraparte'
+                          AND public.diseno_is_promesa_contraparte_for(r.recipient_id, pr.id)
+                          AND pr.contraparte_accepted_round IS DISTINCT FROM pr.proposal_round
+                          AND pr.contraparte_id IS DISTINCT FROM public.diseno_a_cargo_person(pr.diseno_id))
+                         OR (ri.waits_as = 'provider'
+                             AND EXISTS (SELECT 1 FROM public.diseno_condicion c
+                                          WHERE c.terms_id = pr.current_terms_id
+                                            AND c.removed_at IS NULL
+                                            AND c.answer = 'pending'
+                                            AND c.provider_id = r.recipient_id)))))
+       OR EXISTS (
+            SELECT 1
+              FROM public.diseno_notice n
+             CROSS JOIN LATERAL jsonb_array_elements(
+                     CASE WHEN jsonb_typeof(n.payload -> 'items') = 'array' THEN n.payload -> 'items'
+                          ELSE '[]'::jsonb END) AS i(item)
+             WHERE n.id = p_notice_id
+               AND NOT EXISTS (SELECT 1 FROM public.diseno_reminder_item ri
+                                WHERE ri.notice_id = p_notice_id
+                                  AND '/diseno/promesas/' || ri.promesa_id::text = i.item ->> 'path')) THEN
+      RETURN 'lost:reminder';
     END IF;
-    RETURN 'lost:reminder';
+    RETURN 'send';
   END IF;
 
   -- An active collaborator of the diseño named by the reference; for the
@@ -1125,7 +1209,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_notice_check(uuid) IS
-  'Diseño 2027, internal: whether a ledger row may be sent now. send; defer:off (school switched off) or defer:no_tie (no tie to the school: the row waits); lost:<entitlement> (the entitlement no longer holds: the channel ends). Knows school_directivo (an active equipo directivo of the school), informe_person (an active person of the informe named by the reference, while it has a current version and the person may read it), fne_loader (an active admin, or an assigned consultor of the school), a_cargo (the person a cargo now of the diseño named by the reference), legado_reader (reads the legado of that diseño now), contraparte_assignment (the person a cargo or the contraparte of the assignment named by the reference: while it is active for a cp: occurrence, once ended for a cpend: occurrence), directivo_waiting (an active equipo directivo of the school, while the diseño named by the reference has a person a cargo and no contraparte resolves), promesa_contraparte (the contraparte of the promesa named by the reference, not a draft, not deleted), provider (named in the condición referenced, not removed, of open or agreed terms of a promesa that is not a draft), realizador (of the promesa referenced: the person a cargo now while open, the frozen realizador once final), audience (may read the promesa referenced now), reminder (a daily reminder row with at least one item that still holds: the promesa still waits, in the same round, for this person as contraparte or provider), collaborator (an active collaborator of the diseño named by the reference; for a collab:<row id> occurrence that very row still active), former_collaborator (the person of the collaborator row named by the reference, once the person a cargo removed it) and comment_thread (reads now the thread of the comment named by the reference); an unknown kind answers lost:unknown_kind. Called only by the two _begin functions.';
+  'Diseño 2027, internal: whether a ledger row may be sent now. send; defer:off (school switched off) or defer:no_tie (no tie to the school: the row waits); lost:<entitlement> (the entitlement no longer holds: the channel ends). Knows school_directivo (an active equipo directivo of the school), informe_person (an active person of the informe named by the reference, while it has a current version and the person may read it), fne_loader (an active admin, or an assigned consultor of the school), a_cargo (the person a cargo now of the diseño named by the reference), legado_reader (reads the legado of that diseño now), contraparte_assignment (the person a cargo or the contraparte of the assignment named by the reference: while it is active for a cp: occurrence, once ended for a cpend: occurrence), directivo_waiting (an active equipo directivo of the school, while the diseño named by the reference has a person a cargo and no contraparte resolves), promesa_contraparte (the contraparte of the promesa named by the reference, not a draft, not deleted), provider (named in the condición referenced, not removed, of open or agreed terms of a promesa that is not a draft), realizador (of the promesa referenced: the person a cargo now while open, the frozen realizador once final), audience (may read the promesa referenced now), reminder (a daily reminder row, sent only when every item it lists still holds: the promesa still waits, in the same round, for this person in the part the item names, they may read it now and its realizador has an active role; and only one per person per Chile day: refused when another reminder row of the person was already sent that Chile day, its email attempted or its bell created, or when a newer reminder row of the person is still pending; the check of a reminder row takes a per-person transaction lock first, so two reminder rows of one person are checked one after the other), collaborator (an active collaborator of the diseño named by the reference; for a collab:<row id> occurrence that very row still active), former_collaborator (the person of the collaborator row named by the reference, once the person a cargo removed it) and comment_thread (reads now the thread of the comment named by the reference); an unknown kind answers lost:unknown_kind. Called only by the two _begin functions.';
 
 REVOKE ALL ON FUNCTION public.diseno_notice_check(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
@@ -1176,14 +1260,15 @@ BEGIN
                                         'added_at', c.added_at)
                                       ORDER BY c.added_at, c.person_name, c.person_id), '[]'::jsonb)
                         FROM public.diseno_collaborator c
-                       WHERE c.diseno_id = p_diseno_id AND c.removed_at IS NULL),
+                       WHERE c.diseno_id = p_diseno_id AND c.removed_at IS NULL
+                         AND c.person_id IS DISTINCT FROM v_cp),
     'can_manage', public.diseno_is_a_cargo_for(v_uid, p_diseno_id),
     'can_leave', public.diseno_is_collaborator_for(v_uid, p_diseno_id));
 END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_people(uuid) IS
-  'Diseño 2027: the people of a diseño, for the people who may read its legado now (NULL for anybody else, a diseño that does not exist or a school that is off): {"diseno_id", "subject_kind", "subject_label", "a_cargo": {"person_id", "name", "role"} or null, "contraparte": {"person_id", "name", "role"} or null (the contraparte resolved now), "collaborators": [{"person_id", "name", "role", "added_at"}] (active rows, oldest first), "can_manage" (the caller is the person a cargo: «Agregar personas», «Quitar»), "can_leave" (the caller is an active collaborator: «Salir de este curso»)}. role: one active role at the school (equipo_directivo, lider_comunidad, lider_generacion, docente, consultor, admin) or null.';
+  'Diseño 2027: the people of a diseño, for the people who may read its legado now (NULL for anybody else, a diseño that does not exist or a school that is off): {"diseno_id", "subject_kind", "subject_label", "a_cargo": {"person_id", "name", "role"} or null, "contraparte": {"person_id", "name", "role"} or null (the contraparte resolved now), "collaborators": [{"person_id", "name", "role", "added_at"}] (active rows, oldest first; never the contraparte resolved now, who is shown as the contraparte only), "can_manage" (the caller is the person a cargo: «Agregar personas», «Quitar»), "can_leave" (the caller is an active collaborator: «Salir de este curso»)}. role: one active role at the school (equipo_directivo, lider_comunidad, lider_generacion, docente, consultor, admin) or null.';
 
 REVOKE ALL ON FUNCTION public.diseno_people(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_people(uuid) TO authenticated;

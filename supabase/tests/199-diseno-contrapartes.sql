@@ -37,7 +37,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(147);
+SELECT plan(150);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -659,8 +659,11 @@ SELECT is(pg_temp.res('d5'), 'ines:leader', 'Marta''s choice no longer qualifies
 SELECT is(pg_temp.res('d1C'), '-:none', 'Diego''s assigned contraparte has no role in the school: nobody');
 
 -- ---------------------------------------------------------------------------
--- 9. School A switched off (8)
+-- 9. School A switched off (11)
 -- ---------------------------------------------------------------------------
+SELECT pg_temp.as_user('ines');
+SELECT ok(public.diseno_is_contraparte_of(pg_temp.k('d5')), 'while school A is on, Inés is a contraparte of the 5 BASICO A');
+SELECT pg_temp.reset_auth();
 UPDATE public.diseno_school_switch SET enabled = false WHERE school_id = 919901;
 SELECT pg_temp.as_user('ana');
 SELECT throws_ok(format('SELECT public.diseno_contraparte_assign(919901, 2027, %L, %L)', pg_temp.uid('marta'), pg_temp.uid('pablo')),
@@ -679,6 +682,8 @@ SELECT throws_ok(format('SELECT public.diseno_contraparte_waiting(%L)', pg_temp.
 SELECT pg_temp.as_user('ines');
 SELECT ok(NOT public.diseno_is_course_contraparte(pg_temp.k('d5')) AND NOT public.diseno_can_read_legado(pg_temp.k('d5')),
   '... Inés is nobody''s contraparte there');
+SELECT ok(NOT public.diseno_is_contraparte_of(pg_temp.k('d5')),
+  'blocker 3: ... and diseno_is_contraparte_of answers false for a diseño of a school switched off, as for one that does not exist');
 SELECT pg_temp.as_user('nora');
 SELECT ok(public.diseno_contrapartes_school(919901, 2027) IS NULL AND pg_temp.seen_cp(919901) = 0,
   '... nor does Nora read anything');
@@ -687,6 +692,24 @@ SELECT ok(public.diseno_contrapartes_school(919902, 2027) IS NULL, 'school B, of
 SELECT pg_temp.reset_auth();
 SELECT is(public.diseno_notice_check((pg_temp.nrow('diseno_contraparte', 'pablo', 'cpend:' || pg_temp.k('asg1')::text)).id),
   'defer:off', '... an unsent notice waits');
+-- Blocker 2 (lock order): the two writers of a contraparte lock the diseño
+-- rows (FOR NO KEY UPDATE) before they write anything and before the promesa
+-- step; the act and the save on a promesa take the same diseño row first
+-- (test 200). A concurrent pair cannot run in pgTAP; the order is proved on
+-- the functions' text.
+SELECT ok((SELECT position('FOR NO KEY UPDATE OF d' IN p.prosrc) > 0
+                  AND position('FOR NO KEY UPDATE OF d' IN p.prosrc)
+                      < position('UPDATE public.diseno_contraparte_assignment' IN p.prosrc)
+                  AND position('FOR NO KEY UPDATE OF d' IN p.prosrc)
+                      < position('INSERT INTO public.diseno_contraparte_assignment' IN p.prosrc)
+                  AND position('FOR NO KEY UPDATE OF d' IN p.prosrc)
+                      < position('diseno_on_contraparte_changed' IN p.prosrc)
+             FROM pg_proc p WHERE p.oid = 'public.diseno_contraparte_assign(integer, integer, uuid, uuid)'::regprocedure)
+          AND (SELECT position('FOR NO KEY UPDATE' IN p.prosrc) > 0
+                      AND position('FOR NO KEY UPDATE' IN p.prosrc) < position('UPDATE public.diseno d' IN p.prosrc)
+                      AND position('FOR NO KEY UPDATE' IN p.prosrc) < position('diseno_on_contraparte_changed' IN p.prosrc)
+                 FROM pg_proc p WHERE p.oid = 'public.diseno_contraparte_choose(uuid, uuid)'::regprocedure),
+  'blocker 2: assigning and choosing a contraparte lock the diseño rows first, before any write and before the promesas move');
 
 -- ---------------------------------------------------------------------------
 -- 10. Deletions that work today keep working (10)

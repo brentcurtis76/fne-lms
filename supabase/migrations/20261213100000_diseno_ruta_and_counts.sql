@@ -905,6 +905,10 @@ BEGIN
      OR public.diseno_practica_key(v_area, substr(v_canon, length(v_area) + 2)) IS DISTINCT FROM v_canon THEN
     RAISE EXCEPTION 'invalid_practica_key' USING ERRCODE = '22023';
   END IF;
+  -- One writer of aliases at a time, taken before the graph is read: two
+  -- writes at once (A to B and B to C) cannot both pass the check below and
+  -- commit a chain. The second waits here, then reads what the first wrote.
+  PERFORM pg_advisory_xact_lock(hashtext('diseno_practica_alias'), 0);
   -- One step only: never itself, never onto a key that is an alias, never a
   -- key that other aliases point to.
   IF v_alias = v_canon
@@ -925,7 +929,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_practica_alias_set(text, text) IS
-  'Diseño 2027: an FNE admin joins a renamed práctica (alias key) to its key (canonical key), or changes the key it is joined to. Anyone else: P0002 not_found. A key not in the form diseno_practica_key gives, of a vía that does not exist, or the two keys of different vías: 22023 invalid_practica_key. The same key twice, a canonical key that is itself an alias, or an alias key that other aliases point to: 22023 invalid_alias. Nothing written on a refusal.';
+  'Diseño 2027: an FNE admin joins a renamed práctica (alias key) to its key (canonical key), or changes the key it is joined to. Anyone else: P0002 not_found. A key not in the form diseno_practica_key gives, of a vía that does not exist, or the two keys of different vías: 22023 invalid_practica_key. The same key twice, a canonical key that is itself an alias, or an alias key that other aliases point to: 22023 invalid_alias. Alias writes are serialized (one transaction advisory lock, taken before the graph is checked), so two writes at once cannot make a chain. Nothing written on a refusal.';
 
 REVOKE ALL ON FUNCTION public.diseno_practica_alias_set(text, text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_practica_alias_set(text, text) TO authenticated;

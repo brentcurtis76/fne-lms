@@ -17,6 +17,9 @@
 --      edit Marta's comment, or write the promesa; the refusals of a comment;
 --      edit and delete; a deleted comment holds no text for anybody;
 --      «Conversación del curso»; Lucía does not read the thread of a draft
+--  4b. blocker 10: Irene, a collaborator, is assigned as Marta's contraparte:
+--      while she is, she is not a collaborator (no draft, no draft thread,
+--      listed as contraparte only); a collaborator again once it ends
 --   5. S9: Marta removes Bruno (event 4, end); he reads and writes nothing,
 --      his comment stays with his name; the hook (event 6): the active
 --      collaborator is told, the removed one is not; Lucía reads the promesa's
@@ -28,7 +31,9 @@
 --   7. Bruno added again (a new row); «Salir de este curso» by Irene
 --   8. diseno_notice_check: the three new entitlements, and one case of each
 --      earlier entitlement as before
---   9. school A switched off: every function refuses or answers nothing
+--   9. the readers of the legado (blocker 7: a contraparte stored on an open
+--      promesa); blocker 9: the locks come before the checks; school A
+--      switched off: every function refuses or answers nothing
 --  10. deleting the people (authors, collaborators, the person a cargo) and
 --      the schools succeeds and keeps the names
 --
@@ -38,7 +43,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(101);
+SELECT plan(108);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -284,12 +289,22 @@ BEGIN
   RETURN ent || '=' || COALESCE(public.diseno_notice_check(v), '<no row>');
 END;
 $$ LANGUAGE plpgsql;
+-- The revision the page shows now (read as the owner), added to a payload or
+-- fields object that does not name one, as the page sends it.
+CREATE OR REPLACE FUNCTION pg_temp.with_rev(pk text, j jsonb) RETURNS jsonb AS $$
+  SELECT CASE WHEN jsonb_typeof(j) = 'object' AND NOT (j ? 'expected_revision')
+                   AND EXISTS (SELECT 1 FROM public.diseno_promesa p WHERE p.id = pg_temp.k(pk))
+              THEN j || jsonb_build_object('expected_revision',
+                                           (SELECT p.revision FROM public.diseno_promesa p WHERE p.id = pg_temp.k(pk)))
+              ELSE j END;
+$$ LANGUAGE sql;
 -- Writing a promesa (the committed function): 'saved' or '<sqlstate>:<message>'.
 CREATE OR REPLACE FUNCTION pg_temp.save_x(who text, pk text, st text, f jsonb) RETURNS text AS $$
 DECLARE
   v_old uuid := pg_temp.k(pk);
   v     uuid;
 BEGIN
+  f := pg_temp.with_rev(pk, f);
   PERFORM pg_temp.as_user(who);
   BEGIN
     v := public.diseno_promesa_save(pg_temp.k('d5'), v_old, st, f);
@@ -311,6 +326,7 @@ DECLARE
   v jsonb;
 BEGIN
   SELECT p.state, p.proposal_round, p.current_terms_id INTO r FROM public.diseno_promesa p WHERE p.id = pg_temp.k(pk);
+  pl := pg_temp.with_rev(pk, pl);
   PERFORM pg_temp.as_user(who);
   BEGIN
     v := public.diseno_promesa_act(pg_temp.k(pk), a, r.state, r.proposal_round, r.current_terms_id, pl);
@@ -776,6 +792,44 @@ SELECT is(pg_temp.threads(ARRAY['marta', 'irene', 'bruno', 'lucia'], NULL) || pg
   'the course''s thread: the person a cargo, the collaborators, the contraparte; the draft''s thread: not the contraparte');
 
 -- ---------------------------------------------------------------------------
+-- 4b. Blocker 10: a collaborator who becomes the contraparte (5)
+-- ---------------------------------------------------------------------------
+SELECT is(ARRAY[pg_temp.q('irene', format('SELECT (public.diseno_is_collaborator(%L) AND public.diseno_can_read_promesa(%L)
+                                                    AND public.diseno_promesa_view(%L) IS NOT NULL)::text',
+                                          pg_temp.k('d5'), pg_temp.k('P1'), pg_temp.k('P1'))),
+                pg_temp.thread('irene', 'P1')],
+  ARRAY['true', 'reads'], 'blocker 10: Irene, a collaborator, reads Marta''s draft and its thread');
+SELECT ok(pg_temp.q('ana', format('SELECT public.diseno_contraparte_assign(920101, 2027, %L, %L)::text',
+                                  pg_temp.uid('marta'), pg_temp.uid('irene'))) NOT LIKE 'ERR:%'
+          AND public.diseno_resolve_contraparte(pg_temp.k('d5')) = pg_temp.uid('irene')
+          AND (SELECT count(*) = 1 FROM public.diseno_collaborator c
+                WHERE c.person_id = pg_temp.uid('irene') AND c.removed_at IS NULL),
+  '... Ana assigns Irene as Marta''s contraparte; Irene''s collaborator row stays');
+SELECT is(ARRAY[pg_temp.q('irene', format('SELECT (public.diseno_is_collaborator(%L) OR public.diseno_can_read_promesa(%L)
+                                                   OR public.diseno_promesa_view(%L) IS NOT NULL
+                                                   OR EXISTS (SELECT 1 FROM public.diseno_promesa p WHERE p.id = %L))::text',
+                                          pg_temp.k('d5'), pg_temp.k('P1'), pg_temp.k('P1'), pg_temp.k('P1'))),
+                pg_temp.thread('irene', 'P1'), pg_temp.thread('irene', NULL), pg_temp.people('marta'),
+                (SELECT count(*)::text FROM public.diseno_legado_readers(pg_temp.k('d5')) lr
+                  WHERE lr.person_id = pg_temp.uid('irene')),
+                pg_temp.chk(1, 'collaborator', 'irene', pg_temp.k('d5')::text, 't201-irene-cp:')],
+  ARRAY['false', 'none', 'reads', 'Marta Ríos|Irene Soto|Bruno Lagos:docente|true|false', '1',
+        'collaborator=lost:collaborator'],
+  '... while she is the contraparte she is not a collaborator: she reads neither the draft nor its thread, only the contraparte''s course thread; diseno_people shows her as contraparte only; event 3 lists her once; a collaborator notice is not hers');
+SELECT ok(pg_temp.q('ana', format('SELECT COALESCE(public.diseno_contraparte_assign(920101, 2027, %L, NULL)::text, ''ended'')',
+                                  pg_temp.uid('marta'))) = 'ended'
+          AND public.diseno_resolve_contraparte(pg_temp.k('d5')) = pg_temp.uid('lucia'),
+  '... Ana ends the assignment: Lucía resolves again');
+SELECT is(ARRAY[pg_temp.q('irene', format('SELECT (public.diseno_is_collaborator(%L) AND public.diseno_can_read_promesa(%L)
+                                                    AND public.diseno_promesa_view(%L) IS NOT NULL)::text',
+                                          pg_temp.k('d5'), pg_temp.k('P1'), pg_temp.k('P1'))),
+                pg_temp.thread('irene', 'P1'), pg_temp.people('marta'),
+                pg_temp.chk(2, 'collaborator', 'irene', pg_temp.k('d5')::text, 't201-irene-cp:')],
+  ARRAY['true', 'reads', 'Marta Ríos|Lucía Mena|Bruno Lagos:docente,Irene Soto:docente|true|false',
+        'collaborator=send'],
+  '... and Irene is a collaborator again: she reads the draft and its thread and is listed among the collaborators');
+
+-- ---------------------------------------------------------------------------
 -- 5. S9; the hook; the contrapartes; the counts (16)
 -- ---------------------------------------------------------------------------
 INSERT INTO k SELECT 'rowBruno1', c.id FROM public.diseno_collaborator c WHERE c.person_id = pg_temp.uid('bruno');
@@ -941,7 +995,7 @@ SELECT is(ARRAY[pg_temp.chk(1, 'school_directivo', 'ana', '920101'),
   'every earlier entitlement answers as before (one case each); a collaborator is a legado reader, a person who left is not');
 
 -- ---------------------------------------------------------------------------
--- 9. School A switched off (4)
+-- 9. The readers of the legado; school A switched off (6)
 -- ---------------------------------------------------------------------------
 SELECT is(ARRAY(SELECT i.p || ':' || lr.entitlement
                   FROM public.diseno_legado_readers(pg_temp.k('d5')) lr JOIN ids i ON i.id = lr.person_id
@@ -949,6 +1003,35 @@ SELECT is(ARRAY(SELECT i.p || ':' || lr.entitlement
   ARRAY['ana:legado_reader', 'bruno:legado_reader', 'lucia:legado_reader', 'marta:a_cargo', 'nora:legado_reader',
         'pablo:legado_reader', 'sofia:legado_reader'],
   'diseno_legado_readers (event 3): the person a cargo, the overseers, the contraparte and now the active collaborator Bruno, each once; not Irene, who left');
+-- Blocker 7: a contraparte stored on an open promesa who is not the one
+-- resolved now (here Carla on P2, as the owner) reads the legado and is told
+-- of a new version.
+UPDATE public.diseno_promesa p SET contraparte_id = pg_temp.uid('carla'), contraparte_name = 'Carla Núñez'
+ WHERE p.id = pg_temp.k('P2');
+SELECT is(ARRAY[pg_temp.q('carla', format('SELECT public.diseno_can_read_legado(%L)::text', pg_temp.k('d5'))),
+                array_to_string(ARRAY(SELECT i.p || ':' || lr.entitlement
+                                        FROM public.diseno_legado_readers(pg_temp.k('d5')) lr JOIN ids i ON i.id = lr.person_id
+                                       WHERE i.p IN ('carla', 'lucia') ORDER BY i.p), ',')],
+  ARRAY['true', 'carla:legado_reader,lucia:legado_reader'],
+  'blocker 7: Carla, contraparte stored on the open P2 though not the one resolved, reads the legado and diseno_legado_readers lists her once');
+UPDATE public.diseno_promesa p SET contraparte_id = pg_temp.uid('pablo'), contraparte_name = 'Pablo Rey'
+ WHERE p.id = pg_temp.k('P2');
+-- Blocker 9: the per-diseño lock comes before every check, and in the
+-- removal the row lock too (a concurrent pair cannot run in pgTAP; the order
+-- is proved on the function's text).
+SELECT ok((SELECT position('pg_advisory_xact_lock' IN p.prosrc) > 0
+                  AND position('pg_advisory_xact_lock' IN p.prosrc) < position('diseno_switch_enabled' IN p.prosrc)
+                  AND position('pg_advisory_xact_lock' IN p.prosrc) < position('diseno_is_a_cargo_for' IN p.prosrc)
+                  AND position('pg_advisory_xact_lock' IN p.prosrc) < position('diseno_resolve_contraparte' IN p.prosrc)
+                  AND position('pg_advisory_xact_lock' IN p.prosrc) < position('diseno_has_school_role_for' IN p.prosrc)
+                  AND position('pg_advisory_xact_lock' IN p.prosrc) < position('diseno_person_communities' IN p.prosrc)
+             FROM pg_proc p WHERE p.oid = 'public.diseno_collaborators_add(uuid, uuid[])'::regprocedure)
+          AND (SELECT position('pg_advisory_xact_lock' IN p.prosrc) > 0
+                      AND position('pg_advisory_xact_lock' IN p.prosrc) < position('FOR UPDATE' IN p.prosrc)
+                      AND position('FOR UPDATE' IN p.prosrc) < position('diseno_switch_enabled' IN p.prosrc)
+                      AND position('FOR UPDATE' IN p.prosrc) < position('diseno_is_a_cargo_for' IN p.prosrc)
+                 FROM pg_proc p WHERE p.oid = 'public.diseno_collaborator_remove(uuid, uuid)'::regprocedure),
+  'blocker 9: «Agregar personas» takes its per-diseño lock before it checks anything; the removal takes that lock and the row lock before it checks the caller''s right');
 UPDATE public.diseno_school_switch SET enabled = false WHERE school_id = 920101;
 SELECT pg_temp.snap('off');
 SELECT is(ARRAY[pg_temp.add('marta', ARRAY['carla']), pg_temp.rm('marta', 'bruno'), pg_temp.rm('bruno', 'bruno'),

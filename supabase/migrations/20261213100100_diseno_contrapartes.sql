@@ -345,12 +345,13 @@ AS $$
   SELECT p_person IS NOT NULL AND EXISTS (
     SELECT 1 FROM public.diseno d
      WHERE d.id = p_diseno_id
+       AND public.diseno_switch_enabled(d.school_id)
        AND public.diseno_resolve_contraparte(d.id) = p_person
        AND public.diseno_has_school_tie_for(p_person, d.school_id))
 $$;
 
 COMMENT ON FUNCTION public.diseno_is_contraparte_of_for(uuid, uuid) IS
-  'Diseño 2027, internal: whether a given person is a contraparte of a diseño (for reading its legado): the contraparte resolved now for its person a cargo (diseno_resolve_contraparte), with a tie to its school. Does not look at the switch. A later release adds the contrapartes of its promesas, with the same signature. No API role may call it.';
+  'Diseño 2027, internal: whether a given person is a contraparte of a diseño (for reading its legado): the contraparte resolved now for its person a cargo (diseno_resolve_contraparte), with a tie to its school, the school switched on (false for a switched-off school, so its public wrapper diseno_is_contraparte_of answers an off school''s diseño exactly as one that does not exist). A later release adds the contrapartes of its promesas, with the same signature. No API role may call it.';
 
 REVOKE ALL ON FUNCTION public.diseno_is_contraparte_of_for(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
 
@@ -528,6 +529,20 @@ BEGIN
   -- One writer at a time per school, year and person a cargo.
   PERFORM pg_advisory_xact_lock(hashtext('diseno_contraparte'),
                                 hashtext(p_school_id::text || ':' || v_year::text || ':' || p_realizador_id::text));
+  -- The lock order every writer of a contraparte or a promesa keeps: the
+  -- diseño rows first (in id order), then the promesa rows in id order (the
+  -- promesa step below). A proposal of one of these diseños that started
+  -- first is waited for and then moved; one that starts later waits and then
+  -- resolves the new contraparte.
+  PERFORM 1
+     FROM public.diseno d
+     JOIN public.diseno_assignment a
+       ON a.is_active AND a.school_id = d.school_id AND a.year = d.year
+      AND ((d.course_year_id IS NOT NULL AND a.course_year_id = d.course_year_id)
+           OR (d.area IS NOT NULL AND a.area = d.area))
+    WHERE d.school_id = p_school_id AND d.year = v_year AND a.person_id = p_realizador_id
+    ORDER BY d.id
+      FOR NO KEY UPDATE OF d;
   SELECT ca.id, ca.contraparte_id INTO v_old_id, v_old_cp
     FROM public.diseno_contraparte_assignment ca
    WHERE ca.school_id = p_school_id AND ca.year = v_year AND ca.realizador_id = p_realizador_id
@@ -634,7 +649,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_contraparte_assign(integer, integer, uuid, uuid) IS
-  'Diseño 2027 act «Asignar contraparte»: an active equipo directivo of a switched-on school, or an FNE admin (never a consultor), names the contraparte of a person a cargo of a course or school vía of that school and year: the active assignment of that person ends (replaced) and the new one is written; an empty p_contraparte_id ends it (removed) without a new one. Naming the person already named changes nothing and returns the same id; ending when nothing is active returns NULL and writes nothing. Event 21 (diseno_contraparte): to the person a cargo and the new contraparte, notice and email (cp:<new id>); to the contraparte whose assignment ended, a notice of its end (cpend:<old id>), and to the person a cargo too when nobody replaces it; the actor is never told. Then diseno_on_contraparte_changed for each diseño of that person in the school and year. Returns the new assignment id, or NULL when it only ended one. Errors: P0002 not_found (not signed in, school off or unknown, caller neither equipo directivo of the school nor admin); 22023 bad_year (not 2027 to 2100), not_a_cargo (the person is not the person a cargo of a course or vía of the school and year), own_contraparte (the contraparte is the person a cargo), person_not_eligible (the contraparte has no active role at the school among docente, admin, consultor, equipo_directivo, lider_generacion, lider_comunidad). Any error writes nothing.';
+  'Diseño 2027 act «Asignar contraparte»: an active equipo directivo of a switched-on school, or an FNE admin (never a consultor), names the contraparte of a person a cargo of a course or school vía of that school and year: the active assignment of that person ends (replaced) and the new one is written; an empty p_contraparte_id ends it (removed) without a new one. Naming the person already named changes nothing and returns the same id; ending when nothing is active returns NULL and writes nothing. Event 21 (diseno_contraparte): to the person a cargo and the new contraparte, notice and email (cp:<new id>); to the contraparte whose assignment ended, a notice of its end (cpend:<old id>), and to the person a cargo too when nobody replaces it; the actor is never told. Then diseno_on_contraparte_changed for each diseño of that person in the school and year. Locks, in the order every writer of a contraparte or a promesa keeps: those diseño rows (FOR NO KEY UPDATE, id order) before anything else is written, then their promesa rows in id order. Returns the new assignment id, or NULL when it only ended one. Errors: P0002 not_found (not signed in, school off or unknown, caller neither equipo directivo of the school nor admin); 22023 bad_year (not 2027 to 2100), not_a_cargo (the person is not the person a cargo of a course or vía of the school and year), own_contraparte (the contraparte is the person a cargo), person_not_eligible (the contraparte has no active role at the school among docente, admin, consultor, equipo_directivo, lider_generacion, lider_comunidad). Any error writes nothing.';
 
 REVOKE ALL ON FUNCTION public.diseno_contraparte_assign(integer, integer, uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_contraparte_assign(integer, integer, uuid, uuid) TO authenticated;
@@ -658,7 +673,9 @@ BEGIN
   IF v_uid IS NULL OR p_diseno_id IS NULL THEN
     RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
   END IF;
-  SELECT d.school_id INTO v_school FROM public.diseno d WHERE d.id = p_diseno_id FOR UPDATE;
+  -- The lock order every writer of a contraparte or a promesa keeps: the
+  -- diseño row first, then (the promesa step below) its promesa rows.
+  SELECT d.school_id INTO v_school FROM public.diseno d WHERE d.id = p_diseno_id FOR NO KEY UPDATE;
   IF v_school IS NULL
      OR NOT public.diseno_switch_enabled(v_school)
      OR NOT public.diseno_is_a_cargo_for(v_uid, p_diseno_id) THEN
@@ -691,7 +708,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_contraparte_choose(uuid, uuid) IS
-  'Diseño 2027 act «Elegir contraparte»: the person a cargo of a diseño of a switched-on school chooses its contraparte among the candidates (diseno_contraparte_candidates_of: for a course the leaders of their communities, for a school vía the other members of the equipo directivo). Writes diseno.chosen_contraparte_id and chosen_at, then calls diseno_on_contraparte_changed. No notice. Returns {"diseno_id", "contraparte_id", "contraparte_name"}. Errors: P0002 not_found (not signed in, no such diseño, school off, caller not its person a cargo now); 55000 contraparte_assigned (an assignment names the contraparte: the choice would not count), already_chosen (the person chosen earlier is still a candidate: the choice is made once); 22023 not_a_candidate (the person is not a candidate, the caller included). Any error writes nothing.';
+  'Diseño 2027 act «Elegir contraparte»: the person a cargo of a diseño of a switched-on school chooses its contraparte among the candidates (diseno_contraparte_candidates_of: for a course the leaders of their communities, for a school vía the other members of the equipo directivo). Writes diseno.chosen_contraparte_id and chosen_at, then calls diseno_on_contraparte_changed. Locks the diseño row first (FOR NO KEY UPDATE), then its promesa rows in id order. No notice. Returns {"diseno_id", "contraparte_id", "contraparte_name"}. Errors: P0002 not_found (not signed in, no such diseño, school off, caller not its person a cargo now); 55000 contraparte_assigned (an assignment names the contraparte: the choice would not count), already_chosen (the person chosen earlier is still a candidate: the choice is made once); 22023 not_a_candidate (the person is not a candidate, the caller included). Any error writes nothing.';
 
 REVOKE ALL ON FUNCTION public.diseno_contraparte_choose(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_contraparte_choose(uuid, uuid) TO authenticated;

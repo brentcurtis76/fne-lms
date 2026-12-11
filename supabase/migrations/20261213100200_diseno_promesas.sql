@@ -95,6 +95,7 @@ CREATE TABLE public.diseno_promesa (
   created_by_name            text NOT NULL CHECK (char_length(created_by_name) BETWEEN 1 AND 200),
   created_at                 timestamptz NOT NULL DEFAULT now(),
   updated_at                 timestamptz NOT NULL DEFAULT now(),
+  revision                   integer NOT NULL DEFAULT 0 CHECK (revision >= 0),
   final_realizador_key       uuid,
   final_realizador_id        uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
   final_realizador_name      text CHECK (char_length(final_realizador_name) BETWEEN 1 AND 200),
@@ -361,6 +362,7 @@ COMMENT ON COLUMN public.diseno_promesa.created_by IS 'Who wrote it first. Empty
 COMMENT ON COLUMN public.diseno_promesa.created_by_name IS 'The name of who wrote it first, kept.';
 COMMENT ON COLUMN public.diseno_promesa.created_at IS 'When it was created.';
 COMMENT ON COLUMN public.diseno_promesa.updated_at IS 'When it last changed.';
+COMMENT ON COLUMN public.diseno_promesa.revision IS 'How many times it was written: raised by exactly 1 by every save of diseno_promesa_save (a new promesa leaves its creation with 1), by every act of diseno_promesa_act and by every move of its contraparte (diseno_on_contraparte_changed). A save of an existing promesa and the act proponer must name the revision the screen showed (expected_revision); any other value is refused as stale, so two screens cannot overwrite each other.';
 COMMENT ON COLUMN public.diseno_promesa.final_realizador_key IS 'For a final promesa: the id of its realizador when it closed, kept for ever, no link. Empty while open.';
 COMMENT ON COLUMN public.diseno_promesa.final_realizador_id IS 'The live link to that person; empty if the person is removed.';
 COMMENT ON COLUMN public.diseno_promesa.final_realizador_name IS 'The name of that person when it closed.';
@@ -462,13 +464,13 @@ COMMENT ON TABLE public.diseno_reminder_item IS
   'Diseño 2027: one row per reminder item already sent (reminder 11: a proposal waiting for this person, per round and per week), written in the same transaction as the person''s daily reminder ledger row, so a re-run sends nothing twice. No API role reads or writes it.';
 COMMENT ON COLUMN public.diseno_reminder_item.item_key IS 'r11:<promesa>:<round>:<person>:<week>.';
 COMMENT ON COLUMN public.diseno_reminder_item.recipient_id IS 'The person reminded. The row goes with that person.';
-COMMENT ON COLUMN public.diseno_reminder_item.notice_id IS 'The daily ledger row the item was listed in.';
+COMMENT ON COLUMN public.diseno_reminder_item.notice_id IS 'The daily ledger row the item was listed in. An item whose row ended without leaving (both channels dropped or expired) is free again: the next sweep lists it in a new row and moves it there.';
 COMMENT ON COLUMN public.diseno_reminder_item.school_id IS 'The school (so the row goes with it).';
 COMMENT ON COLUMN public.diseno_reminder_item.promesa_id IS 'The promesa waiting.';
 COMMENT ON COLUMN public.diseno_reminder_item.reminder_no IS 'The reminder (11; 12 and 18 come in a later release).';
 COMMENT ON COLUMN public.diseno_reminder_item.proposal_round IS 'The round of the proposal the item is about.';
 COMMENT ON COLUMN public.diseno_reminder_item.waits_as IS 'contraparte (an answer to the proposal) or provider (an answer to a condición).';
-COMMENT ON COLUMN public.diseno_reminder_item.created_at IS 'When it was sent.';
+COMMENT ON COLUMN public.diseno_reminder_item.created_at IS 'When it was listed in its ledger row (moved: when it was listed again).';
 
 -- -----------------------------------------------------------------------------
 -- 2. The state table (the whole of the data design's 7.1; release 4 rows are
@@ -890,11 +892,12 @@ STABLE
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
-  SELECT public.diseno_sees_early_history_for(auth.uid(), p_promesa_id)
+  SELECT public.diseno_can_read_promesa_for(auth.uid(), p_promesa_id)
+     AND public.diseno_sees_early_history_for(auth.uid(), p_promesa_id)
 $$;
 
 COMMENT ON FUNCTION public.diseno_sees_early_history(uuid) IS
-  'Diseño 2027: whether the caller reads the history of a promesa from before it was made (used by the row rule of the history; the rule also requires diseno_can_read_promesa).';
+  'Diseño 2027: whether the caller reads the history of a promesa from before it was made (used by the row rule of the history). False unless the caller may read the promesa now (diseno_can_read_promesa_for: its school switched on, not deleted, the caller tied to the school), so it answers alike for "does not exist", "off" and "not yours".';
 
 REVOKE ALL ON FUNCTION public.diseno_sees_early_history(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_sees_early_history(uuid) TO authenticated;
@@ -1048,6 +1051,7 @@ AS $$
   SELECT p_person IS NOT NULL AND EXISTS (
     SELECT 1 FROM public.diseno d
      WHERE d.id = p_diseno_id
+       AND public.diseno_switch_enabled(d.school_id)
        AND public.diseno_has_school_tie_for(p_person, d.school_id)
        AND (public.diseno_resolve_contraparte(d.id) = p_person
             OR EXISTS (SELECT 1 FROM public.diseno_promesa pr
@@ -1058,7 +1062,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION public.diseno_is_contraparte_of_for(uuid, uuid) IS
-  'Diseño 2027, internal: whether a given person is a contraparte of a diseño (for reading its legado): the contraparte resolved now for its person a cargo (diseno_resolve_contraparte), or the contraparte stored on an open promesa of it that is not a draft and not deleted; always with a tie to its school. Does not look at the switch. No API role may call it.';
+  'Diseño 2027, internal: whether a given person is a contraparte of a diseño (for reading its legado): the contraparte resolved now for its person a cargo (diseno_resolve_contraparte), or the contraparte stored on an open promesa of it that is not a draft and not deleted; always with a tie to its school and the school switched on (false for a switched-off school, so its public wrapper diseno_is_contraparte_of answers an off school''s diseño exactly as one that does not exist). No API role may call it.';
 
 REVOKE ALL ON FUNCTION public.diseno_is_contraparte_of_for(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
 
@@ -1127,6 +1131,7 @@ DECLARE
   v_text    text;
   v_keys    uuid[] := '{}'::uuid[];
   v_row     record;
+  v_lock_d  uuid;
   p         public.diseno_promesa%ROWTYPE;
   v_parent  public.diseno_promesa%ROWTYPE;
 BEGIN
@@ -1134,15 +1139,24 @@ BEGIN
     RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
   END IF;
 
+  -- The lock order every writer of a promesa or a contraparte keeps: the
+  -- diseño row first (FOR NO KEY UPDATE), then the promesa row.
   IF p_promesa_id IS NULL THEN
     -- Creation: only the person a cargo of the diseño now, school on.
-    SELECT d.school_id, d.year INTO v_school, v_year FROM public.diseno d WHERE d.id = p_diseno_id;
+    SELECT d.school_id, d.year INTO v_school, v_year FROM public.diseno d WHERE d.id = p_diseno_id
+       FOR NO KEY UPDATE;
     IF v_school IS NULL
        OR NOT public.diseno_switch_enabled(v_school)
        OR NOT public.diseno_is_a_cargo_for(v_uid, p_diseno_id) THEN
       RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
     END IF;
   ELSE
+    -- diseno_id never changes on a promesa: read it unlocked, lock its diseño,
+    -- then the promesa.
+    SELECT pr.diseno_id INTO v_lock_d FROM public.diseno_promesa pr WHERE pr.id = p_promesa_id;
+    IF v_lock_d IS NOT NULL THEN
+      PERFORM 1 FROM public.diseno d WHERE d.id = v_lock_d FOR NO KEY UPDATE;
+    END IF;
     SELECT pr.* INTO p FROM public.diseno_promesa pr WHERE pr.id = p_promesa_id FOR UPDATE;
     IF NOT FOUND
        OR p.deleted_at IS NOT NULL
@@ -1173,10 +1187,22 @@ BEGIN
   SELECT x.k INTO v_k
     FROM jsonb_object_keys(v_fields) AS x(k)
    WHERE x.k NOT IN ('practica_key', 'nivel_partida', 'nivel_prometido', 'fecha', 'evidencia', 'en_apoyo_de',
-                     'condiciones', 'hitos')
+                     'condiciones', 'hitos', 'expected_revision')
    LIMIT 1;
   IF v_k IS NOT NULL THEN
     RAISE EXCEPTION 'unknown_field' USING ERRCODE = '22023';
+  END IF;
+
+  -- The revision the screen showed, compared under the row lock: required on
+  -- an existing promesa (absent, not a number or another value: stale);
+  -- absent (or null) on a new one.
+  IF p_promesa_id IS NULL THEN
+    IF v_fields ? 'expected_revision' AND jsonb_typeof(v_fields -> 'expected_revision') <> 'null' THEN
+      RAISE EXCEPTION 'invalid_fields' USING ERRCODE = '22023';
+    END IF;
+  ELSIF NOT COALESCE(CASE WHEN jsonb_typeof(v_fields -> 'expected_revision') = 'number'
+                          THEN (v_fields ->> 'expected_revision')::numeric = p.revision::numeric END, false) THEN
+    RAISE EXCEPTION 'stale' USING ERRCODE = '55000';
   END IF;
 
   IF p_promesa_id IS NULL THEN
@@ -1441,13 +1467,14 @@ BEGIN
     END LOOP;
   END IF;
 
-  UPDATE public.diseno_promesa pr SET updated_at = now() WHERE pr.id = v_id;
+  -- Every save raises the revision by exactly 1 (a new promesa leaves with 1).
+  UPDATE public.diseno_promesa pr SET updated_at = now(), revision = pr.revision + 1 WHERE pr.id = v_id;
   RETURN v_id;
 END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_promesa_save(uuid, uuid, text, jsonb) IS
-  'Diseño 2027 act «Guardar» (row 3 of the state table, and the creation of a draft): with p_promesa_id NULL, the person a cargo of a diseño of a switched-on school creates a promesa in «Borrador» for a práctica of the diseño''s ruta (p_fields.practica_key, as diseno_ruta gives it; its three names are frozen), one open promesa per práctica and diseño; with p_promesa_id, the person a cargo edits a promesa in «Borrador» or «Devuelta» whose state is p_expected_state. p_fields (every key optional; an absent key leaves the value as it is, a JSON null empties it): practica_key (creation only; the same key is accepted on an edit), nivel_partida (0..4), nivel_prometido (1..4), fecha (YYYY-MM-DD in the diseño''s year), evidencia (text, at most 4000), en_apoyo_de (the id of an open made promesa of the same school the caller may read), condiciones (the whole list, at most 20: [{condicion_key (absent: a new one), texto (at most 2000), provider_id (a person with an active role at the school, not the caller)}]; left out: removed; another person: the row is replaced under the same key), hitos (the whole list, at most 30: [{hito_key, nombre (at most 300), mes_inicio (YYYY-MM or YYYY-MM-DD), fecha_fin (YYYY-MM-DD), evidencia (at most 2000)}], dates in the year, start month not after the end). Returns the promesa id. No notice, no history row. Errors: P0002 not_found (not signed in, no such diseño or promesa, school off, a creation by anybody but the person a cargo, a promesa the caller cannot read); 55000 invalid_transition (the caller reads the promesa but is not its person a cargo, or its state takes no edit), stale (the state is not p_expected_state), practica_taken (an open promesa holds the práctica); 22023 invalid_fields, unknown_field, practica_required, unknown_practica, practica_frozen, invalid_nivel, invalid_fecha, invalid_evidencia, invalid_en_apoyo_de, invalid_condiciones, provider_not_eligible, unknown_condicion, invalid_hitos, unknown_hito. Any error writes nothing.';
+  'Diseño 2027 act «Guardar» (row 3 of the state table, and the creation of a draft): with p_promesa_id NULL, the person a cargo of a diseño of a switched-on school creates a promesa in «Borrador» for a práctica of the diseño''s ruta (p_fields.practica_key, as diseno_ruta gives it; its three names are frozen), one open promesa per práctica and diseño; with p_promesa_id, the person a cargo edits a promesa in «Borrador» or «Devuelta» whose state is p_expected_state and whose revision is p_fields.expected_revision. Locks the diseño row (FOR NO KEY UPDATE) and then the promesa row. Every successful save raises the promesa''s revision by exactly 1 (a creation leaves it at 1), so the screen''s next expected_revision is the one it sent plus 1. p_fields (every key optional unless said; an absent key leaves the value as it is, a JSON null empties it): expected_revision (required on an existing promesa: the revision the screen showed, an integer; must be absent or null on a creation), practica_key (creation only; the same key is accepted on an edit), nivel_partida (0..4), nivel_prometido (1..4), fecha (YYYY-MM-DD in the diseño''s year), evidencia (text, at most 4000), en_apoyo_de (the id of an open made promesa of the same school the caller may read), condiciones (the whole list, at most 20: [{condicion_key (absent: a new one), texto (at most 2000), provider_id (a person with an active role at the school, not the caller)}]; left out: removed; another person: the row is replaced under the same key), hitos (the whole list, at most 30: [{hito_key, nombre (at most 300), mes_inicio (YYYY-MM or YYYY-MM-DD), fecha_fin (YYYY-MM-DD), evidencia (at most 2000)}], dates in the year, start month not after the end). Returns the promesa id. No notice, no history row. Errors: P0002 not_found (not signed in, no such diseño or promesa, school off, a creation by anybody but the person a cargo, a promesa the caller cannot read); 55000 invalid_transition (the caller reads the promesa but is not its person a cargo, or its state takes no edit), stale (the state is not p_expected_state, or p_fields.expected_revision is absent, not a number or not the promesa''s revision now), practica_taken (an open promesa holds the práctica); 22023 invalid_fields (also an expected_revision on a creation), unknown_field, practica_required, unknown_practica, practica_frozen, invalid_nivel, invalid_fecha, invalid_evidencia, invalid_en_apoyo_de, invalid_condiciones, provider_not_eligible, unknown_condicion, invalid_hitos, unknown_hito. Any error writes nothing.';
 
 REVOKE ALL ON FUNCTION public.diseno_promesa_save(uuid, uuid, text, jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_promesa_save(uuid, uuid, text, jsonb) TO authenticated;
@@ -1487,10 +1514,22 @@ DECLARE
   v_occ      text;
   v_now      timestamptz := now();
   v_sustain  boolean;
+  v_lock_d   uuid;
   r          record;
 BEGIN
   IF v_uid IS NULL OR p_promesa_id IS NULL THEN
     RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
+  END IF;
+  -- The lock order every writer of a promesa or a contraparte keeps (the
+  -- assign and choose acts and row 30 included): the diseño row first (FOR
+  -- NO KEY UPDATE), then the promesa row. Every act, the proposal that
+  -- resolves the contraparte and the replies of the contraparte included,
+  -- therefore runs either wholly before or wholly after a change of the
+  -- contraparte of its diseño. diseno_id never changes on a promesa, so it is
+  -- read unlocked first.
+  SELECT pr.diseno_id INTO v_lock_d FROM public.diseno_promesa pr WHERE pr.id = p_promesa_id;
+  IF v_lock_d IS NOT NULL THEN
+    PERFORM 1 FROM public.diseno d WHERE d.id = v_lock_d FOR NO KEY UPDATE;
   END IF;
   SELECT pr.* INTO p FROM public.diseno_promesa pr WHERE pr.id = p_promesa_id FOR UPDATE;
   -- Guard 32 and "not yours": the same answer as "does not exist".
@@ -1514,6 +1553,16 @@ BEGIN
   IF p_expected_state IS DISTINCT FROM p.state
      OR p_expected_round IS DISTINCT FROM p.proposal_round
      OR p_expected_terms_id IS DISTINCT FROM v_about THEN
+    RAISE EXCEPTION 'stale' USING ERRCODE = '55000';
+  END IF;
+  -- The revision the screen showed (p_payload.expected_revision), compared
+  -- under the row lock: required for proponer (absent, not a number or
+  -- another value: stale); for any other act, checked when given.
+  IF jsonb_typeof(v_payload) = 'object'
+     AND (p_act = 'proponer'
+          OR (v_payload ? 'expected_revision' AND jsonb_typeof(v_payload -> 'expected_revision') <> 'null'))
+     AND NOT COALESCE(CASE WHEN jsonb_typeof(v_payload -> 'expected_revision') = 'number'
+                           THEN (v_payload ->> 'expected_revision')::numeric = p.revision::numeric END, false) THEN
     RAISE EXCEPTION 'stale' USING ERRCODE = '55000';
   END IF;
 
@@ -1707,7 +1756,14 @@ BEGIN
          SET answer = 'cuenta_conmigo', answer_comment = v_comment, answered_at = v_now, answered_round = v_round,
              agreed_texto = c.texto, agreed_provider_key = c.provider_key
        WHERE c.id = v_c.id;
+      -- Row 6, with row 29: it is made only when the contraparte accepted
+      -- this round AND that acceptance is by a valid contraparte now. While
+      -- the promesa «necesita contraparte» (the stored contraparte is gone,
+      -- lost the tie, or is now its person a cargo) the acceptance on file
+      -- does not count: it stays «Propuesta» and waits for the acceptance of
+      -- a valid contraparte.
       v_make := p.contraparte_accepted_round IS NOT DISTINCT FROM p.proposal_round
+                AND NOT public.diseno_promesa_needs_contraparte(p.id)
                 AND NOT EXISTS (SELECT 1 FROM public.diseno_condicion c
                                  WHERE c.terms_id = v_terms.id AND c.removed_at IS NULL
                                    AND c.answer <> 'cuenta_conmigo');
@@ -1820,18 +1876,22 @@ BEGIN
       p.id, 10::smallint, 'diseno_promesa_hecha', v_occ, v_base || jsonb_build_object('to', 'collaborator'));
   END IF;
 
+  -- Every act raises the revision by exactly 1.
+  UPDATE public.diseno_promesa pr SET revision = pr.revision + 1 WHERE pr.id = p.id;
+
   SELECT pr.* INTO p FROM public.diseno_promesa pr WHERE pr.id = p_promesa_id;
   RETURN jsonb_build_object(
     'promesa_id', p.id,
     'state', p.state,
     'proposal_round', p.proposal_round,
     'terms_id', p.current_terms_id,
+    'revision', p.revision,
     'deleted', p.deleted_at IS NOT NULL);
 END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_promesa_act(uuid, text, text, integer, uuid, jsonb) IS
-  'Diseño 2027: every act on a promesa but the edit (rows 1, 2 and 4 to 11 of the state table in this release). Locks the promesa; refuses stale when its state, proposal_round or the id of the terms the act is about are not p_expected_state, p_expected_round and p_expected_terms_id; works out the caller''s parts from the data (realizador = the person a cargo now; contraparte = the stored contraparte with the tie, not the person a cargo; provider = named in a condición of the terms); looks up diseno_transition and refuses anything without a row or of a release not built yet. Acts and payload keys: proponer (from borrador or devuelta; the contraparte resolved now, else no_contraparte; levels, date, evidence, at least one complete hito, every condición with a text and a person with an active role; A7a), eliminar (borrador), aceptar (propuesta; contraparte; {"comment"} optional), devolver (propuesta; contraparte; {"comment"} required), cuenta_conmigo (propuesta; provider; {"condicion_id"} required, the caller''s own pending condición, {"comment"} optional), no_puedo (propuesta; provider; {"condicion_id", "comment"} required), retirar (propuesta or devuelta), revocar (prometida or en_renegociacion; {"reason"} required; realizador and communities frozen). Writes the history row and the ledger rows (events 6, 7, 8, 9, 10, 17; the collaborators through diseno_promesa_notify_collaborators). Returns {"promesa_id", "state", "proposal_round", "terms_id", "deleted"}. Errors: P0002 not_found (not signed in, no such promesa, deleted, school off, a promesa the caller cannot read); 55000 stale, invalid_transition, promesa_waits (the realizador has no active role in the school: guard 31), no_contraparte, already_accepted (the contraparte accepted this round already); 22023 invalid_payload, comment_too_long, comment_required, reason_required, condicion_required, not_your_condicion, condicion_not_pending, invalid_niveles, invalid_fecha, evidencia_required, hito_required, hito_incomplete, condicion_incomplete, provider_not_eligible. Any error writes nothing.';
+  'Diseño 2027: every act on a promesa but the edit (rows 1, 2 and 4 to 11 of the state table in this release). Locks the diseño row (FOR NO KEY UPDATE) and then the promesa row, the order diseno_contraparte_assign, diseno_contraparte_choose and diseno_on_contraparte_changed keep; refuses stale when its state, proposal_round or the id of the terms the act is about are not p_expected_state, p_expected_round and p_expected_terms_id, or when p_payload.expected_revision (an integer: required for proponer, checked for any other act when given) is not the promesa''s revision now; works out the caller''s parts from the data (realizador = the person a cargo now; contraparte = the stored contraparte with the tie, not the person a cargo; provider = named in a condición of the terms); looks up diseno_transition and refuses anything without a row or of a release not built yet. Acts and payload keys: proponer (from borrador or devuelta; the contraparte resolved now, else no_contraparte; levels, date, evidence, at least one complete hito, every condición with a text and a person with an active role; A7a), eliminar (borrador), aceptar (propuesta; contraparte; {"comment"} optional), devolver (propuesta; contraparte; {"comment"} required), cuenta_conmigo (propuesta; provider; {"condicion_id"} required, the caller''s own pending condición, {"comment"} optional; it makes the promesa «Prometida» only when the contraparte accepted this round, every condición is «Cuenta conmigo» and the promesa does not «necesita contraparte» (row 29: the acceptance on file is then by a person who is no longer a valid contraparte, and it stays «Propuesta» until a valid one accepts)), no_puedo (propuesta; provider; {"condicion_id", "comment"} required), retirar (propuesta or devuelta), revocar (prometida or en_renegociacion; {"reason"} required; realizador and communities frozen). Writes the history row and the ledger rows (events 6, 7, 8, 9, 10, 17; the collaborators through diseno_promesa_notify_collaborators). Every act raises the revision by exactly 1. Returns {"promesa_id", "state", "proposal_round", "terms_id", "revision", "deleted"}. Errors: P0002 not_found (not signed in, no such promesa, deleted, school off, a promesa the caller cannot read); 55000 stale, invalid_transition, promesa_waits (the realizador has no active role in the school: guard 31), no_contraparte, already_accepted (the contraparte accepted this round already); 22023 invalid_payload, comment_too_long, comment_required, reason_required, condicion_required, not_your_condicion, condicion_not_pending, invalid_niveles, invalid_fecha, evidencia_required, hito_required, hito_incomplete, condicion_incomplete, provider_not_eligible. Any error writes nothing.';
 
 REVOKE ALL ON FUNCTION public.diseno_promesa_act(uuid, text, text, integer, uuid, jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_promesa_act(uuid, text, text, integer, uuid, jsonb) TO authenticated;
@@ -1858,6 +1918,12 @@ BEGIN
                      WHERE d.id = p_diseno_id AND public.diseno_switch_enabled(d.school_id)) THEN
     RETURN;
   END IF;
+  -- The lock order every writer of a promesa or a contraparte keeps: the
+  -- diseño row first (its callers, assign and choose, already hold it; taken
+  -- again here so this step never runs without it), then the promesa rows in
+  -- id order (below). A proposal that began first has committed by now and
+  -- is moved; one that begins later waits and resolves the new contraparte.
+  PERFORM 1 FROM public.diseno d WHERE d.id = p_diseno_id FOR NO KEY UPDATE;
   v_new := public.diseno_resolve_contraparte(p_diseno_id);
   v_name := CASE WHEN v_new IS NULL THEN NULL ELSE left(public.diseno_person_name(v_new), 200) END;
 
@@ -1879,6 +1945,7 @@ BEGIN
            contraparte_name = v_name,
            contraparte_accepted_round = CASE WHEN pr.state IN ('propuesta', 'en_renegociacion') THEN NULL
                                              ELSE pr.contraparte_accepted_round END,
+           revision = pr.revision + 1,
            updated_at = now()
      WHERE pr.id = r.id;
     PERFORM public.diseno_promesa_log(r.id, 'cambio_contraparte', v_actor, 'system', r.state, r.state, NULL,
@@ -1896,7 +1963,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_on_contraparte_changed(uuid) IS
-  'Diseño 2027, internal (row 30 of the state table): called by diseno_contraparte_assign and diseno_contraparte_choose inside their transaction. For a diseño of a switched-on school, every promesa that is not deleted and not final, not a draft that was never proposed, whose stored contraparte differs from the one resolved now, gets the new contraparte (empty when nobody resolves: it then waits); in propuesta and en_renegociacion the earlier acceptance is cleared; a history row (cambio_contraparte, system, the person who assigned or chose as actor) is written; in propuesta the new contraparte is asked (event 6, notice and email, promesa_contraparte). Final promesas keep theirs. No API role may call it.';
+  'Diseño 2027, internal (row 30 of the state table): called by diseno_contraparte_assign and diseno_contraparte_choose inside their transaction. Locks the diseño row (FOR NO KEY UPDATE; the callers already hold it) and then the promesa rows in id order, the order diseno_promesa_save and diseno_promesa_act keep. For a diseño of a switched-on school, every promesa that is not deleted and not final, not a draft that was never proposed, whose stored contraparte differs from the one resolved now, gets the new contraparte (empty when nobody resolves: it then waits); in propuesta and en_renegociacion the earlier acceptance is cleared; the revision is raised by 1; a history row (cambio_contraparte, system, the person who assigned or chose as actor) is written; in propuesta the new contraparte is asked (event 6, notice and email, promesa_contraparte). Final promesas keep theirs. No API role may call it.';
 
 REVOKE ALL ON FUNCTION public.diseno_on_contraparte_changed(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
@@ -1907,7 +1974,7 @@ REVOKE ALL ON FUNCTION public.diseno_on_contraparte_changed(uuid) FROM PUBLIC, a
 CREATE OR REPLACE FUNCTION public.diseno_notice_check(p_notice_id uuid)
 RETURNS text
 LANGUAGE plpgsql
-STABLE
+VOLATILE
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
@@ -2074,29 +2141,82 @@ BEGIN
     RETURN 'lost:audience';
   END IF;
 
-  -- A daily reminder row: at least one of its items still holds (the promesa
-  -- still waits, in the same round, for this person as its contraparte or as
-  -- the provider of a pending condición).
+  -- A daily reminder row (event 11).
+  --   One reminder per person per Chile day, also after an outage: it is
+  --   refused when another reminder row of the same person was already sent
+  --   (its email attempted, or its bell created) on this Chile day, or when a
+  --   newer reminder row of that person is still pending: only the newest
+  --   pending one may be sent.
+  --   And it is sent only when EVERY item it lists still holds for this
+  --   person: the promesa still waits, in the same round, for them in the
+  --   part the item names (as contraparte: not yet accepted, a valid
+  --   contraparte; as provider: a pending condición), they may read it now,
+  --   and its realizador has an active role. One item that no longer holds
+  --   refuses the whole row (the payload is never rebuilt here); its items
+  --   are free again for the next day's sweep.
   IF r.entitlement = 'reminder' THEN
-    IF EXISTS (SELECT 1
-                 FROM public.diseno_reminder_item ri
-                 JOIN public.diseno_promesa pr ON pr.id = ri.promesa_id
-                WHERE ri.notice_id = p_notice_id
-                  AND ri.recipient_id = r.recipient_id
-                  AND ri.reminder_no = 11
-                  AND pr.deleted_at IS NULL
-                  AND pr.state = 'propuesta'
-                  AND pr.proposal_round = ri.proposal_round
-                  AND ((public.diseno_is_promesa_contraparte_for(r.recipient_id, pr.id)
-                        AND pr.contraparte_accepted_round IS DISTINCT FROM pr.proposal_round)
-                       OR EXISTS (SELECT 1 FROM public.diseno_condicion c
-                                   WHERE c.terms_id = pr.current_terms_id
-                                     AND c.removed_at IS NULL
-                                     AND c.answer = 'pending'
-                                     AND c.provider_id = r.recipient_id))) THEN
-      RETURN 'send';
+    -- One dispatch claim per person at a time, held until the dispatching
+    -- transaction ends (it seals the email in the same transaction): a second
+    -- reminder row of the same person checked meanwhile waits here, then
+    -- reads what the first wrote (the function is VOLATILE, so each query
+    -- below reads after the wait).
+    PERFORM pg_advisory_xact_lock(hashtext('diseno_reminder_send'), hashtext(r.recipient_id::text));
+    IF EXISTS (SELECT 1 FROM public.diseno_notice o
+                WHERE o.event_type = 'diseno_recordatorios'
+                  AND o.recipient_id = r.recipient_id
+                  AND o.id <> p_notice_id
+                  AND ((o.email_attempted_at IS NOT NULL
+                        AND (o.email_attempted_at AT TIME ZONE 'America/Santiago')::date
+                            = (now() AT TIME ZONE 'America/Santiago')::date)
+                       OR (o.bell_status IN ('created', 'duplicate') AND o.bell_at IS NOT NULL
+                           AND (o.bell_at AT TIME ZONE 'America/Santiago')::date
+                               = (now() AT TIME ZONE 'America/Santiago')::date)))
+       OR EXISTS (SELECT 1 FROM public.diseno_notice o
+                   WHERE o.event_type = 'diseno_recordatorios'
+                     AND o.recipient_id = r.recipient_id
+                     AND o.id <> p_notice_id
+                     AND o.status <> 'closed'
+                     AND (o.bell_status = 'pending' OR o.email_status = 'pending')
+                     AND o.occurrence COLLATE "C" > r.occurrence COLLATE "C")
+       OR NOT EXISTS (SELECT 1 FROM public.diseno_reminder_item ri WHERE ri.notice_id = p_notice_id)
+       OR EXISTS (
+            SELECT 1
+              FROM public.diseno_reminder_item ri
+             WHERE ri.notice_id = p_notice_id
+               AND NOT EXISTS (
+                 SELECT 1
+                   FROM public.diseno_promesa pr
+                  WHERE pr.id = ri.promesa_id
+                    AND ri.recipient_id = r.recipient_id
+                    AND ri.reminder_no = 11
+                    AND pr.deleted_at IS NULL
+                    AND pr.state = 'propuesta'
+                    AND pr.proposal_round = ri.proposal_round
+                    AND public.diseno_can_read_promesa_for(r.recipient_id, pr.id)
+                    AND public.diseno_has_school_tie_for(public.diseno_a_cargo_person(pr.diseno_id), pr.school_id)
+                    AND ((ri.waits_as = 'contraparte'
+                          AND public.diseno_is_promesa_contraparte_for(r.recipient_id, pr.id)
+                          AND pr.contraparte_accepted_round IS DISTINCT FROM pr.proposal_round
+                          AND pr.contraparte_id IS DISTINCT FROM public.diseno_a_cargo_person(pr.diseno_id))
+                         OR (ri.waits_as = 'provider'
+                             AND EXISTS (SELECT 1 FROM public.diseno_condicion c
+                                          WHERE c.terms_id = pr.current_terms_id
+                                            AND c.removed_at IS NULL
+                                            AND c.answer = 'pending'
+                                            AND c.provider_id = r.recipient_id)))))
+       OR EXISTS (
+            SELECT 1
+              FROM public.diseno_notice n
+             CROSS JOIN LATERAL jsonb_array_elements(
+                     CASE WHEN jsonb_typeof(n.payload -> 'items') = 'array' THEN n.payload -> 'items'
+                          ELSE '[]'::jsonb END) AS i(item)
+             WHERE n.id = p_notice_id
+               AND NOT EXISTS (SELECT 1 FROM public.diseno_reminder_item ri
+                                WHERE ri.notice_id = p_notice_id
+                                  AND '/diseno/promesas/' || ri.promesa_id::text = i.item ->> 'path')) THEN
+      RETURN 'lost:reminder';
     END IF;
-    RETURN 'lost:reminder';
+    RETURN 'send';
   END IF;
 
   RETURN 'lost:unknown_kind';
@@ -2104,7 +2224,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_notice_check(uuid) IS
-  'Diseño 2027, internal: whether a ledger row may be sent now. send; defer:off (school switched off) or defer:no_tie (no tie to the school: the row waits); lost:<entitlement> (the entitlement no longer holds: the channel ends). Knows school_directivo (an active equipo directivo of the school), informe_person (an active person of the informe named by the reference, while it has a current version and the person may read it), fne_loader (an active admin, or an assigned consultor of the school), a_cargo (the person a cargo now of the diseño named by the reference), legado_reader (reads the legado of that diseño now), contraparte_assignment (the person a cargo or the contraparte of the assignment named by the reference: while it is active for a cp: occurrence, once ended for a cpend: occurrence), directivo_waiting (an active equipo directivo of the school, while the diseño named by the reference has a person a cargo and no contraparte resolves), promesa_contraparte (the contraparte of the promesa named by the reference, not a draft, not deleted), provider (named in the condición referenced, not removed, of open or agreed terms of a promesa that is not a draft), realizador (of the promesa referenced: the person a cargo now while open, the frozen realizador once final), audience (may read the promesa referenced now) and reminder (a daily reminder row with at least one item that still holds: the promesa still waits, in the same round, for this person as contraparte or provider); an unknown kind answers lost:unknown_kind. Called only by the two _begin functions.';
+  'Diseño 2027, internal: whether a ledger row may be sent now. send; defer:off (school switched off) or defer:no_tie (no tie to the school: the row waits); lost:<entitlement> (the entitlement no longer holds: the channel ends). Knows school_directivo (an active equipo directivo of the school), informe_person (an active person of the informe named by the reference, while it has a current version and the person may read it), fne_loader (an active admin, or an assigned consultor of the school), a_cargo (the person a cargo now of the diseño named by the reference), legado_reader (reads the legado of that diseño now), contraparte_assignment (the person a cargo or the contraparte of the assignment named by the reference: while it is active for a cp: occurrence, once ended for a cpend: occurrence), directivo_waiting (an active equipo directivo of the school, while the diseño named by the reference has a person a cargo and no contraparte resolves), promesa_contraparte (the contraparte of the promesa named by the reference, not a draft, not deleted), provider (named in the condición referenced, not removed, of open or agreed terms of a promesa that is not a draft), realizador (of the promesa referenced: the person a cargo now while open, the frozen realizador once final), audience (may read the promesa referenced now) and reminder (a daily reminder row, sent only when every item it lists still holds: the promesa still waits, in the same round, for this person in the part the item names, they may read it now and its realizador has an active role; and only one per person per Chile day: refused when another reminder row of the person was already sent that Chile day, its email attempted or its bell created, or when a newer reminder row of the person is still pending; the check of a reminder row takes a per-person transaction lock first, so two reminder rows of one person are checked one after the other); an unknown kind answers lost:unknown_kind. Called only by the two _begin functions.';
 
 REVOKE ALL ON FUNCTION public.diseno_notice_check(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
@@ -2235,12 +2355,20 @@ BEGIN
 
   -- Reminder 11: one row per person per Chile day, with its items recorded
   -- in the same transaction. A person who already has today's row waits for
-  -- tomorrow; an item already recorded is never listed again.
+  -- tomorrow; an item already recorded is never listed again, unless the row
+  -- it was recorded in ended without leaving at all (both channels dropped
+  -- or expired: the check refused it, for instance because another of its
+  -- items no longer held, or a newer row was sent instead): such an item is
+  -- free again and moves to the new row.
   v_day := to_char(v_today, 'YYYY-MM-DD');
   FOR r IN
     SELECT u.person_id
       FROM public.diseno_reminder11_due(v_today) u
-     WHERE NOT EXISTS (SELECT 1 FROM public.diseno_reminder_item ri WHERE ri.item_key = u.item_key)
+     WHERE NOT EXISTS (SELECT 1 FROM public.diseno_reminder_item ri
+                         JOIN public.diseno_notice rn ON rn.id = ri.notice_id
+                        WHERE ri.item_key = u.item_key
+                          AND NOT (rn.bell_status IN ('dropped', 'expired')
+                                   AND rn.email_status IN ('dropped', 'expired', 'not_applicable')))
        AND NOT EXISTS (SELECT 1 FROM public.diseno_notice n
                         WHERE n.event_type = 'diseno_recordatorios'
                           AND n.occurrence = 'day:' || v_day
@@ -2254,7 +2382,11 @@ BEGIN
     SELECT u.school_id INTO v_sid
       FROM public.diseno_reminder11_due(v_today) u
      WHERE u.person_id = r.person_id
-       AND NOT EXISTS (SELECT 1 FROM public.diseno_reminder_item ri WHERE ri.item_key = u.item_key)
+       AND NOT EXISTS (SELECT 1 FROM public.diseno_reminder_item ri
+                         JOIN public.diseno_notice rn ON rn.id = ri.notice_id
+                        WHERE ri.item_key = u.item_key
+                          AND NOT (rn.bell_status IN ('dropped', 'expired')
+                                   AND rn.email_status IN ('dropped', 'expired', 'not_applicable')))
      ORDER BY u.days DESC, u.promesa_id
      LIMIT 1;
 
@@ -2271,7 +2403,11 @@ BEGIN
               FROM public.diseno_reminder11_due(v_today) x
              WHERE x.person_id = r.person_id
                AND x.school_id = v_sid
-               AND NOT EXISTS (SELECT 1 FROM public.diseno_reminder_item ri WHERE ri.item_key = x.item_key)) u
+               AND NOT EXISTS (SELECT 1 FROM public.diseno_reminder_item ri
+                                JOIN public.diseno_notice rn ON rn.id = ri.notice_id
+                               WHERE ri.item_key = x.item_key
+                                 AND NOT (rn.bell_status IN ('dropped', 'expired')
+                                          AND rn.email_status IN ('dropped', 'expired', 'not_applicable')))) u
       JOIN public.diseno_promesa pr ON pr.id = u.promesa_id
       JOIN public.diseno d ON d.id = pr.diseno_id;
 
@@ -2287,11 +2423,24 @@ BEGIN
       v_sid, 11::smallint, 'diseno_recordatorios', 'day:' || v_day, r.person_id, 'notice_email',
       'reminder', v_day, v_pay, false);
     IF v_nid IS NOT NULL THEN
+      -- An item recorded in a row that ended without leaving moves here.
+      UPDATE public.diseno_reminder_item ri
+         SET notice_id = v_nid, waits_as = u.waits_as, created_at = now()
+        FROM public.diseno_reminder11_due(v_today) u
+       WHERE u.person_id = r.person_id AND u.school_id = v_sid
+         AND ri.item_key = u.item_key
+         AND EXISTS (SELECT 1 FROM public.diseno_notice rn
+                      WHERE rn.id = ri.notice_id
+                        AND rn.bell_status IN ('dropped', 'expired')
+                        AND rn.email_status IN ('dropped', 'expired', 'not_applicable'));
+      -- Rows in promesa order, the order the promesa rows are locked in
+      -- elsewhere (the references of the new rows take a share lock on them).
       INSERT INTO public.diseno_reminder_item
         (item_key, recipient_id, notice_id, school_id, promesa_id, reminder_no, proposal_round, waits_as)
       SELECT u.item_key, u.person_id, v_nid, u.school_id, u.promesa_id, 11, u.proposal_round, u.waits_as
         FROM public.diseno_reminder11_due(v_today) u
        WHERE u.person_id = r.person_id AND u.school_id = v_sid
+       ORDER BY u.promesa_id, u.item_key
       ON CONFLICT (item_key) DO NOTHING;
       v_done := v_done + 1;
     END IF;
@@ -2302,7 +2451,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_sweep(integer) IS
-  'Diseño 2027: the hourly catch-up step (service role only). Takes at most p_limit (up to 500) effective assignments of switched-on schools whose subject has no diseño yet, or whose diseño has not delivered the inherited current informe to the person a cargo now (so a change of person inside the year is caught too), runs diseno_ensure_diseno for each and counts them. Then, separately and also at most p_limit, it writes event 24 (the row the loading writes: notice_email, informe_person, the informe as reference, never reactivated) for each active person of an informe with a current version, in a switched-on school, who may read it now (diseno_can_read_informe_for) and has no event 24 row for that informe; these rows are not counted. Then reminder 11 (diseno_reminder11_due): for at most p_limit people with an item due and not yet sent and no reminder row for today (Chile), one ledger row (event 11, diseno_recordatorios, day:<Chile date>, notice and email, entitlement reminder, reference the date) with the items of one school: payload {"count" (all the items), "items" (at most 15, fewer if the 4096-byte limit needs it: {"subject_label", "realizador_name", "as" (contraparte or provider), "days", "path"}), "path": "/diseno"}, and every item recorded in diseno_reminder_item in the same transaction; each person so reminded is counted. Returns the count; called until it returns 0; an interrupted batch is continued by the next call.';
+  'Diseño 2027: the hourly catch-up step (service role only). Takes at most p_limit (up to 500) effective assignments of switched-on schools whose subject has no diseño yet, or whose diseño has not delivered the inherited current informe to the person a cargo now (so a change of person inside the year is caught too), runs diseno_ensure_diseno for each and counts them. Then, separately and also at most p_limit, it writes event 24 (the row the loading writes: notice_email, informe_person, the informe as reference, never reactivated) for each active person of an informe with a current version, in a switched-on school, who may read it now (diseno_can_read_informe_for) and has no event 24 row for that informe; these rows are not counted. Then reminder 11 (diseno_reminder11_due): for at most p_limit people with an item due and not yet sent and no reminder row for today (Chile), one ledger row (event 11, diseno_recordatorios, day:<Chile date>, notice and email, entitlement reminder, reference the date) with the items of one school: payload {"count" (all the items), "items" (at most 15, fewer if the 4096-byte limit needs it: {"subject_label", "realizador_name", "as" (contraparte or provider), "days", "path"}), "path": "/diseno"}, and every item recorded in diseno_reminder_item in the same transaction (an item already recorded is not listed again, unless the row it was recorded in ended with both channels dropped or expired: it is then free again and moves to the new row); each person so reminded is counted. Whether a row may be sent (every item still holds; one per person per Chile day; only the newest pending one) is decided at dispatch by diseno_notice_check. Returns the count; called until it returns 0; an interrupted batch is continued by the next call.';
 
 REVOKE ALL ON FUNCTION public.diseno_sweep(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_sweep(integer) TO service_role;
@@ -2487,6 +2636,7 @@ BEGIN
     'subject_label', v_label,
     'state', p.state,
     'proposal_round', p.proposal_round,
+    'revision', p.revision,
     'terms_id', v_about,
     'practica_key', p.practica_key,
     'area', p.area,
@@ -2522,7 +2672,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_promesa_view(uuid) IS
-  'Diseño 2027: one promesa for its page, for a caller who may read it now (diseno_can_read_promesa_for); NULL for anybody else, a promesa that does not exist or is deleted, or a school that is off. Fields: promesa_id, diseno_id, school_id, year, subject_kind, subject_label (as stored), state, proposal_round, terms_id (send back with an act), practica_key, area, via_name, proceso_name, practica_name, nivel_partida, nivel_prometido, fecha, evidencia, dicha_ante_claustro, proposed_at, made_at, closed_at, realizador_name, contraparte_name, contraparte_accepted, necesita_contraparte, espera_realizador (guard 31), proponer_bloqueado (null, no_contraparte or choice_pending; for the person a cargo in borrador or devuelta), plazo_vencido, condiciones [{condicion_id, condicion_key, texto, provider_id (only for the person a cargo), provider_name, answer, answer_comment (only for the people who read the early history), answered_at, mine}], hitos [{hito_id, hito_key, nombre, mes_inicio, fecha_fin, evidencia, state}], en_apoyo_de (null or {promesa_id, subject_kind, subject_label, realizador_name, via_name, practica_name, state}, only when the caller may read it), sostienen [{promesa_id, subject_kind, subject_label, realizador_name, practica_name, nivel_partida, nivel_prometido, state}] (only those the caller may read), historia [{acted_at, act, actor_name, actor_kind, from_state, to_state, proposal_round, comment}] (the audience: only rows from the making on), puede [{act} or {act, condicion_id}] (the acts of release 3 this caller may do now), caller {is_realizador, is_contraparte, is_provider}. No registro, level of a registro or score.';
+  'Diseño 2027: one promesa for its page, for a caller who may read it now (diseno_can_read_promesa_for); NULL for anybody else, a promesa that does not exist or is deleted, or a school that is off. Fields: promesa_id, diseno_id, school_id, year, subject_kind, subject_label (as stored), state, proposal_round, revision (send back as expected_revision with a save or an act), terms_id (send back with an act), practica_key, area, via_name, proceso_name, practica_name, nivel_partida, nivel_prometido, fecha, evidencia, dicha_ante_claustro, proposed_at, made_at, closed_at, realizador_name, contraparte_name, contraparte_accepted, necesita_contraparte, espera_realizador (guard 31), proponer_bloqueado (null, no_contraparte or choice_pending; for the person a cargo in borrador or devuelta), plazo_vencido, condiciones [{condicion_id, condicion_key, texto, provider_id (only for the person a cargo), provider_name, answer, answer_comment (only for the people who read the early history), answered_at, mine}], hitos [{hito_id, hito_key, nombre, mes_inicio, fecha_fin, evidencia, state}], en_apoyo_de (null or {promesa_id, subject_kind, subject_label, realizador_name, via_name, practica_name, state}, only when the caller may read it), sostienen [{promesa_id, subject_kind, subject_label, realizador_name, practica_name, nivel_partida, nivel_prometido, state}] (only those the caller may read), historia [{acted_at, act, actor_name, actor_kind, from_state, to_state, proposal_round, comment}] (the audience: only rows from the making on), puede [{act} or {act, condicion_id}] (the acts of release 3 this caller may do now), caller {is_realizador, is_contraparte, is_provider}. No registro, level of a registro or score.';
 
 REVOKE ALL ON FUNCTION public.diseno_promesa_view(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_promesa_view(uuid) TO authenticated;
@@ -2575,6 +2725,7 @@ BEGIN
                                    ELSE public.diseno_person_name(public.diseno_a_cargo_person(pr.diseno_id)) END,
            'contraparte_name', pr.contraparte_name,
            'proposal_round', pr.proposal_round,
+           'revision', pr.revision,
            'made_at', pr.made_at,
            'plazo_vencido', pr.state IN ('prometida', 'en_renegociacion') AND t.fecha IS NOT NULL AND t.fecha < v_today,
            'necesita_contraparte', public.diseno_promesa_needs_contraparte(pr.id),
@@ -2598,7 +2749,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_promesas_of(uuid) IS
-  'Diseño 2027: the promesas of one diseño for the tab «Promesas» and the ruta: {"diseno_id", "subject_kind", "subject_label", "promesas": [{"promesa_id", "practica_key", "state", "area", "via_name", "proceso_name", "practica_name", "nivel_partida", "nivel_prometido", "fecha", "evidencia", "condiciones": [{"texto", "provider_name"}], "realizador_name", "contraparte_name", "proposal_round", "made_at", "plazo_vencido", "necesita_contraparte", "en_apoyo_de" (id, only when the caller may read it)}]}, each promesa only when the caller may read it (drafts: the person a cargo and the collaborators only). NULL when the caller reads neither the diseño nor any of its promesas, and the same NULL for a diseño that does not exist or a school that is off.';
+  'Diseño 2027: the promesas of one diseño for the tab «Promesas» and the ruta: {"diseno_id", "subject_kind", "subject_label", "promesas": [{"promesa_id", "practica_key", "state", "area", "via_name", "proceso_name", "practica_name", "nivel_partida", "nivel_prometido", "fecha", "evidencia", "condiciones": [{"texto", "provider_name"}], "realizador_name", "contraparte_name", "proposal_round", "revision", "made_at", "plazo_vencido", "necesita_contraparte", "en_apoyo_de" (id, only when the caller may read it)}]}, each promesa only when the caller may read it (drafts: the person a cargo and the collaborators only). NULL when the caller reads neither the diseño nor any of its promesas, and the same NULL for a diseño that does not exist or a school that is off.';
 
 REVOKE ALL ON FUNCTION public.diseno_promesas_of(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_promesas_of(uuid) TO authenticated;
@@ -2703,7 +2854,8 @@ BEGIN
     JOIN public.diseno d ON d.id = q.diseno_id;
 
   -- The prácticas of this diseño that already have an open promesa.
-  SELECT COALESCE(jsonb_agg(jsonb_build_object('practica_key', pr.practica_key, 'promesa_id', pr.id, 'state', pr.state)
+  SELECT COALESCE(jsonb_agg(jsonb_build_object('practica_key', pr.practica_key, 'promesa_id', pr.id, 'state', pr.state,
+                                               'revision', pr.revision)
                             ORDER BY pr.practica_key), '[]'::jsonb)
     INTO v_taken
     FROM public.diseno_promesa pr
@@ -2725,7 +2877,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_promesa_form(uuid) IS
-  'Diseño 2027: what the form «Hacer una promesa» needs besides the ruta, for the person a cargo of a diseño of a switched-on school (NULL for anybody else, and the same NULL for a diseño that does not exist or a school that is off): {"diseno_id", "subject_kind", "subject_label", "contraparte": {"status": resolved | choice_pending | none, "name"}, "audiencia": {"count" (people of the school who will read it once made: its audience and the equipo directivo, the caller left out), "grupos": [{"kind": comunidad | equipo_directivo | colegio | fne, "name" (the community name, else null)}]}, "apoyables": [{"promesa_id", "subject_kind", "subject_label", "realizador_name", "via_name", "practica_name", "state"}] (made, open, same school, readable by the caller; at most 200), "ocupadas": [{"practica_key", "promesa_id", "state"}] (prácticas of this diseño with an open promesa)}. No list of people.';
+  'Diseño 2027: what the form «Hacer una promesa» needs besides the ruta, for the person a cargo of a diseño of a switched-on school (NULL for anybody else, and the same NULL for a diseño that does not exist or a school that is off): {"diseno_id", "subject_kind", "subject_label", "contraparte": {"status": resolved | choice_pending | none, "name"}, "audiencia": {"count" (people of the school who will read it once made: its audience and the equipo directivo, the caller left out), "grupos": [{"kind": comunidad | equipo_directivo | colegio | fne, "name" (the community name, else null)}]}, "apoyables": [{"promesa_id", "subject_kind", "subject_label", "realizador_name", "via_name", "practica_name", "state"}] (made, open, same school, readable by the caller; at most 200), "ocupadas": [{"practica_key", "promesa_id", "state", "revision"}] (prácticas of this diseño with an open promesa)}. No list of people.';
 
 REVOKE ALL ON FUNCTION public.diseno_promesa_form(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_promesa_form(uuid) TO authenticated;
@@ -2811,7 +2963,8 @@ AS $$
                'condicion_id', NULL,
                'condicion_texto', NULL,
                'since', pr.proposed_at,
-               'proposal_round', pr.proposal_round) AS j
+               'proposal_round', pr.proposal_round,
+               'revision', pr.revision) AS j
         FROM public.diseno_promesa pr
         JOIN public.diseno d ON d.id = pr.diseno_id
        WHERE auth.uid() IS NOT NULL
@@ -2836,7 +2989,8 @@ AS $$
                'condicion_id', c.id,
                'condicion_texto', c.texto,
                'since', pr.proposed_at,
-               'proposal_round', pr.proposal_round)
+               'proposal_round', pr.proposal_round,
+               'revision', pr.revision)
         FROM public.diseno_promesa pr
         JOIN public.diseno d ON d.id = pr.diseno_id
         JOIN public.diseno_condicion c
@@ -2851,7 +3005,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION public.diseno_esperan_respuesta() IS
-  'Diseño 2027: «Esperan tu respuesta» for the caller: the promesas in «Propuesta» of switched-on schools waiting for the caller as their contraparte (not yet accepted in this round) or as the provider of a pending condición (one entry per condición), while their realizador has an active role: [{"promesa_id", "diseno_id", "subject_kind", "subject_label", "realizador_name", "practica_name", "as" (contraparte or provider), "condicion_id" and "condicion_texto" (provider only, else null), "since" (when the round was proposed), "proposal_round"}], oldest first. [] when nothing waits.';
+  'Diseño 2027: «Esperan tu respuesta» for the caller: the promesas in «Propuesta» of switched-on schools waiting for the caller as their contraparte (not yet accepted in this round) or as the provider of a pending condición (one entry per condición), while their realizador has an active role: [{"promesa_id", "diseno_id", "subject_kind", "subject_label", "realizador_name", "practica_name", "as" (contraparte or provider), "condicion_id" and "condicion_texto" (provider only, else null), "since" (when the round was proposed), "proposal_round", "revision"}], oldest first. [] when nothing waits.';
 
 REVOKE ALL ON FUNCTION public.diseno_esperan_respuesta() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_esperan_respuesta() TO authenticated;

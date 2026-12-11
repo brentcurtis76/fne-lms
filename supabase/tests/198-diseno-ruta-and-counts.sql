@@ -42,7 +42,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(105);
+SELECT plan(106);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -623,7 +623,7 @@ SELECT ok(NOT EXISTS (SELECT 1 FROM lvl WHERE who = 'ana_ac') AND pg_temp.lv('ma
   'with ruta_level_readers = a_cargo_only only the person a cargo gets the levels');
 
 -- ---------------------------------------------------------------------------
--- 5. The map and the alias (24)
+-- 5. The map and the alias (25)
 -- ---------------------------------------------------------------------------
 SELECT pg_temp.as_user('marta');
 SELECT throws_ok(format('SELECT public.diseno_practica_map_set(%L, %L, %L)', pg_temp.k('S2'), pg_temp.k('n4'),
@@ -702,6 +702,18 @@ SELECT throws_ok($$SELECT public.diseno_practica_alias_set('evaluacion:retroalim
   '22023', 'invalid_alias', 'an alias onto a key that is itself an alias is refused (one step only)');
 SELECT throws_ok($$SELECT public.diseno_practica_alias_set('evaluacion:retroalimentacion oportuna', 'evaluacion:otra cosa')$$,
   '22023', 'invalid_alias', 'a key other aliases point to cannot become an alias');
+-- Blocker 8 (second reader): alias writes are serialized. A concurrent pair
+-- cannot run in pgTAP; the structure is proved instead: one transaction
+-- advisory lock is taken before the alias graph is read, so a second write
+-- waits and then sees the first (the sequential halves are the two cases
+-- just above).
+SELECT ok((SELECT position('pg_advisory_xact_lock(hashtext(''diseno_practica_alias''), 0)' IN p.prosrc) > 0
+                  AND position('pg_advisory_xact_lock(hashtext(''diseno_practica_alias''), 0)' IN p.prosrc)
+                      < position('WHERE a.alias_key = v_canon' IN p.prosrc)
+                  AND position('WHERE a.alias_key = v_canon' IN p.prosrc)
+                      < position('INSERT INTO public.diseno_practica_alias' IN p.prosrc)
+             FROM pg_proc p WHERE p.oid = 'public.diseno_practica_alias_set(text, text)'::regprocedure),
+  'blocker 8: diseno_practica_alias_set takes one advisory transaction lock before it checks the alias graph and writes');
 SELECT pg_temp.as_user('marta');
 INSERT INTO rj VALUES ('marta_a', public.diseno_ruta(pg_temp.k('d5')));
 INSERT INTO lvl SELECT 'marta_a', * FROM public.diseno_ruta_levels(pg_temp.k('d5'));

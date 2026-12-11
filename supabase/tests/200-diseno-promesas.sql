@@ -32,7 +32,15 @@
 --  12. S30: every release 4 act and sample pairs outside the table refused,
 --      revocation refused from every other state, every release 3 row done;
 --      no payload holds a level; the browser cannot set a state
---  13. guard 32: a school switched off answers as "not yours"
+--  12b. the mends of the first reading: the revision (a creation names none,
+--      every save and act raises it by 1, an old or missing one is stale for a
+--      save and for proponer, the readers return it); row 29 (a contraparte
+--      who became the person a cargo: the last «Cuenta conmigo» does not make
+--      the promesa); the lock order; reminder 11 sent only when every item
+--      holds, only the newest pending row, one per person per Chile day, and
+--      the items of a row that ended unsent are free again
+--  13. guard 32: a school switched off answers as "not yours" (the early
+--      history and diseno_is_contraparte_of too)
 --  14. deleting a provider, the contraparte, the realizador and the school
 --      succeeds and leaves the names
 --
@@ -42,7 +50,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(213);
+SELECT plan(232);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -154,12 +162,23 @@ CREATE OR REPLACE FUNCTION pg_temp.hist(who text, pk text) RETURNS text AS $$
                         FROM jsonb_array_elements(public.diseno_promesa_view(%L) -> ''historia'') WITH ORDINALITY AS t(x, o)), '''')',
     pg_temp.k(pk)));
 $$ LANGUAGE sql;
+-- The revision the page shows now (read as the owner), added to a payload or
+-- fields object that does not name one, as the page sends it.
+CREATE OR REPLACE FUNCTION pg_temp.with_rev(pk text, j jsonb) RETURNS jsonb AS $$
+  SELECT CASE WHEN jsonb_typeof(j) = 'object' AND NOT (j ? 'expected_revision')
+                   AND EXISTS (SELECT 1 FROM public.diseno_promesa p WHERE p.id = pg_temp.k(pk))
+              THEN j || jsonb_build_object('expected_revision',
+                                           (SELECT p.revision FROM public.diseno_promesa p WHERE p.id = pg_temp.k(pk)))
+              ELSE j END;
+$$ LANGUAGE sql;
 -- An act with explicit expectations: 'state=<state>' or '<sqlstate>:<message>'.
+-- The payload gets the revision the page shows now unless it names one.
 CREATE OR REPLACE FUNCTION pg_temp.act_x(who text, pk text, a text, st text, rnd integer, tid uuid, pl jsonb)
 RETURNS text AS $$
 DECLARE
   v jsonb;
 BEGIN
+  pl := pg_temp.with_rev(pk, pl);
   PERFORM pg_temp.as_user(who);
   BEGIN
     v := public.diseno_promesa_act(pg_temp.k(pk), a, st, rnd, tid, pl);
@@ -204,12 +223,14 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 -- Writing a promesa: 'saved' or '<sqlstate>:<message>'. A creation (pk not
--- known yet) stores the new id under pk.
+-- known yet) stores the new id under pk. An edit gets the revision the page
+-- shows now unless the fields name one.
 CREATE OR REPLACE FUNCTION pg_temp.save_x(who text, dk text, pk text, st text, f jsonb) RETURNS text AS $$
 DECLARE
   v_old uuid := pg_temp.k(pk);
   v     uuid;
 BEGIN
+  f := pg_temp.with_rev(pk, f);
   PERFORM pg_temp.as_user(who);
   BEGIN
     v := public.diseno_promesa_save(pg_temp.k(dk), v_old, st, f);
@@ -1193,11 +1214,158 @@ SELECT ok(pg_temp.q('marta', format('UPDATE public.diseno_promesa SET state = %L
   'S30: the browser cannot set a state, add a transition or remove history');
 
 -- ---------------------------------------------------------------------------
--- 13. Guard 32: a school switched off (5)
+-- 12b. The mends of the first reading: the revision (blocker 5), row 29
+--      (blocker 4), the lock order (blocker 2), reminder 11 (blockers 1
+--      and 6) (17)
+-- ---------------------------------------------------------------------------
+SELECT is(pg_temp.save_x('marta', 'd5', 'PR', NULL,
+            '{"practica_key": "evaluacion:retroalimentacion oportuna", "expected_revision": 0}'::jsonb),
+  '22023:invalid_fields', 'blocker 5: a creation names no revision');
+SELECT is(pg_temp.save_x('marta', 'd5', 'PR', NULL, pg_temp.full_fields('evaluacion:retroalimentacion oportuna',
+            jsonb_build_array(pg_temp.cond('Una hora de observación de aula', 'raul')))),
+  'saved', 'Marta writes a new draft (one condición, for Raúl)');
+SELECT is(ARRAY[(SELECT p.revision::text FROM public.diseno_promesa p WHERE p.id = pg_temp.k('PR')),
+                pg_temp.q('marta', format('SELECT public.diseno_promesa_view(%L) ->> ''revision''', pg_temp.k('PR'))),
+                pg_temp.q('marta', format('SELECT x ->> ''revision'' FROM jsonb_array_elements(public.diseno_promesas_of(%L) -> ''promesas'') x
+                                            WHERE x ->> ''promesa_id'' = %L', pg_temp.k('d5'), pg_temp.k('PR'))),
+                pg_temp.q('marta', format('SELECT x ->> ''revision'' FROM jsonb_array_elements(public.diseno_promesa_form(%L) -> ''ocupadas'') x
+                                            WHERE x ->> ''promesa_id'' = %L', pg_temp.k('d5'), pg_temp.k('PR')))],
+  ARRAY['1', '1', '1', '1'], '... it leaves its creation with revision 1, shown by the page, the list and the form');
+SELECT is(ARRAY[pg_temp.save_x('marta', 'd5', 'PR', 'borrador',
+                               '{"evidencia": "Lo que muestran las rúbricas", "expected_revision": 1}'::jsonb),
+                pg_temp.save_x('marta', 'd5', 'PR', 'borrador',
+                               '{"evidencia": "Lo de la otra pestaña", "expected_revision": 1}'::jsonb),
+                pg_temp.q('marta', format('SELECT public.diseno_promesa_save(%L, %L, ''borrador'', ''{"evidencia": "Sin revisión"}''::jsonb)::text',
+                                          pg_temp.k('d5'), pg_temp.k('PR'))),
+                pg_temp.save_x('marta', 'd5', 'PR', 'borrador', '{"evidencia": "Texto", "expected_revision": "2"}'::jsonb)],
+  ARRAY['saved', '55000:stale', 'ERR:55000:stale', '55000:stale'],
+  'two screens on revision 1: the first save passes, the second is stale; a save without a revision, or with one that is not a number, is stale too');
+SELECT ok((SELECT p.revision = 2 FROM public.diseno_promesa p WHERE p.id = pg_temp.k('PR'))
+          AND (SELECT t.evidencia = 'Lo que muestran las rúbricas' FROM public.diseno_promesa_terms t
+                 JOIN public.diseno_promesa p ON p.current_terms_id = t.id WHERE p.id = pg_temp.k('PR')),
+  '... the first text stays; the save raised the revision by exactly 1');
+SELECT is(ARRAY[pg_temp.act_x('marta', 'PR', 'proponer', 'borrador', 0,
+                              (SELECT current_terms_id FROM public.diseno_promesa WHERE id = pg_temp.k('PR')),
+                              '{"expected_revision": 1}'::jsonb),
+                pg_temp.q('marta', format('SELECT public.diseno_promesa_act(%L, ''proponer'', ''borrador'', 0, %L, ''{}''::jsonb)::text',
+                                          pg_temp.k('PR'), (SELECT current_terms_id FROM public.diseno_promesa WHERE id = pg_temp.k('PR'))))],
+  ARRAY['55000:stale', 'ERR:55000:stale'],
+  'a screen that did not see the last save cannot propose: proponer with an old revision, or none, is stale');
+SELECT is(pg_temp.q('marta', format('SELECT (v ->> ''state'') || '':'' || (v ->> ''revision'')
+                                       FROM (SELECT public.diseno_promesa_act(%L, ''proponer'', ''borrador'', 0, %L,
+                                                                              ''{"expected_revision": 2}''::jsonb) AS v) x',
+                                    pg_temp.k('PR'), (SELECT current_terms_id FROM public.diseno_promesa WHERE id = pg_temp.k('PR')))),
+  'propuesta:3', '... with the revision it showed, the proposal passes and returns the next revision');
+SELECT is(pg_temp.q('pablo', format('SELECT x ->> ''revision'' FROM jsonb_array_elements(public.diseno_esperan_respuesta()) x
+                                      WHERE x ->> ''promesa_id'' = %L', pg_temp.k('PR'))),
+  '3', '«Esperan tu respuesta» carries the revision to its contraparte, Pablo');
+SELECT is(pg_temp.act('pablo', 'PR', 'aceptar'), 'state=propuesta', 'Pablo accepts; Raúl has not answered yet');
+-- Row 29: Pablo becomes the person a cargo of the 5° A (as the owner).
+UPDATE public.diseno_assignment SET is_active = false, ended_at = now(), end_reason = 'replaced'
+ WHERE course_year_id = '20000000-0000-4000-8000-0000000275a0' AND is_active;
+INSERT INTO public.diseno_assignment
+  (school_year_id, school_id, year, course_year_id, area, person_id, person_key, person_name)
+VALUES ('20000000-0000-4000-8000-0000000270a0', 920001, 2027, '20000000-0000-4000-8000-0000000275a0', NULL,
+        pg_temp.uid('pablo'), pg_temp.uid('pablo'), 'Pablo Rey');
+SELECT is(pg_temp.act('raul', 'PR', 'cuenta_conmigo', pg_temp.answer('PR', 'raul')), 'state=propuesta',
+  'blocker 4, row 29: the contraparte who accepted is now the person a cargo; the last «Cuenta conmigo» does not make the promesa');
+SELECT ok(p.state = 'propuesta' AND p.made_at IS NULL AND p.contraparte_accepted_round = p.proposal_round
+          AND (SELECT c.answer = 'cuenta_conmigo' FROM public.diseno_condicion c WHERE c.id = pg_temp.cid('PR', 'raul')),
+  '... Raúl''s answer is kept and the promesa waits in «Propuesta» for the acceptance of a valid contraparte')
+FROM public.diseno_promesa p WHERE p.id = pg_temp.k('PR');
+-- Marta is the person a cargo again (as the owner).
+UPDATE public.diseno_assignment SET is_active = false, ended_at = now(), end_reason = 'replaced'
+ WHERE course_year_id = '20000000-0000-4000-8000-0000000275a0' AND is_active;
+INSERT INTO public.diseno_assignment
+  (school_year_id, school_id, year, course_year_id, area, person_id, person_key, person_name)
+VALUES ('20000000-0000-4000-8000-0000000270a0', 920001, 2027, '20000000-0000-4000-8000-0000000275a0', NULL,
+        pg_temp.uid('marta'), pg_temp.uid('marta'), 'Marta Ríos');
+-- Blocker 2: the lock order. A concurrent pair cannot run in pgTAP; the order
+-- is proved on the functions' text (the assign and choose acts: test 199).
+SELECT ok((SELECT position('PERFORM 1 FROM public.diseno d WHERE d.id = v_lock_d FOR NO KEY UPDATE' IN p.prosrc) > 0
+                  AND position('PERFORM 1 FROM public.diseno d WHERE d.id = v_lock_d FOR NO KEY UPDATE' IN p.prosrc)
+                      < position('FROM public.diseno_promesa pr WHERE pr.id = p_promesa_id FOR UPDATE' IN p.prosrc)
+             FROM pg_proc p WHERE p.oid = 'public.diseno_promesa_act(uuid, text, text, integer, uuid, jsonb)'::regprocedure)
+          AND (SELECT position('PERFORM 1 FROM public.diseno d WHERE d.id = v_lock_d FOR NO KEY UPDATE' IN p.prosrc) > 0
+                      AND position('PERFORM 1 FROM public.diseno d WHERE d.id = v_lock_d FOR NO KEY UPDATE' IN p.prosrc)
+                          < position('FROM public.diseno_promesa pr WHERE pr.id = p_promesa_id FOR UPDATE' IN p.prosrc)
+                 FROM pg_proc p WHERE p.oid = 'public.diseno_promesa_save(uuid, uuid, text, jsonb)'::regprocedure)
+          AND (SELECT position('PERFORM 1 FROM public.diseno d WHERE d.id = p_diseno_id FOR NO KEY UPDATE' IN p.prosrc) > 0
+                      AND position('PERFORM 1 FROM public.diseno d WHERE d.id = p_diseno_id FOR NO KEY UPDATE' IN p.prosrc)
+                          < position('diseno_resolve_contraparte' IN p.prosrc)
+                      AND position('PERFORM 1 FROM public.diseno d WHERE d.id = p_diseno_id FOR NO KEY UPDATE' IN p.prosrc)
+                          < position('FOR UPDATE' IN p.prosrc)
+                 FROM pg_proc p WHERE p.oid = 'public.diseno_on_contraparte_changed(uuid)'::regprocedure),
+  'blocker 2: the act, the save and the move of row 30 lock the diseño row before the promesa rows (and row 30 before it resolves the new contraparte)');
+-- Blocker 1: Pablo, contraparte of P1c (still waiting for him) and of PX
+-- (made since), has a reminder row that lists both (written as the owner).
+INSERT INTO k SELECT 'rem1', public.diseno_notice_enqueue(
+  920001, 11::smallint, 'diseno_recordatorios', pg_temp.day(-30), pg_temp.uid('pablo'), 'notice_email', 'reminder',
+  substr(pg_temp.day(-30), 5),
+  jsonb_build_object('count', 2, 'path', '/diseno', 'items', jsonb_build_array(
+    jsonb_build_object('subject_label', '5 BASICO A', 'realizador_name', 'Marta Ríos', 'as', 'contraparte', 'days', 19,
+                       'path', '/diseno/promesas/' || pg_temp.k('P1c')),
+    jsonb_build_object('subject_label', '5 BASICO A', 'realizador_name', 'Marta Ríos', 'as', 'contraparte', 'days', 19,
+                       'path', '/diseno/promesas/' || pg_temp.k('PX')))),
+  false);
+INSERT INTO public.diseno_reminder_item
+  (item_key, recipient_id, notice_id, school_id, promesa_id, reminder_no, proposal_round, waits_as)
+SELECT 't200a:' || x.pk, pg_temp.uid('pablo'), pg_temp.k('rem1'), 920001, p.id, 11, p.proposal_round, 'contraparte'
+  FROM (VALUES ('P1c'), ('PX')) x(pk) JOIN public.diseno_promesa p ON p.id = pg_temp.k(x.pk);
+SELECT is(public.diseno_notice_check(pg_temp.k('rem1')), 'lost:reminder',
+  'blocker 1: one item of the row no longer holds (PX is made): the whole row is refused, never sent with an item he may no longer be shown');
+INSERT INTO k SELECT 'rem2', public.diseno_notice_enqueue(
+  920001, 11::smallint, 'diseno_recordatorios', pg_temp.day(-29), pg_temp.uid('pablo'), 'notice_email', 'reminder',
+  substr(pg_temp.day(-29), 5),
+  jsonb_build_object('count', 1, 'path', '/diseno', 'items', jsonb_build_array(
+    jsonb_build_object('subject_label', '5 BASICO A', 'realizador_name', 'Marta Ríos', 'as', 'contraparte', 'days', 19,
+                       'path', '/diseno/promesas/' || pg_temp.k('P1c')))),
+  false);
+INSERT INTO public.diseno_reminder_item
+  (item_key, recipient_id, notice_id, school_id, promesa_id, reminder_no, proposal_round, waits_as)
+SELECT 't200b:P1c', pg_temp.uid('pablo'), pg_temp.k('rem2'), 920001, p.id, 11, p.proposal_round, 'contraparte'
+  FROM public.diseno_promesa p WHERE p.id = pg_temp.k('P1c');
+SELECT is(public.diseno_notice_check(pg_temp.k('rem2')), 'send', '... a row whose every item still holds is sent');
+-- Blocker 6: Bruno has three pending reminder rows (days 5, 12 and 19, as if
+-- the dispatcher had been down); each item still holds.
+SELECT is(ARRAY[public.diseno_notice_check((pg_temp.nrow('diseno_recordatorios', 'bruno', pg_temp.day(-1))).id),
+                public.diseno_notice_check((pg_temp.nrow('diseno_recordatorios', 'bruno', pg_temp.day(0))).id)],
+  ARRAY['lost:reminder', 'send'],
+  'blocker 6: of Bruno''s pending reminder rows only the newest may be sent; an older one is refused');
+UPDATE public.diseno_notice n SET email_status = 'accepted', email_attempts = 1, email_attempted_at = now()
+ WHERE n.id = (pg_temp.nrow('diseno_recordatorios', 'bruno', pg_temp.day(-2))).id;
+SELECT is(public.diseno_notice_check((pg_temp.nrow('diseno_recordatorios', 'bruno', pg_temp.day(0))).id), 'lost:reminder',
+  '... and once one reminder email of his left today, no other reminder row of his is sent the same Chile day');
+UPDATE public.diseno_notice n SET email_status = 'pending', email_attempts = 0, email_attempted_at = NULL
+ WHERE n.id = (pg_temp.nrow('diseno_recordatorios', 'bruno', pg_temp.day(-2))).id;
+-- His newest row ends with nothing sent (as the dispatcher leaves a refused
+-- row) and the next day comes (his day rows move back one day).
+UPDATE public.diseno_notice n
+   SET bell_status = 'dropped', email_status = 'dropped', status = 'closed', closed_at = now(),
+       last_verdict = 'lost:reminder', occurrence = pg_temp.day(-3)
+ WHERE n.id = (pg_temp.nrow('diseno_recordatorios', 'bruno', pg_temp.day(0))).id;
+SELECT public.diseno_sweep(50) AS swept_after_refusal;
+SELECT ok((pg_temp.nrow('diseno_recordatorios', 'bruno', pg_temp.day(0))).id IS NOT NULL
+          AND (SELECT count(*) = 1 AND bool_and(ri.notice_id = (pg_temp.nrow('diseno_recordatorios', 'bruno', pg_temp.day(0))).id)
+                 FROM public.diseno_reminder_item ri
+                WHERE ri.recipient_id = pg_temp.uid('bruno') AND ri.promesa_id = pg_temp.k('P1c') AND ri.item_key LIKE '%:2')
+          AND public.diseno_notice_check((pg_temp.nrow('diseno_recordatorios', 'bruno', pg_temp.day(0))).id) = 'send',
+  '... an item whose row ended with nothing sent is free again: the next sweep lists it in a new row, which may be sent');
+
+-- ---------------------------------------------------------------------------
+-- 13. Guard 32: a school switched off (7)
 -- ---------------------------------------------------------------------------
 SELECT is(pg_temp.save('hugo', 'dB', 'PH', '{"practica_key": "evaluacion:construccion de rubricas"}'::jsonb),
   'P0002:not_found', 'school B is off: Hugo cannot write a promesa');
+SELECT is(ARRAY[pg_temp.q('marta', format('SELECT public.diseno_sees_early_history(%L)::text', pg_temp.k('P1'))),
+                pg_temp.q('pablo', format('SELECT public.diseno_is_contraparte_of(%L)::text', pg_temp.k('d5')))],
+  ARRAY['true', 'true'],
+  'while school A is on, Marta reads the early history of her revoked promesa and Pablo is a contraparte of the 5° A');
 UPDATE public.diseno_school_switch SET enabled = false WHERE school_id = 920001;
+SELECT is(ARRAY[pg_temp.q('marta', format('SELECT public.diseno_sees_early_history(%L)::text', pg_temp.k('P1'))),
+                pg_temp.q('pablo', format('SELECT public.diseno_is_contraparte_of(%L)::text', pg_temp.k('d5')))],
+  ARRAY['false', 'false'],
+  'blocker 3: school A off: both helpers answer false, as for a promesa or a diseño that does not exist');
 SELECT is(pg_temp.q_all(ARRAY['ana', 'pablo', 'marta', 'nora'], format('SELECT public.diseno_promesa_view(%L)::text', pg_temp.k('PV'))),
   pg_temp.all_as(ARRAY['ana', 'pablo', 'marta', 'nora'], '<null>'), 'school A switched off: nobody reads its promesas');
 SELECT is(ARRAY[pg_temp.act('pablo', 'P1c', 'aceptar'),

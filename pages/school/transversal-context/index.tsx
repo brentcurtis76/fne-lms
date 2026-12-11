@@ -37,6 +37,9 @@ import { useLook } from '@/contexts/LookContext';
 import { useKeptNode, useSlotRef } from '@/components/sessions/admin-nuevo/keptNode';
 import ContextoTransversalNuevo from '@/components/gestor-nuevo/contexto/ContextoTransversalNuevo';
 import { CRUMBS_CONTEXTO, type DerivadosContexto, type EstadoContexto } from '@/components/gestor-nuevo/contexto/contextoNuevo';
+import { fetchDisenoStatus } from '@/lib/diseno/statusClient';
+import Contexto2027 from '@/components/gestor-nuevo/contexto/Contexto2027';
+import Contexto2027Pestanas, { type AnoContexto, type IdsAnos } from '@/components/gestor-nuevo/contexto/Contexto2027Pestanas';
 
 type DocenteOption = {
   id: string;
@@ -412,6 +415,44 @@ const TransversalContextDashboard: React.FC = () => {
     };
     fetchCustom();
   }, [schoolId, hasPermission, isReadOnlyViewer]);
+
+  // «Diseño 2027» (release 1): one quiet question per chosen school, apart from fetchContext. Off (or not the
+  // caller's) leaves the page exactly as it is; on adds the year row «2026» | «2027» to the main view. A late
+  // answer for a school the user has left is dropped, as isCurrentContextAnswer drops a late context.
+  const [disenoOn, setDisenoOn] = useState(false);
+  const [anoContexto, setAnoContexto] = useState<AnoContexto>('2026');
+  const [confirmado2027, setConfirmado2027] = useState(false);
+  // The kit's ids of the two tabs and of the panels they control, read from the year row once it is drawn.
+  const [idsAnos, setIdsAnos] = useState<IdsAnos | null>(null);
+  useEffect(() => {
+    setDisenoOn(false);
+    setAnoContexto('2026');
+    setConfirmado2027(false);
+    if (!schoolId || !hasPermission) return;
+    const generation = selectionGenerationRef.current;
+    const requestedSchoolId = schoolId;
+    let dropped = false;
+    fetchDisenoStatus(requestedSchoolId).then(
+      (on) => {
+        if (dropped) return;
+        if (
+          !isCurrentContextAnswer({
+            answerGeneration: generation,
+            currentGeneration: selectionGenerationRef.current,
+            requestedSchoolId,
+            currentSchoolId: previousSchoolIdRef.current,
+          })
+        ) {
+          return;
+        }
+        setDisenoOn(on === true);
+      },
+      () => {}
+    );
+    return () => {
+      dropped = true;
+    };
+  }, [schoolId, hasPermission]);
 
   // D5: when the selection moves to another school, nothing scoped to the
   // previous one survives the switch — not the context it rendered, not its
@@ -912,6 +953,31 @@ const TransversalContextDashboard: React.FC = () => {
           closeReplaceModal={closeReplaceModal}
           handleReplaceDocente={handleReplaceDocente}
           docenteRoleLabel={docenteRoleLabel}
+          {...(estado === 'principal' && disenoOn && schoolId
+            ? {
+                ano2027: {
+                  pestanas: (
+                    <Contexto2027Pestanas
+                      value={anoContexto}
+                      onChange={setAnoContexto}
+                      confirmado={confirmado2027}
+                      onIds={setIdsAnos}
+                    />
+                  ),
+                  ocultar2026: anoContexto !== '2026',
+                  ids2026: idsAnos?.['2026'],
+                  panel: (
+                    <Contexto2027
+                      key={`d27-${schoolId}`}
+                      schoolId={schoolId}
+                      hidden={anoContexto !== '2027'}
+                      ids={idsAnos?.['2027']}
+                      onConfirmadoChange={setConfirmado2027}
+                    />
+                  ),
+                },
+              }
+            : {})}
         />
       </MainLayout>
     );
@@ -1064,8 +1130,27 @@ const TransversalContextDashboard: React.FC = () => {
         title="Contexto Transversal"
         subtitle={schoolName || 'Mi Escuela'}
       />
+      {disenoOn && (
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+          <Contexto2027Pestanas
+            value={anoContexto}
+            onChange={setAnoContexto}
+            confirmado={confirmado2027}
+            onIds={setIdsAnos}
+          />
+        </div>
+      )}
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div
+        className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6"
+        data-testid={disenoOn ? 'contexto-2026' : undefined}
+        role={disenoOn ? 'tabpanel' : undefined}
+        id={disenoOn ? idsAnos?.['2026'].panel : undefined}
+        aria-labelledby={disenoOn ? idsAnos?.['2026'].tab : undefined}
+        aria-label={disenoOn && !idsAnos ? '2026' : undefined}
+        hidden={disenoOn && anoContexto !== '2026' ? true : undefined}
+        style={disenoOn && anoContexto !== '2026' ? { display: 'none' } : undefined}
+      >
         {/* Back button for admins and consultores (school picker) */}
         {canSelectSchool && (
           <button
@@ -1625,6 +1710,21 @@ const TransversalContextDashboard: React.FC = () => {
           </div>
         )}
       </div>
+      {disenoOn && (
+        <div
+          className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6"
+          hidden={anoContexto !== '2027'}
+          style={anoContexto !== '2027' ? { display: 'none' } : undefined}
+        >
+          <Contexto2027
+            key={`d27-${schoolId}`}
+            schoolId={schoolId}
+            hidden={anoContexto !== '2027'}
+            ids={idsAnos?.['2027']}
+            onConfirmadoChange={setConfirmado2027}
+          />
+        </div>
+      )}
 
       {/* Docente Assignment Modal */}
       {assignModalOpen && (

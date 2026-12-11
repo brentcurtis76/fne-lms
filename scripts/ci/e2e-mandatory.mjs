@@ -173,6 +173,9 @@ export const MANDATORY_SPECS = [
   // starting designs (I6, within 6 px), typing in either side and kept after saving, the toolbar inside the email,
   // selecting a block by click and by keyboard, Escape, and no picture at 390 (I1 to I12).
   'tests/e2e/correos-editor-en-correo.spec.ts',
+  // DISEÑO 2027 r1 — the switch on «Legados», event 23 once per equipo directivo, the tabs 2026 and 2027 on
+  // Contexto Transversal (prepare, assign, confirm), the consultor's reading, and a school that is off sees nothing.
+  'tests/e2e/diseno-2027-ground.spec.ts',
 ];
 
 /** The JSON report nests suites; flatten to one entry per spec. */

@@ -500,6 +500,7 @@ describe('D5 · schedules', () => {
       { path: '/api/cron/assessment-delivery', schedule: '* * * * *' },
       // Correos release 3: the per-minute campaign sending run.
       { path: '/api/cron/correos-envios', schedule: '* * * * *' },
+      { path: '/api/cron/diseno-daily', schedule: '0 * * * *' },
     ]);
     for (const { path: route } of crons) expect(existsSync(path.join(process.cwd(), 'pages', `${route}.ts`))).toBe(true);
   });

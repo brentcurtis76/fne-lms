@@ -1,0 +1,34 @@
+import type { NextApiRequest, NextApiResponse } from 'next';
+import { openGroundRoute } from '@/lib/diseno/ground/guard';
+import { runGroundAct, sendBadRequest } from '@/lib/diseno/ground/act';
+import { isUuid } from '@/lib/diseno/ground/shapes';
+
+/**
+ * POST /api/school/diseno-2027/assign { school_id, school_year_id, course_year_id | area, person_id }: the
+ * person a cargo of a course in 2027, or the responsible of a school vía. Calls
+ * `diseno_assign(p_school_year_id, p_course_year_id, p_area, p_person_id)` with the caller's session. It never
+ * touches today's docente assignments.
+ */
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  const caller = await openGroundRoute(req, res, { methods: ['POST'], write: true });
+  if (!caller) return;
+  const { school_year_id: schoolYearId, course_year_id: courseYearId, area, person_id: personId } = (req.body ??
+    {}) as Record<string, unknown>;
+  const hasCourse = courseYearId !== undefined && courseYearId !== null;
+  const hasArea = area !== undefined && area !== null;
+  if (
+    !isUuid(schoolYearId) ||
+    !isUuid(personId) ||
+    hasCourse === hasArea ||
+    (hasCourse && !isUuid(courseYearId)) ||
+    (hasArea && (typeof area !== 'string' || !/^[a-z_]{1,50}$/.test(area)))
+  ) {
+    return sendBadRequest(res);
+  }
+  return runGroundAct(res, caller.session, 'diseno_assign', {
+    p_school_year_id: schoolYearId,
+    p_course_year_id: hasCourse ? courseYearId : null,
+    p_area: hasArea ? area : null,
+    p_person_id: personId,
+  });
+}

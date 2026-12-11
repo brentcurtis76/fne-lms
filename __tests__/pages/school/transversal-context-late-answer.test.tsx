@@ -38,6 +38,7 @@ vi.mock('../../../components/layout/FunctionalPageHeader', () => ({
   ResponsiveFunctionalPageHeader: ({ title }: { title: string }) => <h1>{title}</h1>,
 }));
 
+vi.mock('@/lib/diseno/statusClient', () => ({ DISENO_STATUS_PATH: '/api/school/diseno-2027/status', fetchDisenoStatus: async () => false }))
 import TransversalContextDashboard, { isCurrentContextAnswer } from '../../../pages/school/transversal-context/index';
 
 const SCHOOL_ID = 42;

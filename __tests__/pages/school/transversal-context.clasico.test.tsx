@@ -39,6 +39,7 @@ vi.mock('@/components/layout/FunctionalPageHeader', async () => ({
   ResponsiveFunctionalPageHeader: (await import('../../helpers/gc3aFakes')).FakeHeader,
 }));
 
+vi.mock('@/lib/diseno/statusClient', () => ({ DISENO_STATUS_PATH: '/api/school/diseno-2027/status', fetchDisenoStatus: async () => false }))
 import TransversalContextDashboard from '@/pages/school/transversal-context/index';
 
 const HERE = dirname(fileURLToPath(import.meta.url));

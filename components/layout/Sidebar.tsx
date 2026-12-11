@@ -44,6 +44,7 @@ import ModernNotificationCenter from '../notifications/ModernNotificationCenter'
 import { navigationManager } from '../../utils/navigationManager';
 import { usePermissions } from '../../contexts/PermissionContext';
 import { useLook } from '../../contexts/LookContext';
+import { fetchDisenoMenu } from '../../lib/diseno/menuClient';
 // The entry's own logic (children shown, click, floating list) and the superadmin flag: one copy,
 // used by today's entry below and by the new look's entry (redesign 5b).
 import { useSidebarItem, FEATURE_SUPERADMIN_RBAC_ENABLED } from './useSidebarItem';
@@ -117,6 +118,8 @@ export interface NavigationChild {
 const DISENO_LEGADOS_CHILD_ID = 'diseno-legados';
 const DISENO_LEGADOS_PARENT_ID = 'assessment-builder';
 const DISENO_LEGADOS_LIST_PATH = '/api/diseno/legados';
+/** Diseño 2027's «Diseño 2027» entry: shown only when the person's own answer from the database says yes. */
+const DISENO_INICIO_CHILD_ID = 'diseno-inicio';
 
 export const NAVIGATION_ITEMS: NavigationItem[] = [
   {
@@ -326,6 +329,14 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
         icon: AcademicCapIcon,
         // Assigned participants can respond regardless of their school role.
         requiresAssessments: true
+      },
+      {
+        id: DISENO_INICIO_CHILD_ID,
+        label: 'Diseño 2027',
+        href: '/diseno',
+        description: 'Tus cursos 2027 y tu informe 2026',
+        icon: DocumentTextIcon
+        // Nobody by role: only after one quiet answer from GET /api/diseno/menu (see the Sidebar below).
       },
       {
         id: DISENO_LEGADOS_CHILD_ID,
@@ -1055,6 +1066,10 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
   const asksLegados = !!user?.id && !isLegadosAdmin && userRoles.includes('consultor');
   const showLegados =
     isLegadosAdmin || (asksLegados && legadosAccess?.userId === user?.id && legadosAccess.show === true);
+  // «Diseño 2027»: for anybody signed in, shown only after one quiet answer that says yes; never by role.
+  const [disenoMenu, setDisenoMenu] = useState<{ userId: string; show: boolean } | null>(null);
+  const disenoMenuAskedFor = React.useRef<string | null>(null);
+  const showDisenoInicio = !!user?.id && disenoMenu?.userId === user.id && disenoMenu.show === true;
 
   const fetchNewFeedbackCount = useCallback(async () => {
     try {
@@ -1250,6 +1265,15 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
     void askLegados();
   }, [asksLegados, userId]);
 
+  // «Diseño 2027»: one GET per sidebar mount and person (`lib/diseno/menuClient`). Until it answers yes, and on
+  // any other answer or failure, the entry is absent, with no toast and no log.
+  useEffect(() => {
+    if (!userId || disenoMenuAskedFor.current === userId) return;
+    disenoMenuAskedFor.current = userId;
+    const askedFor = userId;
+    void fetchDisenoMenu().then((show) => setDisenoMenu({ userId: askedFor, show }));
+  }, [userId]);
+
   // The assignment, not a primary role, determines access to personal assessments.
   useEffect(() => {
     setAssessmentAccess(null);
@@ -1442,11 +1466,18 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
 
       return true;
     }).map(item =>
-      item.id === DISENO_LEGADOS_PARENT_ID && !showLegados && item.children
-        ? { ...item, children: item.children.filter(child => child.id !== DISENO_LEGADOS_CHILD_ID) }
+      item.id === DISENO_LEGADOS_PARENT_ID && item.children
+        ? {
+            ...item,
+            children: item.children.filter(
+              child =>
+                (showLegados || child.id !== DISENO_LEGADOS_CHILD_ID) &&
+                (showDisenoInicio || child.id !== DISENO_INICIO_CHILD_ID)
+            )
+          }
         : item
     );
-  }, [isAdmin, userRoles, hasPermission, hasAnyPermission, hasAllPermissions, permissionsLoading, isSuperadmin, superadminCheckDone, hasCommunity, communityCheckDone, canRunQATests, qaCheckDone, hasAssessments, assessmentsCheckDone, hasPasantia, showLegados]);
+  }, [isAdmin, userRoles, hasPermission, hasAnyPermission, hasAllPermissions, permissionsLoading, isSuperadmin, superadminCheckDone, hasCommunity, communityCheckDone, canRunQATests, qaCheckDone, hasAssessments, assessmentsCheckDone, hasPasantia, showLegados, showDisenoInicio]);
 
   // The new look (redesign 5b) draws the same filtered list, with the same values each entry gets
   // below, in its own markup. Everything above runs once whichever frame is drawn.

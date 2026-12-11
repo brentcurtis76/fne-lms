@@ -59,7 +59,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   const parsed = parseSaveBody(req.body as unknown);
-  if (!parsed.ok) {
+  if (parsed.ok === false) {
     return sendPromesaBadRequest(res, parsed.reason === 'revision' ? REVISION_REQUIRED_SENTENCE : FIELDS_BODY_SENTENCE);
   }
 

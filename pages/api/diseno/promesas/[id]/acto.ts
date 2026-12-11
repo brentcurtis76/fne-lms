@@ -58,7 +58,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!act) return sendDisenoNotFound(res);
 
   const parsed = parseActBody(act, body as Record<string, unknown>);
-  if (!parsed.ok) {
+  if (parsed.ok === false) {
     if (parsed.reason === 'missing') {
       return res.status(400).json({ error: PROMESA_INVALID_SENTENCES[parsed.code], code: parsed.code });
     }

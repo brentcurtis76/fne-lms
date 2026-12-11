@@ -34,7 +34,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (!caller) return sendDisenoNotFound(res);
 
   const search = parseSearchQuery(req.query.q);
-  if (!search.ok) return sendColaboracionBadRequest(res, search.sentence);
+  if (search.ok === false) return sendColaboracionBadRequest(res, search.sentence);
   if (search.value.short) return res.status(200).json(NOBODY_FOUND);
 
   const result = await readCollaboratorCandidates(caller.sessionClient, disenoId, search.value.query);

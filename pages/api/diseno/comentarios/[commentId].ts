@@ -44,7 +44,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   const body = parseEditBody(req.body as unknown);
-  if (!body.ok) return sendColaboracionBadRequest(res, body.sentence);
+  if (body.ok === false) return sendColaboracionBadRequest(res, body.sentence);
   return runColaboracionAct(
     res,
     session,

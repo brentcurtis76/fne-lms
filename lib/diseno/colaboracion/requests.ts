@@ -73,7 +73,7 @@ export function parseWriteBody(raw: unknown): Parsed<WriteRequest> {
     return { ok: false, sentence: COMMENT_FORM_SENTENCE };
   }
   const body = parseCommentText(raw.body);
-  if (!body.ok) return body;
+  if (body.ok === false) return body;
   return { ok: true, value: { promesaId, part, partKey, body: body.value, replyTo } };
 }
 

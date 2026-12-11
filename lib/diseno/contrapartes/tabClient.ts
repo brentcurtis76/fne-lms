@@ -70,7 +70,8 @@ export function nameableFromBody(body: unknown): NameableContrapartes | null {
 export function assignAnswerFromBody(body: unknown): AssignAnswer | null {
   if (!isRow(body) || body.ok !== true) return null;
   const id = body.assignment_id;
-  if (id !== null && typeof id !== 'string') return null;
+  if (id === null) return { ok: true, assignment_id: null };
+  if (typeof id !== 'string') return null;
   return { ok: true, assignment_id: id };
 }
 

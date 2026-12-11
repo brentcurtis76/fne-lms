@@ -100,7 +100,7 @@ export function combinedInformePdfModel(informe: CombinedInforme, scope: Combine
       via.procesos.push(proceso);
     }
     proceso.practicas.push(
-      row.protected
+      row.protected !== false
         ? { practica: row.practica_name, protected: true, sentence: COMBINED_PROTECTED_SENTENCE }
         : {
             practica: row.practica_name,
@@ -138,7 +138,7 @@ function viaBody(via: CombinedPdfVia, columns: number): RowInput[] {
     const procesoCell: CellDef = { content: proceso.proceso, colSpan: columns, styles: { fontStyle: 'bold' } };
     body.push([procesoCell]);
     for (const p of proceso.practicas) {
-      if (p.protected) {
+      if (p.protected !== false) {
         const sentenceCell: CellDef = { content: p.sentence, colSpan: columns - 1, styles: { halign: 'left' } };
         body.push([p.practica, sentenceCell]);
       } else {

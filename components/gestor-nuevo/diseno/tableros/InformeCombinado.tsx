@@ -129,7 +129,7 @@ function Practica({ practica }: { practica: CombinedPractica }) {
       data-protegida={practica.protected ? 'true' : 'false'}
     >
       <p className="min-w-0 break-words font-semibold text-gray-900">{practica.practica_name}</p>
-      {practica.protected ? (
+      {practica.protected !== false ? (
         <p className="rounded-md border border-dashed border-gray-300 px-3 py-2 text-sm text-gray-700" data-testid="informe-protegida">
           {COMBINED_PROTECTED_SENTENCE}
         </p>

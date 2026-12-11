@@ -60,7 +60,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   const body = parseWriteBody(req.body as unknown);
-  if (!body.ok) return sendColaboracionBadRequest(res, body.sentence);
+  if (body.ok === false) return sendColaboracionBadRequest(res, body.sentence);
   const request = body.value;
 
   const door = await readCanComment(session, disenoId, request.promesaId);

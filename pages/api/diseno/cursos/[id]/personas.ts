@@ -56,7 +56,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   const body = parseAddBody(req.body as unknown);
-  if (!body.ok) return sendColaboracionBadRequest(res, body.sentence);
+  if (body.ok === false) return sendColaboracionBadRequest(res, body.sentence);
 
   const aCargo = await readIsACargo(session, disenoId);
   if (aCargo === 'no') return sendDisenoNotFound(res);

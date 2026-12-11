@@ -448,9 +448,19 @@ async function rowCounts(): Promise<Record<string, number>> {
 
 // ── The files the test makes ────────────────────────────────────────────────────────────────────────────────────
 
-/** A real one-page PDF of a few hundred bytes, with one line of text (Helvetica), its cross-reference table exact. */
+/** The least size of the page's content stream, so that every PDF the test makes is about 70 KB. */
+const PDF_STREAM_MIN_BYTES = 70 * 1024;
+const PDF_FILLER = '% relleno para que el archivo no sea diminuto\n';
+
+/**
+ * A real one-page PDF of about 70 KB, with one line of text (Helvetica), its `/Length` and cross-reference table
+ * exact. A file of a few hundred bytes is not a realistic informe, so the content stream carries comment lines after
+ * its text operators (a `%` comment is legal there and draws nothing) until the file is big enough to be a realistic
+ * file. Still well under one piece of the upload.
+ */
 function makePdf(line: string): Buffer {
-  const content = `BT /F1 18 Tf 24 100 Td (${line.replace(/[()\\]/g, '')}) Tj ET`;
+  let content = `BT /F1 18 Tf 24 100 Td (${line.replace(/[()\\]/g, '')}) Tj ET\n`;
+  while (Buffer.byteLength(content, 'latin1') < PDF_STREAM_MIN_BYTES) content += PDF_FILLER;
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',

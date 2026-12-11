@@ -9,23 +9,31 @@
  * school (always off); `directivo` and `directivoSecondary` are the equipo directivo of each, `docente` a docente of
  * the primary school, `consultorAssigned` the consultor assigned to it, `admin` the FNE admin.
  *
+ * WAITING. Nothing waits for the network to go quiet (the signed-in frame never does) and nothing waits a fixed
+ * time. Every page load and every click that asks the server waits for the answers the page really asks for
+ * (`waitForResponse` on their paths), and then for what the page draws from them; every assertion keeps the
+ * default expect timeout, so a wrong locator fails in seconds with its name. Each test has 90 seconds.
+ *
  * DATABASE ACCESS. The Diseño 2027 tables, the switch and the notice ledger grant nothing to the service role (only
  * their own functions and the admin's row rules reach them), so a supabase service client cannot read them. Like
- * assessment-delivery.spec.ts, this spec reads and cleans through a direct connection (SUPABASE_DB_URL), and refuses
- * anything but a local stack.
+ * assessment-delivery.spec.ts, this spec reads, arranges and cleans through a direct connection (SUPABASE_DB_URL).
+ * `sql()`, the one function that opens a connection, refuses anything but a local stack before it makes the client.
  *
- * THE 2026 CONTEXT. The seed (scripts/ci/seed-e2e.mjs) gives the primary school no contexto transversal.
- * assessment-delivery.spec.ts adds one (one course, a docente a cargo) and leaves it. So the spec reads what the
- * database holds when it reaches the «on» test: with a 2026 context it proves S1 / S2 in full; without one it proves
- * the "no 2026 context" state instead. The annotation `diseno-2027-branch` says which ran.
+ * THE 2026 CONTEXT. The seed (scripts/ci/seed-e2e.mjs) gives the primary school no contexto transversal. When the
+ * primary school has none, `beforeAll` arranges it with the same rows, ids and values that
+ * assessment-delivery.spec.ts writes (one context, one course, the docente a cargo), so the two specs agree in
+ * either order; when it has one, it is left as it is. S1 / S2 therefore always run in full.
+ *
+ * REPEATED RUNS. The 2027 rows (school year, courses, assignments, ground log) cannot be removed while the school
+ * exists: their own guard refuses it, the table owner included. Nothing outside Diseño 2027 reads them, so they
+ * stay, and the walk test reads the state first and continues from it: no 2027 year (a fresh stack) runs the whole
+ * walk from «Preparar 2027»; a year still in preparation continues from where it stopped; a confirmed year is
+ * checked as confirmed. The annotation `diseno-2027-branch` says which ran.
  *
  * WHAT IT LEAVES. Every fixture school's switch is off at the end (afterAll, also after a failure); the event 23
- * ledger rows of both fixture schools and their bell notifications are removed (before and after). The 2027 rows
- * (school year, courses, assignments, ground log) cannot be removed while the school exists: their own guard refuses
- * it, the table owner included. Nothing outside Diseño 2027 reads them, so they stay; a second run therefore needs a
- * fresh local stack, and the «on» test says so plainly if it finds a 2027 year already there.
+ * ledger rows of both fixture schools and their bell notifications are removed before and after.
  */
-import { test, expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Browser, type BrowserContext, type Locator, type Page, type Response } from '@playwright/test';
 import pg from 'pg';
 import { E2E_SCHOOL, E2E_SCHOOL_SECONDARY, E2E_USERS, ensureStorageState, type FixtureKey } from './helpers/auth';
 
@@ -33,9 +41,16 @@ const PRIMARY = E2E_SCHOOL.id;
 const SECONDARY = E2E_SCHOOL_SECONDARY.id;
 const FIXTURE_SCHOOLS = [PRIMARY, SECONDARY];
 const DESIGN_YEAR = 2027;
+const TEST_TIMEOUT = 90_000;
 
 const CONTEXT_PATH = '/school/transversal-context';
-const STATUS_PATH = '/api/school/diseno-2027/status';
+const CONTEXT_API = '/api/school/transversal-context';
+const QUESTIONS_API = '/api/school/transversal-context/questions';
+const CUSTOM_API = '/api/school/transversal-context/custom-responses';
+const VIA_API = '/api/school/transversal-context/via-responsibles';
+const COMPLETION_API = '/api/school/completion-status';
+const D27_API = '/api/school/diseno-2027';
+const STATUS_PATH = `${D27_API}/status`;
 const LEGADOS_PATH = '/diseno/legados';
 const LEGADOS_API = '/api/diseno/legados';
 const NOT_FOUND_BODY = { error: 'No encontrado' };
@@ -46,21 +61,29 @@ const EVENT_23_TYPE = 'diseno_activado';
 const EVENT_23_TITLE = 'Diseño 2027 ya está disponible en tu colegio: prepara el Contexto Transversal 2027';
 const EVENT_23_DESCRIPTION = `Diseño 2027 está activo en ${E2E_SCHOOL.name}: ya puedes preparar el Contexto Transversal 2027 desde la página Contexto Transversal.`;
 
-/** The roles a course accepts (utils/roleUtils.ts TEACHING_ELIGIBLE_ROLES): who the 2027 tab offers. */
-const TEACHING_ELIGIBLE = ['docente', 'admin', 'consultor', 'equipo_directivo', 'lider_generacion', 'lider_comunidad'];
+/** The 2027 tab's name (Contexto2027Pestanas). */
+const TAB_PREPARING = '2027 · en preparación';
+const TAB_CONFIRMED = '2027';
 
-const DB_URL = process.env.SUPABASE_DB_URL ?? '';
+/** The fixed synthetic rows assessment-delivery.spec.ts writes for the primary school's 2026 context. */
+const deliveryId = (n: number) => `de110000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-function assertLocalStack(): void {
+// ── The local stack and the database ───────────────────────────────────────────────────────────────────────────
+
+function assertLocalStack(): string {
+  const db = process.env.SUPABASE_DB_URL ?? '';
   const api = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
-  if (!DB_URL || !api) throw new Error('SUPABASE_DB_URL and NEXT_PUBLIC_SUPABASE_URL must name the local stack');
-  if (![DB_URL, api].every((url) => ['localhost', '127.0.0.1'].includes(new URL(url).hostname))) {
+  if (!db || !api) throw new Error('SUPABASE_DB_URL and NEXT_PUBLIC_SUPABASE_URL must name the local stack');
+  if (![db, api].every((url) => ['localhost', '127.0.0.1'].includes(new URL(url).hostname))) {
     throw new Error('Synthetic local stack only');
   }
+  return db;
 }
 
+/** The only way this spec reaches the database: the local-stack check comes first, before any client exists. */
 async function sql<T = Record<string, unknown>>(query: string, values: unknown[] = []): Promise<T[]> {
-  const client = new pg.Client({ connectionString: DB_URL });
+  const connectionString = assertLocalStack();
+  const client = new pg.Client({ connectionString });
   await client.connect();
   try {
     return (await client.query(query, values)).rows as T[];
@@ -69,8 +92,37 @@ async function sql<T = Record<string, unknown>>(query: string, values: unknown[]
   }
 }
 
-/** Text compared without any whitespace, so a line break laid out differently does not count as a change. */
-const squash = (text: string) => text.replace(/\s+/g, '');
+/** The primary school's 2026 context: left as it is, or arranged exactly as assessment-delivery.spec.ts does. */
+async function ensure2026Context(): Promise<'kept' | 'arranged'> {
+  const [{ n }] = await sql<{ n: number }>(
+    'SELECT count(*)::int AS n FROM public.school_transversal_context WHERE school_id = $1',
+    [PRIMARY]
+  );
+  if (n > 0) return 'kept';
+  const teacher = await userId('docente');
+  await sql(
+    `INSERT INTO school_transversal_context
+       (id,school_id,total_students,grade_levels,courses_per_level,implementation_year_2026,period_system)
+     VALUES($1,$2,100,ARRAY['1_basico'],'{"1_basico":1}',2,'semestral') ON CONFLICT(id) DO NOTHING`,
+    [deliveryId(1), PRIMARY]
+  );
+  await sql(
+    "INSERT INTO ab_grades(id,name,sort_order,is_always_gt) VALUES(991171,'Nivel sintético de entrega',991171,true) ON CONFLICT(id) DO NOTHING"
+  );
+  await sql(
+    `INSERT INTO school_course_structure(id,school_id,context_id,grade_level,course_name,grade_id)
+     VALUES($1,$2,$3,'1_basico','Curso sintético de entrega',991171) ON CONFLICT(id) DO NOTHING`,
+    [deliveryId(2), PRIMARY, deliveryId(1)]
+  );
+  await sql(
+    `INSERT INTO school_course_docente_assignments(course_structure_id,docente_id,is_active)
+     SELECT $1::uuid,$2::uuid,true
+      WHERE NOT EXISTS (SELECT 1 FROM school_course_docente_assignments
+                         WHERE course_structure_id = $1::uuid AND is_active)`,
+    [deliveryId(2), teacher]
+  );
+  return 'arranged';
+}
 
 /** Switches off both fixture schools and removes event 23's ledger rows and bells for them. */
 async function resetSwitchesAndNotices(): Promise<void> {
@@ -153,41 +205,195 @@ async function bellsFor(users: string[]) {
   );
 }
 
-async function yearRows() {
-  return sql<{ id: string; status: string; stage_confirmed: boolean; programme_stage: number }>(
-    'SELECT id::text AS id, status, stage_confirmed, programme_stage FROM public.diseno_school_year WHERE school_id = $1 AND year = $2',
+interface YearRow {
+  id: string;
+  status: 'preparing' | 'confirmed';
+  stage_confirmed: boolean;
+  programme_stage: number;
+  confirmed_at: Date | null;
+}
+
+async function yearRows(): Promise<YearRow[]> {
+  return sql<YearRow>(
+    `SELECT id::text AS id, status, stage_confirmed, programme_stage, confirmed_at
+       FROM public.diseno_school_year WHERE school_id = $1 AND year = $2`,
     [PRIMARY, DESIGN_YEAR]
   );
 }
 
-async function activeAssignments(schoolYearId: string) {
-  return sql<{ course: string; person: string }>(
+async function activeAssignments(schoolYearId: string): Promise<{ course: string; person: string | null }[]> {
+  const rows = await sql<{ course: string; person: string | null }>(
     `SELECT course_year_id::text AS course, person_id::text AS person FROM public.diseno_assignment
-      WHERE school_year_id = $1 AND is_active AND course_year_id IS NOT NULL ORDER BY 1`,
+      WHERE school_year_id = $1 AND is_active AND course_year_id IS NOT NULL`,
+    [schoolYearId]
+  );
+  return rows.sort((a, b) => (a.course < b.course ? -1 : a.course > b.course ? 1 : 0));
+}
+
+/** The 2027 courses of a year, each with the one active docente of its 2026 course (null when not exactly one). */
+async function courseYears(schoolYearId: string): Promise<{ id: string; person2026: string | null }[]> {
+  return sql<{ id: string; person2026: string | null }>(
+    `SELECT cy.id::text AS id,
+            (SELECT CASE WHEN count(*) = 1 THEN min(a.docente_id::text) END
+               FROM public.school_course_docente_assignments a
+              WHERE a.course_structure_id = cy.legacy_course_id AND a.is_active) AS person2026
+       FROM public.diseno_course_year cy WHERE cy.school_year_id = $1`,
     [schoolYearId]
   );
 }
 
+// ── What the 2027 tab reads (lib/diseno/ground/shapes.ts, the fields this spec uses) ─────────────────────────────
+
+interface PersonRef {
+  id: string;
+  name: string;
+}
+interface Assigned {
+  id: string;
+  personId: string | null;
+  personName: string;
+}
+interface CourseRow {
+  id: string;
+  disposition: 'continues' | 'opens' | 'closes';
+  person2026: PersonRef | null;
+  assignment: Assigned | null;
+}
+interface ViaRow {
+  area: string;
+  person2026: PersonRef | null;
+  assignment: Assigned | null;
+}
+interface YearAnswer {
+  has2026Context: boolean;
+  canWrite: boolean;
+  year: {
+    id: string;
+    status: 'preparing' | 'confirmed';
+    programmeStage: number;
+    stageConfirmed: boolean;
+    stage2026: number | null;
+    confirmedAt: string | null;
+  } | null;
+  courses: CourseRow[];
+  vias: ViaRow[];
+}
+interface CandidatesAnswer {
+  courses: PersonRef[];
+  vias: PersonRef[];
+}
+interface Loaded {
+  year: YearAnswer;
+  candidates: CandidatesAnswer | null;
+}
+
+/** The person the tab shows in a row's select (Contexto2027 `effective`, before any unsaved choice). */
+function shownChoice(row: CourseRow | ViaRow, pool: PersonRef[]): string {
+  if (row.assignment?.personId) return row.assignment.personId;
+  if (!row.assignment && row.person2026 && pool.some((p) => p.id === row.person2026!.id)) return row.person2026.id;
+  return '';
+}
+
+// ── Waiting for what the page asks and draws ───────────────────────────────────────────────────────────────────
+
+/** The next answer to `method path` in this page (the path without its query). Registered before the action. */
+function answer(page: Page, path: string, method = 'GET'): Promise<Response> {
+  const waiting = page.waitForResponse((r) => r.request().method() === method && new URL(r.url()).pathname === path);
+  waiting.catch(() => undefined);
+  return waiting;
+}
+
+/** One load of the 2027 tab: GET year, and for a writer with a year GET candidates (Contexto2027 `load`). */
+function nextLoad(page: Page, withCandidates: boolean): Promise<Loaded> {
+  const year = answer(page, `${D27_API}/year`);
+  const candidates = withCandidates ? answer(page, `${D27_API}/candidates`) : null;
+  const loaded = (async () => {
+    const y = await year;
+    expect(y.status(), `GET ${D27_API}/year`).toBe(200);
+    const yearBody = (await y.json()) as YearAnswer;
+    let candidatesBody: CandidatesAnswer | null = null;
+    if (candidates) {
+      const c = await candidates;
+      expect(c.status(), `GET ${D27_API}/candidates`).toBe(200);
+      candidatesBody = (await c.json()) as CandidatesAnswer;
+    }
+    return { year: yearBody, candidates: candidatesBody };
+  })();
+  loaded.catch(() => undefined);
+  return loaded;
+}
+
+/** Today's status banner, drawn once the page has its context answer (both of its words). */
+const banner = (page: Page) => page.getByText(/^(Contexto Estructural|Cuestionario pendiente)$/).first();
+
 /**
- * Opens the Contexto Transversal page and waits for the page's one status question and for today's banner.
- * Returns the status the page got (200 on, 404 off or not the caller's).
+ * Today's 2026 content: the outermost element that holds the banner and not the page's title. With the switch off
+ * it is the plain box under the title; on, the same box carries `contexto-2026` and the tabpanel wiring.
  */
-async function openContexto(page: Page, query = ''): Promise<number> {
-  const status = page.waitForResponse(
-    (r) => r.url().includes(STATUS_PATH) && r.request().method() === 'GET',
-    { timeout: 60_000 }
-  );
-  await page.goto(`${CONTEXT_PATH}${query}`);
-  const answer = await status;
-  await expect(page.getByText(/^(Contexto Estructural|Cuestionario pendiente)$/).first()).toBeVisible({ timeout: 60_000 });
-  return answer.status();
+function content2026(page: Page): Locator {
+  return page
+    .locator('div')
+    .filter({ has: page.getByText(/^(Contexto Estructural|Cuestionario pendiente)$/) })
+    .filter({ hasNot: page.locator('h1', { hasText: 'Contexto Transversal' }) })
+    .first();
+}
+
+const normalise = (text: string) => text.replace(/\s+/g, ' ').trim();
+
+interface OpenOptions {
+  query?: string;
+  /** Also wait for everything today's 2026 content of a writer draws (questions, answers, badges, vías). */
+  full?: boolean;
+  /** The switch is on for the school: wait for the 2027 tab's load, as a writer or as a reader. */
+  on?: 'writer' | 'reader';
+  /** A writer's 2027 tab asks for candidates only when a 2027 year exists. */
+  yearExists?: boolean;
+}
+
+/**
+ * Opens the Contexto Transversal page and waits for what it asks: the status question, the 2026 context and, as
+ * asked, the rest of today's content and the 2027 tab's load. Returns the status answer and the 2027 load.
+ */
+async function openContexto(page: Page, options: OpenOptions = {}): Promise<{ status: number; loaded: Loaded | null }> {
+  const status = answer(page, STATUS_PATH);
+  const context = answer(page, CONTEXT_API);
+  const rest = options.full ? [QUESTIONS_API, CUSTOM_API, COMPLETION_API, VIA_API].map((path) => answer(page, path)) : [];
+  const loaded = options.on ? nextLoad(page, options.on === 'writer' && options.yearExists === true) : null;
+
+  await page.goto(`${CONTEXT_PATH}${options.query ?? ''}`);
+  const statusAnswer = await status;
+  expect((await context).status(), `GET ${CONTEXT_API}`).toBe(200);
+  await expect(banner(page)).toBeVisible();
+  if (options.full) {
+    const [questions, custom, completion, via] = await Promise.all(rest);
+    expect(questions.status(), `GET ${QUESTIONS_API}`).toBe(200);
+    expect(custom.status(), `GET ${CUSTOM_API}`).toBe(200);
+    expect(completion.status(), `GET ${COMPLETION_API}`).toBe(200);
+    // The completion badges are set last by today's page, after the questions and the answers.
+    await expect(page.getByText('Preguntas de Contexto', { exact: true })).toBeVisible();
+    if (via.ok()) {
+      const vias = ((await via.json()) as { vias?: unknown[] }).vias ?? [];
+      if (vias.length > 0) await expect(page.getByTestId('via-responsibles-section')).toBeVisible();
+    } else {
+      await expect(page.getByTestId('via-responsibles-error')).toBeVisible();
+    }
+  }
+  return { status: statusAnswer.status(), loaded: loaded ? await loaded : null };
 }
 
 async function expectNotFound(page: Page, path: string): Promise<void> {
   const response = await page.goto(path);
   expect(response?.status(), `${path} must be not found`).toBe(404);
-  await expect(page.getByText(NOT_FOUND_TEXT)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(NOT_FOUND_TEXT)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Legados', exact: true })).toHaveCount(0);
+}
+
+async function openLegados(page: Page): Promise<void> {
+  const list = answer(page, LEGADOS_API);
+  await page.goto(LEGADOS_PATH);
+  expect((await list).status(), `GET ${LEGADOS_API}`).toBe(200);
+  await expect(page.getByRole('heading', { name: 'Legados', exact: true })).toBeVisible();
+  await expect(page.getByText('Los colegios y el estado de Diseño 2027 en cada uno.')).toBeVisible();
 }
 
 /**
@@ -196,10 +402,10 @@ async function expectNotFound(page: Page, path: string): Promise<void> {
  */
 async function expectLegadosEntry(page: Page, shown: boolean): Promise<void> {
   const sidebar = page.getByTestId('global-sidebar');
-  await expect(sidebar.locator(`a[href="${CONTEXT_PATH}"]`)).toBeVisible({ timeout: 60_000 });
+  await expect(sidebar.locator(`a[href="${CONTEXT_PATH}"]`)).toBeVisible();
   const entry = sidebar.locator(`a[href="${LEGADOS_PATH}"]`);
   if (shown) {
-    await expect(entry).toBeVisible({ timeout: 60_000 });
+    await expect(entry).toBeVisible();
     await expect(entry).toContainText('Legados');
   } else {
     await expect(entry).toHaveCount(0);
@@ -209,14 +415,28 @@ async function expectLegadosEntry(page: Page, shown: boolean): Promise<void> {
 }
 
 const yearTabs = (page: Page) => page.getByRole('tablist', { name: 'Año del contexto transversal' });
-const panel2027 = (page: Page) => page.getByRole('tabpanel', { name: '2027', exact: true });
+const tab2026 = (page: Page) => yearTabs(page).getByRole('tab', { name: '2026', exact: true });
+const tab2027 = (page: Page) => yearTabs(page).getByRole('tab', { name: /^2027/ });
+/** The 2027 panel, found by its test id; its tie to the tab is asserted apart (expectTiedTo). */
+const panel2027 = (page: Page) => page.getByTestId('contexto-2027');
+
+/** The panel is the one the tab controls and is named by that tab. */
+async function expectTiedTo(panel: Locator, tab: Locator): Promise<void> {
+  const tabId = await tab.getAttribute('id');
+  const controls = await tab.getAttribute('aria-controls');
+  expect(tabId, 'the tab has an id').toBeTruthy();
+  expect(controls, 'the tab names the panel it controls').toBeTruthy();
+  await expect(panel).toHaveAttribute('role', 'tabpanel');
+  await expect(panel).toHaveAttribute('id', controls!);
+  await expect(panel).toHaveAttribute('aria-labelledby', tabId!);
+}
 
 function legadosRow(page: Page, schoolId: number): Locator {
   return page.locator(`[data-testid="legados-fila"][data-school-id="${schoolId}"]`);
 }
 
 test.describe('Diseño 2027, release 1: the switch, the 2027 tab and «Legados»', () => {
-  test.describe.configure({ mode: 'serial', timeout: 300_000 });
+  test.describe.configure({ mode: 'serial' });
 
   const sessions = new Map<FixtureKey, { context: BrowserContext; page: Page }>();
   async function as(browser: Browser, key: FixtureKey): Promise<Page> {
@@ -230,12 +450,13 @@ test.describe('Diseño 2027, release 1: the switch, the 2027 tab and «Legados»
   }
 
   let ids: Record<'admin' | 'directivo' | 'docente', string>;
+  let context2026: 'kept' | 'arranged';
   let before2026: unknown;
   let offText = '';
   let assignmentsAfterConfirm = 0;
 
   test.beforeAll(async () => {
-    assertLocalStack();
+    context2026 = await ensure2026Context();
     await resetSwitchesAndNotices();
     ids = { admin: await userId('admin'), directivo: await userId('directivo'), docente: await userId('docente') };
     before2026 = await todaysRows();
@@ -243,7 +464,7 @@ test.describe('Diseño 2027, release 1: the switch, the 2027 tab and «Legados»
 
   test.afterAll(async () => {
     try {
-      if (DB_URL) await resetSwitchesAndNotices();
+      await resetSwitchesAndNotices();
     } finally {
       for (const { context } of sessions.values()) await context.close().catch(() => undefined);
       sessions.clear();
@@ -251,23 +472,32 @@ test.describe('Diseño 2027, release 1: the switch, the 2027 tab and «Legados»
   });
 
   test('S20 off: no tabs, the status route and «Legados» are not found, no menu entry', async ({ browser }) => {
+    test.setTimeout(TEST_TIMEOUT);
     expect(await switchStates()).toEqual({ [PRIMARY]: false, [SECONDARY]: false });
 
     const directivo = await as(browser, 'directivo');
-    expect(await openContexto(directivo)).toBe(404);
+    const opened = await openContexto(directivo, { full: true });
+    expect(opened.status).toBe(404);
+    // The fixtures use today's look; the 2026 comparison below reads today's layout.
+    await expect(directivo.locator('html')).not.toHaveAttribute('data-look', 'nuevo');
     await expect(yearTabs(directivo)).toHaveCount(0);
     await expect(directivo.getByRole('tab', { name: /^2027/ })).toHaveCount(0);
+    await expect(panel2027(directivo)).toHaveCount(0);
+    await expect(directivo.getByTestId('contexto-2026')).toHaveCount(0);
     await expect(directivo.getByRole('button', { name: 'Preparar 2027' })).toHaveCount(0);
     await expectLegadosEntry(directivo, false);
+
+    // Today's 2026 content as it is with the switch off, every part of it drawn: kept for S1.
+    const content = content2026(directivo);
+    await expect(content).toBeVisible();
+    expect(await content.getAttribute('data-testid')).toBeNull();
+    offText = normalise(await content.innerText());
+    expect(offText).not.toBe('');
+    expect(offText).toContain('Preguntas de Contexto');
 
     const status = await directivo.request.get(`${STATUS_PATH}?school_id=${PRIMARY}`);
     expect(status.status()).toBe(404);
     expect(await status.json()).toEqual(NOT_FOUND_BODY);
-
-    // Today's page as it is with the switch off: kept to compare the 2026 tab with it later (S1).
-    await directivo.waitForLoadState('networkidle');
-    offText = squash(await directivo.getByRole('main').innerText());
-    expect(offText.length).toBeGreaterThan(0);
 
     for (const key of ['directivo', 'docente', 'consultorAssigned'] as const) {
       const page = await as(browser, key);
@@ -282,11 +512,13 @@ test.describe('Diseño 2027, release 1: the switch, the 2027 tab and «Legados»
     browser,
     request,
   }) => {
+    test.setTimeout(TEST_TIMEOUT);
+    const cronSecret = process.env.CRON_SECRET ?? '';
+    expect(cronSecret, 'CRON_SECRET must be set for the cron call').not.toBe('');
+
     const admin = await as(browser, 'admin');
-    await admin.goto(LEGADOS_PATH);
-    await expect(admin.getByRole('heading', { name: 'Legados', exact: true })).toBeVisible({ timeout: 60_000 });
-    await expect(admin.getByText('Los colegios y el estado de Diseño 2027 en cada uno.')).toBeVisible();
-    await expect(admin.getByRole('columnheader', { name: 'Diseño 2027', exact: true })).toBeVisible({ timeout: 60_000 });
+    await openLegados(admin);
+    await expect(admin.getByRole('columnheader', { name: 'Diseño 2027', exact: true })).toBeVisible();
 
     const row = legadosRow(admin, PRIMARY);
     await expect(row).toContainText(E2E_SCHOOL.name);
@@ -302,16 +534,15 @@ test.describe('Diseño 2027, release 1: the switch, the 2027 tab and «Legados»
     await expect(dialog).toContainText(
       'El equipo directivo del colegio recibirá un aviso y un correo para preparar el Contexto Transversal 2027.'
     );
-    const put = admin.waitForResponse(
-      (r) => r.url().endsWith(`${LEGADOS_API}/${PRIMARY}`) && r.request().method() === 'PUT',
-      { timeout: 90_000 }
-    );
+    const put = answer(admin, `${LEGADOS_API}/${PRIMARY}`, 'PUT');
+    const relist = answer(admin, LEGADOS_API);
     await dialog.getByRole('button', { name: 'Activar', exact: true }).click();
-    const answer = await put;
-    expect(answer.status()).toBe(200);
-    expect(await answer.json()).toEqual({ enabled: true, changed: true });
+    const switched = await put;
+    expect(switched.status()).toBe(200);
+    expect(await switched.json()).toEqual({ enabled: true, changed: true });
+    expect((await relist).status()).toBe(200);
     await expect(dialog).toHaveCount(0);
-    await expect(row.getByText('Activo', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(row.getByText('Activo', { exact: true })).toBeVisible();
     await expect(toggle).toBeChecked();
     expect(await switchStates()).toEqual({ [PRIMARY]: true, [SECONDARY]: false });
 
@@ -337,9 +568,7 @@ test.describe('Diseño 2027, release 1: the switch, the 2027 tab and «Legados»
 
     // A second delivery run (the hourly job, called with its secret) adds nothing.
     expect((await request.get('/api/cron/diseno-daily')).status()).toBe(401);
-    const cron = await request.get('/api/cron/diseno-daily', {
-      headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` },
-    });
+    const cron = await request.get('/api/cron/diseno-daily', { headers: { Authorization: `Bearer ${cronSecret}` } });
     expect(cron.status()).toBe(200);
     expect(await bellsFor(directivos)).toEqual(directivos.map((id) => ({ id, n: 1 })));
     expect((await ledgerFor(PRIMARY)).map((r) => r.recipient)).toEqual(directivos);
@@ -356,72 +585,95 @@ test.describe('Diseño 2027, release 1: the switch, the 2027 tab and «Legados»
     expect(await ledgerFor(SECONDARY)).toEqual([]);
   });
 
-  test('S1 S2 S24 on: the directivo prepares and confirms 2027; the consultor reads it; the other school sees nothing', async ({
+  test('S1 S2 on: the directivo sees 2026 as before, prepares and confirms 2027, from whatever state it finds', async ({
     browser,
   }) => {
-    const [context] = await sql<{ implementation_year_2026: number | null }>(
-      `SELECT implementation_year_2026 FROM public.school_transversal_context
-        WHERE school_id = $1 ORDER BY created_at DESC LIMIT 1`,
-      [PRIMARY]
-    );
-    const hasContext = context !== undefined;
+    test.setTimeout(TEST_TIMEOUT);
+    // The state first: the 2027 rows of an earlier run cannot be removed, so the walk continues from them.
+    const yearBefore = await yearRows();
+    const branch: 'whole walk' | 'continued' | 'already confirmed' =
+      yearBefore.length === 0 ? 'whole walk' : yearBefore[0].status === 'preparing' ? 'continued' : 'already confirmed';
     test.info().annotations.push({
       type: 'diseno-2027-branch',
-      description: hasContext ? 'primary school has a 2026 context: full S1/S2' : 'no 2026 context: S1/S2 not reachable',
+      description: `${branch}; 2026 context ${context2026 === 'arranged' ? 'arranged by this spec' : 'already there'}`,
     });
-    expect(
-      await yearRows(),
-      'the primary school already has a 2027 year from an earlier run: its rows cannot be removed, use a fresh local stack'
-    ).toEqual([]);
 
     const directivo = await as(browser, 'directivo');
-    expect(await openContexto(directivo)).toBe(200);
+    const opened = await openContexto(directivo, { full: true, on: 'writer', yearExists: branch !== 'whole walk' });
+    expect(opened.status).toBe(200);
+    let { year: answer2027, candidates } = opened.loaded!;
+    expect(answer2027).toMatchObject({ has2026Context: true, canWrite: true });
+
+    // The tabs, «2026» selected.
     await expect(yearTabs(directivo)).toBeVisible();
-    const tab2026 = directivo.getByRole('tab', { name: '2026', exact: true });
-    const tab2027 = directivo.getByRole('tab', { name: '2027 · en preparación', exact: true });
-    await expect(tab2026).toHaveAttribute('aria-selected', 'true');
-    await expect(tab2027).toHaveAttribute('aria-selected', 'false');
-    // The 2026 tab is today's page: its text is the page's text with the switch off (S20 kept it).
-    const part2026 = directivo.getByTestId('contexto-2026');
-    await expect
-      .poll(async () => offText.includes(squash(await part2026.innerText())), { timeout: 30_000 })
-      .toBe(true);
+    await expect(tab2026(directivo)).toHaveAttribute('aria-selected', 'true');
+    await expect(tab2027(directivo)).toHaveAttribute('aria-selected', 'false');
+    await expect(tab2027(directivo)).toHaveAccessibleName(branch === 'already confirmed' ? TAB_CONFIRMED : TAB_PREPARING);
+
+    // S1: the 2026 tab is today's content, the same box with the same text as with the switch off.
+    const content = content2026(directivo);
+    await expect(content).toHaveAttribute('data-testid', 'contexto-2026');
+    expect(offText, 'the S20 test kept the 2026 text').not.toBe('');
+    expect(normalise(await content.innerText())).toBe(offText);
+    await expectTiedTo(content, tab2026(directivo));
     await expectLegadosEntry(directivo, false);
 
-    await tab2027.click();
-    await expect(tab2027).toHaveAttribute('aria-selected', 'true');
-    await expect(part2026).toBeHidden();
+    // With «2026» selected, the 2027 panel is mounted and not visible (the real style sheet), nor any text in it.
     const panel = panel2027(directivo);
+    const marker = panel.getByText(branch === 'whole walk' ? '2027 aún no está en preparación' : 'Etapa del programa en 2027', {
+      exact: true,
+    });
+    await expect(panel).toHaveCount(1);
+    await expect(marker).toHaveCount(1);
+    await expect(panel).toBeHidden();
+    await expect(marker).toBeHidden();
+    await expect(content).toBeVisible();
+    await expect(banner(directivo)).toBeVisible();
+
+    // The 2027 tab: 2026 hidden, 2027 shown; back; and 2027 again.
+    await tab2027(directivo).click();
+    await expect(tab2027(directivo)).toHaveAttribute('aria-selected', 'true');
+    await expect(tab2026(directivo)).toHaveAttribute('aria-selected', 'false');
+    await expect(content).toBeHidden();
+    await expect(banner(directivo)).toBeHidden();
+    await expect(panel).toBeVisible();
+    await expect(marker).toBeVisible();
+    await expectTiedTo(panel, tab2027(directivo));
+    await expect(panel).toHaveAccessibleName(branch === 'already confirmed' ? TAB_CONFIRMED : TAB_PREPARING);
+    await tab2026(directivo).click();
+    await expect(tab2026(directivo)).toHaveAttribute('aria-selected', 'true');
+    await expect(content).toBeVisible();
+    await expect(panel).toBeHidden();
+    await expect(marker).toBeHidden();
+    await tab2027(directivo).click();
     await expect(panel).toBeVisible();
 
-    if (!hasContext) {
-      await expect(panel.getByText('Todavía no se puede preparar 2027', { exact: true })).toBeVisible({ timeout: 30_000 });
-      await expect(
-        panel.getByText(
-          'Este colegio aún no tiene su contexto transversal 2026. Cuando el equipo directivo lo complete, se podrá preparar 2027 a partir de él.'
-        )
-      ).toBeVisible();
-      await expect(panel.getByRole('button', { name: 'Preparar 2027' })).toHaveCount(0);
-      const prepare = await directivo.request.post('/api/school/diseno-2027/prepare', { data: { school_id: PRIMARY } });
-      expect(prepare.status()).toBe(400);
-      expect((await prepare.json()).code).toBe('no_context');
-      expect(await yearRows()).toEqual([]);
-    } else {
-      // S1: nothing is copied or assigned until «Preparar 2027».
-      await expect(panel.getByText('2027 aún no está en preparación', { exact: true })).toBeVisible({ timeout: 30_000 });
+    const confirmButton = panel.getByRole('button', { name: 'Confirmar asignación 2027', exact: true });
+
+    if (branch === 'whole walk') {
+      // S1: nothing is copied or assigned until «Preparar 2027» (a plain database read: no 2027 row before).
+      expect(yearBefore).toEqual([]);
       await expect(
         panel.getByText(
           'Al preparar 2027 se copian los cursos de 2026 y se propone la etapa del programa un año más arriba. Después elige quién queda a cargo de cada curso. Nada cambia en 2026 ni en sus registros.'
         )
       ).toBeVisible();
-      expect(await yearRows()).toEqual([]);
+      const prepared = answer(directivo, `${D27_API}/prepare`, 'POST');
+      const loaded = nextLoad(directivo, true);
       await panel.getByRole('button', { name: 'Preparar 2027', exact: true }).click();
+      expect((await prepared).status(), `POST ${D27_API}/prepare`).toBe(200);
+      ({ year: answer2027, candidates } = await loaded);
       await expect(
         panel.getByText('Estás preparando 2027 a partir de 2026. Nada cambia en 2026 ni en sus registros.')
-      ).toBeVisible({ timeout: 30_000 });
+      ).toBeVisible();
 
       const [year] = await yearRows();
       expect(year).toMatchObject({ status: 'preparing', stage_confirmed: false });
+      const [context] = await sql<{ implementation_year_2026: number | null }>(
+        `SELECT implementation_year_2026 FROM public.school_transversal_context
+          WHERE school_id = $1 ORDER BY created_at DESC LIMIT 1`,
+        [PRIMARY]
+      );
       if (context.implementation_year_2026 !== null) {
         expect(year.programme_stage).toBe(Math.min(context.implementation_year_2026 + 1, 5));
         await expect(
@@ -429,81 +681,104 @@ test.describe('Diseño 2027, release 1: the switch, the 2027 tab and «Legados»
         ).toBeVisible();
       }
       expect(await activeAssignments(year.id)).toEqual([]);
-      await expect(panel.getByText(`Para 2027 se propone el año ${year.programme_stage}; falta confirmarlo.`)).toBeVisible();
-      await expect(panel.getByText('Etapa sin confirmar', { exact: true })).toBeVisible();
-      const confirmButton = panel.getByRole('button', { name: 'Confirmar asignación 2027', exact: true });
-      await expect(confirmButton).toBeDisabled();
-      await expect(panel.getByText('Para confirmar, primero confirme la etapa del programa.')).toBeVisible();
-
-      // The 2026 courses, each with its 2026 person offered as «Sigue a cargo» when that person may still be chosen.
-      const courses = await sql<{ id: string; person2026: string | null }>(
-        `SELECT cy.id::text AS id,
-                (SELECT CASE WHEN count(*) = 1 THEN min(a.docente_id::text) END
-                   FROM public.school_course_docente_assignments a
-                  WHERE a.course_structure_id = cy.legacy_course_id AND a.is_active) AS person2026
-           FROM public.diseno_course_year cy WHERE cy.school_year_id = $1 ORDER BY 1`,
-        [year.id]
-      );
       const [{ n: courses2026 }] = await sql<{ n: number }>(
         'SELECT count(*)::int AS n FROM public.school_course_structure WHERE school_id = $1',
         [PRIMARY]
       );
-      expect(courses.length).toBe(courses2026);
-      expect(courses.length, 'the 2026 context of the primary school has no course to assign').toBeGreaterThan(0);
-      const eligible = new Set(
-        (
-          await sql<{ id: string }>(
-            `SELECT DISTINCT user_id::text AS id FROM public.user_roles
-              WHERE school_id = $1 AND is_active IS TRUE AND role_type::text = ANY($2::text[])`,
-            [PRIMARY, TEACHING_ELIGIBLE]
-          )
-        ).map((r) => r.id)
-      );
-      await expect(panel.locator('[data-testid^="d27-curso-"]')).toHaveCount(courses.length);
-      for (const course of courses) {
-        const row = panel.getByTestId(`d27-curso-${course.id}`);
-        const select = row.getByRole('combobox');
-        if (course.person2026 && eligible.has(course.person2026)) {
-          await expect(row.getByText('Sigue a cargo', { exact: true })).toBeVisible();
-          await expect(select).toHaveValue(course.person2026);
-        } else {
-          await expect(row.getByText('Falta elegir', { exact: true })).toBeVisible();
-          await expect(select).toHaveValue('');
-        }
-      }
+      expect(answer2027.courses.length, 'one 2027 course for each 2026 course').toBe(courses2026);
+    }
 
-      // The stage is confirmed by hand.
-      await panel.getByRole('button', { name: 'Confirmar etapa', exact: true }).click();
-      await expect(panel.getByText('Etapa confirmada', { exact: true })).toBeVisible({ timeout: 30_000 });
+    if (branch !== 'already confirmed') {
+      // The stage, proposed one higher, confirmed by hand (unless an earlier run already did).
+      let [year] = await yearRows();
+      expect(year.status).toBe('preparing');
+      if (!year.stage_confirmed) {
+        await expect(panel.getByText(`Para 2027 se propone el año ${year.programme_stage}; falta confirmarlo.`)).toBeVisible();
+        await expect(panel.getByText('Etapa sin confirmar', { exact: true })).toBeVisible();
+        await expect(confirmButton).toBeDisabled();
+        await expect(panel.getByText('Para confirmar, primero confirme la etapa del programa.')).toBeVisible();
+        const staged = answer(directivo, `${D27_API}/stage`, 'POST');
+        const loaded = nextLoad(directivo, true);
+        await panel.getByRole('button', { name: 'Confirmar etapa', exact: true }).click();
+        expect((await staged).status(), `POST ${D27_API}/stage`).toBe(200);
+        ({ year: answer2027, candidates } = await loaded);
+        [year] = await yearRows();
+      }
+      await expect(panel.getByText('Etapa confirmada', { exact: true })).toBeVisible();
       await expect(panel.getByText(`Para 2027 quedó confirmado el año ${year.programme_stage}.`)).toBeVisible();
       await expect(confirmButton).toBeEnabled();
-      expect((await yearRows())[0]).toMatchObject({ stage_confirmed: true, status: 'preparing' });
+      expect(year).toMatchObject({ stage_confirmed: true, status: 'preparing' });
 
-      // A person for every course: the offered one kept, the first candidate where none is offered.
+      // Every 2027 course, each with its 2026 person offered as «Sigue a cargo» when that person may be chosen.
+      const dbCourses = await courseYears(year.id);
+      expect(answer2027.courses.map((c) => c.id).sort()).toEqual(dbCourses.map((c) => c.id).sort());
+      expect(answer2027.courses.length, 'the primary school has no 2027 course to assign').toBeGreaterThan(0);
+      for (const c of answer2027.courses) {
+        expect(c.person2026?.id ?? null, `the 2026 person of ${c.id}`).toBe(dbCourses.find((d) => d.id === c.id)!.person2026);
+      }
+      const coursePool = candidates!.courses;
+      const viaPool = candidates!.vias;
+      await expect(panel.locator('[data-testid^="d27-curso-"]')).toHaveCount(answer2027.courses.length);
+      const open = answer2027.courses.filter((c) => c.disposition !== 'closes');
+      for (const c of answer2027.courses) {
+        const row = panel.getByTestId(`d27-curso-${c.id}`);
+        if (c.disposition === 'closes') {
+          await expect(row.getByText('No sigue en 2027', { exact: true })).toBeVisible();
+          await expect(row.getByRole('combobox')).toHaveCount(0);
+          continue;
+        }
+        const shown = shownChoice(c, coursePool);
+        await expect(row.getByRole('combobox')).toHaveValue(shown);
+        const tag = row.getByTestId(`d27-tag-${c.id}`);
+        if (shown === '') await expect(tag).toHaveText('Falta elegir');
+        else if (shown === c.person2026?.id) await expect(tag).toHaveText('Sigue a cargo');
+        else await expect(tag).toHaveCount(0);
+      }
+
+      // A person for every open course: the shown one kept, the first candidate where none is shown.
       const chosen = new Map<string, string>();
-      for (const course of courses) {
-        const select = panel.getByTestId(`d27-curso-${course.id}`).getByRole('combobox');
-        if ((await select.inputValue()) === '') {
+      for (const c of open) {
+        const select = panel.getByTestId(`d27-curso-${c.id}`).getByRole('combobox');
+        if (shownChoice(c, coursePool) === '') {
           const options = await select
             .locator('option:not([disabled])')
             .evaluateAll((nodes) => nodes.map((node) => (node as HTMLOptionElement).value));
           expect(options.length, 'no candidate to put a cargo of a 2027 course').toBeGreaterThan(0);
           await select.selectOption(options[0]);
+          await expect(select).toHaveValue(options[0]);
         }
-        chosen.set(course.id, await select.inputValue());
+        chosen.set(c.id, await select.inputValue());
       }
-      await panel.getByRole('button', { name: 'Guardar', exact: true }).click();
-      await expect(panel.getByText('Cambios guardados.', { exact: true })).toBeVisible({ timeout: 30_000 });
-      await expect(panel.getByText(`${courses.length} de ${courses.length} cursos con persona a cargo`)).toBeVisible();
-      expect(await activeAssignments(year.id)).toEqual(
-        [...chosen.entries()].map(([course, person]) => ({ course, person })).sort((a, b) => a.course.localeCompare(b.course))
-      );
+      const pendingRows =
+        open.filter((c) => chosen.get(c.id) !== c.assignment?.personId).length +
+        answer2027.vias.filter((v) => {
+          const shown = shownChoice(v, viaPool);
+          return shown !== '' && shown !== v.assignment?.personId;
+        }).length;
+      const guardar = panel.getByRole('button', { name: 'Guardar', exact: true });
+      if (pendingRows > 0) {
+        await expect(guardar).toBeEnabled();
+        const loaded = nextLoad(directivo, true);
+        await guardar.click();
+        ({ year: answer2027, candidates } = await loaded);
+        await expect(panel.getByText('Cambios guardados.', { exact: true })).toBeVisible();
+      } else {
+        await expect(guardar).toBeDisabled();
+      }
+      await expect(panel.getByTestId('d27-cuenta')).toHaveText(`${open.length} de ${open.length} cursos con persona a cargo`);
+      const expectedAssignments = open
+        .map((c) => ({ course: c.id, person: chosen.get(c.id)! }))
+        .sort((a, b) => (a.course < b.course ? -1 : a.course > b.course ? 1 : 0));
+      expect(await activeAssignments(year.id)).toEqual(expectedAssignments);
 
       // Reload: the choices are kept.
-      expect(await openContexto(directivo)).toBe(200);
-      await expect(tab2026).toHaveAttribute('aria-selected', 'true');
-      await tab2027.click();
-      await expect(panel.getByText('Etapa confirmada', { exact: true })).toBeVisible({ timeout: 30_000 });
+      const reopened = await openContexto(directivo, { full: true, on: 'writer', yearExists: true });
+      expect(reopened.status).toBe(200);
+      ({ year: answer2027, candidates } = reopened.loaded!);
+      await expect(tab2026(directivo)).toHaveAttribute('aria-selected', 'true');
+      await tab2027(directivo).click();
+      await expect(panel).toBeVisible();
+      await expect(panel.getByText('Etapa confirmada', { exact: true })).toBeVisible();
       for (const [courseId, person] of chosen) {
         await expect(panel.getByTestId(`d27-curso-${courseId}`).getByRole('combobox')).toHaveValue(person);
       }
@@ -515,42 +790,101 @@ test.describe('Diseño 2027, release 1: the switch, the 2027 tab and «Legados»
       await expect(dialog).toContainText(
         'Se guardarán las personas elegidas y la asignación 2027 quedará confirmada. Nada cambia en 2026 ni en sus registros. Después podrá seguir cambiando a las personas a cargo.'
       );
+      const confirmed = answer(directivo, `${D27_API}/confirm`, 'POST');
+      const loaded = nextLoad(directivo, true);
       await dialog.getByRole('button', { name: 'Confirmar asignación', exact: true }).click();
-      await expect(panel.getByText('Asignación 2027 confirmada.', { exact: true })).toBeVisible({ timeout: 30_000 });
-      await expect(directivo.getByRole('tab', { name: '2027', exact: true })).toBeVisible();
-      await expect(panel.getByText(/^La asignación 2027 quedó confirmada el /)).toBeVisible();
-      expect((await yearRows())[0]).toMatchObject({ status: 'confirmed', stage_confirmed: true });
-      const confirmed = await activeAssignments(year.id);
-      expect(confirmed).toHaveLength(courses.length);
-      expect(confirmed.map((a) => a.person)).toEqual(confirmed.map((a) => chosen.get(a.course)));
-      assignmentsAfterConfirm = confirmed.length;
+      expect((await confirmed).status(), `POST ${D27_API}/confirm`).toBe(200);
+      ({ year: answer2027, candidates } = await loaded);
+      await expect(dialog).toHaveCount(0);
+      await expect(panel.getByText('Asignación 2027 confirmada.', { exact: true })).toBeVisible();
+      const [after] = await yearRows();
+      expect((await activeAssignments(after.id)).map((a) => a.person)).toEqual(expectedAssignments.map((a) => a.person));
     }
+
+    // The confirmed state (S1 end): the tab reads «2027», the date, the people can still be changed, and after a
+    // reload the saved choices are shown.
+    const expectConfirmed = async (loaded2027: Loaded) => {
+      const [year] = await yearRows();
+      expect(year).toMatchObject({ status: 'confirmed', stage_confirmed: true });
+      expect(year.confirmed_at).not.toBeNull();
+      await expect(tab2027(directivo)).toHaveAccessibleName(TAB_CONFIRMED);
+      await expect(panel).toHaveAccessibleName(TAB_CONFIRMED);
+      const date = await directivo.evaluate((iso) => new Date(iso).toLocaleDateString('es-CL'), year.confirmed_at!.toISOString());
+      await expect(panel.getByTestId('contexto-2027-aviso')).toHaveText(
+        `La asignación 2027 quedó confirmada el ${date}. Nada cambió en 2026 ni en sus registros.`
+      );
+      await expect(confirmButton).toHaveCount(0);
+      await expect(
+        panel.getByText('Las personas a cargo se pueden seguir cambiando: cada cambio se guarda con «Guardar».')
+      ).toBeVisible();
+      await expect(panel.getByRole('button', { name: 'Guardar', exact: true })).toBeVisible();
+      const saved = new Map((await activeAssignments(year.id)).map((a) => [a.course, a.person]));
+      const pool = loaded2027.candidates!.courses;
+      for (const c of loaded2027.year.courses.filter((row) => row.disposition !== 'closes')) {
+        expect(c.assignment?.personId ?? null, `the saved person of ${c.id}`).toBe(saved.get(c.id) ?? null);
+        const select = panel.getByTestId(`d27-curso-${c.id}`).getByRole('combobox');
+        await expect(select).toBeEnabled();
+        await expect(select).toHaveValue(shownChoice(c, pool));
+      }
+      return year;
+    };
+
+    if (branch === 'already confirmed') {
+      await expectConfirmed({ year: answer2027, candidates });
+      const reopened = await openContexto(directivo, { full: true, on: 'writer', yearExists: true });
+      expect(reopened.status).toBe(200);
+      await expect(tab2026(directivo)).toHaveAttribute('aria-selected', 'true');
+      await tab2027(directivo).click();
+      await expect(panel).toBeVisible();
+      await expectConfirmed(reopened.loaded!);
+    } else {
+      await expectConfirmed({ year: answer2027, candidates });
+    }
+
+    const [year] = await yearRows();
+    assignmentsAfterConfirm = (await activeAssignments(year.id)).length;
 
     // S2: today's contexto transversal, courses and docentes a cargo are exactly as they were.
     expect(await todaysRows()).toEqual(before2026);
     await expect(directivo.getByTestId('global-sidebar').getByText('Diseño 2027', { exact: true })).toHaveCount(0);
+  });
 
-    // The assigned consultor: the tabs, read-only; «Legados» in the menu, with only that school and no switch.
+  test('S24 on: the consultor reads the confirmed 2027 tab and sees «Legados»; the other school sees nothing', async ({
+    browser,
+  }) => {
+    test.setTimeout(TEST_TIMEOUT);
+    const [year] = await yearRows();
+    expect(year?.status, 'the walk test confirmed 2027').toBe('confirmed');
+    const courses = await courseYears(year.id);
+
+    // The assigned consultor: the tabs, the 2027 panel read-only, «Legados» in the menu.
     const consultor = await as(browser, 'consultorAssigned');
-    expect(await openContexto(consultor, `?school_id=${PRIMARY}`)).toBe(200);
+    const menuAsked = answer(consultor, LEGADOS_API);
+    const opened = await openContexto(consultor, { query: `?school_id=${PRIMARY}`, on: 'reader' });
+    expect(opened.status).toBe(200);
+    expect(opened.loaded!.year).toMatchObject({ canWrite: false });
+    expect((await menuAsked).status()).toBe(200);
     await expect(yearTabs(consultor)).toBeVisible();
-    const consultorTab = consultor.getByRole('tab', { name: hasContext ? '2027' : '2027 · en preparación', exact: true });
-    await expect(consultorTab).toBeVisible({ timeout: 30_000 });
-    await consultorTab.click();
-    const readerPanel = panel2027(consultor);
-    if (hasContext) {
-      await expect(readerPanel.getByText(/^La asignación 2027 quedó confirmada el /)).toBeVisible({ timeout: 30_000 });
-      await expect(readerPanel.locator('[data-testid^="d27-curso-"]')).toHaveCount(assignmentsAfterConfirm);
-    } else {
-      await expect(readerPanel.getByText('Todavía no se puede preparar 2027', { exact: true })).toBeVisible({ timeout: 30_000 });
-    }
-    await expect(readerPanel.getByRole('combobox')).toHaveCount(0);
-    await expect(readerPanel.getByRole('button')).toHaveCount(0);
+    await expect(tab2026(consultor)).toHaveAttribute('aria-selected', 'true');
+    await expect(tab2027(consultor)).toHaveAccessibleName(TAB_CONFIRMED);
+    const panel = panel2027(consultor);
+    const marker = panel.getByText('Etapa del programa en 2027', { exact: true });
+    await expect(marker).toHaveCount(1);
+    await expect(panel).toBeHidden();
+    await expect(marker).toBeHidden();
+    await tab2027(consultor).click();
+    await expect(panel).toBeVisible();
+    await expect(marker).toBeVisible();
+    await expectTiedTo(panel, tab2027(consultor));
+    await expect(panel.getByText(/^La asignación 2027 quedó confirmada el /)).toBeVisible();
+    await expect(panel.locator('[data-testid^="d27-curso-"]')).toHaveCount(courses.length);
+    await expect(panel.getByRole('combobox')).toHaveCount(0);
+    await expect(panel.getByRole('button')).toHaveCount(0);
     await expectLegadosEntry(consultor, true);
 
-    await consultor.goto(LEGADOS_PATH);
-    await expect(consultor.getByRole('heading', { name: 'Legados', exact: true })).toBeVisible({ timeout: 60_000 });
-    await expect(consultor.getByTestId('legados-fila')).toHaveCount(1, { timeout: 30_000 });
+    // «Legados»: only that school, no switch.
+    await openLegados(consultor);
+    await expect(consultor.getByTestId('legados-fila')).toHaveCount(1);
     await expect(legadosRow(consultor, PRIMARY)).toContainText(E2E_SCHOOL.name);
     await expect(legadosRow(consultor, PRIMARY).getByText('Activo', { exact: true })).toBeVisible();
     await expect(consultor.getByRole('switch')).toHaveCount(0);
@@ -558,42 +892,44 @@ test.describe('Diseño 2027, release 1: the switch, the 2027 tab and «Legados»
 
     // The equipo directivo of the secondary school (still off): no tabs.
     const other = await as(browser, 'directivoSecondary');
-    expect(await openContexto(other)).toBe(404);
+    expect((await openContexto(other)).status).toBe(404);
     await expect(yearTabs(other)).toHaveCount(0);
     await expect(other.getByRole('tab', { name: /^2027/ })).toHaveCount(0);
+    await expect(panel2027(other)).toHaveCount(0);
   });
 
   test('S20b the admin switches the school off again: no tabs, what was prepared is kept', async ({ browser }) => {
+    test.setTimeout(TEST_TIMEOUT);
     const yearBefore = await yearRows();
     const ledgerBefore = await ledgerFor(PRIMARY);
 
     const admin = await as(browser, 'admin');
-    await admin.goto(LEGADOS_PATH);
+    await openLegados(admin);
     const row = legadosRow(admin, PRIMARY);
-    await expect(row.getByText('Activo', { exact: true })).toBeVisible({ timeout: 60_000 });
+    await expect(row.getByText('Activo', { exact: true })).toBeVisible();
     const toggle = admin.getByRole('switch', { name: `Diseño 2027 en ${E2E_SCHOOL.name}`, exact: true });
     await expect(toggle).toBeChecked();
     await toggle.click();
     const dialog = admin.getByRole('dialog', { name: `¿Desactivar Diseño 2027 en ${E2E_SCHOOL.name}?`, exact: true });
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText('El colegio deja de ver Diseño 2027. Lo que ya se preparó se conserva y no se avisa a nadie.');
-    const put = admin.waitForResponse(
-      (r) => r.url().endsWith(`${LEGADOS_API}/${PRIMARY}`) && r.request().method() === 'PUT',
-      { timeout: 90_000 }
-    );
+    const put = answer(admin, `${LEGADOS_API}/${PRIMARY}`, 'PUT');
+    const relist = answer(admin, LEGADOS_API);
     await dialog.getByRole('button', { name: 'Desactivar', exact: true }).click();
-    const answer = await put;
-    expect(answer.status()).toBe(200);
-    expect(await answer.json()).toEqual({ enabled: false, changed: true });
-    await expect(row.getByText('Inactivo', { exact: true })).toBeVisible({ timeout: 30_000 });
+    const switched = await put;
+    expect(switched.status()).toBe(200);
+    expect(await switched.json()).toEqual({ enabled: false, changed: true });
+    expect((await relist).status()).toBe(200);
+    await expect(row.getByText('Inactivo', { exact: true })).toBeVisible();
     await expect(toggle).not.toBeChecked();
     expect(await switchStates()).toEqual({ [PRIMARY]: false, [SECONDARY]: false });
 
     // All of S20 holds for the primary school again.
     const directivo = await as(browser, 'directivo');
-    expect(await openContexto(directivo)).toBe(404);
+    expect((await openContexto(directivo)).status).toBe(404);
     await expect(yearTabs(directivo)).toHaveCount(0);
     await expect(directivo.getByRole('tab', { name: /^2027/ })).toHaveCount(0);
+    await expect(panel2027(directivo)).toHaveCount(0);
     await expectLegadosEntry(directivo, false);
     const status = await directivo.request.get(`${STATUS_PATH}?school_id=${PRIMARY}`);
     expect(status.status()).toBe(404);
@@ -604,9 +940,8 @@ test.describe('Diseño 2027, release 1: the switch, the 2027 tab and «Legados»
     // Nothing was told, and what was prepared is still there.
     expect(await ledgerFor(PRIMARY)).toEqual(ledgerBefore);
     expect(await yearRows()).toEqual(yearBefore);
-    if (yearBefore.length === 1) {
-      expect(await activeAssignments(yearBefore[0].id)).toHaveLength(assignmentsAfterConfirm);
-    }
+    expect(yearBefore).toHaveLength(1);
+    expect(await activeAssignments(yearBefore[0].id)).toHaveLength(assignmentsAfterConfirm);
     expect(await todaysRows()).toEqual(before2026);
   });
 });

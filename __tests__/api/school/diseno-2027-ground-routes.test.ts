@@ -9,7 +9,7 @@
  * functions becomes its own Spanish sentence, and the database's text never reaches the answer.
  * Every person, school and id here is invented (SCENARIOS.md: Ana directiva, Sofía consultora, Nora admin).
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMocks } from 'node-mocks-http';
 
 const h = vi.hoisted(() => ({
@@ -574,4 +574,147 @@ describe('release 2: assign and confirm send what their act wrote', () => {
     expect(assign.config).toEqual({ maxDuration: 60 });
     expect(confirm.config).toEqual({ maxDuration: 60 });
   });
+});
+
+describe('send-back 1: the answer of assign and confirm waits for the sending at most 25 seconds', () => {
+  const SENDING = WRITE_CALLS.filter((w) => w.fn === 'diseno_assign' || w.fn === 'diseno_confirm_year');
+  const SAVED = { status: 200, json: { ok: true, id: 'nuevo-id' } };
+
+  /** Starts a call and reports whether it has answered, under fake timers. */
+  function start(w: (typeof WRITE_CALLS)[number]) {
+    const state: { done: boolean; out?: Awaited<ReturnType<typeof call>> } = { done: false };
+    const promise = call(w.route, w.method, { body: w.body }).then((out) => {
+      state.done = true;
+      state.out = out;
+      return out;
+    });
+    return { state, promise };
+  }
+
+  let log: ReturnType<typeof vi.spyOn>;
+  let setSpy: ReturnType<typeof vi.spyOn>;
+  let clearSpy: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    // Only the clock the deadline uses is faked; the rest of the stack keeps its real scheduling.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    // The runner may schedule its own timers while the clock is fake, so `vi.getTimerCount()` is not a clean
+    // measure: the deadline timers (25 000 ms) are followed by id instead.
+    setSpy = vi.spyOn(globalThis, 'setTimeout');
+    clearSpy = vi.spyOn(globalThis, 'clearTimeout');
+    log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    setSpy.mockRestore();
+    clearSpy.mockRestore();
+    vi.useRealTimers();
+    log.mockRestore();
+  });
+
+  /** The deadline timers started, and those of them never cleared. */
+  function deadlines() {
+    const started = setSpy.mock.calls
+      .map((args, i) => ({ delay: args[1], id: setSpy.mock.results[i]?.value }))
+      .filter((t) => t.delay === 25_000)
+      .map((t) => t.id);
+    const cleared = new Set(clearSpy.mock.calls.map((args) => args[0]));
+    return { started: started.length, pending: started.filter((id) => !cleared.has(id)).length };
+  }
+
+  it('the deadline is 25 seconds, beside the 20-second budget, well under the 60 of maxDuration', async () => {
+    const act = await import('@/lib/diseno/ground/act');
+    expect(act.GROUND_DISPATCH_DEADLINE_MS).toBe(25_000);
+    expect(act.GROUND_DISPATCH_DEADLINE_MS).toBeGreaterThan(act.GROUND_DISPATCH_BUDGET_MS);
+    expect(act.GROUND_DISPATCH_DEADLINE_MS).toBeLessThanOrEqual(30_000);
+  });
+
+  for (const w of SENDING) {
+    it(`${w.name}: a sending that never settles: the saved answer at the deadline, not before and not never`, async () => {
+      h.dispatchDisenoNotices.mockImplementation(() => new Promise(() => {}));
+      const { state, promise } = start(w);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(h.dispatchDisenoNotices).toHaveBeenCalledTimes(1);
+      expect(actCalls()).toEqual([[w.fn, w.args]]);
+      await vi.advanceTimersByTimeAsync(24_999);
+      expect(state.done).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(state.done).toBe(true);
+      expect(await promise).toEqual(SAVED);
+      expect(deadlines()).toEqual({ started: 1, pending: 0 });
+      expect(log.mock.calls).toEqual([['[diseno-ground] step failed', { step: 'dispatch' }]]);
+    });
+
+    it(`${w.name}: a sending that rejects after the deadline: no unhandled rejection, no second log line`, async () => {
+      const unhandled = vi.fn();
+      process.on('unhandledRejection', unhandled);
+      try {
+        let rejectLate: (error: Error) => void = () => {};
+        h.dispatchDisenoNotices.mockImplementation(() => new Promise((_resolve, reject) => {
+          rejectLate = reject;
+        }));
+        const { state, promise } = start(w);
+        await vi.advanceTimersByTimeAsync(25_000);
+        expect(state.done).toBe(true);
+        expect(await promise).toEqual(SAVED);
+        rejectLate(new Error('tarde'));
+        await vi.advanceTimersByTimeAsync(0);
+        // Node reports an unhandled rejection once the microtasks of the turn are done: let real turns pass
+        // (`setImmediate` is not faked here).
+        for (let i = 0; i < 3; i += 1) await new Promise((resolve) => setImmediate(resolve));
+        expect(unhandled).not.toHaveBeenCalled();
+        expect(log.mock.calls).toEqual([['[diseno-ground] step failed', { step: 'dispatch' }]]);
+        expect(log.mock.calls.flat().join(' ')).not.toMatch(/tarde/);
+      } finally {
+        process.off('unhandledRejection', unhandled);
+      }
+    });
+
+    it(`${w.name}: a sending that ends first is answered at once, and no timer is left`, async () => {
+      const { state, promise } = start(w);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(state.done).toBe(true);
+      expect(await promise).toEqual(SAVED);
+      expect(deadlines()).toEqual({ started: 1, pending: 0 });
+      expect(log).not.toHaveBeenCalled();
+    });
+
+    it(`${w.name}: a sending that ends after 10 seconds is answered then, and no timer is left`, async () => {
+      h.dispatchDisenoNotices.mockImplementation(
+        () => new Promise((resolve) => setTimeout(() => resolve({ claimed: 1, processed: 1, bellsCreated: 1, emailsSent: 1, errors: 0 }), 10_000))
+      );
+      const { state, promise } = start(w);
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(state.done).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(state.done).toBe(true);
+      expect(await promise).toEqual(SAVED);
+      expect(deadlines()).toEqual({ started: 1, pending: 0 });
+      expect(log).not.toHaveBeenCalled();
+    });
+
+    it(`${w.name}: a sending that rejects before the deadline: the saved answer at once, one log line, no timer left`, async () => {
+      h.dispatchDisenoNotices.mockRejectedValueOnce(new Error('sin red'));
+      const { state, promise } = start(w);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(state.done).toBe(true);
+      expect(await promise).toEqual(SAVED);
+      expect(deadlines()).toEqual({ started: 1, pending: 0 });
+      expect(log.mock.calls).toEqual([['[diseno-ground] step failed', { step: 'dispatch' }]]);
+    });
+
+    it(`${w.name}: a refused or thrown act starts no sending and no timer`, async () => {
+      rpcAnswer = (fn) => (fn === 'diseno_design_year' ? { data: 2027, error: null } : { data: null, error: { code: '22023', message: 'no_context' } });
+      const refused = start(w);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(refused.state.out?.status).toBe(400);
+      rpcAnswer = (fn) => {
+        if (fn === 'diseno_design_year') return { data: 2027, error: null };
+        throw new Error('caída');
+      };
+      const thrown = start(w);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(thrown.state.out?.status).toBe(500);
+      expect(h.dispatchDisenoNotices).not.toHaveBeenCalled();
+      expect(deadlines()).toEqual({ started: 0, pending: 0 });
+    });
+  }
 });

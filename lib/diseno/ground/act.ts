@@ -5,8 +5,9 @@
  * Release 2: an act whose route asks for it (`sendNotices`: assign and confirm, whose database acts may write
  * notices of events 1 and 2) runs the notice dispatcher once after a SUCCESSFUL act, best effort, as the switch
  * route does (`pages/api/diseno/legados/[schoolId].ts`: at most 25 rows, 20 seconds, the route's
- * `maxDuration: 60`). The answer is sent when it has finished and is exactly the answer of release 1: a failure
- * of the sending is only logged, and what it does not finish is taken by the hourly job.
+ * `maxDuration: 60`). The answer is sent when it has finished, or at the latest after
+ * `GROUND_DISPATCH_DEADLINE_MS`, and is exactly the answer of release 1: a failure or an overrun of the sending
+ * is only logged, and what it does not finish is taken by the hourly job.
  */
 import type { NextApiResponse } from 'next';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -16,22 +17,54 @@ import { BAD_REQUEST_SENTENCE, GENERAL_SENTENCE, sendGroundError } from './error
 
 export const GROUND_DISPATCH_LIMIT = 25;
 export const GROUND_DISPATCH_BUDGET_MS = 20_000;
+/**
+ * The longest the answer waits for the sending. The budget above only stops the dispatcher from STARTING another
+ * row; a claim, a delivery or a release that never settles would otherwise hold the answer until the host cuts
+ * the function at `maxDuration: 60`, after the act was saved. 25 seconds leaves the budget plus 5 seconds for the
+ * row in hand, and keeps the act plus the wait well under 60. When the deadline wins the saved answer goes out
+ * as it is; the unfinished row is taken up again by the ledger's lease and the hourly job.
+ */
+export const GROUND_DISPATCH_DEADLINE_MS = 25_000;
 
 export interface GroundActOptions {
-  /** After a successful act, send what the ledger has waiting (best effort) before answering. */
+  /** After a successful act, send what the ledger has waiting (best effort, bounded) before answering. */
   sendNotices?: boolean;
 }
 
-/** One dispatcher run; never throws, logs a step name only. */
+function logDispatchFailure(): void {
+  console.error('[diseno-ground] step failed', { step: 'dispatch' });
+}
+
+/**
+ * One dispatcher run, waited for at most `GROUND_DISPATCH_DEADLINE_MS`; never throws, logs a step name only.
+ * The abandoned sending is not cancelled (its database and email calls run on and are recovered by the ledger);
+ * its late failure is caught and not logged again, so it never becomes an unhandled rejection.
+ */
 async function sendWaitingNotices(): Promise<void> {
+  let abandoned = false;
+  const sending = (async () => {
+    try {
+      await dispatchDisenoNotices(createServiceRoleClient(), {
+        owner: newDispatchOwner('ground'),
+        limit: GROUND_DISPATCH_LIMIT,
+        budgetMs: GROUND_DISPATCH_BUDGET_MS,
+      });
+    } catch {
+      if (!abandoned) logDispatchFailure();
+    }
+    return 'ended' as const;
+  })();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<'deadline'>((resolve) => {
+    timer = setTimeout(() => resolve('deadline'), GROUND_DISPATCH_DEADLINE_MS);
+  });
   try {
-    await dispatchDisenoNotices(createServiceRoleClient(), {
-      owner: newDispatchOwner('ground'),
-      limit: GROUND_DISPATCH_LIMIT,
-      budgetMs: GROUND_DISPATCH_BUDGET_MS,
-    });
-  } catch {
-    console.error('[diseno-ground] step failed', { step: 'dispatch' });
+    if ((await Promise.race([sending, deadline])) === 'deadline') {
+      abandoned = true;
+      logDispatchFailure();
+    }
+  } finally {
+    clearTimeout(timer);
   }
 }
 

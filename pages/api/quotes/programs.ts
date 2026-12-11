@@ -2,6 +2,21 @@ import { NextApiRequest, NextApiResponse } from 'next';
 import { createApiSupabaseClient, requireVerifiedCaller } from '@/lib/api-auth';
 
 const INVALID_PROGRAM = 'Datos del programa no válidos';
+/** price is numeric(10,2): at most eight digits before the decimal mark. */
+const MAX_PRICE = 99999999;
+/** display_order is a PostgreSQL integer. */
+const MIN_ORDER = -2147483648;
+const MAX_ORDER = 2147483647;
+
+/** A document link must be an http or https address. */
+function isWebAddress(text: string): boolean {
+  try {
+    const url = new URL(text);
+    return /^https?:\/\//i.test(text) && (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname !== '';
+  } catch {
+    return false;
+  }
+}
 
 type ProgramFields = {
   name?: string;
@@ -46,6 +61,9 @@ function programFields(
     if (typeof price !== 'number' || !Number.isInteger(price) || price < 0) {
       return { details: 'El precio debe ser un número entero de pesos, sin decimales, igual o mayor que cero.' };
     }
+    if (price > MAX_PRICE) {
+      return { details: 'El precio no puede superar $99.999.999.' };
+    }
     fields.price = price;
   } else if (creating) {
     return { details: 'El precio del programa es obligatorio.' };
@@ -55,13 +73,21 @@ function programFields(
     if (src.pdf_url !== null && typeof src.pdf_url !== 'string') {
       return { details: 'El enlace al documento del programa debe ser un texto.' };
     }
-    fields.pdf_url = src.pdf_url as string | null;
+    const link = src.pdf_url === null ? '' : (src.pdf_url as string).trim();
+    if (link !== '' && !isWebAddress(link)) {
+      return { details: 'El enlace al documento del programa debe ser una dirección que empiece con http:// o https://.' };
+    }
+    fields.pdf_url = link === '' ? null : link;
   }
 
-  if (sent('display_order')) {
+  // An order sent as null counts as not sent (POST then uses 999, as before).
+  if (sent('display_order') && src.display_order !== null) {
     const order = src.display_order;
     if (typeof order !== 'number' || !Number.isInteger(order)) {
       return { details: 'El orden del programa debe ser un número entero.' };
+    }
+    if (order < MIN_ORDER || order > MAX_ORDER) {
+      return { details: 'El orden del programa está fuera del rango permitido.' };
     }
     fields.display_order = order;
   }
@@ -145,7 +171,7 @@ async function handleCreate(supabase: any, req: NextApiRequest, res: NextApiResp
       .from('pasantias_programs')
       .insert({
         ...checked.fields,
-        display_order: checked.fields.display_order || 999
+        display_order: checked.fields.display_order ?? 999
       })
       .select()
       .single();

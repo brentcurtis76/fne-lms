@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
@@ -31,7 +31,15 @@ interface ProgramDraft {
 }
 
 const PRICE_PROBLEM = 'Escriba el precio en pesos, sin decimales.';
+const PRICE_LIMIT_PROBLEM = 'El precio no puede superar $99.999.999.';
 const ORDER_PROBLEM = 'Escriba el orden como un número entero.';
+/** The storage limits of pasantias_programs: price numeric(10,2), display_order integer. */
+const MAX_PRICE = 99999999;
+const MIN_ORDER = -2147483648;
+const MAX_ORDER = 2147483647;
+
+/** Only an http or https address is shown as a link. */
+const isWebLink = (link: string | null) => typeof link === 'string' && /^https?:\/\//i.test(link.trim());
 const EMPTY_DRAFT: ProgramDraft = { name: '', description: '', price: '', pdf_url: '', display_order: '' };
 
 const formatPrice = (price: number) => `$${Number(price).toLocaleString('es-CL')}`;
@@ -49,8 +57,9 @@ function bodyOf(draft: ProgramDraft): { body: Record<string, unknown> } | { pric
   const price = parseEsCl(draft.price, { decimals: 0 });
   const orderText = draft.display_order.trim();
   const order = orderText === '' ? undefined : Number(orderText);
-  const priceProblem = price === null ? PRICE_PROBLEM : undefined;
-  const orderProblem = order !== undefined && !Number.isInteger(order) ? ORDER_PROBLEM : undefined;
+  const priceProblem = price === null ? PRICE_PROBLEM : price > MAX_PRICE ? PRICE_LIMIT_PROBLEM : undefined;
+  const orderProblem =
+    order !== undefined && (!Number.isInteger(order) || order < MIN_ORDER || order > MAX_ORDER) ? ORDER_PROBLEM : undefined;
   if (priceProblem || orderProblem) return { priceProblem, orderProblem };
   const body: Record<string, unknown> = {
     name: draft.name,
@@ -82,7 +91,10 @@ export default function ProgramPricesPage() {
   const [newDraft, setNewDraft] = useState<ProgramDraft>(EMPTY_DRAFT);
   const [newProblems, setNewProblems] = useState<{ priceProblem?: string; orderProblem?: string }>({});
   const [toDeactivate, setToDeactivate] = useState<Program | null>(null);
+  // Every write control stays disabled from the write until the list has been read again
+  // (and, after a create, the form cleared); the ref also stops a second submit in between.
   const [busy, setBusy] = useState(false);
+  const writing = useRef(false);
 
   const loadPrograms = async () => {
     try {
@@ -105,7 +117,13 @@ export default function ProgramPricesPage() {
     loadPrograms();
   }, []);
 
-  const send = async (method: 'POST' | 'PUT' | 'DELETE', body: Record<string, unknown>): Promise<boolean> => {
+  const send = async (
+    method: 'POST' | 'PUT' | 'DELETE',
+    body: Record<string, unknown>,
+    onSuccess: () => void
+  ): Promise<void> => {
+    if (writing.current) return;
+    writing.current = true;
     setBusy(true);
     try {
       const response = await fetch('/api/quotes/programs', {
@@ -113,18 +131,18 @@ export default function ProgramPricesPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-      if (!response.ok) {
+      if (response.ok) {
+        onSuccess();
+      } else {
         toast.error(await routeError(response));
-        return false;
       }
-      return true;
     } catch (error) {
       console.error('Error saving program:', error);
       toast.error('Error al guardar el programa');
-      return false;
     } finally {
-      setBusy(false);
       await loadPrograms();
+      writing.current = false;
+      setBusy(false);
     }
   };
 
@@ -148,34 +166,35 @@ export default function ProgramPricesPage() {
       return;
     }
     setDraftProblems({});
-    if (await send('PUT', { id: editingId, ...result.body })) {
+    await send('PUT', { id: editingId, ...result.body }, () => {
       toast.success('Programa actualizado');
       cancelEdit();
-    }
+    });
   };
 
   const createProgram = async (event: FormEvent) => {
     event.preventDefault();
+    if (writing.current) return;
     const result = bodyOf(newDraft);
     if (!('body' in result)) {
       setNewProblems(result);
       return;
     }
     setNewProblems({});
-    if (await send('POST', result.body)) {
+    await send('POST', result.body, () => {
       toast.success('Programa creado');
       setNewDraft(EMPTY_DRAFT);
-    }
+    });
   };
 
   const confirmDeactivate = async () => {
-    if (!toDeactivate) return;
+    if (!toDeactivate || writing.current) return;
     const program = toDeactivate;
     setToDeactivate(null);
-    if (await send('DELETE', { id: program.id })) {
+    await send('DELETE', { id: program.id }, () => {
       toast.success('Programa desactivado');
       if (editingId === program.id) cancelEdit();
-    }
+    });
   };
 
   const inputClass = 'w-full px-3 py-2 border rounded-lg focus:outline-none focus:border-black';
@@ -306,8 +325,8 @@ export default function ProgramPricesPage() {
                     <tr key={program.id} data-testid={`program-row-${program.id}`} className="hover:bg-gray-50">
                       <td className="px-6 py-4">
                         <p className="font-medium">{program.name}</p>
-                        {program.pdf_url && (
-                          <a href={program.pdf_url} target="_blank" rel="noopener noreferrer" className="text-sm text-gray-500 underline">
+                        {isWebLink(program.pdf_url) && (
+                          <a href={program.pdf_url!.trim()} target="_blank" rel="noopener noreferrer" className="text-sm text-gray-500 underline">
                             Documento
                           </a>
                         )}
@@ -321,7 +340,8 @@ export default function ProgramPricesPage() {
                             type="button"
                             data-testid="program-edit"
                             onClick={() => startEdit(program)}
-                            className="px-4 py-2 border rounded-lg hover:bg-gray-100"
+                            disabled={busy}
+                            className="px-4 py-2 border rounded-lg hover:bg-gray-100 disabled:opacity-50"
                           >
                             Editar
                           </button>
@@ -329,7 +349,8 @@ export default function ProgramPricesPage() {
                             type="button"
                             data-testid="program-deactivate"
                             onClick={() => setToDeactivate(program)}
-                            className="px-4 py-2 text-red-600 border border-red-200 rounded-lg hover:bg-red-50"
+                            disabled={busy}
+                            className="px-4 py-2 text-red-600 border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-50"
                           >
                             Desactivar
                           </button>
@@ -457,7 +478,8 @@ export default function ProgramPricesPage() {
                 type="button"
                 data-testid="program-deactivate-confirm"
                 onClick={confirmDeactivate}
-                className="px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+                disabled={busy}
+                className="px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50"
               >
                 Desactivar
               </button>

@@ -24,11 +24,20 @@ import ProgramPricesPage from '../../pages/admin/quotes/programs';
 const PROGRAMS = [
   { id: 'p-1', name: 'Programa Inventado Uno', description: 'Primera semana', price: 1200000, pdf_url: null, display_order: 1, is_active: true },
   { id: 'p-2', name: 'Programa Inventado Dos', description: null, price: 900000, pdf_url: 'https://example.invalid/dos.pdf', display_order: 2, is_active: true },
+  { id: 'p-3', name: 'Programa Inventado Tres', description: null, price: 500000, pdf_url: 'javascript:alert(1)', display_order: 3, is_active: true },
 ];
 
 type Call = { url: string; method: string; body: any };
 let calls: Call[] = [];
 let failNext: { status: number; body: unknown } | null = null;
+/** When set, every GET after the first waits until releaseReads() is called. */
+let holdReads = false;
+let heldReads: Array<() => void> = [];
+const releaseReads = () => {
+  const waiting = heldReads;
+  heldReads = [];
+  waiting.forEach((go) => go());
+};
 
 function fakeFetch(url: string, init?: RequestInit) {
   const method = init?.method ?? 'GET';
@@ -38,7 +47,13 @@ function fakeFetch(url: string, init?: RequestInit) {
     failNext = null;
     return Promise.resolve(new Response(JSON.stringify(f.body), { status: f.status }));
   }
-  if (method === 'GET') return Promise.resolve(new Response(JSON.stringify({ programs: PROGRAMS }), { status: 200 }));
+  if (method === 'GET') {
+    const reply = () => new Response(JSON.stringify({ programs: PROGRAMS }), { status: 200 });
+    if (holdReads && calls.filter((c) => c.method === 'GET').length > 1) {
+      return new Promise<Response>((resolve) => heldReads.push(() => resolve(reply())));
+    }
+    return Promise.resolve(reply());
+  }
   return Promise.resolve(new Response(JSON.stringify({ success: true }), { status: 200 }));
 }
 
@@ -53,6 +68,8 @@ async function renderPage() {
 beforeEach(() => {
   calls = [];
   failNext = null;
+  holdReads = false;
+  heldReads = [];
   toastError.mockReset();
   toastSuccess.mockReset();
   global.fetch = vi.fn(fakeFetch as any) as any;
@@ -166,5 +183,58 @@ describe('«Precios de programas»', () => {
     });
     expect(toastError).toHaveBeenCalledWith('Datos del programa no válidos: El nombre del programa no puede quedar vacío.');
     expect(screen.getByTestId('program-price-input')).toBeInTheDocument();
+    expect(reads()).toHaveLength(2);
+  });
+
+  it('a price above the storage limit shows a sentence and sends nothing', async () => {
+    await renderPage();
+    fireEvent.click(within(screen.getByTestId('program-row-p-1')).getByRole('button', { name: 'Editar' }));
+    fireEvent.change(screen.getByTestId('program-price-input'), { target: { value: '100.000.000' } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('program-save'));
+    });
+    expect(screen.getByText('El precio no puede superar $99.999.999.')).toBeInTheDocument();
+    expect(writes()).toEqual([]);
+
+    const form = screen.getByTestId('program-new');
+    fireEvent.change(within(form).getByLabelText('Nombre'), { target: { value: 'Programa Caro' } });
+    fireEvent.change(within(form).getByLabelText('Precio (CLP)'), { target: { value: '100.000.000' } });
+    await act(async () => {
+      fireEvent.click(within(form).getByRole('button', { name: /Crear programa/ }));
+    });
+    expect(within(form).getByText('El precio no puede superar $99.999.999.')).toBeInTheDocument();
+    expect(writes()).toEqual([]);
+  });
+
+  it('after a successful create the button stays disabled until the list is read again; a second click sends nothing', async () => {
+    await renderPage();
+    holdReads = true;
+    const form = screen.getByTestId('program-new');
+    fireEvent.change(within(form).getByLabelText('Nombre'), { target: { value: 'Programa Inventado Cuatro' } });
+    fireEvent.change(within(form).getByLabelText('Precio (CLP)'), { target: { value: '750.000' } });
+    const create = within(form).getByRole('button', { name: /Crear programa/ });
+    await act(async () => {
+      fireEvent.click(create);
+    });
+    expect(writes().filter((c) => c.method === 'POST')).toHaveLength(1);
+    expect(heldReads).toHaveLength(1);
+    expect(create).toBeDisabled();
+    await act(async () => {
+      fireEvent.click(create);
+      fireEvent.submit(form);
+    });
+    expect(writes().filter((c) => c.method === 'POST')).toHaveLength(1);
+    await act(async () => {
+      releaseReads();
+    });
+    expect(create).not.toBeDisabled();
+    expect(within(form).getByLabelText('Nombre')).toHaveValue('');
+    expect(within(form).getByLabelText('Precio (CLP)')).toHaveValue('');
+  });
+
+  it('a document link is shown only when it is an http or https address', async () => {
+    await renderPage();
+    expect(within(screen.getByTestId('program-row-p-2')).getByRole('link', { name: 'Documento' })).toHaveAttribute('href', 'https://example.invalid/dos.pdf');
+    expect(within(screen.getByTestId('program-row-p-3')).queryByRole('link')).not.toBeInTheDocument();
   });
 });

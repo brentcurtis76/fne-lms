@@ -182,6 +182,34 @@ describe('quotes/programs PUT writes only the five programme fields', () => {
     expect(writes()).toEqual([]);
   });
 
+  it.each([
+    ['price at the storage limit 99999999', { price: 99999999 }, { price: 99999999 }],
+    ['display_order at the integer bounds (max)', { display_order: 2147483647 }, { display_order: 2147483647 }],
+    ['display_order at the integer bounds (min)', { display_order: -2147483648 }, { display_order: -2147483648 }],
+    ['an https link (trimmed)', { pdf_url: '  https://example.invalid/p.pdf  ' }, { pdf_url: 'https://example.invalid/p.pdf' }],
+    ['an http link', { pdf_url: 'http://example.invalid/p.pdf' }, { pdf_url: 'http://example.invalid/p.pdf' }],
+    ['an empty link (stored as null)', { pdf_url: '   ' }, { pdf_url: null }],
+  ])('PUT with %s is written', async (_label, fields, payload) => {
+    const res = await call('PUT', { id: 'p-1', ...fields });
+    expect(res.statusCode).toBe(200);
+    expect(programWrite()?.payload).toEqual(payload);
+  });
+
+  it.each([
+    ['price 100000000 (above numeric(10,2))', { price: 100000000 }],
+    ['display_order 2147483648', { display_order: 2147483648 }],
+    ['display_order -2147483649', { display_order: -2147483649 }],
+    ["pdf_url 'javascript:alert(1)'", { pdf_url: 'javascript:alert(1)' }],
+    ["pdf_url 'ftp://example.invalid/p.pdf'", { pdf_url: 'ftp://example.invalid/p.pdf' }],
+    ["pdf_url 'https://' (no address)", { pdf_url: 'https://' }],
+    ["pdf_url 'example.invalid/p.pdf' (no scheme)", { pdf_url: 'example.invalid/p.pdf' }],
+  ])('PUT with %s is answered 400 naming the field and writes nothing', async (_label, fields) => {
+    const res = await call('PUT', { id: 'p-1', ...fields });
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toEqual({ error: 'Datos del programa no válidos', details: expect.any(String) });
+    expect(writes()).toEqual([]);
+  });
+
   it('a consultor PUT is 403 and writes nothing', async () => {
     verifiedUser = { id: CONSULTOR };
     const res = await call('PUT', { id: 'p-1', price: 1300000, is_active: false });
@@ -221,7 +249,22 @@ describe('quotes/programs POST checks its fields', () => {
     expect(programWrite()?.payload).toEqual({ name: 'Programa Nuevo', price: 1200000, display_order: 999 });
   });
 
+  it('a POST with display_order 0 inserts 0 (not 999)', async () => {
+    const res = await call('POST', { name: 'Programa Nuevo', price: 1200000, display_order: 0 });
+    expect(res.statusCode).toBe(200);
+    expect(programWrite()?.payload).toEqual({ name: 'Programa Nuevo', price: 1200000, display_order: 0 });
+  });
+
+  it('a POST with display_order null gets 999 as today', async () => {
+    const res = await call('POST', { name: 'Programa Nuevo', price: 1200000, display_order: null });
+    expect(res.statusCode).toBe(200);
+    expect(programWrite()?.payload).toEqual({ name: 'Programa Nuevo', price: 1200000, display_order: 999 });
+  });
+
   it.each([
+    ['price 100000000', { name: 'P', price: 100000000 }],
+    ['display_order 2147483648', { name: 'P', price: 1, display_order: 2147483648 }],
+    ["pdf_url 'javascript:alert(1)'", { name: 'P', price: 1, pdf_url: 'javascript:alert(1)' }],
     ['price -1', { name: 'P', price: -1 }],
     ['price 1200000.5', { name: 'P', price: 1200000.5 }],
     ["price '1.200.000'", { name: 'P', price: '1.200.000' }],

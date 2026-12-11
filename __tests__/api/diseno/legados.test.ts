@@ -182,6 +182,14 @@ describe('PUT /api/diseno/legados/[schoolId]', () => {
     expect(mocks.createApiSupabaseClient).not.toHaveBeenCalled();
   });
 
+  it('Nora\'s PUT for a school id beyond the 32-bit integer range is 404 and diseno_switch_set is never called', async () => {
+    signIn('nora');
+    expect(await put('2147483648', { enabled: true })).toEqual(NOT_FOUND);
+    expect(session!.rpc).not.toHaveBeenCalled();
+    expect(mocks.createApiSupabaseClient).not.toHaveBeenCalled();
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+  });
+
   it('another method is 404', async () => {
     signIn('nora');
     expect(await put(String(SCHOOL_A), { enabled: true }, 'POST')).toEqual(NOT_FOUND);

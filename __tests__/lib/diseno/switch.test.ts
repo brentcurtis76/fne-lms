@@ -34,6 +34,18 @@ describe('parseSchoolId', () => {
       expect(parseSchoolId(raw)).toBeNull();
     }
   );
+
+  it('accepts the largest 32-bit integer, as a number and as a string', () => {
+    expect(parseSchoolId(2147483647)).toBe(2147483647);
+    expect(parseSchoolId('2147483647')).toBe(2147483647);
+  });
+
+  it.each([2147483648, '2147483648', 4294967296, '4294967296', 99999999999, '99999999999'])(
+    'refuses %j, beyond the 32-bit integer range of a school id',
+    (raw) => {
+      expect(parseSchoolId(raw)).toBeNull();
+    }
+  );
 });
 
 describe('sendDisenoNotFound', () => {

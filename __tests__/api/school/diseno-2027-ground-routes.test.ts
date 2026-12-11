@@ -278,6 +278,17 @@ describe('the door: off, not tied, signed out', () => {
     expect(h.isDisenoOnForCaller).not.toHaveBeenCalled();
   });
 
+  it('a school id beyond the 32-bit integer range → the same 404, nothing else is called', async () => {
+    const out = await call(yearRoute, 'GET', { query: { school_id: '2147483648' } });
+    expect(out).toEqual({ status: 404, json: { error: 'No encontrado' } });
+    expect(h.isDisenoOnForCaller).not.toHaveBeenCalled();
+    expect(h.getApiUser).not.toHaveBeenCalled();
+    expect(h.hasDirectivoPermissionForSchool).not.toHaveBeenCalled();
+    expect(h.createServiceRoleClient).not.toHaveBeenCalled();
+    expect(session.rpc).not.toHaveBeenCalled();
+    expect(session.from).not.toHaveBeenCalled();
+  });
+
   it('a method a route does not serve → the same 404', async () => {
     const out = await call(confirmRoute, 'GET', { query: { school_id: String(SCHOOL) } });
     expect(out).toEqual({ status: 404, json: { error: 'No encontrado' } });

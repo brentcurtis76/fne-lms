@@ -52,7 +52,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   let result;
   try {
-    result = await loadInforme(caller.sessionClient, createServiceRoleClient, parsed.args);
+    result = await loadInforme(caller.sessionClient, createServiceRoleClient, parsed.args, caller.userId);
   } catch {
     return sendGeneralError(res);
   }

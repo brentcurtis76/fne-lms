@@ -1134,6 +1134,7 @@ DECLARE
   v_school      integer;
   v_school_name text;
   v_label       text;
+  v_kept_label  text;
   v_title       text;
   v_covers      boolean;
   v_vias        text[];
@@ -1282,7 +1283,7 @@ BEGIN
      p_area, v_label, v_actor, v_actor_name)
   ON CONFLICT DO NOTHING;
 
-  SELECT i.id, i.school_id INTO v_informe, v_inf_school
+  SELECT i.id, i.school_id, i.subject_label INTO v_informe, v_inf_school, v_kept_label
     FROM public.diseno_informe i
    WHERE (p_subject_kind = 'course' AND i.year = p_year AND i.legacy_course_key = p_legacy_course_key)
       OR (p_subject_kind = 'via' AND i.school_id = v_school AND i.year = p_year AND i.area = p_area)
@@ -1514,14 +1515,17 @@ BEGIN
 
   -- Notices: event 24 to each person of the informe (once per person, ever);
   -- from the second version on, event 3 to the people already told before.
-  -- Only a person who may read the informe at this moment is told.
+  -- Only a person who may read the informe at this moment is told. Event 24
+  -- names the informe by the label kept at its first loading, as the hourly
+  -- sweep does when it writes the same row later.
   SELECT left(s.name, 200) INTO v_school_name FROM public.schools s WHERE s.id = v_school;
   FOREACH v_pid IN ARRAY v_final LOOP
     IF public.diseno_can_read_informe_for(v_pid, v_informe) THEN
       PERFORM public.diseno_notice_enqueue(
         v_school, 24::smallint, 'diseno_informe_disponible', 'informe:' || v_informe::text, v_pid, 'notice_email',
         'informe_person', v_informe::text,
-        jsonb_build_object('subject_label', v_label, 'year', p_year, 'school_name', v_school_name, 'path', '/diseno'),
+        jsonb_build_object('subject_label', v_kept_label, 'year', p_year, 'school_name', v_school_name,
+                           'path', '/diseno'),
         false);
       IF v_no >= 2 AND v_pid = ANY (v_prev_active) THEN
         PERFORM public.diseno_notice_enqueue(
@@ -1542,7 +1546,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_informe_load(uuid, text, uuid, uuid, text, smallint, text, boolean, text[], jsonb, date, uuid[], jsonb) IS
-  'Diseño 2027 act «Cargar informe»: an FNE admin or an assigned consultor of a switched-on school makes the next version of the ONE informe of a 2026 course or school vía from an upload the server registered for that same person less than 24 hours ago. Writes the version (current), its text, authors, confirmed sources, the people of the informe and their changes with reasons, the ground log and the notices (event 24 to each person of the informe once; from version 2 event 3 to those active before; each only to a person who may read the informe at that moment), then runs diseno_on_informe_loaded. The switch and the caller''s right are read again once the informe is locked and once more once the confirmed registros are held, and the sources are written from the proposal as it reads then: a confirmed source no longer in it is 22023 bad_sources. Returns {"informe_id", "version_id", "version_no", "subject_label", "year"}. Errors: P0002 not_found (no such upload, another person''s upload, school off or not the caller''s); 55000 upload_used, upload_expired; 22023 bad_subject, bad_year, unknown_subject, bad_title, bad_written_on, bad_vias, bad_authors, bad_sources, bad_persons, bad_reason, reason_required, cannot_remove_current, person_not_eligible. Any error writes nothing and leaves the upload as it was: a validated upload less than 24 hours old stays usable; an upload already consumed, older than 24 hours, or claimed by the job for removal stays unusable.';
+  'Diseño 2027 act «Cargar informe»: an FNE admin or an assigned consultor of a switched-on school makes the next version of the ONE informe of a 2026 course or school vía from an upload the server registered for that same person less than 24 hours ago. Writes the version (current), its text, authors, confirmed sources, the people of the informe and their changes with reasons, the ground log and the notices (event 24 to each person of the informe once, naming it by the label kept at its first loading; from version 2 event 3 to those active before; each only to a person who may read the informe at that moment), then runs diseno_on_informe_loaded. The switch and the caller''s right are read again once the informe is locked and once more once the confirmed registros are held, and the sources are written from the proposal as it reads then: a confirmed source no longer in it is 22023 bad_sources. Returns {"informe_id", "version_id", "version_no", "subject_label", "year"}. Errors: P0002 not_found (no such upload, another person''s upload, school off or not the caller''s); 55000 upload_used, upload_expired; 22023 bad_subject, bad_year, unknown_subject, bad_title, bad_written_on, bad_vias, bad_authors, bad_sources, bad_persons, bad_reason, reason_required, cannot_remove_current, person_not_eligible. Any error writes nothing and leaves the upload as it was: a validated upload less than 24 hours old stays usable; an upload already consumed, older than 24 hours, or claimed by the job for removal stays unusable.';
 
 REVOKE ALL ON FUNCTION public.diseno_informe_load(uuid, text, uuid, uuid, text, smallint, text, boolean, text[], jsonb, date, uuid[], jsonb)
   FROM PUBLIC, anon, authenticated, service_role;

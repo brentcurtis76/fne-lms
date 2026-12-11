@@ -12,7 +12,9 @@
  *      database expects (`<school_id>/<upload_id>.pdf`), registers it with `diseno_informe_upload_register`, and
  *      removes the pieces.
  * Pieces live under `partes/<person id>/<school id>/<upload id>/`, the person's id taken from the session: an
- * upload id of another person points at an empty folder and is not found. Nothing here ever answers a storage
+ * upload id of another person points at an empty folder and is not found. An upload in pieces lives
+ * `UPLOAD_PIECES_LIFE_MS` from its start record's `at`; past it (or with no valid `at`) it is not found either.
+ * Nothing here ever answers a storage
  * address or an object name: the routes answer the upload id only.
  *
  * Then `POST /api/diseno/informes` loads the informe from the registered upload with the person's own session
@@ -28,7 +30,15 @@ import pdfParse from 'pdf-parse';
 import { parseSchoolId } from '../switch';
 import { isUuid } from './caller';
 import { isAnsweredRefusal, type MappedError, mapInformeError, UPLOAD_SENTENCES } from './errors';
-import { FILE_MAX_BYTES, PIECE_MAX_BYTES, PIECE_MAX_NUMBER, START_RECORD, piecesFolder, wholeObjectName } from './limits';
+import {
+  FILE_MAX_BYTES,
+  isStartAlive,
+  PIECE_MAX_BYTES,
+  PIECE_MAX_NUMBER,
+  START_RECORD,
+  piecesFolder,
+  wholeObjectName,
+} from './limits';
 
 export { FILE_MAX_BYTES, PIECE_MAX_BYTES, PIECE_MAX_NUMBER, piecesFolder, wholeObjectName } from './limits';
 
@@ -76,15 +86,24 @@ export async function beginUpload(
   }
 }
 
-/** The size announced at the beginning of an upload in this folder, or null when there is no such upload. */
-export async function readAnnouncedSize(serviceClient: SupabaseClient, folder: string): Promise<number | null> {
+/**
+ * The size announced at the beginning of an upload in this folder, or null when there is no such upload. An
+ * upload whose start record has no valid `at`, or whose life (`UPLOAD_PIECES_LIFE_MS` from `at`) has passed at
+ * `now`, is no such upload either.
+ */
+export async function readAnnouncedSize(
+  serviceClient: SupabaseClient,
+  folder: string,
+  now: number = Date.now()
+): Promise<number | null> {
   try {
     const { data, error } = await serviceClient.storage.from('diseno-informes').download(`${folder}/${START_RECORD}`);
     if (error || !data) return null;
     const text = Buffer.from(await data.arrayBuffer()).toString('utf8');
     if (text.length > 200) return null;
-    const parsed = JSON.parse(text) as { size?: unknown };
-    return parseAnnouncedSize(parsed?.size);
+    const parsed = JSON.parse(text) as { size?: unknown; at?: unknown };
+    if (!parsed || typeof parsed !== 'object' || !isStartAlive(parsed.at, now)) return null;
+    return parseAnnouncedSize(parsed.size);
   } catch {
     return null;
   }
@@ -510,13 +529,17 @@ export type LoadResult =
 
 /**
  * Calls `diseno_informe_load` with the PERSON'S session. A refusal of the database becomes its answer (a code it
- * does not list is a 500 without detail); a failure without a database answer is reconciled with `diseno_informe_owned_by_upload` (service): when a version was
- * made from the upload AND the person's own session may read it, the loading happened; otherwise "try again".
+ * does not list is a 500 without detail); a failure without a database answer is reconciled with
+ * `diseno_informe_owned_by_upload` (service): the loading happened only when a version was made from the upload,
+ * the person's own session may read it, AND that version's own `loaded_by`, read with the person's own session
+ * under the row rules, is this person. Reading a version does not prove this person's loading made it (an upload
+ * id of another person's loading must never be answered "loaded"). Anything else is "try again".
  */
 export async function loadInforme(
   sessionClient: SupabaseClient,
   serviceClient: () => SupabaseClient,
-  args: LoadArgs
+  args: LoadArgs,
+  callerId: string
 ): Promise<LoadResult> {
   let data: unknown;
   let error: unknown = null;
@@ -562,12 +585,22 @@ export async function loadInforme(
     return mapped ? { kind: 'refused', mapped } : { kind: 'not_found' };
   }
 
-  // No answer from the database: was a version made from this upload, and may this person read it?
+  // No answer from the database: was a version made from this upload, may this person read it, and did THIS
+  // person load it?
   try {
     const owned = await serviceClient().rpc('diseno_informe_owned_by_upload', { p_upload_id: args.uploadId });
     if (owned.error || !isUuid(owned.data)) return { kind: 'uncertain' };
     const readable = await sessionClient.rpc('diseno_can_read_informe_version', { p_version_id: owned.data });
     if (readable.error || readable.data !== true) return { kind: 'uncertain' };
+    const version = await sessionClient
+      .from('diseno_informe_version')
+      .select('loaded_by')
+      .eq('id', owned.data)
+      .maybeSingle();
+    const loadedBy = (version.data as { loaded_by?: unknown } | null)?.loaded_by;
+    if (version.error || !isUuid(loadedBy) || !isUuid(callerId) || loadedBy.toLowerCase() !== callerId.toLowerCase()) {
+      return { kind: 'uncertain' };
+    }
     return {
       kind: 'ok',
       answer: { informeId: null, versionId: owned.data, versionNo: null, subjectLabel: null, year: null },

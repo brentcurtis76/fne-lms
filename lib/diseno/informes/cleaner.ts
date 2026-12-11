@@ -24,7 +24,10 @@ export const PIECES_REMOVE_LIMIT = 200;
 export const PIECES_LIST_LIMIT = 60;
 /** Entries read per listing. */
 const LIST_PAGE = 100;
-/** Pieces older than this are removed. */
+/**
+ * Pieces older than this are removed. It stays far above an upload's life in pieces (`UPLOAD_PIECES_LIFE_MS` in
+ * limits.ts, plus its clock tolerance and a request's 60 seconds), so no piece of an upload still accepted is removed.
+ */
 export const PIECES_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 const WHOLE_NAME_FORM = /^[1-9][0-9]{0,9}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.pdf$/;

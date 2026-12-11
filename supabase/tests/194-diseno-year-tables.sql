@@ -215,7 +215,9 @@ SELECT tests.rls_enabled('public', t)
   FROM unnest(ARRAY['diseno_assignment', 'diseno_course_year', 'diseno_ground_log', 'diseno_school_year']) t ORDER BY t;
 SELECT is(
   (SELECT array_agg(format('%s:%s:%s:%s', polname, polcmd, polpermissive, polroles::regrole[]::text) ORDER BY polname)
-     FROM pg_policy WHERE polrelid = ('public.' || t)::regclass),
+     FROM pg_policy WHERE polrelid = ('public.' || t)::regclass
+      -- the rules release 2 adds beside these (20261212100100) are proven by 197
+      AND polname NOT IN ('diseno_course_year_legado_read', 'diseno_assignment_legado_read', 'diseno_assignment_own_read')),
   ARRAY[t || '_read:r:t:{authenticated}', 'forced_password_change_guard:*:f:{authenticated}'],
   format('%s: one SELECT rule for authenticated and the forced-password-change guard', t))
   FROM unnest(ARRAY['diseno_assignment', 'diseno_course_year', 'diseno_ground_log', 'diseno_school_year']) t ORDER BY t;

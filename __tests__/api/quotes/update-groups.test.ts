@@ -221,6 +221,7 @@ describe('quotes/[id] PUT saves a group-mode quote through save_quote_with_group
       client_name: 'Colegio Renombrado',
       use_groups: true,
       updated_by: OWNER,
+      totals_rule: 2,
       updated_at: expect.stringMatching(ISO),
     });
     expect(args.p_groups).toEqual([reduced(G1), reduced(G2)]);
@@ -267,6 +268,7 @@ describe('quotes/[id] PUT saves a group-mode quote through save_quote_with_group
       early_bird_payment_date: null,
       use_groups: true,
       updated_by: OWNER,
+      totals_rule: 2,
       updated_at: expect.stringMatching(ISO),
     });
   });

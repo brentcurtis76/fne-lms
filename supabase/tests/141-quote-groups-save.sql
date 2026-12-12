@@ -10,7 +10,7 @@
 --     refused with their message, writing nothing;
 --   * id, quote_id, nights and created_at of an element and quote columns outside the allow-list are
 --     never written; absent keys keep the stored value (update) or the table's default (insert);
---   * the tables' triggers still compute the totals; a stale grand_total in p_fields does not survive.
+--   * the tables' triggers still compute the totals, the groups' flights included; a stale grand_total in p_fields does not survive.
 -- Synthetic fixtures (uuids 14100000-…); everything rolls back.
 -- =============================================================================
 
@@ -94,14 +94,14 @@ INSERT INTO snap141 VALUES
 
 -- (10) the baseline the triggers left: 2 + 3 participants; accommodation 4 nights × 100000 × 1 room
 -- + 2 nights × 80000 × 3 rooms = 880000; grand_total = accommodation + programs (none)
--- + the QUOTE's flight_price × participants (10000 × 5) + viáticos (none) — the groups' own flights
--- are not in it (the viáticos trigger runs last and recomputes grand_total that way).
+-- + the groups' flights (G1 500000 × 2, G2 0) + viáticos (none) = 1880000 — the corrected sum
+-- (20261211200000); the QUOTE's own flight_price (10000) is not used in group mode.
 SELECT is((SELECT num_pasantes FROM public.pasantias_quotes WHERE id = '14100000-0000-4000-8000-00000000000a'),
   5, 'baseline: quote A counts 5 participants (from its groups)');
 SELECT is((SELECT accommodation_total FROM public.pasantias_quotes WHERE id = '14100000-0000-4000-8000-00000000000a'),
   880000.00::numeric, 'baseline: quote A accommodation 880000 (from its groups)');
 SELECT is((SELECT grand_total FROM public.pasantias_quotes WHERE id = '14100000-0000-4000-8000-00000000000a'),
-  930000.00::numeric, 'baseline: quote A grand_total 930000 (accommodation + quote flight × participants)');
+  1880000.00::numeric, 'baseline: quote A grand_total 1880000 (accommodation 880000 + the groups'' flights 1000000)');
 
 -- -----------------------------------------------------------------------------
 -- (1) Nobody but the service role can call it
@@ -235,9 +235,9 @@ SELECT is((SELECT num_pasantes FROM public.pasantias_quotes WHERE id = '14100000
 SELECT is((SELECT accommodation_total FROM public.pasantias_quotes WHERE id = '14100000-0000-4000-8000-00000000000a'),
   900000.00::numeric, 'case 10: quote A accommodation moved 880000 → 900000');
 SELECT is((SELECT grand_total FROM public.pasantias_quotes WHERE id = '14100000-0000-4000-8000-00000000000a'),
-  950000.00::numeric, 'case 10: grand_total is the triggers'' 900000 + 10000 × 5, not p_fields'' 1');
+  2900000.00::numeric, 'case 10: grand_total is the triggers'' 900000 + the groups'' flights 500000 × 4, not p_fields'' 1');
 SELECT is((SELECT total_per_person FROM public.pasantias_quotes WHERE id = '14100000-0000-4000-8000-00000000000a'),
-  190000.00::numeric, 'case 10: total_per_person is the triggers'' 950000 / 5, not p_fields'' 1');
+  580000.00::numeric, 'case 10: total_per_person is the triggers'' 2900000 / 5, not p_fields'' 1');
 
 -- -----------------------------------------------------------------------------
 -- (7) id, quote_id, nights, created_at of an element are never written

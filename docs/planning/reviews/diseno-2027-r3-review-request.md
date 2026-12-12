@@ -1,6 +1,6 @@
 # D27-3 — Diseño 2027, release 3: making promesas. Review request
 
-- **Branch:** `feat/d27-3-promesas` · **Base:** release 2's tip `4f798933` (branch `feat/d27-2-informe`, which stands on main at `13fcd593`) · **Commits:** 55 of code and tests, `f789a2b5` to `341a5e1d`, plus this record.
+- **Branch:** `feat/d27-3-promesas` · **Base:** release 2's tip `4c8e9dc4` (branch `feat/d27-2b-informe`, which stands on main at `26870498`, after pull request 241) · **Commits:** 55 of code and tests, `8792f5e8` to `4cda44d0`, plus this record.
 - **Stands on release 2.** This branch is built on release 2 and holds its commits; it is proposed only after release 2 is live, and then reads as release 3's commits alone.
 - **Part of «Diseño 2027»**, a new component of the Gestor de Cambio that FNE admins switch on school by school. Release 1 added the switch and the preparation of the year 2027; release 2 added the informe of 2026 and its delivery as the legado of the 2027 course. This release adds the promesas of 2027: writing them, the people around them, proposing, answering and making them, and the boards that show them.
 - **Built the same way as releases 1 and 2:** written briefs and a scenario file accepted before building started, a second reader of the database design and of the code until no point stood, a blind acceptance test through the routes, the lead's own runs of every check, and looks in a browser on both looks and a phone width, with the switch on and off.
@@ -49,9 +49,9 @@ No existing table, function, rule or row outside the component is changed, and t
 ## Proof
 
 - `npm run type-check` 0 errors; `npm run lint` 0.
-- The whole unit suite, run on this branch: 1,083 files, 28,127 tests passed, 19 skipped.
+- The whole unit suite, run on this branch: 1,084 files passed and 1 skipped, 28,136 tests passed, 19 skipped.
 - Production build on a local stack built fresh from the branch; every migration applied in order. Both migration guard scripts pass.
-- The whole database suite on a database made fresh from this branch: 145 files, 14,211 tests pass; the five new files are `supabase/tests/198-diseno-ruta-and-counts.sql`, `199-diseno-contrapartes.sql`, `200-diseno-promesas.sql`, `201-diseno-collaborators-comments.sql` and `202-diseno-boards.sql`.
+- The whole database suite on a database made fresh from this branch: 147 files, 14,354 tests pass; the five new files are `supabase/tests/198-diseno-ruta-and-counts.sql`, `199-diseno-contrapartes.sql`, `200-diseno-promesas.sql`, `201-diseno-collaborators-comments.sql` and `202-diseno-boards.sql`.
 - Browser: the release's own spec `tests/e2e/diseno-2027-promesas.spec.ts` (16 tests: off, the ground, the course page and its ruta, people, no contraparte, who reads a draft, comments, propose, accept, condiciones and return, who reads a promesa once made, revoking, removing a person, the consultor writes nothing, the combined informe, the phone, nothing of release 4, off again) passes on this branch's production build and joins the mandatory list; the specs of release 1 (`tests/e2e/diseno-2027-ground.spec.ts`, 5 tests) and release 2 (`tests/e2e/diseno-2027-informe.spec.ts`, 9 tests) pass on the same build.
 - Code readings: a second reader read the database design and the application code until no point stood.
 - Blind acceptance test through the routes, in two rounds: the acts of a promesa, people and comments, the contrapartes, the boards and informes, who reads and who writes, and "off" all held.

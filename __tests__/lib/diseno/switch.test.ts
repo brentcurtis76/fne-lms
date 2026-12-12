@@ -139,6 +139,26 @@ describe('fetchDisenoStatus (browser)', () => {
     warn.mockRestore();
   });
 
+  it.each([
+    ['404', 404, { error: 'No encontrado' }],
+    ['500', 500, { on: true }],
+    ['200 with on false', 200, { on: false }],
+  ])('ends the body of a %s answer (real Response)', async (_label, status, body) => {
+    const response = new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(response)));
+    await expect(fetchDisenoStatus(12)).resolves.toBe(false);
+    expect(response.bodyUsed).toBe(true);
+  });
+
+  it('is false without throwing for a non-200 whose body is missing or refuses to cancel', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(null, { status: 404 }))));
+    await expect(fetchDisenoStatus(12)).resolves.toBe(false);
+    const refusing = new Response('{}', { status: 404 });
+    if (refusing.body) vi.spyOn(refusing.body, 'cancel').mockRejectedValue(new TypeError('locked'));
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(refusing)));
+    await expect(fetchDisenoStatus(12)).resolves.toBe(false);
+  });
+
   it('asks nothing for a bad id', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);

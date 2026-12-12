@@ -382,13 +382,21 @@ describe('the revoke pop-up (S15a)', () => {
     expect(within(dialog).getByText('Revocar a tiempo')).toBeInTheDocument();
     expect(within(dialog).getByTestId('revocar-aviso')).toHaveTextContent(revocarAviso(prometida()));
     expect(within(dialog).getByTestId('revocar-aviso')).toHaveTextContent(
-      'Si ya sabes que no será posible, avisar ahora cuida a quienes cuentan contigo. Lucía, quienes aportan condiciones, quienes participan en el 5° A y tu comunidad recibirán el aviso.'
+      'Si ya sabes que no será posible, avisar ahora cuida a quienes cuentan contigo. Lucía, quienes aportan condiciones, quienes participan en el 5° A, tu comunidad y el equipo directivo recibirán el aviso.'
     );
     fireEvent.change(within(dialog).getByTestId('revocar-motivo'), { target: { value: '   ' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Revocar la promesa' }));
     await settle();
     expect(within(dialog).getByText('Escribe por qué revocas la promesa.')).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('names the equipo directivo among those told; a vía keeps «quienes ven la promesa en tu colegio»', () => {
+    const curso = { contraparte_name: 'Lucía Mena', subject_label: '5 BASICO A', subject_kind: 'course' as const };
+    expect(revocarAviso(curso)).toContain('tu comunidad y el equipo directivo recibirán el aviso.');
+    expect(revocarAviso({ ...curso, subject_label: 'Crecimiento', subject_kind: 'via' as const })).toContain(
+      'Lucía, quienes aportan condiciones y quienes ven la promesa en tu colegio recibirán el aviso.'
+    );
   });
 
   it('sends the reason with the view it read, then reads the view again and shows «Revocada»', async () => {

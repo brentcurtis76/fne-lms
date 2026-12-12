@@ -177,13 +177,16 @@ export function historiaOrdenada(rows: PromesaHistoriaView[]): PromesaHistoriaVi
     .map((x) => x.row);
 }
 
-/** The revoke pop-up's sentence (picture 09b; own adaptation for a vía and for a promesa with no contraparte). */
+/**
+ * The revoke pop-up's sentence (picture 09b; own adaptation for a vía and for a promesa with no contraparte). The
+ * equipo directivo is told too; for a vía «quienes ven la promesa en tu colegio» already holds it.
+ */
 export function revocarAviso(view: Pick<PromesaView, 'contraparte_name' | 'subject_label' | 'subject_kind'>): string {
   const contraparte = primerNombre(view.contraparte_name) ?? 'Tu contraparte';
   const quienes =
     view.subject_kind === 'via'
       ? `${contraparte}, quienes aportan condiciones y quienes ven la promesa en tu colegio recibirán el aviso.`
-      : `${contraparte}, quienes aportan condiciones, quienes participan en el ${sujetoCorto(view)} y tu comunidad recibirán el aviso.`;
+      : `${contraparte}, quienes aportan condiciones, quienes participan en el ${sujetoCorto(view)}, tu comunidad y el equipo directivo recibirán el aviso.`;
   return `Si ya sabes que no será posible, avisar ahora cuida a quienes cuentan contigo. ${quienes}`;
 }
 

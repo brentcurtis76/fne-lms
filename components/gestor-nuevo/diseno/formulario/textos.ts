@@ -189,3 +189,6 @@ export function verasLinea(grupos: Array<{ kind: 'comunidad' | 'equipo_directivo
   const people = count === 1 ? '1 persona' : `${count} personas`;
   return names.length > 0 ? `Cuando quede hecha la verán: ${joinWords(names)} (${people}).` : `Cuando quede hecha la verán ${people}.`;
 }
+
+/** Leaving the form by a link inside the app while something is not stored. */
+export const SALIR_SIN_GUARDAR = 'Hay cambios sin guardar en tu promesa. ¿Salir de todas formas?';

@@ -24,7 +24,7 @@ import type {
   FormSaveBody,
   FormView,
 } from '../../../../lib/diseno/promesas/formClient';
-import { buildFields, fieldsSignature, type BuiltFields, type Draft } from './draft';
+import { buildFields, emptyDraft, fieldsSignature, type BuiltFields, type Draft } from './draft';
 import { CONFLICT_SENTENCE, GONE_SENTENCE } from './textos';
 
 /** The pause after the last change before a save goes out. */
@@ -54,6 +54,10 @@ export interface SaveQueueDeps {
   onKeys: (keys: { condicion?: { localId: string; key: string }; hito?: { localId: string; key: string } }) => void;
   onStatus: (status: SaveStatus) => void;
   onCreated: (promesaId: string) => void;
+  /** The request that creates the promesa goes out (true) and has its answer (false). */
+  onCreating?: (pending: boolean) => void;
+  /** The view read right after the creation: what the database stored (the práctica and its names). */
+  onCreatedView?: (view: FormView) => void;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
 }
@@ -97,6 +101,7 @@ export class SaveQueue {
   private inFlight: Promise<SaveOutcome> | null = null;
   private again = false;
   private timer: unknown = null;
+  private creationView = false;
 
   constructor(deps: SaveQueueDeps, start?: SaveStart) {
     this.deps = deps;
@@ -161,6 +166,19 @@ export class SaveQueue {
     if (this.promesaId === null && !draft.practicaKey) return false;
     const built = buildFields(draft, this.deps.year, this.promesaId === null);
     return built.leftover || fieldsSignature(built.fields) !== this.lastSig;
+  }
+
+  /**
+   * Leaving by a link inside the app: something on the screen is not stored (a save waiting, on its way, failed or
+   * refused, a conflict, a field a save leaves out), or a new promesa without a práctica holds typed text.
+   */
+  unsavedOnLeave(): boolean {
+    if (this.closed) return false;
+    if (this.hasUnsaved()) return true;
+    if (!this.touched || this.promesaId !== null) return false;
+    const built = buildFields(this.deps.getDraft(), this.deps.year, true);
+    const empty = buildFields(emptyDraft(null), this.deps.year, true);
+    return built.leftover || fieldsSignature(built.fields) !== fieldsSignature(empty.fields);
   }
 
   /** No more saves (after «Proponer» succeeded). */
@@ -247,13 +265,21 @@ export class SaveQueue {
     }
     this.deps.onStatus({ kind: 'saving' });
     const options = this.keepalive ? { keepalive: true } : {};
-    const answer = creating
-      ? await this.deps.create(this.deps.disenoId, built.fields, options)
-      : await this.deps.save(
-          this.promesaId as string,
-          { expectedState: this.state as PromesaState, expectedRevision: this.revision as number, fields: built.fields },
-          options
-        );
+    let answer: FormClientResult<FormSaveAnswer>;
+    if (creating) {
+      this.deps.onCreating?.(true);
+      try {
+        answer = await this.deps.create(this.deps.disenoId, built.fields, options);
+      } finally {
+        this.deps.onCreating?.(false);
+      }
+    } else {
+      answer = await this.deps.save(
+        this.promesaId as string,
+        { expectedState: this.state as PromesaState, expectedRevision: this.revision as number, fields: built.fields },
+        options
+      );
+    }
     if (answer.kind === 'not_found') {
       this.stop(GONE_SENTENCE);
       return 'conflict';
@@ -277,6 +303,7 @@ export class SaveQueue {
       this.state = 'borrador';
       this.round = null;
       this.termsId = undefined;
+      this.creationView = true;
       this.deps.onCreated(answer.data.promesa_id);
     }
     if (creating || built.newCondicion || built.newHito) {
@@ -306,6 +333,10 @@ export class SaveQueue {
     this.state = view.state;
     this.round = view.proposal_round;
     this.termsId = view.terms_id;
+    if (this.creationView) {
+      this.creationView = false;
+      this.deps.onCreatedView?.(view);
+    }
     if (pending) {
       const keys: Parameters<SaveQueueDeps['onKeys']>[0] = {};
       const fields: FormFields = { ...pending.fields };

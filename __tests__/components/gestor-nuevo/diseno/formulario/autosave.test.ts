@@ -123,6 +123,75 @@ describe('creating the draft', () => {
   });
 });
 
+describe('the creating request and the stored view', () => {
+  it('says when the creating request is on its way and hands over the view read right after it', async () => {
+    const t = setup();
+    const creating: boolean[] = [];
+    const stored: FormView[] = [];
+    t.deps.onCreating = (pending) => creating.push(pending);
+    t.deps.onCreatedView = (v) => stored.push(v);
+    t.setDraft(emptyDraft('k-rubricas'));
+    t.queue.changed();
+    t.pause();
+    await flushMicro();
+    expect(creating).toEqual([true]);
+    t.createCalls[0].resolve({ kind: 'ok', data: { promesa_id: PROMESA, revision: 1 } });
+    await flushMicro();
+    expect(creating).toEqual([true, false]);
+    t.viewCalls[0].resolve({ kind: 'ok', data: view({ revision: 1, condiciones: [], hitos: [], practica_key: 'k-rubricas' }) });
+    await flushMicro();
+    expect(stored).toHaveLength(1);
+    expect(stored[0].practica_key).toBe('k-rubricas');
+  });
+
+  it('a failed creating request also ends the pending mark, and hands over no view', async () => {
+    const t = setup();
+    const creating: boolean[] = [];
+    t.deps.onCreating = (pending) => creating.push(pending);
+    t.deps.onCreatedView = vi.fn();
+    t.setDraft(emptyDraft('k-rubricas'));
+    const done = t.queue.flush({ force: true });
+    t.createCalls[0].resolve({ kind: 'failed' });
+    expect(await done).toBe('failed');
+    expect(creating).toEqual([true, false]);
+    expect(t.deps.onCreatedView).not.toHaveBeenCalled();
+  });
+});
+
+describe('unsavedOnLeave', () => {
+  it('nothing touched, or everything stored: nothing to keep', async () => {
+    const base = emptyDraft('k-rubricas');
+    const t = setup({ draft: base });
+    expect(t.queue.unsavedOnLeave()).toBe(false);
+    t.setDraft({ ...base, evidencia: 'guardada' });
+    const done = t.queue.flush({ force: true });
+    t.saveCalls[0].resolve({ kind: 'ok', data: { promesa_id: PROMESA, revision: 5 } });
+    expect(await done).toBe('saved');
+    expect(t.queue.unsavedOnLeave()).toBe(false);
+  });
+
+  it('a new promesa without a práctica that holds typed text has something to keep', async () => {
+    const t = setup();
+    t.setDraft({ ...emptyDraft(null), evidencia: 'algo escrito' });
+    t.queue.changed();
+    t.pause();
+    await flushMicro();
+    expect(t.deps.create).not.toHaveBeenCalled();
+    expect(t.queue.hasUnsaved()).toBe(false);
+    expect(t.queue.unsavedOnLeave()).toBe(true);
+    t.queue.close();
+    expect(t.queue.unsavedOnLeave()).toBe(false);
+  });
+
+  it('a condición without its person has something to keep', () => {
+    const base = emptyDraft('k-rubricas');
+    const t = setup({ draft: base });
+    t.setDraft({ ...base, condiciones: [{ ...emptyCondicion(), texto: 'Una hora' }] });
+    t.queue.changed();
+    expect(t.queue.unsavedOnLeave()).toBe(true);
+  });
+});
+
 describe('the revision rule', () => {
   it('later saves carry the revision the server last answered, in order, and never two at once', async () => {
     const base = { ...emptyDraft('k-rubricas'), nivelPartida: 1 as const };

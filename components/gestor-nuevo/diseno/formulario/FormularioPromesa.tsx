@@ -131,6 +131,11 @@ export default function FormularioPromesa(props: FormularioPromesaProps) {
   const [cardErrors, setCardErrors] = useState<Partial<Record<CardNo, string>>>({});
   const [topError, setTopError] = useState<string | null>(null);
   const [proposing, setProposing] = useState(false);
+  // The request that creates the promesa is on its way: the práctica cannot be changed until it answers.
+  const [creating, setCreating] = useState(false);
+  const sentPracticaRef = useRef<string | null>(null);
+  // The names of the práctica as the database stored them (read right after the creation).
+  const [storedLabels, setStoredLabels] = useState<{ viaName: string | null; procesoName: string | null; practicaName: string } | null>(null);
 
   const showRefusal = useCallback((message: string, code: string | undefined) => {
     const card = cardForCode(code);
@@ -162,9 +167,27 @@ export default function FormularioPromesa(props: FormularioPromesaProps) {
           if (next.kind === 'refused') showRefusal(next.message, next.code);
           if (next.kind === 'saved') setCardErrors({});
         },
+        onCreating: (pending) => {
+          // Called as the request goes out, with the draft it was built from still on the screen.
+          if (pending) sentPracticaRef.current = draftRef.current.practicaKey;
+          setCreating(pending);
+        },
         onCreated: (id) => {
+          // The práctica is the one that was sent, whatever the selectors show now.
+          const sent = sentPracticaRef.current;
+          if (sent && draftRef.current.practicaKey !== sent) {
+            draftRef.current = { ...draftRef.current, practicaKey: sent };
+            setDraftState(draftRef.current);
+          }
           setPromesaId(id);
           void routerRef.current.replace(nuevaHref(disenoId, id), undefined, { shallow: true });
+        },
+        onCreatedView: (stored) => {
+          setStoredLabels({ viaName: stored.via_name, procesoName: stored.proceso_name, practicaName: stored.practica_name });
+          if (draftRef.current.practicaKey !== stored.practica_key) {
+            draftRef.current = { ...draftRef.current, practicaKey: stored.practica_key };
+            setDraftState(draftRef.current);
+          }
         },
       },
       view
@@ -236,6 +259,10 @@ export default function FormularioPromesa(props: FormularioPromesaProps) {
   }, [ruta, view, props.practicaInicial, ocupadas]);
 
   // Leaving: save first where the browser allows; with something unsaved the browser asks before closing.
+  // Leaving by a link inside the app with something unsaved: the navigation is held, what can be saved is saved,
+  // and only if something is still not stored the person is asked once; accepting goes on to the same address.
+  const leavingRef = useRef(false);
+  const askingRef = useRef(false);
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       if (!queue.hasUnsaved()) return;
@@ -243,9 +270,26 @@ export default function FormularioPromesa(props: FormularioPromesaProps) {
       event.preventDefault();
       event.returnValue = '';
     };
-    const onRouteChange = (_url: string, options?: { shallow?: boolean }) => {
-      if (options?.shallow) return;
-      if (queue.hasUnsaved()) queue.leave();
+    const saveThenLeave = async (url: string) => {
+      try {
+        await queue.flush();
+        if (queue.unsavedOnLeave() && !window.confirm(T.SALIR_SIN_GUARDAR)) return;
+        leavingRef.current = true;
+        const went = await routerRef.current.push(url).catch(() => false);
+        if (!went) leavingRef.current = false;
+      } finally {
+        askingRef.current = false;
+      }
+    };
+    const onRouteChange = (url: string, options?: { shallow?: boolean }) => {
+      if (options?.shallow || leavingRef.current) return;
+      if (!queue.unsavedOnLeave()) return;
+      routerRef.current?.events?.emit('routeChangeError', new Error('unsaved-promesa'), url, { shallow: false });
+      if (!askingRef.current) {
+        askingRef.current = true;
+        void saveThenLeave(url);
+      }
+      throw new Error('Navegación cancelada: hay cambios sin guardar');
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     const events = routerRef.current?.events;
@@ -263,7 +307,9 @@ export default function FormularioPromesa(props: FormularioPromesaProps) {
   );
   const frozen = view
     ? { viaName: view.via_name, procesoName: view.proceso_name, practicaName: view.practica_name }
-    : promesaId && found
+    : storedLabels
+      ? storedLabels
+      : promesaId && found
       ? { viaName: found.via.viaName, procesoName: found.procesoName, practicaName: found.practica.practicaName }
       : null;
 
@@ -374,22 +420,24 @@ export default function FormularioPromesa(props: FormularioPromesaProps) {
       ) : null}
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <fieldset disabled={stopped || proposing} className="min-w-0 space-y-6 border-0 p-0">
-          <PracticaCard
-            ruta={ruta}
-            rutaFailed={rutaFailed}
-            onRetryRuta={() => void loadRuta()}
-            frozen={frozen}
-            practicaKey={draft.practicaKey}
-            ocupadas={ocupadas}
-            pedidaOcupada={pedidaOcupada}
-            selection={selection}
-            onSelection={setSelection}
-            onPractica={(key) => edit((d) => ({ ...d, practicaKey: key }))}
-            subjectKind={subjectKind}
-            subject={subject}
-            year={year}
-            error={cardErrors[1]}
-          />
+          <fieldset disabled={creating} className="min-w-0 border-0 p-0" data-testid="practica-bloque">
+            <PracticaCard
+              ruta={ruta}
+              rutaFailed={rutaFailed}
+              onRetryRuta={() => void loadRuta()}
+              frozen={frozen}
+              practicaKey={draft.practicaKey}
+              ocupadas={ocupadas}
+              pedidaOcupada={pedidaOcupada}
+              selection={selection}
+              onSelection={setSelection}
+              onPractica={(key) => edit((d) => ({ ...d, practicaKey: key }))}
+              subjectKind={subjectKind}
+              subject={subject}
+              year={year}
+              error={cardErrors[1]}
+            />
+          </fieldset>
           <NivelesCard
             practica={
               found?.practica ??

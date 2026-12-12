@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const router = vi.hoisted(() => ({
   replace: vi.fn(async () => true),
   push: vi.fn(async () => true),
-  events: { on: vi.fn(), off: vi.fn() },
+  events: { on: vi.fn(), off: vi.fn(), emit: vi.fn() },
 }));
 vi.mock('next/router', () => ({ useRouter: () => router }));
 // The PDF viewer fetches the file when it is mounted: a fake that says which version it was given.
@@ -228,6 +228,139 @@ describe('saving', () => {
     expect((screen.getByTestId('proponer') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByTestId('conflicto-recargar'));
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the práctica while the draft is being created', () => {
+  it('cannot be changed while the creating request waits; the stored práctica and its names come from the view', async () => {
+    routes[`POST ${CREATE_URL}`] = [{ status: 201, body: { promesa_id: PROMESA, revision: 1 } }];
+    routes[`GET ${VIEW_URL}`] = [{
+      status: 200,
+      body: viewAnswer({ revision: 1, condiciones: [], hitos: [], nivel_partida: null, nivel_prometido: null, fecha: null, evidencia: null, practica_name: 'Rúbricas, como quedó guardada' }),
+    }];
+    let release!: () => void;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST' && url === CREATE_URL) await gate;
+      return real(url, init);
+    });
+    try {
+      renderForm();
+      await rutaLoaded();
+      choosePractica();
+      fireEvent.click(screen.getByTestId('guardar-borrador'));
+      await waitFor(() => expect(calls('POST', CREATE_URL)).toHaveLength(1));
+      for (const id of ['practica-via', 'practica-proceso', 'practica-practica']) {
+        expect(screen.getByTestId(id).matches(':disabled')).toBe(true);
+      }
+      // A change that still reaches the select (the browser would not send it) is undone by the answer.
+      fireEvent.change(screen.getByTestId('practica-via'), { target: { value: '' } });
+      release();
+      await waitFor(() => expect(screen.getByTestId('practica-fija').textContent).toContain('Rúbricas, como quedó guardada'));
+      expect(bodyOf('POST', CREATE_URL).fields.practica_key).toBe('k-rubricas');
+      expect(screen.getByTestId('frase').textContent).toContain('Rúbricas, como quedó guardada');
+      // The levels are those of the stored práctica.
+      expect(within(screen.getByTestId('tarjeta-2')).getAllByText(/Rúbricas nivel/)).toHaveLength(4);
+    } finally {
+      fetchMock.mockImplementation(real);
+    }
+  });
+});
+
+describe('leaving by a link inside the app', () => {
+  const DESTINO = `/diseno/${DISENO}`;
+  function routeStart() {
+    const found = (router.events.on.mock.calls as unknown as Array<[string, (url: string, o?: { shallow?: boolean }) => void]>).find(
+      ([event]) => event === 'routeChangeStart'
+    );
+    return found![1];
+  }
+  let confirmSpy: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  });
+  afterEach(() => {
+    confirmSpy.mockRestore();
+  });
+
+  it('with nothing unsaved it goes on without asking', async () => {
+    renderForm({ view: draftView() });
+    expect(() => routeStart()(DESTINO, { shallow: false })).not.toThrow();
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(router.events.emit).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('after «Guardado» it goes on without asking', async () => {
+    routes[`PUT ${VIEW_URL}`] = [{ status: 200, body: { promesa_id: PROMESA, revision: 5 } }];
+    renderForm({ view: draftView() });
+    fireEvent.change(screen.getByTestId('campo-evidencia'), { target: { value: 'Las rúbricas' } });
+    fireEvent.click(screen.getByTestId('guardar-borrador'));
+    await waitFor(() => expect(screen.getByTestId('estado-guardado').textContent).toBe('Guardado'));
+    expect(() => routeStart()(DESTINO, { shallow: false })).not.toThrow();
+    expect(confirmSpy).not.toHaveBeenCalled();
+  });
+
+  it('a change still waiting is saved first, then the page goes on without asking', async () => {
+    routes[`PUT ${VIEW_URL}`] = [{ status: 200, body: { promesa_id: PROMESA, revision: 5 } }];
+    renderForm({ view: draftView() });
+    fireEvent.change(screen.getByTestId('campo-evidencia'), { target: { value: 'Lo mostrarán las rúbricas' } });
+    expect(() => routeStart()(DESTINO, { shallow: false })).toThrow();
+    expect(router.events.emit).toHaveBeenCalledWith('routeChangeError', expect.any(Error), DESTINO, { shallow: false });
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(DESTINO));
+    expect(bodyOf('PUT', VIEW_URL).fields.evidencia).toBe('Lo mostrarán las rúbricas');
+    expect(confirmSpy).not.toHaveBeenCalled();
+  });
+
+  it('a save that fails again asks once; cancel keeps the text, accept goes on', async () => {
+    routes[`PUT ${VIEW_URL}`] = [{ status: 500, body: { error: 'x' } }];
+    renderForm({ view: draftView() });
+    fireEvent.change(screen.getByTestId('campo-evidencia'), { target: { value: 'Texto de Marta' } });
+    fireEvent.click(screen.getByTestId('guardar-borrador'));
+    await waitFor(() => expect(calls('PUT', VIEW_URL)).toHaveLength(1));
+    expect(() => routeStart()(DESTINO, { shallow: false })).toThrow();
+    await waitFor(() => expect(confirmSpy).toHaveBeenCalledTimes(1));
+    expect(confirmSpy).toHaveBeenCalledWith('Hay cambios sin guardar en tu promesa. ¿Salir de todas formas?');
+    expect(calls('PUT', VIEW_URL)).toHaveLength(2);
+    expect(router.push).not.toHaveBeenCalled();
+    expect((screen.getByTestId('campo-evidencia') as HTMLTextAreaElement).value).toBe('Texto de Marta');
+    confirmSpy.mockReturnValue(true);
+    expect(() => routeStart()(DESTINO, { shallow: false })).toThrow();
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(DESTINO));
+    expect(confirmSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('after a conflict it asks before the typed text is left', async () => {
+    routes[`PUT ${VIEW_URL}`] = [{ status: 409, body: { error: 'Alguien cambió esta promesa mientras la tenías abierta.', code: 'stale' } }];
+    renderForm({ view: draftView() });
+    fireEvent.change(screen.getByTestId('campo-evidencia'), { target: { value: 'Texto nuevo de Marta' } });
+    fireEvent.click(screen.getByTestId('guardar-borrador'));
+    await waitFor(() => expect(screen.getByTestId('conflicto')).toBeTruthy());
+    confirmSpy.mockReturnValue(true);
+    expect(() => routeStart()(DESTINO, { shallow: false })).toThrow();
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(DESTINO));
+    expect(confirmSpy).toHaveBeenCalledTimes(1);
+    expect(calls('PUT', VIEW_URL)).toHaveLength(1);
+  });
+
+  it('a condición typed without its person asks; cancel keeps it on the screen', async () => {
+    renderForm({ view: draftView() });
+    fireEvent.click(screen.getByTestId('condicion-agregar'));
+    const second = screen.getAllByTestId('condicion')[1];
+    fireEvent.change(within(second).getByTestId('condicion-texto'), { target: { value: 'Acompañamiento' } });
+    expect(() => routeStart()(DESTINO, { shallow: false })).toThrow();
+    await waitFor(() => expect(confirmSpy).toHaveBeenCalledTimes(1));
+    expect(router.push).not.toHaveBeenCalled();
+    expect(calls('PUT', VIEW_URL)).toHaveLength(0);
+    expect((within(screen.getAllByTestId('condicion')[1]).getByTestId('condicion-texto') as HTMLInputElement).value).toBe('Acompañamiento');
+  });
+
+  it('the shallow change of the address after the creation is never held', async () => {
+    renderForm();
+    expect(() => routeStart()(DESTINO, { shallow: true })).not.toThrow();
   });
 });
 

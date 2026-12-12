@@ -7,7 +7,7 @@
  * are fakes.
  */
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -210,6 +210,21 @@ describe('the page, release 3', () => {
     expect(links(container)).toEqual([`/diseno/promesas/${PROMESA_1}`]);
     expect(screen.queryByText('Mis cursos')).not.toBeInTheDocument();
     expect(screen.queryByText('Donde colaboro')).not.toBeInTheDocument();
+  });
+
+  it('a person a cargo of nothing reads what waits for her and where she takes part; a person with a course keeps the legado sentence', async () => {
+    const aCargo = 'Recibes el legado de tu curso y diseñas el año con quienes participan en él.';
+    const sinCurso = 'Aquí está lo que espera tu respuesta y los diseños en los que participas.';
+    await pageFor(HOME_EMPTY, { ...MORE_EMPTY, esperan: { promesas: [ESPERA_CONTRAPARTE], comentarios: [] } });
+    expect(screen.getByText(sinCurso)).toBeInTheDocument();
+    expect(screen.queryByText(aCargo)).not.toBeInTheDocument();
+    cleanup();
+    await pageFor(HOME_EMPTY, { ...MORE_EMPTY, donde_colaboro: [DONDE_5A] });
+    expect(screen.getByText(sinCurso)).toBeInTheDocument();
+    cleanup();
+    await pageFor({ mis_cursos: [CURSO_5A], mi_informe: [] }, { ...MORE_EMPTY, cursos: [EXTRA_5A], esperan: { promesas: [ESPERA_CONTRAPARTE], comentarios: [] } });
+    expect(screen.getByText(aCargo)).toBeInTheDocument();
+    expect(screen.queryByText(sinCurso)).not.toBeInTheDocument();
   });
 
   it('Raúl, named in a condición, and Marta’s open comments: each item with its words and its link; the block comes before «Mis cursos»', async () => {

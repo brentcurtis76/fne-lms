@@ -114,7 +114,9 @@ export default function DisenoInicio({ home }: { home: Home }) {
         title="Diseño 2027"
         description={
           nuevo
-            ? 'Recibes el legado de tu curso y diseñas el año con quienes participan en él.'
+            ? home.misCursos.length > 0
+              ? 'Recibes el legado de tu curso y diseñas el año con quienes participan en él.'
+              : 'Aquí está lo que espera tu respuesta y los diseños en los que participas.'
             : 'El legado de los cursos que tienes a cargo en 2027 y tu informe 2026.'
         }
       />

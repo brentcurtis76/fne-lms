@@ -150,6 +150,12 @@ export const HOW_WORDS: Readonly<Record<ContraparteHow, string>> = {
   none: 'sin contraparte',
 };
 
+/** HOW_WORDS for one row: a school vía's person a cargo chooses among the colleagues of the equipo directivo. */
+export function howWords(how: ContraparteHow, kind: 'course' | 'via'): string {
+  if (how === 'choice_pending' && kind === 'via') return 'aún debe elegirla entre sus colegas del equipo directivo';
+  return HOW_WORDS[how];
+}
+
 /** Role names as the school knows them, for the candidates' list. */
 const ROLE_WORDS: Readonly<Record<string, string>> = {
   docente: 'Docente',

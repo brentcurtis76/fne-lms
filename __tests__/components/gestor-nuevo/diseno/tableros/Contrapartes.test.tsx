@@ -98,6 +98,24 @@ describe('the list', () => {
     );
   });
 
+  it('a choice pending: a school vía chooses among the equipo directivo, a course among its community’s leaders', async () => {
+    const data = contrapartes();
+    data.people[0].assignment = null;
+    data.people[0].subjects[0] = { ...data.people[0].subjects[0], contraparte_id: null, contraparte_name: null, how: 'choice_pending' };
+    data.people[1].subjects[0] = { ...data.people[1].subjects[0], how: 'choice_pending' };
+    const fake = fakeFetch((url) => (url === LIST ? { status: 200, body: data } : NOT_FOUND));
+    vi.stubGlobal('fetch', fake.fn);
+    render(<Contrapartes schoolId={SCHOOL_A} year={2027} />);
+    await flush();
+    await flush();
+    const via = within(rowOf(ANA)).getByTestId('contraparte-de').textContent;
+    expect(via).toContain('aún debe elegirla entre sus colegas del equipo directivo');
+    expect(via).not.toContain('comunidad');
+    expect(within(rowOf(DIEGO)).getByTestId('contraparte-de').textContent).toContain(
+      'aún debe elegirla entre las y los líderes de su comunidad'
+    );
+  });
+
   it('no notice when nobody waits; an empty list says so; a 404 and a failure say so', async () => {
     const empty = fakeFetch(() => ({ status: 200, body: { school_id: SCHOOL_A, year: 2027, people: [] } }));
     vi.stubGlobal('fetch', empty.fn);

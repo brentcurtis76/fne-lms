@@ -28,7 +28,7 @@ import {
   fetchContrapartesColegio,
   type DisenoClientResult,
 } from '../../../../lib/diseno/contrapartes/tabClient';
-import { HOW_WORDS, elSubject, rolesLine, sinContraparteNotice, subjectName } from './textos';
+import { HOW_WORDS, elSubject, howWords, rolesLine, sinContraparteNotice, subjectName } from './textos';
 
 /**
  * Diseño 2027, release 3: the tab «Contrapartes» of «Diseño 2027 del colegio» (PRD 3.2; picture 12b). The notice of
@@ -97,7 +97,7 @@ function SuContraparte({ person }: { person: ContrapartePersonRow }) {
             </span>
           )}
           {s.contraparte_name || s.how === 'choice_pending' ? (
-            <span className="text-sm text-gray-600">{HOW_WORDS[s.how]}</span>
+            <span className="text-sm text-gray-600">{howWords(s.how, s.subject_kind)}</span>
           ) : null}
         </li>
       ))}

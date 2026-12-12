@@ -38,6 +38,7 @@ vi.mock('@/lib/diseno/menuClient', () => ({
   DISENO_MENU_PATH: '/api/diseno/menu',
   fetchDisenoMenu: async () => false,
   fetchDisenoMenuEntries: async () => ({ diseno: false, comunidad: false, colegio: false }),
+  onDisenoMenuChanged: () => () => {},
 }));
 
 const fetchMock = vi.fn();

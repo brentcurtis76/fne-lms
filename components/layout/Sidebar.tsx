@@ -44,7 +44,7 @@ import ModernNotificationCenter from '../notifications/ModernNotificationCenter'
 import { navigationManager } from '../../utils/navigationManager';
 import { usePermissions } from '../../contexts/PermissionContext';
 import { useLook } from '../../contexts/LookContext';
-import { fetchDisenoMenuEntries, type DisenoMenuEntries } from '../../lib/diseno/menuClient';
+import { fetchDisenoMenuEntries, onDisenoMenuChanged, type DisenoMenuEntries } from '../../lib/diseno/menuClient';
 // The entry's own logic (children shown, click, floating list) and the superadmin flag: one copy,
 // used by today's entry below and by the new look's entry (redesign 5b).
 import { useSidebarItem, FEATURE_SUPERADMIN_RBAC_ENABLED } from './useSidebarItem';
@@ -1091,6 +1091,7 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
   // Release 3: the same one answer also says «Diseño 2027 de mi comunidad» and «Diseño 2027 del colegio».
   const [disenoMenu, setDisenoMenu] = useState<{ userId: string; entries: DisenoMenuEntries } | null>(null);
   const disenoMenuAskedFor = React.useRef<string | null>(null);
+  const disenoMenuAsks = React.useRef(0);
   const disenoMenuMine = !!user?.id && disenoMenu?.userId === user.id ? disenoMenu.entries : null;
   const showDisenoInicio = disenoMenuMine?.diseno === true;
   const showDisenoComunidad = disenoMenuMine?.comunidad === true;
@@ -1291,12 +1292,23 @@ const Sidebar: React.FC<SidebarProps> = React.memo(({
   }, [asksLegados, userId]);
 
   // «Diseño 2027»: one GET per sidebar mount and person (`lib/diseno/menuClient`). Until it answers yes, and on
-  // any other answer or failure, the entry is absent, with no toast and no log.
+  // any other answer or failure, the entry is absent, with no toast and no log. After an act of the component
+  // succeeds, its request helpers signal that the menu may have changed and the entries are asked for again;
+  // only the newest answer is kept, so an older one arriving late never overwrites it.
   useEffect(() => {
-    if (!userId || disenoMenuAskedFor.current === userId) return;
-    disenoMenuAskedFor.current = userId;
+    if (!userId) return;
     const askedFor = userId;
-    void fetchDisenoMenuEntries().then((entries) => setDisenoMenu({ userId: askedFor, entries }));
+    const askDisenoMenu = () => {
+      const mine = ++disenoMenuAsks.current;
+      void fetchDisenoMenuEntries().then((entries) => {
+        if (mine === disenoMenuAsks.current) setDisenoMenu({ userId: askedFor, entries });
+      });
+    };
+    if (disenoMenuAskedFor.current !== userId) {
+      disenoMenuAskedFor.current = userId;
+      askDisenoMenu();
+    }
+    return onDisenoMenuChanged(askDisenoMenu);
   }, [userId]);
 
   // The assignment, not a primary role, determines access to personal assessments.

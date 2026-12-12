@@ -62,3 +62,30 @@ export async function fetchDisenoMenuEntries(): Promise<DisenoMenuEntries> {
     return none;
   }
 }
+
+/**
+ * Release 3: «the menu may have changed». After an act of the component succeeds (a write, never a GET), the
+ * component's request helpers call `signalDisenoMenuChanged`; the menu, subscribed with `onDisenoMenuChanged`, asks
+ * for its entries again. Nothing else calls it, so a person who never acts in the component causes no new request.
+ * A module-level list, no window event: a listener that throws is skipped quietly, and the signal never throws.
+ */
+type DisenoMenuListener = () => void;
+
+const disenoMenuListeners = new Set<DisenoMenuListener>();
+
+export function onDisenoMenuChanged(listener: DisenoMenuListener): () => void {
+  disenoMenuListeners.add(listener);
+  return () => {
+    disenoMenuListeners.delete(listener);
+  };
+}
+
+export function signalDisenoMenuChanged(): void {
+  for (const listener of Array.from(disenoMenuListeners)) {
+    try {
+      listener();
+    } catch {
+      // A listener's failure must not reach the act that signalled.
+    }
+  }
+}

@@ -16,6 +16,7 @@
  * `/api/diseno/promesas/<id>/acto`; and GET `/api/diseno/cursos/<id>/ruta` (R3-A1) for the prácticas and their levels.
  */
 import { isCondicionAnswer, isLevel, isPromesaState } from '../shared';
+import { signalDisenoMenuChanged } from '../menuClient';
 import type { CondicionAnswer, Level, PromesaState } from '../shared';
 import type { RutaCurso, RutaNivel, RutaPractica, RutaProceso, RutaVia } from '../ruta/shapes';
 
@@ -442,6 +443,7 @@ async function request<T>(
     body = null;
   }
   if (response.status === okStatus) {
+    if (init.method !== 'GET') signalDisenoMenuChanged();
     const data = shape(body);
     return data === null ? { kind: 'failed' } : { kind: 'ok', data };
   }

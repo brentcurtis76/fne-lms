@@ -4,14 +4,16 @@
  * It shows only when ONE quiet GET /api/diseno/menu answers 200 `{ show: true }`; never by role, admins included.
  * Release 3 (PRD 9): the same one answer also says «Diseño 2027 de mi comunidad» (`comunidad`) and «Diseño 2027 del
  * colegio» (`colegio`), drawn right after «Diseño 2027», each current on its own address only, in both looks and in
- * the phone menu.
+ * the phone menu. After an act of the component succeeds, its request helpers signal that the menu may have changed
+ * and the entries are asked for again (only the newest answer counts); without a signal, one request as before.
  * Invented accounts; fakes only.
  */
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Sidebar from '@/components/layout/Sidebar';
-import { fetchDisenoMenu } from '@/lib/diseno/menuClient';
+import { fetchDisenoMenu, signalDisenoMenuChanged } from '@/lib/diseno/menuClient';
+import { requestDiseno } from '@/lib/diseno/contrapartes/client';
 import type { UserRoleType } from '@/types/roles';
 
 const mocks = vi.hoisted(() => {
@@ -315,6 +317,119 @@ describe('release 3: «Diseño 2027 de mi comunidad» and «Diseño 2027 del col
     await openGestorIfClosed();
     expect(hrefs().filter((href) => NEW_HREFS.includes(href ?? ''))).toEqual(NEW_HREFS);
     expect(NEW_HREFS.map(isCurrent)).toEqual([false, false, true]);
+    expect(menuCalls()).toHaveLength(1);
+  });
+});
+
+type Release = (value: unknown) => void;
+const held = (body: unknown, into: Release[]) => () =>
+  new Promise((resolve) => {
+    into.push(() => resolve({ ok: true, status: 200, json: () => Promise.resolve(body) }));
+  });
+const ACT_URL = '/api/diseno/promesas/1b2c3d4e-0000-4000-8000-00000000000b/acto';
+
+describe('the menu asks again after an act of the component', () => {
+  beforeEach(() => {
+    fetchMock.mockImplementation((url: string, init?: { method?: string }) => {
+      if (url === MENU) return menuAnswer();
+      if (url === ACT_URL) return init?.method === 'POST' ? answer(200, { ok: true }) : answer(200, {});
+      if (url === '/api/diseno/legados') return answer(404, { error: 'No encontrado' });
+      return answer(200, { hasPasantia: false });
+    });
+  });
+
+  it('waiting, then answered: after the successful act the entry is gone', async () => {
+    menuAnswer = () => answer(200, { show: true, comunidad: false, colegio: false });
+    render(sidebar(['admin']));
+    await openGestor();
+    expect(screen.getByText('Diseño 2027').closest('a')).toHaveAttribute('href', '/diseno');
+    menuAnswer = () => answer(200, { show: false, comunidad: false, colegio: false });
+    await act(async () => {
+      await requestDiseno(ACT_URL, { method: 'POST', body: { act: 'responder' } }, (body) => body);
+    });
+    await openGestorIfClosed();
+    expect(link('/diseno/legados')).not.toBeNull();
+    expect(screen.queryByText('Diseño 2027')).not.toBeInTheDocument();
+    expect(menuCalls()).toHaveLength(2);
+  });
+
+  it('absent, then the signal: present when the flags say so', async () => {
+    render(sidebar(['admin']));
+    await openGestor();
+    expect(screen.queryByText('Diseño 2027')).not.toBeInTheDocument();
+    menuAnswer = () => answer(200, { show: true, comunidad: true, colegio: false });
+    await act(async () => signalDisenoMenuChanged());
+    await openGestorIfClosed();
+    expect(screen.getByText('Diseño 2027').closest('a')).toHaveAttribute('href', '/diseno');
+    expect(screen.getByText(COMUNIDAD).closest('a')).toHaveAttribute('href', '/diseno/comunidad');
+    expect(screen.queryByText(COLEGIO)).not.toBeInTheDocument();
+    expect(menuCalls()).toHaveLength(2);
+  });
+
+  it('an older answer that arrives after a newer one is ignored', async () => {
+    const pending: Release[] = [];
+    menuAnswer = () => answer(200, { show: true });
+    render(sidebar(['admin']));
+    await openGestor();
+    expect(screen.getByText('Diseño 2027')).toBeInTheDocument();
+    menuAnswer = held({ show: true }, pending);
+    await act(async () => signalDisenoMenuChanged());
+    menuAnswer = held({ show: false }, pending);
+    await act(async () => signalDisenoMenuChanged());
+    expect(menuCalls()).toHaveLength(3);
+    await act(async () => pending[1](undefined));
+    await openGestorIfClosed();
+    expect(link('/diseno/legados')).not.toBeNull();
+    expect(screen.queryByText('Diseño 2027')).not.toBeInTheDocument();
+    await act(async () => pending[0](undefined));
+    await openGestorIfClosed();
+    expect(link('/diseno/legados')).not.toBeNull();
+    expect(screen.queryByText('Diseño 2027')).not.toBeInTheDocument();
+  });
+
+  it('the first answer, late after a signal\'s newer answer, is ignored too', async () => {
+    const pending: Release[] = [];
+    menuAnswer = held({ show: false }, pending);
+    render(sidebar(['admin']));
+    await openGestor();
+    menuAnswer = () => answer(200, { show: true });
+    await act(async () => signalDisenoMenuChanged());
+    await openGestorIfClosed();
+    expect(screen.getByText('Diseño 2027')).toBeInTheDocument();
+    await act(async () => pending[0](undefined));
+    await openGestorIfClosed();
+    expect(screen.getByText('Diseño 2027')).toBeInTheDocument();
+    expect(menuCalls()).toHaveLength(2);
+  });
+
+  it('no signal: exactly one request, also after a GET or a refused write of the component', async () => {
+    menuAnswer = () => answer(200, { show: true });
+    const view = render(sidebar(['docente']));
+    await openGestor();
+    view.rerender(sidebar(['docente']));
+    await act(async () => {
+      await requestDiseno(ACT_URL, { method: 'GET' }, (body) => body);
+    });
+    fetchMock.mockImplementationOnce(() => answer(409, { error: 'Ya cambió' }));
+    await act(async () => {
+      await requestDiseno(ACT_URL, { method: 'POST', body: {} }, (body) => body);
+    });
+    await act(async () => {});
+    expect(menuCalls()).toHaveLength(1);
+    expect(screen.getByText('Diseño 2027')).toBeInTheDocument();
+  });
+
+  it('nobody signed in: a signal asks nothing; an unmounted menu no longer listens', async () => {
+    render(sidebar(['docente'], null));
+    await openGestor();
+    await act(async () => signalDisenoMenuChanged());
+    expect(menuCalls()).toHaveLength(0);
+    document.body.innerHTML = '';
+    const view = render(sidebar(['docente']));
+    await openGestor();
+    expect(menuCalls()).toHaveLength(1);
+    view.unmount();
+    await act(async () => signalDisenoMenuChanged());
     expect(menuCalls()).toHaveLength(1);
   });
 });

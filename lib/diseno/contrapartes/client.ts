@@ -9,6 +9,7 @@
  * here.
  */
 import type { ChooseAnswer, ContraparteCandidate, ContraparteView } from './shapes';
+import { signalDisenoMenuChanged } from '../menuClient';
 
 export type DisenoClientResult<T> =
   | { kind: 'ok'; data: T }
@@ -51,6 +52,7 @@ export async function requestDiseno<T>(
     body = null;
   }
   if (response.status === 200) {
+    if (init.method !== 'GET') signalDisenoMenuChanged();
     const data = shape(body);
     return data === null ? { kind: 'failed' } : { kind: 'ok', data };
   }

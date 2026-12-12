@@ -180,12 +180,33 @@ describe('S18: «Informe de mi comunidad» for Lucía', () => {
     expect(JSON.stringify(answer.body)).not.toMatch(/Marta|5° A|62\.5|0b0b0b0b/);
   });
 
-  it('no year: may-ask first, then the design year, then the counts', async () => {
+  it('no year: may-ask first, then the design year, then the counts of the year before it', async () => {
     signIn('lucia');
     const answer = await informeComunidad({ schoolId: A, communityId: C_5Y6 });
     expect(answer.status).toBe(200);
-    expect(answer.body.year).toBe(2027);
+    expect(answer.body.year).toBe(2026);
     expect(called(session!)).toEqual(['diseno_combined_can_ask', 'diseno_design_year', 'diseno_combined_counts']);
+    expect(session!.rpc).toHaveBeenNthCalledWith(3, 'diseno_combined_counts', {
+      p_school_id: SCHOOL_A,
+      p_year: 2026,
+      p_community_id: C_5Y6,
+    });
+  });
+
+  it('an empty year is no year: the year before the design year', async () => {
+    signIn('lucia');
+    const answer = await informeComunidad({ schoolId: A, communityId: C_5Y6, year: '' });
+    expect(answer.status).toBe(200);
+    expect(answer.body.year).toBe(2026);
+    expect(called(session!)).toEqual(['diseno_combined_can_ask', 'diseno_design_year', 'diseno_combined_counts']);
+  });
+
+  it('a year named is kept as it is, even the design year itself', async () => {
+    signIn('lucia');
+    const answer = await informeComunidad({ schoolId: A, communityId: C_5Y6, year: '2027' });
+    expect(answer.status).toBe(200);
+    expect(answer.body.year).toBe(2027);
+    expect(called(session!)).toEqual(['diseno_combined_can_ask', 'diseno_combined_counts']);
   });
 });
 
@@ -233,7 +254,7 @@ describe('«Informe del colegio»', () => {
     signIn('ana', { answers: { diseno_combined_counts: [] } });
     expect(await informeColegio({ schoolId: A })).toMatchObject({
       status: 200,
-      body: { school_id: SCHOOL_A, community_id: null, year: 2027, practicas: [] },
+      body: { school_id: SCHOOL_A, community_id: null, year: 2026, practicas: [] },
     });
   });
 });

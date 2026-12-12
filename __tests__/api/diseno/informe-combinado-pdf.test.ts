@@ -220,11 +220,24 @@ describe('S18: Lucía downloads «Informe de mi comunidad»', () => {
     expect(raw).not.toContain('Colegio Los Aromos');
   });
 
-  it('no year: may-ask first, then the design year, then the counts; the file is named for that year', async () => {
+  it('no year: may-ask first, then the design year, then the counts of the year before it; the file is named for that year', async () => {
     signIn('lucia');
     const answer = await pdf({ ambito: 'comunidad', schoolId: A, communityId: C_5Y6 });
     expect(answer.status).toBe(200);
-    expect(answer.headers['content-disposition']).toBe('attachment; filename="informe-de-mi-comunidad-2027.pdf"');
+    expect(answer.headers['content-disposition']).toBe('attachment; filename="informe-de-mi-comunidad-2026.pdf"');
+    expect(answer.asked).toEqual(['diseno_combined_can_ask', 'diseno_design_year', 'diseno_combined_counts']);
+    expect(session!.rpc).toHaveBeenNthCalledWith(3, 'diseno_combined_counts', {
+      p_school_id: SCHOOL_A,
+      p_year: 2026,
+      p_community_id: C_5Y6,
+    });
+  });
+
+  it('an empty year is no year: the year before the design year', async () => {
+    signIn('lucia');
+    const answer = await pdf({ ambito: 'comunidad', schoolId: A, communityId: C_5Y6, year: '' });
+    expect(answer.status).toBe(200);
+    expect(answer.headers['content-disposition']).toBe('attachment; filename="informe-de-mi-comunidad-2026.pdf"');
     expect(answer.asked).toEqual(['diseno_combined_can_ask', 'diseno_design_year', 'diseno_combined_counts']);
   });
 });

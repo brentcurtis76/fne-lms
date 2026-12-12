@@ -8,12 +8,8 @@ import {
   sendTablerosBadRequest,
   sendTablerosFailed,
 } from '../../../../lib/diseno/tableros/errors';
-import {
-  parseRequestYear,
-  readCombinedCanAsk,
-  readCombinedInforme,
-  resolveYear,
-} from '../../../../lib/diseno/tableros/readers';
+import { parseRequestYear, readCombinedCanAsk, readCombinedInforme } from '../../../../lib/diseno/tableros/readers';
+import { resolveRegistroYear } from '../../../../lib/diseno/tableros/informe';
 import { combinedInformeFileName, makeCombinedInformePdf, type CombinedScope } from '../../../../lib/diseno/tableros/pdf';
 
 /**
@@ -24,8 +20,8 @@ import { combinedInformeFileName, makeCombinedInformePdf, type CombinedScope } f
  * de mi comunidad» (`communityId` required). The informe is read through the SAME readers as the two JSON routes
  * (`lib/diseno/tableros/informe.ts`), in the same order, so every refusal is theirs: the method (405), the school
  * id's and the community id's form (404), the verified person (404), the year's form (400), then
- * `diseno_combined_can_ask` FIRST: anything but true is the one 404 and nothing else is called. Then the year (the
- * design year when none is named) and `diseno_combined_counts`. A failed read, or a document that cannot be made,
+ * `diseno_combined_can_ask` FIRST: anything but true is the one 404 and nothing else is called. Then the registro
+ * year (`resolveRegistroYear`: the year named, or the design year minus one) and `diseno_combined_counts`. A failed read, or a document that cannot be made,
  * is 500 with the informe's sentence. Only a 200 carries the PDF's headers.
  *
  * The file's name holds the informe and the year only (no person's, school's or community's name). The document
@@ -69,7 +65,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (may === 'no') return sendDisenoNotFound(res);
   if (may === 'error') return sendTablerosFailed(res, INFORME_FAILED_SENTENCE);
 
-  const year = await resolveYear(session, named);
+  const year = await resolveRegistroYear(session, named);
   if (year === null) return sendTablerosFailed(res, INFORME_FAILED_SENTENCE);
 
   const result = await readCombinedInforme(session, schoolId, communityId, year);

@@ -1034,7 +1034,7 @@ test.describe('Diseño 2027, release 2: the informe and the legado', () => {
     const card = marta.getByTestId('mis-cursos-item').filter({ hasText: `${diseno.label} · ${DESIGN_YEAR}` });
     await expect(card).toBeVisible();
     await expect(card.getByText('Aún sin legado', { exact: true })).toBeVisible();
-    const page = await marta.goto(`${HOME_PATH}/${diseno.id}`);
+    const page = await marta.goto(`${HOME_PATH}/${diseno.id}?vista=legado`);
     expect(page?.status()).toBe(200);
     await expect(marta.getByTestId('curso-sin-legado')).toBeVisible();
     await expect(marta.getByText('Este curso aún no tiene legado', { exact: true })).toBeVisible();
@@ -1310,11 +1310,13 @@ test.describe('Diseño 2027, release 2: the informe and the legado', () => {
     await keepNextData(marta, HOME_PATH);
     await card.getByTestId('mis-cursos-abrir').click();
     await expect(marta).toHaveURL(new RegExp(`${HOME_PATH}/${diseno.id}$`));
+    await marta.getByTestId('curso-tab-legado').click();
+    await expect(marta).toHaveURL(new RegExp(`${HOME_PATH}/${diseno.id}\\?vista=legado$`));
 
-    // The course page: «Legado» the only tab, the PDF drawn inside the page.
-    const tabs = marta.getByRole('tablist', { name: 'Secciones del diseño' });
-    await expect(tabs.getByRole('tab')).toHaveCount(1);
-    await expect(tabs.getByRole('tab', { name: 'Legado', exact: true })).toHaveAttribute('aria-selected', 'true');
+    // The course page: three tabs as links, «Legado» the current one, the PDF drawn inside the page.
+    const tabs = marta.getByRole('navigation', { name: 'Secciones del diseño' });
+    await expect(tabs.getByRole('link')).toHaveCount(3);
+    await expect(tabs.getByRole('link', { name: 'Legado', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(marta.getByTestId('curso-legado-titulo')).toHaveText(TITLE_V1);
     await expect(marta.getByTestId('curso-legado-deja')).toHaveText(
       `Lo deja ${names.docente}, a cargo del ${informeLabel} en ${INFORME_YEAR}`
@@ -1375,7 +1377,7 @@ test.describe('Diseño 2027, release 2: the informe and the legado', () => {
 
     // The phone: the course page with the viewer has no sideways scroll.
     const phone = await onPhone(browser, 'inactiveConsultor');
-    await phone.goto(`${HOME_PATH}/${diseno.id}`);
+    await phone.goto(`${HOME_PATH}/${diseno.id}?vista=legado`);
     await expect(phone.getByTestId('visor-pagina')).toHaveText('Página 1 de 1');
     await expectNoSideways(phone, 'the course page with the legado');
 
@@ -1399,7 +1401,7 @@ test.describe('Diseño 2027, release 2: the informe and the legado', () => {
 
     // The assigned consultor reads the course's diseño and its legado (S19a).
     const consultor = await as(browser, 'consultorAssigned');
-    expect((await consultor.goto(`${HOME_PATH}/${diseno.id}`))?.status()).toBe(200);
+    expect((await consultor.goto(`${HOME_PATH}/${diseno.id}?vista=legado`))?.status()).toBe(200);
     await expect(consultor.getByTestId('curso-legado-titulo')).toHaveText(TITLE_V1);
     await expect(consultor.getByTestId('visor-pagina')).toHaveText('Página 1 de 1');
 
@@ -1478,7 +1480,7 @@ test.describe('Diseño 2027, release 2: the informe and the legado', () => {
 
     // The person a cargo now reads version 2.
     const marta = await as(browser, 'inactiveConsultor');
-    expect((await marta.goto(`${HOME_PATH}/${diseno.id}`))?.status()).toBe(200);
+    expect((await marta.goto(`${HOME_PATH}/${diseno.id}?vista=legado`))?.status()).toBe(200);
     await expect(marta.getByTestId('curso-legado-titulo')).toHaveText(TITLE_V2);
     await expect(marta.getByTestId('visor-descargar')).toHaveAttribute('href', `${fileAddress(courseLoad2.versionId)}?descargar=1`);
     await expect(marta.getByTestId('visor-pagina')).toHaveText('Página 1 de 1');
@@ -1505,7 +1507,7 @@ test.describe('Diseño 2027, release 2: the informe and the legado', () => {
     expect((await courseInforme(courseKey))!.current).toBeNull();
     expect((await marta.request.get(fileAddress(courseLoad2.versionId))).status(), 'the address of a moment ago').toBe(404);
     expect((await marta.request.get(`${fileAddress(courseLoad2.versionId)}?descargar=1`)).status()).toBe(404);
-    expect((await marta.goto(`${HOME_PATH}/${diseno.id}`))?.status()).toBe(200);
+    expect((await marta.goto(`${HOME_PATH}/${diseno.id}?vista=legado`))?.status()).toBe(200);
     await expect(marta.getByText('Este curso aún no tiene legado', { exact: true })).toBeVisible();
     await expect(marta.getByTestId('visor-pdf')).toHaveCount(0);
   });

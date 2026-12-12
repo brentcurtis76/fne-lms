@@ -15,9 +15,10 @@
  *     inserts and removes; `consultorOtherSchool` is the consultor of the other school (Mario).
  * The others are invented for this run (their e-mail starts with `e2e-d27p-`, their name ends with the run's word,
  * the account carries the spec's mark): Irene (docente, community «Uno»), Bruno (docente, no community), Lucía
- * (docente; from test 9 also lider_comunidad of «Uno»), Raúl (docente, provider of the condiciones), Carla (docente,
- * community «Uno»), Diego (docente, community «Dos») and Hugo (docente of the other school). The two communities
- * have fixed ids and the spec's mark in their description.
+ * (docente; from test 9 also lider_comunidad of «Uno»), Raúl (docente, provider of the condiciones), Teresa (docente,
+ * provider of the first promesa's second condición), Carla (docente, community «Uno»), Diego (docente, community
+ * «Dos») and Hugo (docente of the other school). The two communities have fixed ids and the spec's mark in their
+ * description.
  *
  * THE GROUND. The primary school's 2026 context is arranged exactly as release 2's spec arranges it, only when the
  * school has none. 2027 is prepared, its stage confirmed, the course assigned to Marta and the year confirmed
@@ -131,12 +132,13 @@ const PASSWORD = `Promesas-${randomBytes(12).toString('base64url')}!a1`;
 const COMMUNITY_ONE = 'd27e3000-0000-4000-8000-0000000000c1';
 const COMMUNITY_TWO = 'd27e3000-0000-4000-8000-0000000000c2';
 
-type PersonKey = 'irene' | 'bruno' | 'lucia' | 'raul' | 'carla' | 'diego' | 'hugo';
+type PersonKey = 'irene' | 'bruno' | 'lucia' | 'raul' | 'teresa' | 'carla' | 'diego' | 'hugo';
 const PEOPLE: Record<PersonKey, { first: string; school: number; community: string | null }> = {
   irene: { first: 'Irene', school: PRIMARY, community: COMMUNITY_ONE },
   bruno: { first: 'Bruno', school: PRIMARY, community: null },
   lucia: { first: 'Lucia', school: PRIMARY, community: null },
   raul: { first: 'Raul', school: PRIMARY, community: null },
+  teresa: { first: 'Teresa', school: PRIMARY, community: null },
   carla: { first: 'Carla', school: PRIMARY, community: COMMUNITY_ONE },
   diego: { first: 'Diego', school: PRIMARY, community: COMMUNITY_TWO },
   hugo: { first: 'Hugo', school: SECONDARY, community: null },
@@ -167,6 +169,8 @@ const AUTHOR = 'Autora Sintética Dos';
 const WRITTEN_ON = '2026-11-30';
 const COND_ONE = 'Una hora semanal de planificación conjunta';
 const COND_TWO = 'La sala de computación los martes';
+/** The first promesa's second condición (S12: two condiciones, two providers). */
+const COND_ONE_B = 'El préstamo de los cuadernos de registro del ciclo';
 const RETURN_REASON = 'Ajusta la evidencia para que se pueda observar en clases.';
 const REVOKE_REASON = 'Cambió la planificación del semestre.';
 const COMMENT_IRENE = 'Comentario sintético sobre el primer hito.';
@@ -182,6 +186,8 @@ const SIN_REGISTRO =
   'Este curso no tiene registro de esta práctica. Lee la descripción de cada nivel y elige dónde está hoy.';
 const RUTA_SIN_REGISTRO = 'Este curso no tiene registro 2026. Lee la descripción de cada nivel para ver dónde está hoy.';
 const REASON_REQUIRED = 'Escribe por qué revocas la promesa.';
+/** The conversation's words while it reads its answer (conversacion/Conversacion.tsx `LoadingBlock`). */
+const COMMENTS_LOADING = 'Cargando los comentarios';
 const PROTECTED_SENTENCE = 'Aún no hay suficientes registros para mostrar esta práctica sin identificar a nadie.';
 
 // ── The local stack, the database, the service client ───────────────────────────────────────────────────────────
@@ -500,6 +506,16 @@ async function condicionOf(promesaId: string): Promise<{ id: string; answer: str
   );
   if (!row) throw new Error('the promesa has no condición');
   return row;
+}
+
+/** Every condición of the promesa's current terms with its provider (no order is relied on: one save may write several). */
+async function condicionesOf(promesaId: string): Promise<{ id: string; answer: string | null; provider: string | null }[]> {
+  return sql<{ id: string; answer: string | null; provider: string | null }>(
+    `SELECT c.id::text AS id, c.answer, c.provider_id::text AS provider FROM public.diseno_condicion c
+       JOIN public.diseno_promesa p ON p.id = c.promesa_id AND p.current_terms_id = c.terms_id
+      WHERE c.promesa_id = $1::uuid AND c.removed_at IS NULL`,
+    [promesaId]
+  );
 }
 
 /** The drafts the board counts for the diseño, said as the board says them (tableros/textos.ts `stateWord`). */
@@ -966,6 +982,19 @@ async function fillNewDraft(page: Page, draft: DraftInput): Promise<string> {
   await hito.getByTestId('hito-evidencia').fill(draft.hito.evidencia);
   await saveDraft(page);
   return promesaId;
+}
+
+/** «+ Agregar condición» on card 4 of an open draft: one more condición, its text and the person who gives it. */
+async function addCondicion(page: Page, condicion: { texto: string; providerName: string }): Promise<void> {
+  const card = page.getByTestId('formulario-promesa').getByTestId('tarjeta-4');
+  const before = await card.getByTestId('condicion').count();
+  await card.getByTestId('condicion-agregar').click();
+  await expect(card.getByTestId('condicion')).toHaveCount(before + 1);
+  const item = card.getByTestId('condicion').last();
+  await item.getByTestId('condicion-texto').fill(condicion.texto);
+  await item.getByTestId('condicion-buscar-campo').fill(condicion.providerName);
+  await item.getByTestId('condicion-buscar-persona').filter({ hasText: condicion.providerName }).click();
+  await expect(item.getByTestId('condicion-persona-nombre')).toHaveText(condicion.providerName);
 }
 
 interface ViewMeta {
@@ -1576,7 +1605,11 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
     await expect(irene.getByTestId('promesa-actos')).toHaveCount(0);
     await expect(irene.getByTestId('acto-editar')).toHaveCount(0);
     await expect(irene.getByTestId('acto-proponer')).toHaveCount(0);
-    await expect(irene.getByRole('button', { name: /declar|proponer|editar/i })).toHaveCount(0);
+    // The one «Editar» she has is her own comment's (it edits her words, not the promesa); no other button or link.
+    const acting = /declar|proponer|editar/i;
+    await expect(mine.getByTestId('comentario-editar')).toHaveText('Editar');
+    await expect(irene.getByRole('button', { name: acting }).and(irene.locator(':not([data-testid="comentario-editar"])'))).toHaveCount(0);
+    await expect(irene.getByRole('link', { name: acting })).toHaveCount(0);
     await expectNotFound(irene, `${formPath(diseno.id)}?promesa=${p1}`);
     const marta = await as(browser, 'inactiveConsultor');
     const view = await viewOf(marta, p1);
@@ -1636,26 +1669,35 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
     expect(state.resolved).toBe(true);
   });
 
-  test('S12 S12b propose, accept, condiciones: «Propuesta» until Raúl answers; a second promesa returned with a reason, sent again, accepted', async ({
+  test('S12 S12b propose, accept, two condiciones: «Propuesta» until Raúl and Teresa have answered; a second promesa returned with a reason, sent again, accepted', async ({
     browser,
   }) => {
     test.setTimeout(LONG_TEST_TIMEOUT);
     const marta = await as(browser, 'inactiveConsultor');
 
-    // Marta proposes the first promesa from the form.
+    // S12: the first promesa gets a second condición, given by Teresa, before Marta proposes it from the form.
     expect((await marta.goto(`${formPath(diseno.id)}?promesa=${p1}`))?.status()).toBe(200);
+    await addCondicion(marta, { texto: COND_ONE_B, providerName: names.teresa });
+    await saveDraft(marta);
+    const bothProviders = [pid.raul, pid.teresa].sort();
+    await expect.poll(async () => [...((await promesaRow(p1))?.providers ?? [])].sort(), { timeout: SERVER_WAIT }).toEqual(bothProviders);
     await marta.getByTestId('proponer').click();
     await expect(marta).toHaveURL(new RegExp(`${promesaPath(p1)}$`), { timeout: SERVER_WAIT });
     await expect(marta.getByTestId('promesa-estado')).toContainText('Propuesta');
     expect(await promesaRow(p1)).toMatchObject({ state: 'propuesta', round: 1 });
-    const cond1 = await condicionOf(p1);
+    const condiciones1 = await condicionesOf(p1);
+    expect(condiciones1.map((c) => c.provider).sort()).toEqual(bothProviders);
+    const cond1 = condiciones1.find((c) => c.provider === pid.raul)!;
+    const condTeresa = condiciones1.find((c) => c.provider === pid.teresa)!;
     const proposed = await noticeFor('event 6 to Lucía', (r) => r.event_no === 6 && r.occurrence === `propose:${p1}:1` && r.recipient === pid.lucia);
     expect(proposed.channel).toBe('notice_email');
     expect(await bellTitle(pid.lucia, proposed.idempotency_key)).toBe(`${names.marta} te propone una promesa`);
     const asked = await noticeFor('event 7 to Raúl', (r) => r.event_no === 7 && r.occurrence === `ask:${cond1.id}:1` && r.recipient === pid.raul);
     expect(await bellTitle(pid.raul, asked.idempotency_key)).toBe(`${names.marta} necesita algo de ti para cumplir una promesa`);
+    const askedTeresa = await noticeFor('event 7 to Teresa', (r) => r.event_no === 7 && r.occurrence === `ask:${condTeresa.id}:1` && r.recipient === pid.teresa);
+    expect(await bellTitle(pid.teresa, askedTeresa.idempotency_key)).toBe(`${names.marta} necesita algo de ti para cumplir una promesa`);
 
-    // Lucía finds it under «Esperan tu respuesta» and accepts: it stays «Propuesta» while Raúl has not answered.
+    // Lucía finds it under «Esperan tu respuesta» and accepts: it stays «Propuesta» while no provider has answered.
     const lucia = await as(browser, 'lucia');
     expect((await lucia.goto(HOME_PATH))?.status()).toBe(200);
     const esperan = lucia.getByTestId('esperan');
@@ -1671,7 +1713,7 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
     await expect(lucia.getByTestId('promesa-estado')).toContainText('Propuesta');
     expect((await promesaRow(p1))?.state).toBe('propuesta');
 
-    // Raúl answers «Cuenta conmigo»: «Prometida».
+    // Raúl answers «Cuenta conmigo»: still «Propuesta», Teresa has not answered.
     const raul = await as(browser, 'raul');
     expect((await raul.goto(HOME_PATH))?.status()).toBe(200);
     const pedido = raul.getByTestId('esperan-promesa').filter({ hasText: `${names.marta} necesita algo de ti: «${COND_ONE}»` });
@@ -1683,7 +1725,22 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
     await condicion.getByTestId('acto-cuenta-conmigo').click();
     expect((await answered).status()).toBe(200);
     await expect(raul.getByTestId('promesa-aviso')).toHaveText('Respondiste «Cuenta conmigo».');
-    await expect(raul.getByTestId('promesa-estado')).toContainText('Prometida');
+    await expect(raul.getByTestId('promesa-estado')).toContainText('Propuesta');
+    expect((await promesaRow(p1))?.state).toBe('propuesta');
+
+    // Teresa, the second provider, answers «Cuenta conmigo»: «Prometida».
+    const teresa = await as(browser, 'teresa');
+    expect((await teresa.goto(HOME_PATH))?.status()).toBe(200);
+    const pedidoTeresa = teresa.getByTestId('esperan-promesa').filter({ hasText: `${names.marta} necesita algo de ti: «${COND_ONE_B}»` });
+    await pedidoTeresa.getByTestId('esperan-promesa-abrir').click();
+    await expect(teresa).toHaveURL(new RegExp(`${promesaPath(p1)}$`));
+    const condicionTeresa = teresa.locator(`[data-testid="condicion"][data-condicion-id="${condTeresa.id}"]`);
+    await expect(condicionTeresa.getByTestId('condicion-tu-respuesta')).toBeVisible();
+    const answeredTeresa = answer(teresa, actApi(p1), 'POST');
+    await condicionTeresa.getByTestId('acto-cuenta-conmigo').click();
+    expect((await answeredTeresa).status()).toBe(200);
+    await expect(teresa.getByTestId('promesa-aviso')).toHaveText('Respondiste «Cuenta conmigo».');
+    await expect(teresa.getByTestId('promesa-estado')).toContainText('Prometida');
     expect((await promesaRow(p1))?.state).toBe('prometida');
 
     // A second promesa, with a condición of Raúl: proposed; Raúl answers; Lucía returns it with a reason.
@@ -1761,9 +1818,13 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
 
     // Carla: the promesa, no comments, no legado.
     const carla = await as(browser, 'carla');
+    // The page's own reading of the comments is awaited first: until it ends, no thread is drawn for anybody.
+    const carlaComments = answer(carla, commentsApi(diseno.id));
     expect((await carla.goto(promesaPath(p1)))?.status()).toBe(200);
     await expect(carla.getByTestId('promesa-estado')).toContainText('Prometida');
     await expect(carla.getByTestId('promesa-frase')).toBeVisible();
+    expect((await carlaComments).status(), 'the page\'s reading of the comments for Carla').toBe(404);
+    await expect(carla.getByText(COMMENTS_LOADING)).toHaveCount(0);
     await expect(carla.getByTestId('conversacion')).toHaveCount(0);
     await expect(carla.getByText(COMMENT_IRENE)).toHaveCount(0);
     await expectRouteNotFound(await carla.request.get(`${commentsApi(diseno.id)}?promesa=${p1}`), 'Carla: the comments');
@@ -1899,16 +1960,22 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
   }) => {
     test.setTimeout(TEST_TIMEOUT);
     const sofia = await as(browser, 'consultorAssigned');
+    const courseComments = answer(sofia, commentsApi(diseno.id));
     expect((await sofia.goto(coursePath(diseno.id)))?.status()).toBe(200);
     await expect(sofia.getByTestId('personas')).toBeVisible();
+    expect((await courseComments).status(), 'the course page\'s reading of the conversation for Sofía').toBe(404);
+    await expect(sofia.getByText(COMMENTS_LOADING)).toHaveCount(0);
     for (const id of ['curso-hacer-promesa', 'personas-agregar', 'persona-quitar', 'personas-salir', 'conversacion', 'conversacion-escribir', 'contraparte-elegir-boton']) {
       await expect(sofia.getByTestId(id), `course page: ${id}`).toHaveCount(0);
     }
     expect((await sofia.goto(coursePath(diseno.id, 'ruta')))?.status()).toBe(200);
     await expect(sofia.getByTestId('ruta')).toBeVisible();
     await expect(sofia.getByTestId('ruta-prometer')).toHaveCount(0);
+    const promesaComments = answer(sofia, commentsApi(diseno.id));
     expect((await sofia.goto(promesaPath(p2)))?.status()).toBe(200);
     await expect(sofia.getByTestId('promesa-estado')).toContainText('Prometida');
+    expect((await promesaComments).status(), 'the promesa page\'s reading of the comments for Sofía').toBe(404);
+    await expect(sofia.getByText(COMMENTS_LOADING)).toHaveCount(0);
     for (const id of ['promesa-actos', 'promesa-tu-respuesta', 'condicion-tu-respuesta', 'conversacion', 'acto-revocar']) {
       await expect(sofia.getByTestId(id), `promesa page: ${id}`).toHaveCount(0);
     }

@@ -136,9 +136,8 @@ REVOKE ALL ON FUNCTION public.diseno_a_cargo_name(uuid) FROM PUBLIC, anon, authe
 -- What release 3 adds to a card of the home, for a person who reads the
 -- diseño's drafts (its person a cargo, an active collaborator): the names of
 -- the collaborators now and how many (diseno_is_collaborator_for, as in
--- diseno_people: an active row whose person is still tied to the school and
--- eligible; never the contraparte resolved now, who counts as the contraparte
--- only), the promesas (not deleted) by
+-- diseno_people: an active row whose person is still tied to the school;
+-- never the contraparte resolved now, who counts as the contraparte only), the promesas (not deleted) by
 -- state as numbers, and the name of the contraparte resolved now. The caller
 -- of this step checks who reads.
 CREATE FUNCTION public.diseno_home_card_extra(p_diseno_id uuid)

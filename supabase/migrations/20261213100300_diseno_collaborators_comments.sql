@@ -15,19 +15,17 @@
 --   * the acts diseno_collaborators_add, diseno_collaborator_remove,
 --     diseno_comment_write, diseno_comment_edit, diseno_comment_delete and
 --     diseno_comment_resolve (the two collaborator acts lock the diseño row
---     first, as every writer of a diseño, and then check everything, each
---     check a statement of its own; the removal locks the collaborator row
---     next)
+--     first, as every writer of a diseño, the removal then the collaborator
+--     row, and read every fact their refusals need in one statement)
 --   * the helpers diseno_can_read_comments(_for) (who reads and writes a
---     thread) and the internal diseno_collaborator_eligible_for (who may be a
---     collaborator of a diseño: the rule the add checks and every reading of
---     a collaborator row checks again), diseno_people_payload and
---     diseno_school_role_of
+--     thread) and the internal diseno_collaborator_eligible_for (who may be
+--     ADDED as a collaborator of a diseño: the rule the add checks; a row once
+--     written gives while its person keeps the school tie), diseno_people_payload
+--     and diseno_school_role_of
 --   * the readers diseno_people, diseno_collaborator_candidates,
 --     diseno_comments and diseno_comment_counts
 --   * new bodies, with the same signatures, of diseno_is_collaborator_for (the
---     real rule: an active row, a switched-on school, the school tie, the
---     person still eligible by diseno_collaborator_eligible_for),
+--     real rule: an active row, a switched-on school, the school tie),
 --     diseno_legado_readers (adds the active collaborators),
 --     diseno_promesa_notify_collaborators (the collaborators' notices of
 --     events 6, 9, 10 and 17) and diseno_notice_check (every earlier branch
@@ -194,15 +192,16 @@ COMMENT ON COLUMN public.diseno_comment.resolved_by_name IS 'The name of who mar
 -- -----------------------------------------------------------------------------
 -- 2. Helpers (DD 8.1): the internal form and the caller form
 -- -----------------------------------------------------------------------------
--- Who may be a collaborator of a diseño now (DD 6, setting point 7): an
--- active role at the diseño's school among the six roles of the school tie,
--- and, while the setting collaborator_scope is 'community', a growth community
--- of that school in common with the person a cargo of the diseño now (a role
--- without a community belongs to none; a diseño with nobody a cargo has no
--- community: fail closed). diseno_collaborators_add refuses a person for whom
--- this is false (person_not_eligible), and diseno_is_collaborator_for asks it
--- again on every call, so a collaborator row gives nothing while it is false
--- and gives again, if the row is still active, once it holds again.
+-- Who may be ADDED as a collaborator of a diseño now (DD 6, setting point 7:
+-- "the add function and the picker route filter by community"): an active
+-- role at the diseño's school among the six roles of the school tie, and,
+-- while the setting collaborator_scope is 'community', a growth community of
+-- that school in common with the person a cargo of the diseño now (a role
+-- without a community belongs to none: fail closed). diseno_collaborators_add
+-- refuses a person for whom this is false (person_not_eligible). It is about
+-- the invitation only: a collaborator row once written keeps giving while its
+-- person keeps the school tie (diseno_is_collaborator_for), whoever is a cargo
+-- and whatever their communities.
 CREATE FUNCTION public.diseno_collaborator_eligible_for(p_person uuid, p_diseno_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -221,20 +220,20 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION public.diseno_collaborator_eligible_for(uuid, uuid) IS
-  'Diseño 2027, internal: whether a given person may be a collaborator of a diseño now: an active role at the diseño''s school among docente, admin, consultor, equipo_directivo, lider_generacion, lider_comunidad (diseno_has_school_role_for), and, while the setting collaborator_scope is community, a growth community of that school in common with the person a cargo of the diseño now (diseno_person_communities; nobody a cargo, or no community, is no community in common). Does not look at the switch, the collaborator row or the contraparte. The rule diseno_collaborators_add checks (person_not_eligible) and diseno_is_collaborator_for checks again on every call. No API role may call it.';
+  'Diseño 2027, internal: whether a given person may be added as a collaborator of a diseño now: an active role at the diseño''s school among docente, admin, consultor, equipo_directivo, lider_generacion, lider_comunidad (diseno_has_school_role_for), and, while the setting collaborator_scope is community, a growth community of that school in common with the person a cargo of the diseño now (diseno_person_communities; nobody a cargo, or no community, is no community in common). Does not look at the switch, the collaborator row or the contraparte. The rule diseno_collaborators_add checks (person_not_eligible); it is not asked again once the row is written (diseno_is_collaborator_for asks the school tie only). No API role may call it.';
 
 REVOKE ALL ON FUNCTION public.diseno_collaborator_eligible_for(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
 
--- A collaborator of a diseño now: an active row, the diseño's school switched
--- on, the person still tied to the school and still eligible
--- (diseno_collaborator_eligible_for, the rule the add checks), and the person
--- NOT the contraparte resolved now for the diseño (PRD 3.2: the contraparte is
--- never also a collaborator of the same course). A collaborator later
--- assigned, chosen or resolved as its contraparte keeps the row, but counts as
--- the contraparte only while that holds, and as a collaborator again once it
--- ends. Likewise a person whose role at the school ends, or who leaves the
--- community the scope asks for, keeps the row and gets nothing from it until
--- they are eligible again.
+-- A collaborator of a diseño now (DD 8.1: an unremoved collaborator row and
+-- the tie): an active row, the diseño's school switched on, the person still
+-- tied to the school, and the person NOT the contraparte resolved now for the
+-- diseño (PRD 3.2: the contraparte is never also a collaborator of the same
+-- course). A collaborator later assigned, chosen or resolved as its
+-- contraparte keeps the row, but counts as the contraparte only while that
+-- holds, and as a collaborator again once it ends. A person whose tie to the
+-- school ends keeps the row and gets nothing from it until the tie returns.
+-- Who is a cargo, and the growth communities, play no part: they decide only
+-- who may be added (diseno_collaborator_eligible_for).
 CREATE OR REPLACE FUNCTION public.diseno_is_collaborator_for(p_person uuid, p_diseno_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -251,12 +250,11 @@ AS $$
        AND c.removed_at IS NULL
        AND public.diseno_switch_enabled(d.school_id)
        AND public.diseno_has_school_tie_for(p_person, d.school_id)
-       AND public.diseno_collaborator_eligible_for(p_person, d.id)
        AND public.diseno_resolve_contraparte(d.id) IS DISTINCT FROM p_person)
 $$;
 
 COMMENT ON FUNCTION public.diseno_is_collaborator_for(uuid, uuid) IS
-  'Diseño 2027, internal: whether a given person is a collaborator of a diseño now: an active (not removed) collaborator row, the diseño''s school switched on, the person tied to the school and still eligible as the add requires (diseno_collaborator_eligible_for: an active role at the school and, under collaborator_scope community, a growth community in common with the person a cargo now), and the person not the contraparte resolved now for the diseño (diseno_resolve_contraparte, the rule diseno_collaborators_add refuses with already_contraparte). A collaborator who becomes the contraparte keeps the row but reads, is listed and is told as the contraparte only, and counts as a collaborator again once that ends; a person no longer eligible keeps the row, gets nothing from it, and counts again once eligible while the row is still active. No API role may call it.';
+  'Diseño 2027, internal: whether a given person is a collaborator of a diseño now: an active (not removed) collaborator row, the diseño''s school switched on, the person tied to the school (diseno_has_school_tie_for; neither who is a cargo nor the growth communities play a part), and the person not the contraparte resolved now for the diseño (diseno_resolve_contraparte, the rule diseno_collaborators_add refuses with already_contraparte). A collaborator who becomes the contraparte keeps the row but reads, is listed and is told as the contraparte only, and counts as a collaborator again once that ends; a person whose tie ends keeps the row, gets nothing from it, and counts again once the tie returns while the row is still active. No API role may call it.';
 
 REVOKE ALL ON FUNCTION public.diseno_is_collaborator_for(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
 
@@ -401,6 +399,9 @@ DECLARE
   v_year    smallint;
   v_ids     uuid[];
   v_cp      uuid;
+  v_on      boolean;
+  v_cargo   boolean;
+  v_ok      uuid[];
   v_pid     uuid;
   v_row     uuid;
   v_added   uuid[] := '{}'::uuid[];
@@ -415,17 +416,36 @@ BEGIN
   -- else. Two clicks at once give the same answer: the second waits here and
   -- then finds the rows the first wrote; the table's key is the last word.
   -- No other row is locked explicitly (the writes take only the key locks
-  -- every insert takes). Every check below is a statement of its own, run
-  -- after this lock is held, so it reads what was committed before it began.
-  -- A collaborator row gives nothing by itself: every reading of it checks
-  -- again, at that moment, the row, the switch and the person's eligibility
-  -- (diseno_is_collaborator_for).
+  -- every insert takes).
   SELECT d.school_id, d.year INTO v_school, v_year FROM public.diseno d WHERE d.id = p_diseno_id FOR NO KEY UPDATE;
-  -- Only the person a cargo of the diseño now, school on; anybody else, and a
-  -- diseño that does not exist, get the same answer.
-  IF v_school IS NULL
-     OR NOT public.diseno_switch_enabled(v_school)
-     OR NOT public.diseno_is_a_cargo_for(v_uid, p_diseno_id) THEN
+  -- The list as given, each person once (it reads no table).
+  SELECT array_agg(DISTINCT u.x ORDER BY u.x) INTO v_ids FROM unnest(p_person_ids) AS u(x);
+  -- Every fact the refusals need, read after the lock is held in ONE
+  -- statement, so all of them come from one and the same moment: the switch,
+  -- whether the caller is the person a cargo now, the contraparte resolved
+  -- now, and which people of the list (at most 100) have a profile and may be
+  -- added (diseno_collaborator_eligible_for: an active role at the school and,
+  -- with the setting collaborator_scope = 'community', a growth community in
+  -- common with the person a cargo; a role without a community belongs to
+  -- none: fail closed).
+  SELECT public.diseno_switch_enabled(d.school_id),
+         public.diseno_is_a_cargo_for(v_uid, d.id),
+         public.diseno_resolve_contraparte(d.id),
+         CASE WHEN cardinality(v_ids) <= 100 THEN
+           ARRAY(SELECT u.x
+                   FROM unnest(v_ids) AS u(x)
+                  WHERE u.x IS NOT NULL
+                    AND EXISTS (SELECT 1 FROM public.profiles pf WHERE pf.id = u.x)
+                    AND public.diseno_collaborator_eligible_for(u.x, d.id)
+                  ORDER BY u.x)
+         END
+    INTO v_on, v_cargo, v_cp, v_ok
+    FROM public.diseno d
+   WHERE d.id = p_diseno_id;
+  -- The refusals, from those facts only, in this order. Only the person a
+  -- cargo of the diseño now, school on; anybody else, and a diseño that does
+  -- not exist, get the same answer.
+  IF v_school IS NULL OR v_on IS NOT TRUE OR v_cargo IS NOT TRUE THEN
     RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
   END IF;
 
@@ -435,14 +455,12 @@ BEGIN
   IF EXISTS (SELECT 1 FROM unnest(p_person_ids) AS u(x) WHERE u.x IS NULL) THEN
     RAISE EXCEPTION 'person_not_eligible' USING ERRCODE = '22023';
   END IF;
-  SELECT array_agg(DISTINCT u.x ORDER BY u.x) INTO v_ids FROM unnest(p_person_ids) AS u(x);
   IF cardinality(v_ids) > 100 THEN
     RAISE EXCEPTION 'too_many_people' USING ERRCODE = '22023';
   END IF;
 
   -- Every person is checked before anything is written: one refusal refuses
   -- the whole list.
-  v_cp := public.diseno_resolve_contraparte(p_diseno_id);
   FOREACH v_pid IN ARRAY v_ids LOOP
     IF v_pid = v_uid THEN
       RAISE EXCEPTION 'cannot_add_self' USING ERRCODE = '22023';
@@ -450,13 +468,8 @@ BEGIN
     IF v_pid IS NOT DISTINCT FROM v_cp THEN
       RAISE EXCEPTION 'already_contraparte' USING ERRCODE = '22023';
     END IF;
-    -- No profile (an unknown id answers the same), or not eligible
-    -- (diseno_collaborator_eligible_for: no active role at the school, or,
-    -- with the setting collaborator_scope = 'community', no growth community
-    -- in common with the person a cargo, who is the caller here; a role
-    -- without a community belongs to none: fail closed).
-    IF NOT EXISTS (SELECT 1 FROM public.profiles pf WHERE pf.id = v_pid)
-       OR NOT public.diseno_collaborator_eligible_for(v_pid, p_diseno_id) THEN
+    -- No profile (an unknown id answers the same), or not eligible.
+    IF NOT (v_pid = ANY (COALESCE(v_ok, '{}'::uuid[]))) THEN
       RAISE EXCEPTION 'person_not_eligible' USING ERRCODE = '22023';
     END IF;
   END LOOP;
@@ -491,7 +504,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_collaborators_add(uuid, uuid[]) IS
-  'Diseño 2027: «Agregar personas». Only the person a cargo of a diseño (course or school vía) of a switched-on school. Every person of the list is checked first and one refusal refuses the whole list, writing nothing: the person a cargo (cannot_add_self), the contraparte resolved for the diseño (already_contraparte), a person without an active role at the school among docente, admin, consultor, equipo_directivo, lider_generacion, lider_comunidad, an id that is not a person, and, when the setting collaborator_scope is community, a person who shares no growth community of the school with the person a cargo (person_not_eligible). A person who is already an active collaborator is skipped silently. Each person added gets a new row and event 4 (diseno_colaborador, collab:<row id>, notice and email, entitlement collaborator). Before any check it locks the diseño row (FOR NO KEY UPDATE, as every writer of a diseño) and no other row; each check then runs as a statement of its own. The eligibility of each person is diseno_collaborator_eligible_for, which diseno_is_collaborator_for checks again on every reading, so a row gives nothing while its person is not eligible. Returns {"diseno_id", "added": [person ids], "skipped": [person ids]}. Errors: P0002 not_found (not signed in, no such diseño, school off, not its person a cargo); 22023 no_people (empty list), too_many_people (more than 100 different people), cannot_add_self, already_contraparte, person_not_eligible.';
+  'Diseño 2027: «Agregar personas». Only the person a cargo of a diseño (course or school vía) of a switched-on school. Every person of the list is checked first and one refusal refuses the whole list, writing nothing: the person a cargo (cannot_add_self), the contraparte resolved for the diseño (already_contraparte), a person without an active role at the school among docente, admin, consultor, equipo_directivo, lider_generacion, lider_comunidad, an id that is not a person, and, when the setting collaborator_scope is community, a person who shares no growth community of the school with the person a cargo (person_not_eligible). A person who is already an active collaborator is skipped silently. Each person added gets a new row and event 4 (diseno_colaborador, collab:<row id>, notice and email, entitlement collaborator). Before any check it locks the diseño row (FOR NO KEY UPDATE, as every writer of a diseño) and no other row; then it reads, in one statement, the switch, whether the caller is the person a cargo, the contraparte resolved now and the eligibility of every person of the list (diseno_collaborator_eligible_for), and refuses or writes from that one reading. Eligibility decides only who may be added: a row once written gives while its person keeps the school tie (diseno_is_collaborator_for). Returns {"diseno_id", "added": [person ids], "skipped": [person ids]}. Errors: P0002 not_found (not signed in, no such diseño, school off, not its person a cargo); 22023 no_people (empty list), too_many_people (more than 100 different people), cannot_add_self, already_contraparte, person_not_eligible.';
 
 REVOKE ALL ON FUNCTION public.diseno_collaborators_add(uuid, uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_collaborators_add(uuid, uuid[]) TO authenticated;
@@ -507,6 +520,8 @@ DECLARE
   v_uid    uuid := auth.uid();
   v_school integer;
   v_kind   text;
+  v_on     boolean;
+  v_cargo  boolean;
   v_c      public.diseno_collaborator%ROWTYPE;
 BEGIN
   IF v_uid IS NULL OR p_diseno_id IS NULL OR p_person_id IS NULL THEN
@@ -514,9 +529,8 @@ BEGIN
   END IF;
   -- The diseño row FIRST (FOR NO KEY UPDATE, the one lock of every writer of
   -- a diseño, as diseno_collaborators_add takes it), then the collaborator
-  -- row (FOR UPDATE); no other row is locked explicitly. Every check of the
-  -- caller's right comes after, each a statement of its own, so it reads what
-  -- was committed before it began.
+  -- row (FOR UPDATE); no other row is locked explicitly. The checks of the
+  -- caller's right come after.
   SELECT d.school_id INTO v_school FROM public.diseno d WHERE d.id = p_diseno_id FOR NO KEY UPDATE;
   SELECT c.* INTO v_c
     FROM public.diseno_collaborator c
@@ -525,14 +539,20 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
   END IF;
-  IF v_school IS NULL OR NOT public.diseno_switch_enabled(v_school) THEN
+  -- The switch and the caller's right, read in ONE statement after both
+  -- locks are held, so both come from one and the same moment.
+  SELECT public.diseno_switch_enabled(d.school_id), public.diseno_is_a_cargo_for(v_uid, d.id)
+    INTO v_on, v_cargo
+    FROM public.diseno d
+   WHERE d.id = p_diseno_id;
+  IF v_school IS NULL OR v_on IS NOT TRUE THEN
     RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
   END IF;
   -- «Salir de este curso» (the collaborator themself) or «Quitar» (the person
   -- a cargo now). Nobody else.
   IF p_person_id = v_uid THEN
     v_kind := 'left';
-  ELSIF public.diseno_is_a_cargo_for(v_uid, p_diseno_id) THEN
+  ELSIF v_cargo IS TRUE THEN
     v_kind := 'removed';
   ELSE
     RAISE EXCEPTION 'not_found' USING ERRCODE = 'P0002';
@@ -561,7 +581,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_collaborator_remove(uuid, uuid) IS
-  'Diseño 2027: «Quitar» (the person a cargo of the diseño now removes a collaborator: removal removed) or «Salir de este curso» (the collaborator names themself: removal left). Before it checks the caller''s right it locks the diseño row (FOR NO KEY UPDATE, as every writer of a diseño) and then the collaborator row (FOR UPDATE), and no other row; each check then runs as a statement of its own. Ends the active row (nothing is removed); the person''s comments stay with their name. A removal by the person a cargo writes event 4 to the person removed (diseno_colaborador, collabend:<row id>, notice and email, entitlement former_collaborator); leaving tells nobody. Returns {"diseno_id", "person_id", "removal"}. Errors: P0002 not_found (not signed in, no such diseño, school off, the caller is neither the person a cargo nor the person named, or that person is not an active collaborator).';
+  'Diseño 2027: «Quitar» (the person a cargo of the diseño now removes a collaborator: removal removed) or «Salir de este curso» (the collaborator names themself: removal left). Before it checks the caller''s right it locks the diseño row (FOR NO KEY UPDATE, as every writer of a diseño) and then the collaborator row (FOR UPDATE), and no other row; then it reads the switch and whether the caller is the person a cargo in one statement and decides from that one reading. Ends the active row (nothing is removed); the person''s comments stay with their name. A removal by the person a cargo writes event 4 to the person removed (diseno_colaborador, collabend:<row id>, notice and email, entitlement former_collaborator); leaving tells nobody. Returns {"diseno_id", "person_id", "removal"}. Errors: P0002 not_found (not signed in, no such diseño, school off, the caller is neither the person a cargo nor the person named, or that person is not an active collaborator).';
 
 REVOKE ALL ON FUNCTION public.diseno_collaborator_remove(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_collaborator_remove(uuid, uuid) TO authenticated;
@@ -867,7 +887,7 @@ AS $$
     SELECT public.diseno_resolve_contraparte(d.id) AS pid FROM d
   ), collab AS (
     -- The collaborators now (diseno_is_collaborator_for: the row active, the
-    -- switch on, the person tied to the school and still eligible).
+    -- switch on, the person tied to the school).
     SELECT DISTINCT c.person_id AS pid
       FROM d
       JOIN public.diseno_collaborator c ON c.diseno_id = d.id AND c.removed_at IS NULL
@@ -909,7 +929,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION public.diseno_legado_readers(uuid) IS
-  'Diseño 2027, internal: the people who read a diseño''s legado, with the entitlement their notice carries: its person a cargo (a_cargo); every active admin, active equipo directivo of the school and assigned consultor of the school (legado_reader); the contraparte resolved now for the diseño, when not already listed (legado_reader); every collaborator of the diseño now (diseno_is_collaborator_for: an active row, the school switched on, the person tied to the school and still eligible), when not already listed (legado_reader; a collaborator who is now the contraparte resolved for the diseño is listed once, as that contraparte); the contraparte stored on an open promesa of the diseño (not a draft, not deleted, not final) who may read the legado now (diseno_can_read_legado_for), when not already listed (legado_reader). Each person once. No API role may call it.';
+  'Diseño 2027, internal: the people who read a diseño''s legado, with the entitlement their notice carries: its person a cargo (a_cargo); every active admin, active equipo directivo of the school and assigned consultor of the school (legado_reader); the contraparte resolved now for the diseño, when not already listed (legado_reader); every collaborator of the diseño now (diseno_is_collaborator_for: an active row, the school switched on, the person tied to the school), when not already listed (legado_reader; a collaborator who is now the contraparte resolved for the diseño is listed once, as that contraparte); the contraparte stored on an open promesa of the diseño (not a draft, not deleted, not final) who may read the legado now (diseno_can_read_legado_for), when not already listed (legado_reader). Each person once. No API role may call it.';
 
 REVOKE ALL ON FUNCTION public.diseno_legado_readers(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
@@ -1345,7 +1365,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_people(uuid) IS
-  'Diseño 2027: the people of a diseño, for the people who may read its legado now (NULL for anybody else, a diseño that does not exist or a school that is off): {"diseno_id", "subject_kind", "subject_label", "a_cargo": {"person_id", "name", "role"} or null, "contraparte": {"person_id", "name", "role"} or null (the contraparte resolved now), "collaborators": [{"person_id", "name", "role", "added_at"}] (the collaborators now, diseno_is_collaborator_for: active rows whose person is still tied to the school and eligible, oldest first; never the contraparte resolved now, who is shown as the contraparte only), "can_manage" (the caller is the person a cargo: «Agregar personas», «Quitar»), "can_leave" (the caller is an active collaborator: «Salir de este curso»)}. role: one active role at the school (equipo_directivo, lider_comunidad, lider_generacion, docente, consultor, admin) or null.';
+  'Diseño 2027: the people of a diseño, for the people who may read its legado now (NULL for anybody else, a diseño that does not exist or a school that is off): {"diseno_id", "subject_kind", "subject_label", "a_cargo": {"person_id", "name", "role"} or null, "contraparte": {"person_id", "name", "role"} or null (the contraparte resolved now), "collaborators": [{"person_id", "name", "role", "added_at"}] (the collaborators now, diseno_is_collaborator_for: active rows whose person is still tied to the school, oldest first; never the contraparte resolved now, who is shown as the contraparte only), "can_manage" (the caller is the person a cargo: «Agregar personas», «Quitar»), "can_leave" (the caller is an active collaborator: «Salir de este curso»)}. role: one active role at the school (equipo_directivo, lider_comunidad, lider_generacion, docente, consultor, admin) or null.';
 
 REVOKE ALL ON FUNCTION public.diseno_people(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_people(uuid) TO authenticated;

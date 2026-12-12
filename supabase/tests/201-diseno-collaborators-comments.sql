@@ -29,13 +29,15 @@
 --      none, in every open state; Sofía, Ana and Nora change no collaborator
 --      and no comment
 --   7. Bruno added again (a new row); «Salir de este curso» by Irene
---  7b. a collaborator row gives only while its person is eligible, checked
---      at each reading: Bruno's role at the school ends (and he keeps only a
---      tie as an FNE admin), or he leaves Marta's community under the
---      community scope, or the school is switched off: no legado (but as an
---      overseer), no draft, no comment, not listed, no notice, no «Donde
---      colaboro»; all of it back once he is eligible again and while his row
---      is still active (Irene, whose row ended, gets nothing back)
+--  7b. a collaborator row gives while its person keeps the school tie,
+--      checked at each reading: Bruno's role at the school ends, or the
+--      school is switched off: no legado, no draft, no comment, not listed,
+--      not told, no «Donde colaboro»; all of it back with the tie while his
+--      row is still active (Irene, whose row ended, gets nothing back). The
+--      community scope and who is a cargo decide only who may be added:
+--      out of Marta's community, with Diego of another community a cargo, or
+--      with nobody a cargo, Bruno keeps everything and is still listed,
+--      while people outside the community may not be added
 --   8. diseno_notice_check: the three new entitlements, and one case of each
 --      earlier entitlement as before
 --  8b. fourth mend of the third reading: one reminder per person and Chile
@@ -1019,7 +1021,7 @@ SELECT ok(c.removal = 'left' AND c.removed_by = pg_temp.uid('irene') AND c.remov
 FROM public.diseno_collaborator c WHERE c.id = pg_temp.k('rowIrene');
 
 -- ---------------------------------------------------------------------------
--- 7b. A collaborator row gives only while its person is eligible (7)
+-- 7b. A collaborator row gives while its person keeps the school tie (7)
 -- ---------------------------------------------------------------------------
 -- Marta starts a third draft, P3, so a draft is there to be read. Bruno is
 -- an active collaborator again (rowBruno2); Irene left.
@@ -1060,41 +1062,53 @@ SELECT is(ARRAY[pg_temp.view5('bruno'), pg_temp.thread('bruno', NULL), pg_temp.t
   ARRAY['false/false/false/false/false/false/false', 'none', 'none', 'Marta Ríos|Lucía Mena|true|false', '<null>', '0',
         '0/0', 'P0002:not_found'],
   '... his role at the school ends: at once he reads no legado, no draft, no promesa, no comment, writes none, is not listed as a collaborator, is not told of the legado and has no «Donde colaboro»; his row is still active');
--- He keeps a tie to the school only as an FNE admin (an overseer, not eligible
--- as a collaborator: no role at the school).
-INSERT INTO public.user_roles (user_id, role_type, school_id, community_id, is_active)
-VALUES (pg_temp.uid('bruno'), 'admin', NULL, NULL, true);
-SELECT is(ARRAY[pg_temp.view5('bruno'), pg_temp.thread('bruno', NULL), pg_temp.thread('bruno', 'P1'),
-                pg_temp.people('marta'), pg_temp.donde('bruno'),
-                pg_temp.chk(1, 'collaborator', 'bruno', pg_temp.k('d5')::text, 't201-stale:'),
-                pg_temp.ck_row('diseno_colaborador', 'bruno', 'collab:' || pg_temp.k('rowBruno2'))],
-  ARRAY['false/true/false/false/false/false/true', 'none', 'none', 'Marta Ríos|Lucía Mena|true|false', '0',
-        'collaborator=lost:collaborator', 'lost:collaborator'],
-  '... tied to the school only as an FNE admin, he reads the legado and the people as an overseer, but no draft, no proposal, no comment; he is not a collaborator, not listed as one, and a collaborator notice is not his');
--- The tie returns: his role at school A is active again; the admin role ends.
+-- The tie returns: his role at school A is active again.
 UPDATE public.user_roles SET is_active = true
  WHERE user_id = pg_temp.uid('bruno') AND school_id = 920101 AND role_type = 'docente';
-UPDATE public.user_roles SET is_active = false WHERE user_id = pg_temp.uid('bruno') AND role_type = 'admin';
 SELECT is(ARRAY[pg_temp.view5('bruno'), pg_temp.thread('bruno', NULL), pg_temp.people('marta'), pg_temp.donde('bruno'),
-                pg_temp.bruno_listed(), pg_temp.chk(2, 'collaborator', 'bruno', pg_temp.k('d5')::text, 't201-stale:'),
+                pg_temp.bruno_listed(), pg_temp.chk(1, 'collaborator', 'bruno', pg_temp.k('d5')::text, 't201-stale:'),
                 pg_temp.q('irene', format('SELECT (public.diseno_is_collaborator(%L) OR public.diseno_can_read_promesa(%L))::text',
                                           pg_temp.k('d5'), pg_temp.k('P3')))],
   ARRAY['true/true/true/true/true/true/true', 'reads', 'Marta Ríos|Lucía Mena|Bruno Lagos:docente|true|false', '1',
         '1/1', 'collaborator=send', 'false'],
-  '... once his role at the school is back, his row (still active) gives everything again; Irene, whose row ended, gets nothing back although her role is active');
--- The community scope: Bruno moves to community C2, where Marta is not.
+  '... once his tie to the school is back, his row (still active) gives everything again; Irene, whose row ended, gets nothing back although her role is active');
+-- The community scope decides who may be ADDED, never what a row already
+-- gives: Bruno moves to community C2, where Marta is not.
 UPDATE public.diseno_setting SET value = '"community"'::jsonb WHERE key = 'collaborator_scope';
 UPDATE public.user_roles SET community_id = '20100000-0000-4000-8000-0000000000c2'
  WHERE user_id = pg_temp.uid('bruno') AND school_id = 920101 AND role_type = 'docente';
+SELECT pg_temp.snap('s7b');
 SELECT is(ARRAY[pg_temp.view5('bruno'), pg_temp.thread('bruno', NULL), pg_temp.people('marta'), pg_temp.donde('bruno'),
-                pg_temp.bruno_listed()],
-  ARRAY['false/false/false/false/false/false/false', 'none', 'Marta Ríos|Lucía Mena|true|false', '0', '0/0'],
-  '... under the community scope, Bruno, still at the school but no longer in a community of Marta''s, gets nothing from his row');
+                pg_temp.bruno_listed(), pg_temp.add('marta', ARRAY['bruno']), pg_temp.add('marta', ARRAY['diego']),
+                pg_temp.same('s7b')::text],
+  ARRAY['true/true/true/true/true/true/true', 'reads', 'Marta Ríos|Lucía Mena|Bruno Lagos:docente|true|false', '1',
+        '1/1', '22023:person_not_eligible', '22023:person_not_eligible', 'true'],
+  '... under the community scope, Bruno, now in a community Marta is not in, still reads the legado, the drafts and the comments and is still listed; but neither he nor Diego of that community may be added anew, and nothing is written');
+-- Bruno back in C1; Marta is replaced as the person a cargo by Diego, of C2
+-- (as the owner).
 UPDATE public.user_roles SET community_id = '20100000-0000-4000-8000-0000000000c1'
  WHERE user_id = pg_temp.uid('bruno') AND school_id = 920101 AND role_type = 'docente';
-SELECT is(ARRAY[pg_temp.view5('bruno'), pg_temp.people('marta')],
-  ARRAY['true/true/true/true/true/true/true', 'Marta Ríos|Lucía Mena|Bruno Lagos:docente|true|false'],
-  '... back in Marta''s community, under the same scope, he reads and is listed again');
+UPDATE public.diseno_assignment SET is_active = false, ended_at = now(), end_reason = 'replaced'
+ WHERE course_year_id = '20100000-0000-4000-8000-0000000275a0' AND is_active;
+INSERT INTO public.diseno_assignment
+  (school_year_id, school_id, year, course_year_id, area, person_id, person_key, person_name)
+VALUES ('20100000-0000-4000-8000-0000000270a0', 920101, 2027, '20100000-0000-4000-8000-0000000275a0', NULL,
+        pg_temp.uid('diego'), pg_temp.uid('diego'), 'Diego Lara');
+SELECT is(ARRAY[pg_temp.view5('bruno'), pg_temp.thread('bruno', NULL), pg_temp.donde('bruno'), pg_temp.bruno_listed(),
+                pg_temp.add('diego', ARRAY['carla'])],
+  ARRAY['true/true/true/true/true/true/true', 'reads', '1', '1/1', '22023:person_not_eligible'],
+  '... with Diego, of another community, now a cargo, Bruno''s row still gives everything and he is still listed; Diego may not add Carla, who shares no community with him');
+-- Nobody a cargo (as the owner).
+UPDATE public.diseno_assignment SET is_active = false, ended_at = now(), end_reason = 'replaced'
+ WHERE course_year_id = '20100000-0000-4000-8000-0000000275a0' AND is_active;
+SELECT is(ARRAY[pg_temp.view5('bruno'), pg_temp.thread('bruno', NULL), pg_temp.donde('bruno'), pg_temp.bruno_listed()],
+  ARRAY['true/true/true/true/true/true/true', 'reads', '1', '1/1'],
+  '... with nobody a cargo, Bruno''s row still gives the legado, the drafts and the comments, and he is still listed');
+-- Marta is the person a cargo again; the scope is the school again.
+INSERT INTO public.diseno_assignment
+  (school_year_id, school_id, year, course_year_id, area, person_id, person_key, person_name)
+VALUES ('20100000-0000-4000-8000-0000000270a0', 920101, 2027, '20100000-0000-4000-8000-0000000275a0', NULL,
+        pg_temp.uid('marta'), pg_temp.uid('marta'), 'Marta Ríos');
 UPDATE public.diseno_setting SET value = '"school"'::jsonb WHERE key = 'collaborator_scope';
 -- School A switched off for a moment: the row gives nothing.
 UPDATE public.diseno_school_switch SET enabled = false WHERE school_id = 920101;

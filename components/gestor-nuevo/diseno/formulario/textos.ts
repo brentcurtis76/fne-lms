@@ -105,10 +105,11 @@ export const CONTRAPARTE_AYUDA = 'Recibe tu promesa y la acepta o te la devuelve
 export const SIN_CONTRAPARTE = 'Tu colegio aún no te ha asignado una contraparte';
 export const SIN_CONTRAPARTE_SIGUE =
   'Tu borrador queda guardado. Al guardarlo le avisamos al equipo directivo; cuando te asignen una contraparte, podrás proponer la promesa.';
-export const ELIGE_CONTRAPARTE = 'Aún no eliges tu contraparte para este curso.';
-export const ELIGE_CONTRAPARTE_SIGUE =
-  'Tu borrador queda guardado. Elige tu contraparte en la página del curso y luego podrás proponer la promesa.';
-export const IR_AL_CURSO = 'Ir a la página del curso';
+export const ELIGE_CONTRAPARTE = (kind: 'course' | 'via') =>
+  `Aún no eliges tu contraparte para ${kind === 'via' ? 'esta vía' : 'este curso'}.`;
+export const ELIGE_CONTRAPARTE_SIGUE = (kind: 'course' | 'via') =>
+  `Tu borrador queda guardado. Elige tu contraparte en la página ${kind === 'via' ? 'de la vía' : 'del curso'} y luego podrás proponer la promesa.`;
+export const IR_AL_CURSO = (kind: 'course' | 'via') => `Ir a la página ${kind === 'via' ? 'de la vía' : 'del curso'}`;
 export const LABEL_QUIEN_VE = 'Quién la verá';
 export const VEN_BORRADOR = (kind: 'course' | 'via') =>
   `Mientras es borrador la ven y comentan quienes colaboran en ${kind === 'via' ? 'esta vía' : 'este curso'}.`;

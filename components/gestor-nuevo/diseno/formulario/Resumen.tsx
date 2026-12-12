@@ -105,10 +105,10 @@ export default function Resumen(props: ResumenProps) {
               {T.SIN_CONTRAPARTE_SIGUE}
             </Notice>
           ) : props.bloqueo === 'choice_pending' ? (
-            <Notice tone="warning" title={T.ELIGE_CONTRAPARTE} data-testid="proponer-elegir-contraparte">
-              {T.ELIGE_CONTRAPARTE_SIGUE}{' '}
+            <Notice tone="warning" title={T.ELIGE_CONTRAPARTE(props.subjectKind)} data-testid="proponer-elegir-contraparte">
+              {T.ELIGE_CONTRAPARTE_SIGUE(props.subjectKind)}{' '}
               <Link className="font-semibold underline" href={`/diseno/${encodeURIComponent(props.disenoId)}`}>
-                {T.IR_AL_CURSO}
+                {T.IR_AL_CURSO(props.subjectKind)}
               </Link>
             </Notice>
           ) : (

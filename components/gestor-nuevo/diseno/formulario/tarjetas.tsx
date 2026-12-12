@@ -668,10 +668,10 @@ export function ContraparteCard(props: ContraparteCardProps) {
               {T.SIN_CONTRAPARTE_SIGUE}
             </Notice>
           ) : (
-            <Notice tone="warning" title={T.ELIGE_CONTRAPARTE} className="mt-1" data-testid="contraparte-elegir">
-              {T.ELIGE_CONTRAPARTE_SIGUE}{' '}
+            <Notice tone="warning" title={T.ELIGE_CONTRAPARTE(form.subject_kind)} className="mt-1" data-testid="contraparte-elegir">
+              {T.ELIGE_CONTRAPARTE_SIGUE(form.subject_kind)}{' '}
               <Link className="font-semibold underline" href={`/diseno/${encodeURIComponent(props.disenoId)}`}>
-                {T.IR_AL_CURSO}
+                {T.IR_AL_CURSO(form.subject_kind)}
               </Link>
             </Notice>
           )}

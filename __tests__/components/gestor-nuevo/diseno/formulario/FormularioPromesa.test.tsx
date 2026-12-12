@@ -576,6 +576,25 @@ describe('no contraparte (PRD 3.2, S13)', () => {
     expect(screen.queryByRole('button', { name: 'Proponer promesa' })).toBeNull();
     expect(within(screen.getByTestId('proponer-elegir-contraparte')).getByRole('link').getAttribute('href')).toBe(`/diseno/${DISENO}`);
   });
+
+  it('a choice pending names the course for a course and the vía for a vía, in both notices', () => {
+    renderForm({ form: { contraparte: { status: 'choice_pending', name: null } } });
+    for (const id of ['contraparte-elegir', 'proponer-elegir-contraparte']) {
+      const text = screen.getByTestId(id).textContent;
+      expect(text).toContain('Aún no eliges tu contraparte para este curso.');
+      expect(text).toContain('Tu borrador queda guardado. Elige tu contraparte en la página del curso y luego podrás proponer la promesa.');
+      expect(within(screen.getByTestId(id)).getByRole('link').textContent).toBe('Ir a la página del curso');
+    }
+    cleanup();
+    renderForm({ subjectKind: 'via', form: { subject_kind: 'via', contraparte: { status: 'choice_pending', name: null } } });
+    for (const id of ['contraparte-elegir', 'proponer-elegir-contraparte']) {
+      const text = screen.getByTestId(id).textContent;
+      expect(text).toContain('Aún no eliges tu contraparte para esta vía.');
+      expect(text).toContain('Tu borrador queda guardado. Elige tu contraparte en la página de la vía y luego podrás proponer la promesa.');
+      expect(within(screen.getByTestId(id)).getByRole('link').textContent).toBe('Ir a la página de la vía');
+      expect(text).not.toContain('curso');
+    }
+  });
 });
 
 describe('who sees the draft names the diseño’s kind', () => {

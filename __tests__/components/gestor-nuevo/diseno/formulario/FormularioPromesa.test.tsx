@@ -578,6 +578,18 @@ describe('no contraparte (PRD 3.2, S13)', () => {
   });
 });
 
+describe('who sees the draft names the diseño’s kind', () => {
+  it('a course keeps «este curso»; a vía reads «esta vía»', () => {
+    renderForm();
+    expect(screen.getByTestId('quien-la-vera').textContent).toContain('Mientras es borrador la ven y comentan quienes colaboran en este curso.');
+    cleanup();
+    renderForm({ subjectKind: 'via', form: { subject_kind: 'via' } });
+    const quien = screen.getByTestId('quien-la-vera').textContent;
+    expect(quien).toContain('Mientras es borrador la ven y comentan quienes colaboran en esta vía.');
+    expect(quien).not.toContain('este curso');
+  });
+});
+
 describe('proposing', () => {
   it('sends proponer with the view’s state, round, terms and revision, then goes to the promesa', async () => {
     routes[`POST ${ACT_URL}`] = [{ status: 200, body: { promesa_id: PROMESA, state: 'propuesta', proposal_round: 1, terms_id: TERMS, revision: 5, deleted: false } }];

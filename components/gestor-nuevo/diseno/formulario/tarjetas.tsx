@@ -678,7 +678,7 @@ export function ContraparteCard(props: ContraparteCardProps) {
         </div>
         <div className="min-w-0" data-testid="quien-la-vera">
           <h3 className="text-sm font-semibold text-gray-900">{T.LABEL_QUIEN_VE}</h3>
-          <p className="mt-1 text-gray-900">{T.VEN_BORRADOR}</p>
+          <p className="mt-1 text-gray-900">{T.VEN_BORRADOR(form.subject_kind)}</p>
           <p className="mt-1 text-gray-900" data-testid="quien-la-vera-hecha">
             {T.verasLinea(form.audiencia.grupos, form.audiencia.count)}
           </p>

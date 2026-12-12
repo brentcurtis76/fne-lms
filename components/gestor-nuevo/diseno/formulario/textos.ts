@@ -110,7 +110,8 @@ export const ELIGE_CONTRAPARTE_SIGUE =
   'Tu borrador queda guardado. Elige tu contraparte en la página del curso y luego podrás proponer la promesa.';
 export const IR_AL_CURSO = 'Ir a la página del curso';
 export const LABEL_QUIEN_VE = 'Quién la verá';
-export const VEN_BORRADOR = 'Mientras es borrador la ven y comentan quienes colaboran en este curso.';
+export const VEN_BORRADOR = (kind: 'course' | 'via') =>
+  `Mientras es borrador la ven y comentan quienes colaboran en ${kind === 'via' ? 'esta vía' : 'este curso'}.`;
 export const LABEL_APOYO = 'En apoyo de';
 export const APOYO_NINGUNA = 'Ninguna';
 export const APOYO_AYUDA = 'Tu promesa ayuda a cumplir la suya. Cada una sigue su propio camino.';

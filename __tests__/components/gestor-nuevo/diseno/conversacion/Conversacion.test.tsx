@@ -18,13 +18,14 @@ const C2 = '0c5a0000-0000-4000-8000-000000000002';
 const C3 = '0c5a0000-0000-4000-8000-000000000003';
 const C4 = '0c5a0000-0000-4000-8000-000000000004';
 
-type Answer = { status: number; body: unknown } | 'throw';
+type Answer = { status: number; body: unknown; wait?: Promise<void> } | 'throw';
 let routes: Record<string, Answer[]>;
 const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
   const key = `${init?.method ?? 'GET'} ${url}`;
   const list = routes[key];
   const next = list && list.length > 1 ? list.shift()! : list?.[0] ?? { status: 404, body: { error: 'No encontrado' } };
   if (next === 'throw') throw new Error('network');
+  if (next.wait) await next.wait;
   return { status: next.status, json: async () => next.body } as Response;
 });
 
@@ -281,6 +282,81 @@ describe('Conversacion', () => {
       fireEvent.click(within(item(C4)).getByTestId('comentario-resolver'));
     });
     expect(screen.getByTestId('conversacion-rechazo').textContent).toBe('Ese comentario fue eliminado, así que ya no se puede cambiar.');
+  });
+
+  it('while a comment is sent and the thread read again, the field and «Sobre» are held; what was typed stays until then', async () => {
+    let answerPost!: () => void;
+    let answerRead!: () => void;
+    const postAnswered = new Promise<void>((resolve) => (answerPost = resolve));
+    const readAnswered = new Promise<void>((resolve) => (answerRead = resolve));
+    routes[`GET ${PROMESA_URL}`] = [
+      { status: 200, body: thread({ promesa_id: PROMESA, can_write: true, comments: [] }) },
+      {
+        status: 200,
+        body: thread({ promesa_id: PROMESA, can_write: true, comments: [comment(C1, { mine: true, body: 'Hola' })] }),
+        wait: readAnswered,
+      },
+    ];
+    routes[`POST ${COURSE_URL}`] = [{ status: 200, body: { comment_id: C1 }, wait: postAnswered }];
+    await show({ promesaId: PROMESA, partes: [{ part: 'hito', partKey: HITO, label: 'Hito 4' }] });
+    const box = () => screen.getByTestId('conversacion-escribir-texto') as HTMLTextAreaElement;
+    const sobre = () => screen.getByTestId('conversacion-escribir-sobre') as HTMLSelectElement;
+    fireEvent.change(box(), { target: { value: 'Hola' } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('conversacion-escribir-enviar'));
+    });
+    // The request is under way: nothing can be typed or chosen.
+    expect(box().disabled).toBe(true);
+    expect(sobre().disabled).toBe(true);
+    expect(box().value).toBe('Hola');
+    await act(async () => {
+      answerPost();
+    });
+    // The thread is being read again: still held.
+    expect(fetchMock.mock.calls.filter((c) => c[0] === PROMESA_URL)).toHaveLength(2);
+    expect(box().disabled).toBe(true);
+    expect(sobre().disabled).toBe(true);
+    await act(async () => {
+      answerRead();
+    });
+    expect(box().disabled).toBe(false);
+    expect(sobre().disabled).toBe(false);
+    expect(box().value).toBe('');
+    expect(within(item(C1)).getByTestId('comentario-texto').textContent).toBe('Hola');
+  });
+
+  it('an answer and an edit being sent hold their own field', async () => {
+    let answerPost!: () => void;
+    let answerPatch!: () => void;
+    const postAnswered = new Promise<void>((resolve) => (answerPost = resolve));
+    const patchAnswered = new Promise<void>((resolve) => (answerPatch = resolve));
+    routes[`GET ${COURSE_URL}`] = [{ status: 200, body: thread({ can_write: true }) }];
+    routes[`POST ${COURSE_URL}`] = [{ status: 200, body: { comment_id: C2 }, wait: postAnswered }];
+    routes[`PATCH /api/diseno/comentarios/${C4}`] = [
+      { status: 200, body: { comment_id: C4, edited_at: '2026-12-13T10:00:00Z' }, wait: patchAnswered },
+    ];
+    await show();
+    fireEvent.click(within(item(C1)).getByTestId('comentario-responder'));
+    fireEvent.change(screen.getByTestId('comentario-respuesta-form-texto'), { target: { value: 'De acuerdo' } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('comentario-respuesta-form-enviar'));
+    });
+    expect((screen.getByTestId('comentario-respuesta-form-texto') as HTMLTextAreaElement).disabled).toBe(true);
+    await act(async () => {
+      answerPost();
+    });
+    expect(screen.queryByTestId('comentario-respuesta-form')).toBeNull();
+
+    fireEvent.click(within(item(C4)).getByTestId('comentario-editar'));
+    fireEvent.change(screen.getByTestId('comentario-editar-form-texto'), { target: { value: 'Corregido' } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('comentario-editar-form-enviar'));
+    });
+    expect((screen.getByTestId('comentario-editar-form-texto') as HTMLTextAreaElement).disabled).toBe(true);
+    await act(async () => {
+      answerPatch();
+    });
+    expect(screen.queryByTestId('comentario-editar-form')).toBeNull();
   });
 
   it('a 404 (audience, equipo directivo, consultores) renders nothing at all: no title, no box', async () => {

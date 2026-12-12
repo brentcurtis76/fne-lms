@@ -14,6 +14,7 @@ import {
   TableRow,
 } from '../../../ui/kit';
 import { promesaStateInfo } from '../../../../lib/diseno/shared';
+import { promesaPageHref } from '../../../../lib/diseno/promesas/client';
 import type { Comunidad, ComunidadBoard, ComunidadCurso } from '../../../../lib/diseno/tableros/shapes';
 import InformeCombinado, { type InformeComunidad } from './InformeCombinado';
 import { SIN_PROMESAS, porEstadoLine, proximoHitoLine, subjectName } from './textos';
@@ -23,7 +24,9 @@ import { SIN_PROMESAS, porEstadoLine, proximoHitoLine, subjectName } from './tex
  * tab «Informe de mi comunidad» (`?vista=informe`; picture 11b). Per community the answer gives: the courses and
  * vías of its people, each with its person a cargo, its promesas by state (from «Prometida» on: the database
  * decides) and, for each promesa the caller may read, its práctica, its state in words and its next hito as the
- * answer gives it. The course is a link to its diseño only where the answer carries the diseño's id. The tab of
+ * answer gives it; the práctica is a link to that promesa's page (the answer lists only promesas the caller may
+ * read, with the same check as the promesa's own page). The course is a link to its diseño only where the answer
+ * carries the diseño's id. The tab of
  * the informe is offered only when the answer says the caller may ask it. Nothing of release 4 is offered. Kit
  * pieces only, so both looks hold; the tables become lists on a phone.
  */
@@ -118,7 +121,13 @@ function Curso({ curso }: { curso: ComunidadCurso }) {
                   return (
                     <TableRow key={promesa.promesa_id} data-testid="comunidad-promesa">
                       <TableCell primary label="Práctica">
-                        {promesa.practica_name}
+                        <Link
+                          href={promesaPageHref(promesa.promesa_id)}
+                          className="break-words underline underline-offset-2"
+                          data-testid="comunidad-promesa-enlace"
+                        >
+                          {promesa.practica_name}
+                        </Link>
                       </TableCell>
                       <TableCell label="Estado">{info ? <Badge tone={info.tone}>{info.text}</Badge> : null}</TableCell>
                       <TableCell label="Próximo hito">

@@ -163,7 +163,7 @@ describe('who reaches it', () => {
 });
 
 describe('the board', () => {
-  it('S10, Carla: the courses of her community, Marta’s promesa made, its state in words and its next hito; no link; no informe tab', async () => {
+  it('S10, Carla: the courses of her community, Marta’s promesa made, its state in words and its next hito; the práctica opens the promesa; no informe tab', async () => {
     await renderFor('carla');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Diseño 2027 de mi comunidad');
     expect(screen.getByTestId('marco').textContent).toContain('Comunidad 5° y 6° básico · Colegio Los Aromos');
@@ -177,9 +177,11 @@ describe('the board', () => {
     expect(promesa.textContent).toContain('Construcción de rúbricas con estudiantes');
     expect(promesa.textContent).toContain('Prometida');
     expect(within(promesa).getByTestId('comunidad-promesa-hito').textContent).toBe('Hito 2 · 30 de junio de 2027');
-    // No link to the promesa: the board offers only the diseño, where the answer carries its id.
-    expect(promesa.querySelector('a')).toBeNull();
-    expect(document.body.innerHTML).not.toContain(P_5A);
+    // The answer lists only promesas Carla may read: the práctica opens its page; the course stays plain text.
+    const enlace = within(promesa).getByTestId('comunidad-promesa-enlace');
+    expect(enlace.textContent).toBe('Construcción de rúbricas con estudiantes');
+    expect(enlace.getAttribute('href')).toBe(`/diseno/promesas/${P_5A}`);
+    expect(promesa.querySelectorAll('a')).toHaveLength(1);
     expect(within(cursos[1]).getByTestId('comunidad-curso-estados').textContent).toBe('Aún no hay promesas');
     expect(screen.queryByTestId('tab-informe')).toBeNull();
     expect(fetchFake.calls).toHaveLength(0);

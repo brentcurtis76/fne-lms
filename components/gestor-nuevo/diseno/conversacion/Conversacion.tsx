@@ -119,12 +119,23 @@ function Escritura({
   return (
     <form onSubmit={send} className="space-y-2" data-testid={testId} noValidate>
       <Field label={label} error={error ?? undefined}>
-        <Textarea rows={3} value={text} onChange={(event) => setText(event.target.value)} data-testid={`${testId}-texto`} />
+        <Textarea
+          rows={3}
+          value={text}
+          disabled={sending}
+          onChange={(event) => setText(event.target.value)}
+          data-testid={`${testId}-texto`}
+        />
       </Field>
       <div className="flex flex-wrap items-end justify-between gap-2">
         {partes && partes.length > 0 ? (
           <Field label="Sobre" className="min-w-0">
-            <Select value={sobre} onChange={(event) => setSobre(event.target.value)} data-testid={`${testId}-sobre`}>
+            <Select
+              value={sobre}
+              disabled={sending}
+              onChange={(event) => setSobre(event.target.value)}
+              data-testid={`${testId}-sobre`}
+            >
               <option value="">Toda la promesa</option>
               {partes.map((parte, i) => (
                 <option key={`${parte.part}-${parte.partKey ?? ''}`} value={String(i)}>

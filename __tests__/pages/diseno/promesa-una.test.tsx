@@ -7,7 +7,7 @@
  * of the form. Invented people and ids; the database answers and the viewer are fakes.
  */
 import React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -139,5 +139,39 @@ describe('the page', () => {
     );
     expect(screen.getByTestId('promesa-estado')).toHaveTextContent('Prometida');
     expect(screen.queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('moving in the browser from one promesa to another draws the second, and its acts go to the second', async () => {
+    const OTRA = '0d5a0000-0000-4000-8000-000000000002';
+    const puede = [{ act: 'revocar' }];
+    const caller = { is_realizador: true, is_contraparte: false, is_provider: false };
+    session.rpc.mockResolvedValueOnce({ data: { ...RAW, puede, caller }, error: null });
+    session.rpc.mockResolvedValueOnce({
+      data: { ...RAW, promesa_id: OTRA, practica_name: 'Retroalimentación oral', revision: 2, puede, caller },
+      error: null,
+    });
+    const first = (await getServerSideProps(contextFor(PROMESA))) as { props: { view: PromesaView } };
+    const second = (await getServerSideProps(contextFor(OTRA))) as { props: { view: PromesaView } };
+    const fetchMock = vi.fn(async () => ({ status: 500, json: async () => ({ error: 'fallo inventado' }) }) as unknown as Response);
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const { rerender } = render(<PromesaPage view={first.props.view} />);
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Construcción de rúbricas');
+      // Next keeps the page mounted on a move in the browser: only its props change.
+      rerender(<PromesaPage view={second.props.view} />);
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Retroalimentación oral');
+      expect(screen.queryByText('Construcción de rúbricas')).toBeNull();
+      fireEvent.click(screen.getByTestId('acto-revocar'));
+      fireEvent.change(screen.getByTestId('revocar-motivo'), { target: { value: 'Cambió el plan' } });
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('revocar-confirmar'));
+      });
+      const posts = fetchMock.mock.calls.filter((c) => (c as unknown[])[1] && ((c as unknown[])[1] as RequestInit).method === 'POST');
+      expect(posts).toHaveLength(1);
+      expect((posts[0] as unknown[])[0]).toBe(`/api/diseno/promesas/${OTRA}/acto`);
+      expect(JSON.parse(((posts[0] as unknown[])[1] as RequestInit).body as string)).toMatchObject({ act: 'revocar', expectedRevision: 2 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

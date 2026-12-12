@@ -43,7 +43,8 @@ export const getServerSideProps: GetServerSideProps<PromesaPageProps> = async (c
 export default function PromesaPage({ view }: PromesaPageProps) {
   return (
     <MainLayout currentPage="diseno-curso" pageTitle="" breadcrumbs={promesaCrumbs(view)}>
-      <PromesaPagina view={view} />
+      {/* Keyed by the promesa: moving to another promesa in the browser draws it anew, with its own state. */}
+      <PromesaPagina key={view.promesa_id} view={view} />
     </MainLayout>
   );
 }

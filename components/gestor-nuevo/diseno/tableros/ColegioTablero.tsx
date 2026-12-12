@@ -188,7 +188,7 @@ function Cursos({ board }: { board: ColegioBoard }) {
 
 export default function ColegioTablero({ schoolId, schoolName, board, vista }: ColegioTableroProps) {
   return (
-    <div className="space-y-6" data-testid="colegio-tablero">
+    <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6" data-testid="colegio-tablero">
       <PageHeader
         eyebrow="Gestor de Cambio"
         title={colegioTitle(board.year)}
@@ -223,7 +223,7 @@ export interface ColegioOpcion {
 /** For a person who oversees several switched-on schools and opened the page without naming one. */
 export function ColegioElegir({ year, schools }: { year: number; schools: ColegioOpcion[] }) {
   return (
-    <div className="space-y-6" data-testid="colegio-elegir">
+    <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6" data-testid="colegio-elegir">
       <PageHeader eyebrow="Gestor de Cambio" title={colegioTitle(year)} />
       <section className="space-y-3" aria-labelledby="colegio-elegir-titulo">
         <h2 id="colegio-elegir-titulo" className="text-xl font-semibold text-gray-900">

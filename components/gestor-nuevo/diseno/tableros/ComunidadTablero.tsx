@@ -200,7 +200,7 @@ export default function ComunidadTablero({ board, vista }: ComunidadTableroProps
     : 'Los cursos y las promesas de las comunidades de las que eres parte.';
 
   return (
-    <div className="space-y-6" data-testid="comunidad-tablero">
+    <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6" data-testid="comunidad-tablero">
       <PageHeader eyebrow="Gestor de Cambio" title={comunidadTitle(board.year)} description={descripcion} />
       {askable.length > 0 ? (
         <TabLinks

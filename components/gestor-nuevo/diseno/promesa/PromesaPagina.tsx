@@ -230,11 +230,13 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
 
   if (gone) {
     return (
-      <Notice tone="neutral" title="Ya no puedes ver esta promesa." data-testid="promesa-no-disponible">
-        <Link href="/diseno" className="underline underline-offset-2">
-          Volver a Diseño {view.year}
-        </Link>
-      </Notice>
+      <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
+        <Notice tone="neutral" title="Ya no puedes ver esta promesa." data-testid="promesa-no-disponible">
+          <Link href="/diseno" className="underline underline-offset-2">
+            Volver a Diseño {view.year}
+          </Link>
+        </Notice>
+      </div>
     );
   }
 
@@ -274,7 +276,7 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
     .join(' · ');
 
   return (
-    <div className="space-y-4" data-testid="promesa">
+    <div className="mx-auto w-full max-w-6xl space-y-4 px-4 py-6 sm:px-6" data-testid="promesa">
       <PageHeader eyebrow={`Diseño ${view.year} · ${subject}`} title={view.practica_name} description={descripcion} />
 
       {aviso ? (

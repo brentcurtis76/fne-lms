@@ -6,7 +6,6 @@ import { sendMethodNotAllowed } from '../../../../../../lib/diseno/contrapartes/
 import { SEARCH_FAILED_SENTENCE, sendColaboracionBadRequest } from '../../../../../../lib/diseno/colaboracion/errors';
 import { readCollaboratorCandidates } from '../../../../../../lib/diseno/colaboracion/readers';
 import { parseSearchQuery } from '../../../../../../lib/diseno/colaboracion/requests';
-import type { CollaboratorCandidates } from '../../../../../../lib/diseno/colaboracion/shapes';
 
 /**
  * GET /api/diseno/cursos/[id]/personas/buscar?q= (Diseño 2027, release 3, PRD 8.7): the search of «Agregar
@@ -15,13 +14,12 @@ import type { CollaboratorCandidates } from '../../../../../../lib/diseno/colabo
  * The database matches a name or an email; an email is never in the answer.
  *
  * The database decides who searches: the person a cargo now, of a switched-on school. Everyone and everything else
- * is the one 404 (a malformed id, nobody verified, the function's NULL). A search of fewer than two characters
- * after trimming answers `{ candidates: [] }` without asking the database; more than one `q` is 400 with a
- * sentence; another method is 405; a failed read is 500 with a sentence.
+ * is the one 404 (a malformed id, nobody verified, the function's NULL). Every search, also an absent, empty or
+ * one-character `q`, is asked of the database, which first decides who may search and then answers `[]` for a
+ * query of fewer than two letters; more than one `q` is 400 with a sentence; another method is 405; a failed
+ * read is 500 with a sentence.
  */
 const METHODS = ['GET'] as const;
-
-const NOBODY_FOUND: CollaboratorCandidates = { candidates: [] };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'private, no-store');
@@ -35,7 +33,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const search = parseSearchQuery(req.query.q);
   if (search.ok === false) return sendColaboracionBadRequest(res, search.sentence);
-  if (search.value.short) return res.status(200).json(NOBODY_FOUND);
 
   const result = await readCollaboratorCandidates(caller.sessionClient, disenoId, search.value.query);
   if (result.kind === 'not_found') return sendDisenoNotFound(res);

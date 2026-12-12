@@ -373,7 +373,7 @@ describe('GET /personas/buscar: the search of «Agregar personas»', () => {
     signIn('marta');
     const answer = await search('  a ');
     expect(answer).toEqual(expect.objectContaining({ status: 200, body: { candidates: [] } }));
-    expect(session!.rpc).not.toHaveBeenCalled();
+    expect(session!.rpc).toHaveBeenCalledWith('diseno_collaborator_candidates', { p_diseno_id: D_5A, p_query: 'a' });
 
     const found = await search(' NU ');
     expect(found.status).toBe(200);
@@ -427,6 +427,51 @@ describe('GET /personas/buscar: the search of «Agregar personas»', () => {
     expect(await search('bruno')).toMatchObject(NOT_FOUND);
     signIn(null);
     expect(await search('bruno')).toMatchObject(NOT_FOUND);
+  });
+
+  // An absent, an empty and a one-character q: the database decides who may search before any answer.
+  const shortQueries: Array<[string, unknown]> = [
+    ['absent', undefined],
+    ['empty', ''],
+    ['one character', ' b '],
+  ];
+
+  it.each(shortQueries)('Marta, the person a cargo, with an %s q: 200 and no candidates, asked of the database', async (_label, q) => {
+    signIn('marta');
+    const answer = await search(q);
+    expect(answer).toMatchObject({ status: 200, body: { candidates: [] } });
+    expect(session!.rpc).toHaveBeenCalledTimes(1);
+    expect(session!.rpc).toHaveBeenCalledWith('diseno_collaborator_candidates', {
+      p_diseno_id: D_5A,
+      p_query: typeof q === 'string' ? q.trim() : '',
+    });
+  });
+
+  it.each(shortQueries)('Carla, Diego, Hugo and Mario, not of the course, with an %s q: the one 404', async (_label, q) => {
+    for (const who of ['carla', 'diego', 'hugo', 'mario'] as Who[]) {
+      signIn(who);
+      expect(await search(q)).toEqual(expect.objectContaining(NOT_FOUND));
+      expect(session!.rpc).toHaveBeenCalledWith('diseno_collaborator_candidates', expect.anything());
+    }
+  });
+
+  it.each(shortQueries)('Bruno, a removed collaborator, with an %s q: the one 404', async (_label, q) => {
+    world = newColaboracionWorld({ collaborators: ['bruno'] });
+    signIn('marta');
+    expect((await remove(P.bruno.id)).status).toBe(200);
+    signIn('bruno');
+    expect(await search(q)).toEqual(expect.objectContaining(NOT_FOUND));
+  });
+
+  it.each(shortQueries)('a course that does not exist, with an %s q: the one 404', async (_label, q) => {
+    signIn('marta');
+    expect(await search(q, D_NONE)).toEqual(expect.objectContaining(NOT_FOUND));
+  });
+
+  it.each(shortQueries)('Marta at a school switched off, with an %s q: the one 404', async (_label, q) => {
+    world = newColaboracionWorld({ on: [] });
+    signIn('marta');
+    expect(await search(q)).toEqual(expect.objectContaining(NOT_FOUND));
   });
 
   it('two values of q: 400 with a sentence; a failed read: 500 with a sentence', async () => {

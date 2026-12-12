@@ -21,8 +21,8 @@ import { combinedInformeFileName, makeCombinedInformePdf, type CombinedScope } f
  * (`lib/diseno/tableros/informe.ts`), in the same order, so every refusal is theirs: the method (405), the school
  * id's and the community id's form (404), the verified person (404), the year's form (400), then
  * `diseno_combined_can_ask` FIRST: anything but true is the one 404 and nothing else is called. Then the registro
- * year (`resolveRegistroYear`: the year named, or the design year minus one) and `diseno_combined_counts`. A failed read, or a document that cannot be made,
- * is 500 with the informe's sentence. Only a 200 carries the PDF's headers.
+ * year (`resolveRegistroYear`: the year named, or the design year minus one) and `diseno_combined_counts`. A failed
+ * read, or a document that cannot be made, is 500 with the informe's sentence. Only a 200 carries the PDF's headers.
  *
  * The file's name holds the informe and the year only (no person's, school's or community's name). The document
  * prints what the JSON answer holds: no name, course, registro or score (`lib/diseno/tableros/pdf.ts`).

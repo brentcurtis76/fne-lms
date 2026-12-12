@@ -1,6 +1,6 @@
 # D27-2 — Diseño 2027, release 2: the informe and the legado. Review request
 
-- **Branch:** `feat/d27-2d-informe` · **Base:** main at `8f4465e0` (after pull request 243, 12 Dec 2026) · **Commits:** 33 of code and tests, `2460c5cc` to `7ea05a05`, plus this record.
+- **Branch:** `feat/d27-2e-informe` · **Base:** main at `8f4465e0` (after pull request 243, 12 Dec 2026) · **Commits:** 33 of code and tests, `2460c5cc` to `7ea05a05`, one more (`7c5ca4ed`) that only moves the storage statements of the first migration to the top of its file, plus this record.
 - **Part of «Diseño 2027»**, a new component of the Gestor de Cambio that FNE admins switch on school by school. Release 0 added the table behind the switch; release 1 added the switch and the preparation of the year 2027. This release adds the informe of 2026 and its delivery as the legado of the 2027 course: loading it, reading it, and the notices around it.
 - **Built the same way as release 1:** written briefs and a scenario file accepted before building started, a second reader of the database design and of the code until no point stood, a blind acceptance test through the routes, the lead's own runs of every check, and a look in a browser on both looks and a phone width, with the switch on and off.
 

@@ -44,7 +44,8 @@ export async function fetchDisenoMenu(): Promise<boolean> {
 /**
  * Release 3: the menu's three entries from the same one quiet GET (the menu calls this once per mount, instead of
  * `fetchDisenoMenu`). Each entry is false unless the answer is 200 and its key is exactly `true` («Diseño 2027» from
- * `show`). Like `fetchDisenoMenu`, it never throws, never shows a toast and never logs.
+ * `show`). Like `fetchDisenoMenu`, it never throws, never shows a toast and never logs, and it always ends the
+ * answer's body before it returns: read to its end on a 200, cancelled on any other status.
  */
 export async function fetchDisenoMenuEntries(): Promise<DisenoMenuEntries> {
   const none: DisenoMenuEntries = { diseno: false, comunidad: false, colegio: false };
@@ -54,7 +55,10 @@ export async function fetchDisenoMenuEntries(): Promise<DisenoMenuEntries> {
       credentials: 'same-origin',
       headers: { Accept: 'application/json' },
     });
-    if (response.status !== 200) return none;
+    if (response.status !== 200) {
+      await endBody(response);
+      return none;
+    }
     const body = (await response.json()) as { show?: unknown; comunidad?: unknown; colegio?: unknown } | null;
     if (body === null || typeof body !== 'object' || Array.isArray(body)) return none;
     return { diseno: body.show === true, comunidad: body.comunidad === true, colegio: body.colegio === true };

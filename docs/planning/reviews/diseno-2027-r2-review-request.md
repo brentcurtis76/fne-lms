@@ -1,6 +1,6 @@
 # D27-2 — Diseño 2027, release 2: the informe and the legado. Review request
 
-- **Branch:** `feat/d27-2c-informe` · **Base:** main at `26870498` (after pull request 241, 12 Dec 2026) · **Commits:** 33 of code and tests, `72a52b40` to `e9fafabe`, plus this record.
+- **Branch:** `feat/d27-2d-informe` · **Base:** main at `8f4465e0` (after pull request 243, 12 Dec 2026) · **Commits:** 33 of code and tests, `2460c5cc` to `7ea05a05`, plus this record.
 - **Part of «Diseño 2027»**, a new component of the Gestor de Cambio that FNE admins switch on school by school. Release 0 added the table behind the switch; release 1 added the switch and the preparation of the year 2027. This release adds the informe of 2026 and its delivery as the legado of the 2027 course: loading it, reading it, and the notices around it.
 - **Built the same way as release 1:** written briefs and a scenario file accepted before building started, a second reader of the database design and of the code until no point stood, a blind acceptance test through the routes, the lead's own runs of every check, and a look in a browser on both looks and a phone width, with the switch on and off.
 
@@ -33,7 +33,7 @@ No existing table, function, rule or row outside the component is changed. Withi
 ## Proof
 
 - `npm run type-check` 0 errors; `npm run lint` 0.
-- The whole unit suite, run on this branch: 1,027 files passed and 1 skipped, 26,605 tests passed, 19 skipped.
+- The whole unit suite, run on this branch: 1,029 files passed and 1 skipped, 26,667 tests passed, 19 skipped.
 - Production build on a local stack built fresh from the branch; every migration applied in order. Both migration guard scripts pass.
 - The whole database suite on a database made fresh from this branch: 142 files, 13,666 tests pass; the two new files hold 390 assertions (`196` 217, `197` 173).
 - Browser: the release's own spec `tests/e2e/diseno-2027-informe.spec.ts` (9 tests: off, the ground, loading, delivery and notices, reading, a new version and its withdrawal, the reader after an assignment ends, the phone, off again) passes twice on this branch's production build and joins the mandatory list; release 1's spec `tests/e2e/diseno-2027-ground.spec.ts` passes on the same build (5 tests). The whole mandatory browser list passes in one run with the settings of the automatic checks (430 tests).

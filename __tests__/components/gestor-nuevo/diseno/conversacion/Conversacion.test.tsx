@@ -98,6 +98,18 @@ describe('Conversacion', () => {
     expect(within(item(C1)).getByText('Gracias, Irene.')).toBeTruthy();
   });
 
+  it('the thread without a promesa is «Conversación de la vía» on a school vía; a course keeps its title', async () => {
+    routes[`GET ${COURSE_URL}`] = [{ status: 200, body: thread() }];
+    await show({ subjectKind: 'via' });
+    const heading = screen.getByRole('heading', { level: 2 }).textContent;
+    expect(heading).toContain('Conversación de la vía');
+    expect(heading).not.toContain('curso');
+    cleanup();
+    routes[`GET ${COURSE_URL}`] = [{ status: 200, body: thread() }];
+    await show({ subjectKind: 'course' });
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('Conversación del curso');
+  });
+
   it('a promesa thread reads ?promesa= and is titled «Comentarios»; «Sobre» uses the page labels', async () => {
     routes[`GET ${PROMESA_URL}`] = [{ status: 200, body: thread({ promesa_id: PROMESA }) }];
     await show({ promesaId: PROMESA, partes: [{ part: 'hito', partKey: HITO, label: 'Hito 4' }] });

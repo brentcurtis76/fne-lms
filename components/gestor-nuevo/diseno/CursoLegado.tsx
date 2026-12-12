@@ -156,7 +156,7 @@ export default function CursoLegado({ page, vista, isACargo, callerPersonId, pro
             callerPersonId={callerPersonId}
             year={page.year}
           />
-          <Conversacion disenoId={page.disenoId} />
+          <Conversacion disenoId={page.disenoId} subjectKind={page.subjectKind} />
         </aside>
       </div>
     </div>

@@ -28,7 +28,7 @@ import { Iniciales } from '../personas/textos';
 
 /**
  * Diseño 2027, release 3: one thread of comments (PRD 8.7; pictures 02, 06, 07). Without `promesaId` it is
- * «Conversación del curso»; with it, the «Comentarios» of that promesa (`?promesa=`). Comments in order, newest last,
+ * «Conversación del curso» («Conversación de la vía» on a school vía); with it, the «Comentarios» of that promesa (`?promesa=`). Comments in order, newest last,
  * each with its author, day and text; answers under the comment they answer. Write and answer where the answer's
  * `can_write` says; edit and delete one's own (`mine`); «Marcar como resuelto» where `can_resolve` says. A deleted
  * comment shows «Comentario eliminado», never its text; a resolved comment says «Resuelto» in words. A 404 (the caller
@@ -49,6 +49,8 @@ export interface ConversacionProps {
   promesaId?: string;
   /** For a promesa's thread: the parts a comment may point at (the select «Sobre»). Absent: the whole promesa only. */
   partes?: ConversacionParte[];
+  /** The diseño's kind, for the title of the thread without a promesa; absent: a course. */
+  subjectKind?: 'course' | 'via';
 }
 
 const PART_WORDS: Record<CommentPart, string> = {
@@ -162,7 +164,7 @@ function Escritura({
   );
 }
 
-export default function Conversacion({ disenoId, promesaId, partes }: ConversacionProps) {
+export default function Conversacion({ disenoId, promesaId, partes, subjectKind }: ConversacionProps) {
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [editing, setEditing] = useState<string | null>(null);
   const [answering, setAnswering] = useState<string | null>(null);
@@ -182,7 +184,7 @@ export default function Conversacion({ disenoId, promesaId, partes }: Conversaci
     void read();
   }, [read]);
 
-  const title = promesaId ? 'Comentarios' : 'Conversación del curso';
+  const title = promesaId ? 'Comentarios' : subjectKind === 'via' ? 'Conversación de la vía' : 'Conversación del curso';
 
   if (load.kind === 'hidden') return null;
   if (load.kind === 'loading') return <LoadingBlock label="Cargando los comentarios" />;

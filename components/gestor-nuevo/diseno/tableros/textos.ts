@@ -116,6 +116,14 @@ export function proximoHitoLine(hito: ProximoHito | null): string {
   return fecha ? `${hito.nombre} · ${fecha}` : hito.nombre;
 }
 
+/** The boards' mark for "none" in a cell. */
+export const NINGUNO = '—';
+
+/** The column «Próximo hito» of one promesa: a revoked promesa has no next hito, so it shows the empty mark. */
+export function proximoHitoDe(promesa: { state: PromesaState; proximo_hito: ProximoHito | null }): string {
+  return promesa.state === 'revocada' ? NINGUNO : proximoHitoLine(promesa.proximo_hito);
+}
+
 /** «1 persona», «3 personas». */
 export function personasCount(n: number): string {
   return n === 1 ? '1 persona' : `${n} personas`;

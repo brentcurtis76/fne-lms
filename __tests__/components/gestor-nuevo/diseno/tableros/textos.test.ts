@@ -12,6 +12,7 @@ import {
   elSubject,
   fechaLarga,
   porEstadoLine,
+  proximoHitoDe,
   proximoHitoLine,
   rolesLine,
   sinContraparteNotice,
@@ -52,6 +53,14 @@ describe('names and dates', () => {
     expect(proximoHitoLine({ nombre: 'Hito 2', fecha_fin: '2027-07-01' })).toBe('Hito 2 · 1 de julio de 2027');
     expect(proximoHitoLine({ nombre: 'Cierre', fecha_fin: null })).toBe('Cierre');
     expect(proximoHitoLine(null)).toBe('Sin hitos por delante');
+  });
+
+  it('a revoked promesa has no next hito: the board shows its empty mark, whatever the answer gives', () => {
+    const hito = { nombre: 'Hito 2', fecha_fin: '2027-07-01' };
+    expect(proximoHitoDe({ state: 'revocada', proximo_hito: hito })).toBe('—');
+    expect(proximoHitoDe({ state: 'revocada', proximo_hito: null })).toBe('—');
+    expect(proximoHitoDe({ state: 'prometida', proximo_hito: hito })).toBe('Hito 2 · 1 de julio de 2027');
+    expect(proximoHitoDe({ state: 'prometida', proximo_hito: null })).toBe('Sin hitos por delante');
   });
 
   it('the notice of picture 12b, the roles, the legado’s words', () => {

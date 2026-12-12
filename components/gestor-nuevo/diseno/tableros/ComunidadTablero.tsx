@@ -17,7 +17,7 @@ import { promesaStateInfo } from '../../../../lib/diseno/shared';
 import { promesaPageHref } from '../../../../lib/diseno/promesas/client';
 import type { Comunidad, ComunidadBoard, ComunidadCurso } from '../../../../lib/diseno/tableros/shapes';
 import InformeCombinado, { type InformeComunidad } from './InformeCombinado';
-import { SIN_PROMESAS, porEstadoLine, proximoHitoLine, subjectName } from './textos';
+import { SIN_PROMESAS, porEstadoLine, proximoHitoDe, subjectName } from './textos';
 
 /**
  * Diseño 2027, release 3: «Diseño 2027 de mi comunidad» (`/diseno/comunidad`; PRD 9 screen 12, picture 11a) and its
@@ -131,7 +131,7 @@ function Curso({ curso }: { curso: ComunidadCurso }) {
                       </TableCell>
                       <TableCell label="Estado">{info ? <Badge tone={info.tone}>{info.text}</Badge> : null}</TableCell>
                       <TableCell label="Próximo hito">
-                        <span data-testid="comunidad-promesa-hito">{proximoHitoLine(promesa.proximo_hito)}</span>
+                        <span data-testid="comunidad-promesa-hito">{proximoHitoDe(promesa)}</span>
                       </TableCell>
                     </TableRow>
                   );

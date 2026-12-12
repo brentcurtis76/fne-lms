@@ -64,8 +64,28 @@
 -- signature; its school_directivo answer is unchanged.
 -- =============================================================================
 
+-- Storage statements stand first in this file, before any trigger is created.
 -- -----------------------------------------------------------------------------
--- 1. Tables
+-- 1. The private bucket and its restrictive rule
+-- -----------------------------------------------------------------------------
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('diseno-informes', 'diseno-informes', false, 20971520, ARRAY['application/pdf']::text[])
+ON CONFLICT (id) DO UPDATE
+  SET public = false,
+      file_size_limit = EXCLUDED.file_size_limit,
+      allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+-- Restrictive and TO public: it binds visitors and signed-in people whatever
+-- permissive rule exists; the service role bypasses row security and is the
+-- only way to the bucket. It names only this bucket: every other object
+-- passes it unchanged.
+CREATE POLICY diseno_informes_closed ON storage.objects
+  AS RESTRICTIVE FOR ALL TO public
+  USING (bucket_id IS DISTINCT FROM 'diseno-informes')
+  WITH CHECK (bucket_id IS DISTINCT FROM 'diseno-informes');
+
+-- -----------------------------------------------------------------------------
+-- 2. Tables
 -- -----------------------------------------------------------------------------
 CREATE TABLE public.diseno_informe_upload (
   id                 uuid PRIMARY KEY,
@@ -389,25 +409,6 @@ COMMENT ON COLUMN public.diseno_informe_person_change.reason IS 'The written rea
 COMMENT ON COLUMN public.diseno_informe_person_change.by IS 'Who made the change. Empty if that person is removed.';
 COMMENT ON COLUMN public.diseno_informe_person_change.by_name IS 'Their name at the time.';
 COMMENT ON COLUMN public.diseno_informe_person_change.at IS 'When.';
-
--- -----------------------------------------------------------------------------
--- 2. The private bucket and its restrictive rule
--- -----------------------------------------------------------------------------
-INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES ('diseno-informes', 'diseno-informes', false, 20971520, ARRAY['application/pdf']::text[])
-ON CONFLICT (id) DO UPDATE
-  SET public = false,
-      file_size_limit = EXCLUDED.file_size_limit,
-      allowed_mime_types = EXCLUDED.allowed_mime_types;
-
--- Restrictive and TO public: it binds visitors and signed-in people whatever
--- permissive rule exists; the service role bypasses row security and is the
--- only way to the bucket. It names only this bucket: every other object
--- passes it unchanged.
-CREATE POLICY diseno_informes_closed ON storage.objects
-  AS RESTRICTIVE FOR ALL TO public
-  USING (bucket_id IS DISTINCT FROM 'diseno-informes')
-  WITH CHECK (bucket_id IS DISTINCT FROM 'diseno-informes');
 
 -- -----------------------------------------------------------------------------
 -- 3. Internal helpers (EXECUTE: nobody)

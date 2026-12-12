@@ -114,6 +114,7 @@ vi.mock('@/components/feedback/FeedbackButtonWithPermissions', () => ({
 }));
 vi.mock('@/utils/navigationManager', () => ({ navigationManager: { prefetchRoute: vi.fn() } }));
 vi.mock('@/lib/featureFlags', () => ({ isFeatureEnabled: () => false }));
+vi.mock('@/lib/diseno/menuClient', () => ({ DISENO_MENU_PATH: '/api/diseno/menu', fetchDisenoMenu: async () => false }));
 
 import MainLayout from '@/components/layout/MainLayout';
 import Footer from '@/components/Footer';

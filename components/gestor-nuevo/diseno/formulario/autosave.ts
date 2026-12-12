@@ -146,8 +146,9 @@ export class SaveQueue {
     if (options.force) this.touched = true;
     this.cancelTimer();
     const outcome = await this.run();
-    // A change made while this run was going was saved by it: its pause has nothing left to send.
-    if (!this.unsavedChange()) this.cancelTimer();
+    // A change made while this run was going was saved by it: its pause has nothing left to send. The pause is
+    // kept whenever anything is left to do (a run that did not end well, a view still to read, a change not sent).
+    if ((outcome === 'saved' || outcome === 'nothing') && this.pendingSync === null && !this.unsavedChange()) this.cancelTimer();
     return outcome;
   }
 

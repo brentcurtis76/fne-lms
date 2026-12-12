@@ -120,6 +120,24 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/**
+ * Waits for a check while the clock is held by fake timers (`waitFor` would try to move that clock): each round lets
+ * the promises and React's updates run, through `setImmediate`, which the held clock leaves alone.
+ */
+async function until(check: () => void, rounds = 200) {
+  for (let i = 0; i < rounds; i += 1) {
+    try {
+      check();
+      return;
+    } catch {
+      await act(async () => {
+        await new Promise((r) => setImmediate(r));
+      });
+    }
+  }
+  check();
+}
+
 async function rutaLoaded() {
   await waitFor(() => expect(screen.getByTestId('practica-via')).toBeTruthy());
 }
@@ -345,6 +363,8 @@ describe('leaving by a link inside the app', () => {
   });
 
   it('a change made while leaving is saved by the same run: it goes on without asking', async () => {
+    // The clock is held: the pause of the second change never ends during this test.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const answers: Array<(body: unknown) => void> = [];
     const real = fetchMock.getMockImplementation()!;
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
@@ -358,19 +378,86 @@ describe('leaving by a link inside the app', () => {
       renderForm({ view: draftView() });
       fireEvent.change(screen.getByTestId('campo-evidencia'), { target: { value: 'Primera' } });
       expect(() => routeStart()(DESTINO, { shallow: false })).toThrow();
-      await waitFor(() => expect(answers).toHaveLength(1));
+      await until(() => expect(answers).toHaveLength(1));
       // Typed while the save is on its way: a new pause starts.
       fireEvent.change(screen.getByTestId('campo-evidencia'), { target: { value: 'Primera y segunda' } });
       answers[0]({ promesa_id: PROMESA, revision: 5 });
-      await waitFor(() => expect(answers).toHaveLength(2));
+      await until(() => expect(answers).toHaveLength(2));
       answers[1]({ promesa_id: PROMESA, revision: 6 });
-      // Both answers arrive long before the pause would end.
-      await waitFor(() => expect(router.completed).toEqual([DESTINO]));
+      await until(() => expect(router.completed).toEqual([DESTINO]));
       expect(confirmSpy).not.toHaveBeenCalled();
       expect(bodyOf('PUT', VIEW_URL, 1)).toMatchObject({ expectedRevision: 5, fields: { evidencia: 'Primera y segunda' } });
       expect(calls('PUT', VIEW_URL)).toHaveLength(2);
     } finally {
       fetchMock.mockImplementation(real);
+      vi.useRealTimers();
+    }
+  });
+
+  it('a pending save survives a failed refresh: the pause reads the view again, then saves the next condición', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const buscar = `/api/diseno/cursos/${DISENO}/promesas?buscar=Ra%C3%BAl`;
+    routes[`GET ${buscar}`] = [{ status: 200, body: { people: [{ person_id: RAUL, name: 'Raúl Pinto', role: 'docente' }] } }];
+    const COND_A = '0f5a0000-0000-4000-8000-0000000000a1';
+    const COND_B = '0f5a0000-0000-4000-8000-0000000000b1';
+    const stored = (key: string, texto: string) => ({
+      condicion_id: key, condicion_key: key, texto, provider_id: RAUL, provider_name: 'Raúl Pinto', answer: 'pending', mine: false,
+    });
+    const first = stored('0f5a0000-0000-4000-8000-000000000031', 'Una hora semanal protegida');
+    const puts: Array<(a: Answer) => void> = [];
+    const gets: Array<(a: Answer) => void> = [];
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      if (url === VIEW_URL && (method === 'PUT' || method === 'GET')) {
+        const answer = await new Promise<Answer>((r) => (method === 'PUT' ? puts : gets).push(r));
+        return { status: answer.status, json: async () => answer.body } as Response;
+      }
+      return real(url, init);
+    });
+    const addCondicion = async (texto: string) => {
+      fireEvent.click(screen.getByTestId('condicion-agregar'));
+      const row = screen.getAllByTestId('condicion').at(-1)!;
+      fireEvent.change(within(row).getByTestId('condicion-texto'), { target: { value: texto } });
+      fireEvent.change(within(row).getByTestId('condicion-buscar-campo'), { target: { value: 'Raúl' } });
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      await until(() => expect(within(row).getByTestId('condicion-buscar-lista')).toBeTruthy());
+      fireEvent.click(within(row).getByTestId('condicion-buscar-persona'));
+    };
+    try {
+      renderForm({ view: draftView() });
+      await addCondicion('Condición A');
+      fireEvent.click(screen.getByTestId('guardar-borrador'));
+      await until(() => expect(puts).toHaveLength(1));
+      puts[0]({ status: 200, body: { promesa_id: PROMESA, revision: 5 } });
+      await until(() => expect(gets).toHaveLength(1));
+      // B is added, complete, while the view of A's save is still being read; then that read fails.
+      await addCondicion('Condición B');
+      gets[0]({ status: 500, body: { error: 'x' } });
+      await until(() => expect(screen.getByTestId('estado-guardado').textContent).not.toBe('Guardando…'));
+      expect(puts).toHaveLength(1);
+      // The pause of B's change ends: the view is read again, A gets its key, and B is saved.
+      act(() => {
+        vi.advanceTimersByTime(1300);
+      });
+      await until(() => expect(gets).toHaveLength(2));
+      gets[1]({ status: 200, body: viewAnswer({ revision: 5, condiciones: [first, stored(COND_A, 'Condición A')] }) });
+      await until(() => expect(puts).toHaveLength(2));
+      expect(bodyOf('PUT', VIEW_URL, 1)).toMatchObject({ expectedRevision: 5 });
+      expect(bodyOf('PUT', VIEW_URL, 1).fields.condiciones).toEqual([
+        { condicion_key: first.condicion_key, texto: 'Una hora semanal protegida', provider_id: RAUL },
+        { condicion_key: COND_A, texto: 'Condición A', provider_id: RAUL },
+        { texto: 'Condición B', provider_id: RAUL },
+      ]);
+      puts[1]({ status: 200, body: { promesa_id: PROMESA, revision: 6 } });
+      await until(() => expect(gets).toHaveLength(3));
+      gets[2]({ status: 200, body: viewAnswer({ revision: 6, condiciones: [first, stored(COND_A, 'Condición A'), stored(COND_B, 'Condición B')] }) });
+      await until(() => expect(screen.getByTestId('estado-guardado').textContent).toBe('Guardado'));
+    } finally {
+      fetchMock.mockImplementation(real);
+      vi.useRealTimers();
     }
   });
 

@@ -184,6 +184,8 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
   const principal = actoPrincipal(view.puede);
   const editar = view.puede.some((o) => o.act === 'editar');
   const respondeContraparte = offered('aceptar') || offered('devolver');
+  /** She has accepted and only the return is still offered (the same signal as the «te propone» notice). */
+  const yaAcepto = view.contraparte_accepted && !offered('aceptar');
 
   const reload = async (): Promise<void> => {
     const result = await fetchPromesaView(view.promesa_id);
@@ -389,11 +391,13 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
               </CardHeader>
               <CardBody className="space-y-3">
                 <p className="text-sm text-gray-700">
-                  {`Eres la contraparte de ${realizador ?? 'esta promesa'}. Puedes aceptar su promesa tal como está o devolvérsela para conversarla.`}
+                  {yaAcepto
+                    ? `Eres la contraparte de ${realizador ?? 'esta promesa'}. Ya aceptaste su promesa: quedará «Prometida» cuando cada condición tenga un «Cuenta conmigo». Todavía puedes devolvérsela para conversarla.`
+                    : `Eres la contraparte de ${realizador ?? 'esta promesa'}. Puedes aceptar su promesa tal como está o devolvérsela para conversarla.`}
                 </p>
                 <Field
                   label={realizador ? `Comentario para ${realizador}` : 'Comentario'}
-                  help="Opcional para aceptar; necesario para devolver."
+                  help={yaAcepto ? 'Necesario para devolver.' : 'Opcional para aceptar; necesario para devolver.'}
                   error={respuestaError ?? undefined}
                 >
                   <Textarea

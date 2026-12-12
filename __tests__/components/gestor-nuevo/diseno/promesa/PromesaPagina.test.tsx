@@ -484,6 +484,22 @@ describe('accept and return (S12, S12b)', () => {
     expect(screen.queryByRole('button', { name: 'Aceptar promesa' })).toBeNull();
   });
 
+  it('once she accepted, «te propone» is gone at once and after a reload, though «Devolver» is still offered', async () => {
+    const aceptada = () => ({ ...propuesta(), contraparte_accepted: true, revision: 6, puede: [{ act: 'devolver' as const }] });
+    routes[`POST ${ACT_URL}`] = [{ status: 200, body: { promesa_id: PROMESA, state: 'propuesta', proposal_round: 2, terms_id: TERMS, revision: 6, deleted: false } }];
+    routes[`GET ${VIEW_URL}`] = [{ status: 200, body: aceptada() }];
+    render(<PromesaPagina view={propuesta()} />);
+    expect(screen.getByTestId('promesa-te-propone')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Aceptar promesa' }));
+    await settle();
+    await settle();
+    expect(screen.getByTestId('promesa-aviso')).toHaveTextContent('Aceptaste la promesa.');
+    expect(screen.queryByTestId('promesa-te-propone')).toBeNull();
+    cleanup();
+    render(<PromesaPagina view={aceptada()} />);
+    expect(screen.queryByTestId('promesa-te-propone')).toBeNull();
+  });
+
   it('a 409 shows the route’s sentence and reads the view again', async () => {
     const stale = 'Alguien cambió esta promesa mientras la tenías abierta. Vuelve a cargarla para ver lo último y repite lo que querías hacer.';
     routes[`POST ${ACT_URL}`] = [{ status: 409, body: { error: stale, code: 'stale' } }];

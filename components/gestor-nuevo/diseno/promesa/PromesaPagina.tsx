@@ -290,7 +290,7 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
           responder.
         </Notice>
       ) : null}
-      {respondeContraparte ? (
+      {respondeContraparte && !view.contraparte_accepted ? (
         <Notice tone="warning" data-testid="promesa-te-propone">
           {`${realizador ?? 'La persona a cargo'} te propone esta promesa. Queda hecha cuando tú la aceptes y cada condición tenga un «Cuenta conmigo».`}
         </Notice>

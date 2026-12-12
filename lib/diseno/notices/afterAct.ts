@@ -82,31 +82,41 @@ export interface HeldDisenoAnswer {
 }
 
 /**
+ * What of the response the act modules (`runContraparteAct`, `runColaboracionAct` and the error senders they call)
+ * may use: `status` and `json` are kept; the header calls pass straight to the route's response. An act that needs
+ * another member of the response must add it here: the held response carries nothing else, so calling a member it
+ * lacks throws (a TypeError) instead of doing nothing.
+ */
+type HeldSurface = Pick<NextApiResponse, 'status' | 'json' | 'setHeader' | 'getHeader' | 'hasHeader' | 'removeHeader'>;
+
+/**
  * Keeps the answer an act module writes, so that the route can send the notices of a successful act before the
- * answer leaves. Everything but `status` and `json` passes straight to the route's response.
+ * answer leaves. `status` and `json` are kept; the header calls pass straight to the route's response.
  */
 export function holdDisenoAnswer(res: NextApiResponse): HeldDisenoAnswer {
   let statusCode = 200;
   let kept: { status: number; body: unknown } | null = null;
   let sent = false;
-  const held: NextApiResponse = new Proxy(res, {
-    get(target, prop) {
-      if (prop === 'status') {
-        return (code: number) => {
-          statusCode = code;
-          return held;
-        };
-      }
-      if (prop === 'json') {
-        return (body: unknown) => {
-          kept = { status: statusCode, body };
-          return held;
-        };
-      }
-      const value = Reflect.get(target, prop, target) as unknown;
-      return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+  const surface: HeldSurface = {
+    status: (code: number) => {
+      statusCode = code;
+      return held;
     },
-  });
+    json: (body: unknown) => {
+      kept = { status: statusCode, body };
+    },
+    setHeader: (name: string, value: number | string | readonly string[]) => {
+      res.setHeader(name, value);
+      return held;
+    },
+    getHeader: (name: string) => res.getHeader(name),
+    hasHeader: (name: string) => res.hasHeader(name),
+    removeHeader: (name: string) => {
+      res.removeHeader(name);
+    },
+  };
+  // The act modules take a whole NextApiResponse; the surface above is all of it they use (see HeldSurface).
+  const held = surface as unknown as NextApiResponse;
   return {
     res: held,
     succeeded: () => kept !== null && kept.status >= 200 && kept.status < 300,

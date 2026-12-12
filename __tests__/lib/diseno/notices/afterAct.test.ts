@@ -217,16 +217,49 @@ describe('sendDisenoNoticesNow: what the ground acts do after a successful act',
 describe('holdDisenoAnswer: an act module\'s answer kept until the sending is over', () => {
   it('keeps a success, sends it exactly once, as written; headers pass through at once', () => {
     const { res } = createMocks();
+    const status = vi.spyOn(res, 'status');
+    const json = vi.spyOn(res, 'json');
     const held = holdDisenoAnswer(res as unknown as NextApiResponse);
-    held.res.setHeader('X-Prueba', 'si');
-    held.res.status(200).json({ ok: true, id: P });
+    expect(held.res).not.toBe(res);
+    expect(held.res.setHeader('X-Prueba', 'si')).toBe(held.res);
+    expect(held.res.status(201)).toBe(held.res);
+    held.res.json({ ok: true, id: P });
     expect(res._isEndCalled()).toBe(false);
+    expect(status).not.toHaveBeenCalled();
+    expect(json).not.toHaveBeenCalled();
     expect(res.getHeader('X-Prueba')).toBe('si');
+    expect(held.res.getHeader('X-Prueba')).toBe('si');
+    expect(held.res.hasHeader('X-Prueba')).toBe(true);
+    held.res.removeHeader('X-Prueba');
+    expect(res.getHeader('X-Prueba')).toBeUndefined();
     expect(held.succeeded()).toBe(true);
     held.send();
     held.send();
-    expect(res._getStatusCode()).toBe(200);
+    expect(status).toHaveBeenCalledTimes(1);
+    expect(status).toHaveBeenCalledWith(201);
+    expect(json).toHaveBeenCalledTimes(1);
+    expect(json).toHaveBeenCalledWith({ ok: true, id: P });
+    expect(res._getStatusCode()).toBe(201);
     expect(res._getJSONData()).toEqual({ ok: true, id: P });
+  });
+
+  it('a json with no status is a 200, as on the real response', () => {
+    const { res } = createMocks();
+    const held = holdDisenoAnswer(res as unknown as NextApiResponse);
+    held.res.json({ ok: true });
+    expect(held.succeeded()).toBe(true);
+    held.send();
+    expect(res._getStatusCode()).toBe(200);
+    expect(res._getJSONData()).toEqual({ ok: true });
+  });
+
+  it('a member of the response the held answer does not carry fails loudly, and nothing leaves', () => {
+    const { res } = createMocks();
+    const held = holdDisenoAnswer(res as unknown as NextApiResponse);
+    expect(() => held.res.end()).toThrow(TypeError);
+    expect(() => held.res.send('texto')).toThrow(TypeError);
+    expect(res._isEndCalled()).toBe(false);
+    expect(held.succeeded()).toBe(false);
   });
 
   it.each([400, 404, 409, 500])('a %s answer is not a success, and is sent as written', (status) => {

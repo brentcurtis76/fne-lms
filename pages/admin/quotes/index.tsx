@@ -171,13 +171,22 @@ function QuotesManagementPageContent() {
             </div>
             
             <HasPermission permission="create_internship_proposals_all">
-              <Link
-                href="/admin/quotes/new"
-                className="flex items-center px-6 py-3 bg-black text-white rounded-full font-medium hover:bg-gray-800 transition-colors"
-              >
-                <Plus className="mr-2" size={20} />
-                Nueva Cotización
-              </Link>
+              <div className="flex items-center space-x-3">
+                <Link
+                  href="/admin/quotes/programs"
+                  className="flex items-center px-6 py-3 border border-gray-300 rounded-full font-medium hover:bg-gray-50 transition-colors"
+                >
+                  <DollarSign className="mr-2" size={20} />
+                  Precios de programas
+                </Link>
+                <Link
+                  href="/admin/quotes/new"
+                  className="flex items-center px-6 py-3 bg-black text-white rounded-full font-medium hover:bg-gray-800 transition-colors"
+                >
+                  <Plus className="mr-2" size={20} />
+                  Nueva Cotización
+                </Link>
+              </div>
             </HasPermission>
           </div>
         </div>

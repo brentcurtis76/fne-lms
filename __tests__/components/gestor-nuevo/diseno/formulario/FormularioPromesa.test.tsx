@@ -9,11 +9,38 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const router = vi.hoisted(() => ({
-  replace: vi.fn(async () => true),
-  push: vi.fn(async () => true),
-  events: { on: vi.fn(), off: vi.fn(), emit: vi.fn() },
-}));
+/**
+ * The router fake: `push` emits `routeChangeStart` as Next does, and a navigation counts as completed only when no
+ * handler stopped it (a handler that throws makes `push` reject, as in Next).
+ */
+const router = vi.hoisted(() => {
+  type Handler = (...args: unknown[]) => void;
+  const handlers = new Map<string, Set<Handler>>();
+  const completed: string[] = [];
+  const events = {
+    on: vi.fn((event: string, fn: Handler) => {
+      if (!handlers.has(event)) handlers.set(event, new Set());
+      handlers.get(event)!.add(fn);
+    }),
+    off: vi.fn((event: string, fn: Handler) => {
+      handlers.get(event)?.delete(fn);
+    }),
+    emit: vi.fn((event: string, ...args: unknown[]) => {
+      for (const fn of [...(handlers.get(event) ?? [])]) fn(...args);
+    }),
+  };
+  return {
+    completed,
+    handlers,
+    replace: vi.fn(async () => true),
+    push: vi.fn(async (url: string) => {
+      events.emit('routeChangeStart', url, { shallow: false });
+      completed.push(url);
+      return true;
+    }),
+    events,
+  };
+});
 vi.mock('next/router', () => ({ useRouter: () => router }));
 // The PDF viewer fetches the file when it is mounted: a fake that says which version it was given.
 vi.mock('../../../../../components/gestor-nuevo/diseno/visor', () => ({
@@ -83,6 +110,8 @@ const draftView = (over: Record<string, unknown> = {}) => readFormView(viewAnswe
 
 beforeEach(() => {
   vi.clearAllMocks();
+  router.handlers.clear();
+  router.completed.length = 0;
   routes = { [`GET ${RUTA_URL}`]: [{ status: 200, body: RUTA }] };
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -288,10 +317,10 @@ describe('leaving by a link inside the app', () => {
 
   it('with nothing unsaved it goes on without asking', async () => {
     renderForm({ view: draftView() });
-    expect(() => routeStart()(DESTINO, { shallow: false })).not.toThrow();
+    await router.push(DESTINO);
     expect(confirmSpy).not.toHaveBeenCalled();
-    expect(router.events.emit).not.toHaveBeenCalled();
-    expect(router.push).not.toHaveBeenCalled();
+    expect(router.events.emit).not.toHaveBeenCalledWith('routeChangeError', expect.anything(), expect.anything(), expect.anything());
+    expect(router.completed).toEqual([DESTINO]);
   });
 
   it('after «Guardado» it goes on without asking', async () => {
@@ -310,9 +339,39 @@ describe('leaving by a link inside the app', () => {
     fireEvent.change(screen.getByTestId('campo-evidencia'), { target: { value: 'Lo mostrarán las rúbricas' } });
     expect(() => routeStart()(DESTINO, { shallow: false })).toThrow();
     expect(router.events.emit).toHaveBeenCalledWith('routeChangeError', expect.any(Error), DESTINO, { shallow: false });
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith(DESTINO));
+    await waitFor(() => expect(router.completed).toEqual([DESTINO]));
     expect(bodyOf('PUT', VIEW_URL).fields.evidencia).toBe('Lo mostrarán las rúbricas');
     expect(confirmSpy).not.toHaveBeenCalled();
+  });
+
+  it('a change made while leaving is saved by the same run: it goes on without asking', async () => {
+    const answers: Array<(body: unknown) => void> = [];
+    const real = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT' && url === VIEW_URL) {
+        const body = await new Promise<unknown>((r) => answers.push(r));
+        return { status: 200, json: async () => body } as Response;
+      }
+      return real(url, init);
+    });
+    try {
+      renderForm({ view: draftView() });
+      fireEvent.change(screen.getByTestId('campo-evidencia'), { target: { value: 'Primera' } });
+      expect(() => routeStart()(DESTINO, { shallow: false })).toThrow();
+      await waitFor(() => expect(answers).toHaveLength(1));
+      // Typed while the save is on its way: a new pause starts.
+      fireEvent.change(screen.getByTestId('campo-evidencia'), { target: { value: 'Primera y segunda' } });
+      answers[0]({ promesa_id: PROMESA, revision: 5 });
+      await waitFor(() => expect(answers).toHaveLength(2));
+      answers[1]({ promesa_id: PROMESA, revision: 6 });
+      // Both answers arrive long before the pause would end.
+      await waitFor(() => expect(router.completed).toEqual([DESTINO]));
+      expect(confirmSpy).not.toHaveBeenCalled();
+      expect(bodyOf('PUT', VIEW_URL, 1)).toMatchObject({ expectedRevision: 5, fields: { evidencia: 'Primera y segunda' } });
+      expect(calls('PUT', VIEW_URL)).toHaveLength(2);
+    } finally {
+      fetchMock.mockImplementation(real);
+    }
   });
 
   it('a save that fails again asks once; cancel keeps the text, accept goes on', async () => {
@@ -327,9 +386,10 @@ describe('leaving by a link inside the app', () => {
     expect(calls('PUT', VIEW_URL)).toHaveLength(2);
     expect(router.push).not.toHaveBeenCalled();
     expect((screen.getByTestId('campo-evidencia') as HTMLTextAreaElement).value).toBe('Texto de Marta');
+    expect(router.completed).toEqual([]);
     confirmSpy.mockReturnValue(true);
     expect(() => routeStart()(DESTINO, { shallow: false })).toThrow();
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith(DESTINO));
+    await waitFor(() => expect(router.completed).toEqual([DESTINO]));
     expect(confirmSpy).toHaveBeenCalledTimes(2);
   });
 
@@ -341,7 +401,7 @@ describe('leaving by a link inside the app', () => {
     await waitFor(() => expect(screen.getByTestId('conflicto')).toBeTruthy());
     confirmSpy.mockReturnValue(true);
     expect(() => routeStart()(DESTINO, { shallow: false })).toThrow();
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith(DESTINO));
+    await waitFor(() => expect(router.completed).toEqual([DESTINO]));
     expect(confirmSpy).toHaveBeenCalledTimes(1);
     expect(calls('PUT', VIEW_URL)).toHaveLength(1);
   });
@@ -358,9 +418,12 @@ describe('leaving by a link inside the app', () => {
     expect((within(screen.getAllByTestId('condicion')[1]).getByTestId('condicion-texto') as HTMLInputElement).value).toBe('Acompañamiento');
   });
 
-  it('the shallow change of the address after the creation is never held', async () => {
-    renderForm();
+  it('a shallow change of the address is never held, even with something unsaved', async () => {
+    renderForm({ view: draftView() });
+    fireEvent.change(screen.getByTestId('campo-evidencia'), { target: { value: 'Sin guardar aún' } });
     expect(() => routeStart()(DESTINO, { shallow: true })).not.toThrow();
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(router.events.emit).not.toHaveBeenCalled();
   });
 });
 

@@ -142,10 +142,13 @@ export class SaveQueue {
   }
 
   /** Save now whatever waits (also a draft nobody changed yet, when asked for by «Proponer»). */
-  flush(options: { force?: boolean } = {}): Promise<SaveOutcome> {
+  async flush(options: { force?: boolean } = {}): Promise<SaveOutcome> {
     if (options.force) this.touched = true;
     this.cancelTimer();
-    return this.run();
+    const outcome = await this.run();
+    // A change made while this run was going was saved by it: its pause has nothing left to send.
+    if (!this.unsavedChange()) this.cancelTimer();
+    return outcome;
   }
 
   /** The page is being left: send what waits, and let the browser finish it after the page is gone. */

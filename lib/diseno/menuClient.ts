@@ -67,25 +67,31 @@ export async function fetchDisenoMenuEntries(): Promise<DisenoMenuEntries> {
  * Release 3: «the menu may have changed». After an act of the component succeeds (a write, never a GET), the
  * component's request helpers call `signalDisenoMenuChanged`; the menu, subscribed with `onDisenoMenuChanged`, asks
  * for its entries again. Nothing else calls it, so a person who never acts in the component causes no new request.
- * A module-level list, no window event: a listener that throws is skipped quietly, and the signal never throws.
+ * One module-level `EventTarget`, no window event: the platform runs each subscribed listener once per signal, in the
+ * order they subscribed, and the same listener subscribed twice runs once. A listener that throws does not stop the
+ * others and never reaches the act that signalled (the platform reports it as an uncaught error). Where there is no
+ * `EventTarget` or `Event`, nobody is subscribed and the signal does nothing; it never throws.
  */
 type DisenoMenuListener = () => void;
 
-const disenoMenuListeners = new Set<DisenoMenuListener>();
+const DISENO_MENU_CHANGED = 'diseno-menu-changed';
+
+const disenoMenuTarget: EventTarget | null = typeof EventTarget === 'function' ? new EventTarget() : null;
 
 export function onDisenoMenuChanged(listener: DisenoMenuListener): () => void {
-  disenoMenuListeners.add(listener);
+  const target = disenoMenuTarget;
+  if (target === null) return () => {};
+  target.addEventListener(DISENO_MENU_CHANGED, listener);
   return () => {
-    disenoMenuListeners.delete(listener);
+    target.removeEventListener(DISENO_MENU_CHANGED, listener);
   };
 }
 
 export function signalDisenoMenuChanged(): void {
-  for (const listener of Array.from(disenoMenuListeners)) {
-    try {
-      listener();
-    } catch {
-      // A listener's failure must not reach the act that signalled.
-    }
+  if (disenoMenuTarget === null || typeof Event !== 'function') return;
+  try {
+    disenoMenuTarget.dispatchEvent(new Event(DISENO_MENU_CHANGED));
+  } catch {
+    // A failure of the signal must not reach the act that signalled.
   }
 }

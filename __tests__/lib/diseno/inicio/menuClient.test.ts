@@ -119,16 +119,60 @@ describe('the signal «the menu may have changed»', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('a listener that throws does not stop the others, and the signal does not throw', () => {
-    const after = vi.fn();
-    const offBad = onDisenoMenuChanged(() => {
-      throw new Error('inventado');
-    });
-    const offAfter = onDisenoMenuChanged(after);
-    expect(() => signalDisenoMenuChanged()).not.toThrow();
-    expect(after).toHaveBeenCalledTimes(1);
-    offBad();
-    offAfter();
+  it('a listener that throws does not stop the others, and the signal does not throw', async () => {
+    // The platform reports a listener's error as uncaught on a later tick (Node: on the process; a browser: on the
+    // window), never to the caller. The test keeps that report to itself and checks it is the listener's own error.
+    const kept = process.listeners('uncaughtException');
+    const reported: unknown[] = [];
+    const keep = (error: unknown) => {
+      reported.push(error);
+    };
+    process.removeAllListeners('uncaughtException');
+    process.on('uncaughtException', keep);
+    try {
+      const before = vi.fn();
+      const after = vi.fn();
+      const offBefore = onDisenoMenuChanged(before);
+      const offBad = onDisenoMenuChanged(() => {
+        throw new Error('inventado');
+      });
+      const offAfter = onDisenoMenuChanged(after);
+      expect(() => signalDisenoMenuChanged()).not.toThrow();
+      expect([before.mock.calls.length, after.mock.calls.length]).toEqual([1, 1]);
+      offBefore();
+      offBad();
+      offAfter();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    } finally {
+      process.off('uncaughtException', keep);
+      for (const listener of kept) process.on('uncaughtException', listener);
+    }
+    expect(reported).toHaveLength(1);
+    expect((reported[0] as Error).message).toBe('inventado');
+  });
+
+  it('the same listener subscribed twice runs once per signal, and one unsubscribe removes it', () => {
+    const one = vi.fn();
+    const offFirst = onDisenoMenuChanged(one);
+    const offSecond = onDisenoMenuChanged(one);
+    signalDisenoMenuChanged();
+    expect(one).toHaveBeenCalledTimes(1);
+    offFirst();
+    signalDisenoMenuChanged();
+    expect(one).toHaveBeenCalledTimes(1);
+    offSecond();
+    signalDisenoMenuChanged();
+    expect(one).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs the listeners in the order they subscribed', () => {
+    const order: string[] = [];
+    const offA = onDisenoMenuChanged(() => order.push('a'));
+    const offB = onDisenoMenuChanged(() => order.push('b'));
+    signalDisenoMenuChanged();
+    expect(order).toEqual(['a', 'b']);
+    offA();
+    offB();
   });
 
   it('with no listener it does nothing', () => {

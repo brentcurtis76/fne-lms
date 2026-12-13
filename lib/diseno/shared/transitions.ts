@@ -57,11 +57,11 @@ export interface Transition {
 }
 
 /**
- * The release built now: acts of a later release are never offered and `canAct` refuses them. Set to 4 only once
- * both release-4 migrations (20261214100000 and 20261214100100) are in; the act route already accepts release 4's
- * acts and leaves the refusal to the database meanwhile. Its unit test is written against this value.
+ * The release built now: acts of a later release are never offered and `canAct` refuses them. Release 4, since
+ * both release-4 migrations (20261214100000 and 20261214100100) open their acts in the database. Its unit test is
+ * written against this value.
  */
-export const CURRENT_RELEASE: Release = 3;
+export const CURRENT_RELEASE: Release = 4;
 
 type Row = [PromesaState, ActorKind, PromesaAct, PromesaState, PromesaState | null, Release, number, boolean];
 
@@ -139,7 +139,7 @@ export function findTransition(fromState: string, actorKind: string, act: string
 
 /**
  * The state the act leads to, or null when the table has no such row or the row belongs to a later release than
- * `upTo` (release 3 by default: release 4's acts give null now, as the database refuses them).
+ * `upTo` (`CURRENT_RELEASE` by default).
  */
 export function canAct(fromState: string, actorKind: string, act: string, upTo: Release = CURRENT_RELEASE): PromesaState | null {
   const row = findTransition(fromState, actorKind, act);

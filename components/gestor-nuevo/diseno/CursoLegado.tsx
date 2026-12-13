@@ -26,7 +26,8 @@ import {
  * tab is drawn, and only it reads anything), the aside with the people, the contraparte and the course's
  * conversation (each reads its own answer and draws nothing for a person the database does not answer), and the
  * page's one yellow button «Hacer una promesa», drawn only for the person a cargo (the page's server learnt it from
- * the database with the person's own session). Kit pieces only, so both looks hold. Nothing of release 4 is drawn.
+ * the database with the person's own session). Kit pieces only, so both looks hold. Release 4
+ * adds, below the tab «Legado»'s informe, how last year's promesas closed.
  */
 
 export function disenoCrumbs(page: Pick<DisenoPage, 'year' | 'subjectLabel'>) {

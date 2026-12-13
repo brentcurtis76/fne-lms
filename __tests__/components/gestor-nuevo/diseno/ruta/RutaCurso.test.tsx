@@ -268,3 +268,35 @@ describe('RutaCurso', () => {
     );
   });
 });
+
+describe('readRuta ends every answer it receives', () => {
+  async function showReal(response: Response) {
+    fetchMock.mockImplementationOnce(async () => response);
+    await act(async () => {
+      render(<RutaCurso disenoId={DISENO} subjectLabel="5 BASICO A" isACargo />);
+    });
+  }
+
+  it('cancels the body of a 404 (real Response) and still draws the load failure', async () => {
+    const response = new Response(JSON.stringify({ error: 'No encontrado' }), { status: 404, headers: { 'Content-Type': 'application/json' } });
+    const cancel = response.body ? vi.spyOn(response.body, 'cancel') : null;
+    await showReal(response);
+    expect(screen.getByTestId('ruta-error-carga')).toBeTruthy();
+    expect(cancel).not.toBeNull();
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the body of a 200 that is not JSON (real Response) and draws the load failure', async () => {
+    const response = new Response('no es json', { status: 200 });
+    await showReal(response);
+    expect(screen.getByTestId('ruta-error-carga')).toBeTruthy();
+    expect(response.bodyUsed).toBe(true);
+  });
+
+  it('draws the load failure without throwing for a 500 whose body refuses to cancel', async () => {
+    const refusing = new Response('{}', { status: 500 });
+    if (refusing.body) vi.spyOn(refusing.body, 'cancel').mockRejectedValue(new TypeError('locked'));
+    await showReal(refusing);
+    expect(screen.getByTestId('ruta-error-carga')).toBeTruthy();
+  });
+});

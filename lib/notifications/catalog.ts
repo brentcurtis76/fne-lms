@@ -411,6 +411,15 @@ export const NOTIFICATION_CATALOG: Record<string, NotificationCatalogEntry> = {
   diseno_recordatorios: plain('assignments', 'diseno_ledger', 'immediate', [], ['count', 'items'], noRecord, '/diseno'),
   diseno_promesa_revocada: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'school_name', 'realizador_name', 'to'], noRecord, '/diseno'),
   diseno_contraparte: plain('assignments', 'diseno_ledger', 'immediate', [], ['kind', 'to', 'realizador_name', 'contraparte_name', 'subject_labels', 'subject_label', 'school_name', 'year'], noRecord, '/diseno'),
+  // Diseño 2027, release 4, events 13, 14, 15, 16, 19, 20 and 22 (reminders 12 and 18 are items of event 11): the same
+  // ledger and dispatcher, never the outbox worker. Fields: the payload keys the words read. Fallback: the home.
+  diseno_hito: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'school_name', 'realizador_name', 'actor_name', 'to', 'kind'], noRecord, '/diseno'),
+  diseno_avance: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'school_name', 'realizador_name', 'actor_name', 'to'], noRecord, '/diseno'),
+  diseno_condicion_alerta: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'school_name', 'realizador_name', 'actor_name', 'to'], noRecord, '/diseno'),
+  diseno_renegociacion: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'school_name', 'realizador_name', 'actor_name', 'to', 'kind', 'answer'], noRecord, '/diseno'),
+  diseno_cumplimiento: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'school_name', 'realizador_name', 'actor_name', 'to', 'kind'], noRecord, '/diseno'),
+  diseno_reclamo: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'school_name', 'realizador_name', 'actor_name', 'to', 'kind', 'answer'], noRecord, '/diseno'),
+  diseno_cambio_a_cargo: plain('assignments', 'diseno_ledger', 'immediate', [], ['subject_label', 'school_name', 'to', 'new_name', 'earlier_name'], noRecord, '/diseno'),
 };
 
 export function getCatalogEntry(eventType: string): NotificationCatalogEntry | undefined {

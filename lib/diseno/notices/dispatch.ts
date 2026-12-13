@@ -1,5 +1,5 @@
 /**
- * Diseño 2027: the dispatcher of its notice ledger (release 1; release 2 adds the event types it words).
+ * Diseño 2027: the dispatcher of its notice ledger (release 1; releases 2, 3 and 4 add the event types it words).
  *
  * The ledger (`public.diseno_notice`, migration 20261211100100_diseno_notice_ledger.sql) is written by the
  * database, inside the act that causes an event. This code only delivers what `diseno_notice_claim` hands it,
@@ -54,6 +54,14 @@ export const DISENO_KNOWN_EVENT_TYPES = [
   'diseno_recordatorios',
   'diseno_promesa_revocada',
   'diseno_contraparte',
+  // Release 4: events 13, 14, 15, 16, 19, 20 and 22 (reminders 12 and 18 ride on event 11's digest).
+  'diseno_hito',
+  'diseno_avance',
+  'diseno_condicion_alerta',
+  'diseno_renegociacion',
+  'diseno_cumplimiento',
+  'diseno_reclamo',
+  'diseno_cambio_a_cargo',
 ] as const;
 
 /** The category the bell is filed under (catalog: `assignments`). */

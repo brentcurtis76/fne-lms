@@ -2,7 +2,8 @@
  * Diseño 2027: the words of its notices. Release 1 words event 23 (`diseno_activado`); release 2 adds events 1
  * (`diseno_legado_entregado`), 2 (`diseno_sin_legado`), 3 (`diseno_informe_version`) and 24
  * (`diseno_informe_disponible`); release 3 adds events 4, 5, 6, 7, 8, 9, 10, 11 (the reminder digest), 17 and 21
- * (`DISENO_RELEASE_3_EVENTS`).
+ * (`DISENO_RELEASE_3_EVENTS`); release 4 adds events 13, 14, 15, 16, 19, 20 and 22 (`DISENO_RELEASE_4_EVENTS`) and
+ * widens the reminder digest of event 11 to the items of reminders 12 and 18.
  *
  * Pure functions; the one import is the pure course-name rule of release 3 (`subjectShortLabel`, «5 BASICO A» →
  * «5° A»), used by the words of release 3 only. The dispatcher renders from a ledger row's payload, and the
@@ -88,6 +89,20 @@ export function renderDisenoNotice(eventType: string, payload: unknown): Rendere
       return promesaRevocada(data);
     case DISENO_CONTRAPARTE_EVENT:
       return contraparte(data);
+    case DISENO_HITO_EVENT:
+      return hito(data);
+    case DISENO_AVANCE_EVENT:
+      return avance(data);
+    case DISENO_CONDICION_ALERTA_EVENT:
+      return condicionAlerta(data);
+    case DISENO_RENEGOCIACION_EVENT:
+      return renegociacion(data);
+    case DISENO_CUMPLIMIENTO_EVENT:
+      return cumplimiento(data);
+    case DISENO_RECLAMO_EVENT:
+      return reclamo(data);
+    case DISENO_CAMBIO_A_CARGO_EVENT:
+      return cambioACargo(data);
     default:
       return null;
   }
@@ -602,26 +617,121 @@ function daysText(days: number): string {
   return days === 1 ? '1 día' : `${days} días`;
 }
 
+const MONTHS = [
+  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
+];
+
+/** A calendar date as the database writes it (`YYYY-MM-DD`), as people say it: «30 de noviembre de 2027»; else null. */
+export function fechaText(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1) return null;
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  if (day > last) return null;
+  return `${day} de ${MONTHS[month - 1]} de ${year}`;
+}
+
+/** One item of the digest, read from the payload (reminders 11, 12 and 18). */
+interface DigestItem {
+  /** 11: a proposal waits; 12: a hito's date; 18: the promesa's date. */
+  no: 11 | 12 | 18;
+  /** The R3 form of an item of reminder 11 (under «Espera(n) tu respuesta:»). */
+  short: string;
+  /** The item as a whole phrase, beginning in lower case, for a digest that mixes kinds. */
+  phrase: string;
+  days: number | null;
+  /** Reminders 12 and 18 only. */
+  as?: 'realizador' | 'contraparte' | null;
+  phase?: 'coming' | 'passed' | null;
+  name?: string | null;
+  fecha?: string | null;
+}
+
+function digestItem(item: Record<string, unknown>): DigestItem | null {
+  const rawNo = own(item, 'reminder_no');
+  const no = rawNo === undefined || rawNo === null || rawNo === 11 ? 11 : rawNo === 12 ? 12 : rawNo === 18 ? 18 : null;
+  if (no === null) return null;
+  const course = subject3(own(item, 'subject_label'));
+  const forCourse = withSpace(course?.for ?? null);
+  const name = person(item, 'realizador_name');
+  const days = cleanDays(own(item, 'days'));
+  const as = own(item, 'as');
+
+  if (no === 11) {
+    const role = as === 'contraparte' ? 'como contraparte' : as === 'provider' ? 'por una condición' : null;
+    const promesa = name ? `la promesa de ${name}` : 'una promesa';
+    const details = [role, days ? `desde hace ${daysText(days)}` : null].filter((v): v is string => v !== null);
+    const short = `${promesa}${forCourse}${details.length ? `, ${details.join(', ')}` : ''}`;
+    const phrase = `${promesa}${forCourse} espera tu respuesta${withSpace(role)}${days ? ` desde hace ${daysText(days)}` : ''}`;
+    return { no, short, phrase, days };
+  }
+
+  const who: 'realizador' | 'contraparte' | null = as === 'realizador' ? 'realizador' : as === 'contraparte' ? 'contraparte' : null;
+  const rawWhen = own(item, 'when');
+  const phase: 'coming' | 'passed' | null =
+    rawWhen === 'm30' || rawWhen === 'm7' ? 'coming' : rawWhen === '0' || rawWhen === 0 ? 'passed' : null;
+  const fecha = fechaText(own(item, 'fecha'));
+  // «tu promesa para el 5° A», «la promesa de Marta Ríos para el 5° A», or «una promesa para el 5° A».
+  const promesa =
+    who === 'realizador' ? `tu promesa${forCourse}` : who === 'contraparte' && name ? `la promesa de ${name}${forCourse}` : `una promesa${forCourse}`;
+  const what = no === 12 ? `un hito de ${promesa}` : promesa;
+  let tail: string;
+  if (phase === 'coming') tail = fecha ? `vence el ${fecha}` : 'vence pronto';
+  else if (phase === 'passed') tail = fecha ? `pasó su fecha, el ${fecha}` : 'pasó su fecha';
+  else tail = 'tiene una fecha que revisar';
+  const phrase = `${what} ${tail}`;
+  return { no, short: phrase, phrase, days: null, as: who, phase, name, fecha };
+}
+
+/** The title PRD 10 gives a single item of reminder 12 or 18. */
+function singleTitle(item: DigestItem): string {
+  const theirs = item.as === 'contraparte' && item.name ? `la promesa de ${item.name}` : null;
+  if (item.no === 12) {
+    if (item.as === 'realizador') return item.phase === 'passed' ? 'Un hito de tu promesa pasó su fecha' : 'Se acerca un hito de tu promesa';
+    if (theirs) return item.phase === 'passed' ? `Un hito de ${theirs} pasó su fecha` : `Se acerca un hito de ${theirs}`;
+    return item.phase === 'passed' ? 'Un hito de una promesa pasó su fecha' : 'Se acerca un hito de una promesa';
+  }
+  const own18 = item.as === 'realizador' ? 'Tu promesa' : theirs ? capitalize(theirs) : 'Una promesa';
+  if (item.phase === 'passed') return `${own18} pasó su fecha`;
+  if (item.phase === 'coming') return item.fecha ? `${own18} vence el ${item.fecha}` : `${own18} vence pronto`;
+  return `${own18} tiene una fecha que revisar`;
+}
+
+/** What a single item of reminder 12 or 18 asks of its reader. */
+function singleAdvice(item: DigestItem): string {
+  if (item.as !== 'realizador') return 'puedes verla en Diseño 2027.';
+  if (item.no === 12) {
+    return item.phase === 'passed'
+      ? 'si ya lo cumpliste, declara su cumplimiento con la evidencia; si necesitas otra fecha, propón una renegociación.'
+      : 'si ya lo cumpliste, declara su cumplimiento con la evidencia en Diseño 2027.';
+  }
+  return item.phase === 'passed'
+    ? 'si ya la cumpliste, declara su cumplimiento; si necesitas otra fecha, propón una renegociación.'
+    : 'cuando la cumplas, declara su cumplimiento con la evidencia y el material de legado en Diseño 2027.';
+}
+
 /**
- * Event 11 (`diseno_recordatorios`), the reminder digest, to the contraparte or provider: «Una promesa espera tu
- * respuesta desde hace [n] días» for one; «[n] promesas esperan tu respuesta» for several. Lists the items the
- * payload holds (at most 15, cut by length), counts the rest, and always opens the home.
+ * Event 11 (`diseno_recordatorios`), the ONE reminder email of a person's day (PRD 10: reminders 11, 12 and 18 are
+ * gathered in one email). Reminder 11 alone, to the contraparte or provider, keeps release 3's words: «Una promesa
+ * espera tu respuesta desde hace [n] días» for one; «[n] promesas esperan tu respuesta» for several. A single item
+ * of reminder 12 or 18 takes PRD 10's title («Se acerca un hito de tu promesa», «Un hito de la promesa de [Nombre]
+ * pasó su fecha», «Tu promesa vence el [fecha]», «La promesa de [Nombre] pasó su fecha»); several items of which one
+ * is of reminder 12 or 18: «Tienes [n] recordatorios en Diseño 2027», each item worded as its kind. Lists the items
+ * the payload holds (at most 15, cut by length), counts the rest, and always opens the home. Never a hito's name or
+ * any text of the promesa: only the course, the person's name, the days waited and the date.
  */
 function recordatorios(data: Record<string, unknown>): RenderedDisenoNotice {
   const rawItems = own(data, 'items');
-  const items: Array<{ text: string; days: number | null }> = [];
+  const items: DigestItem[] = [];
   if (Array.isArray(rawItems)) {
     for (const raw of rawItems.slice(0, 15)) {
       if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) continue;
-      const item = raw as Record<string, unknown>;
-      const course = subject3(own(item, 'subject_label'));
-      const name = person(item, 'realizador_name');
-      const days = cleanDays(own(item, 'days'));
-      const as = own(item, 'as');
-      const role = as === 'contraparte' ? 'como contraparte' : as === 'provider' ? 'por una condición' : null;
-      const promesa = name ? `la promesa de ${name}` : 'una promesa';
-      const details = [role, days ? `desde hace ${daysText(days)}` : null].filter((v): v is string => v !== null);
-      items.push({ text: `${promesa}${withSpace(course?.for ?? null)}${details.length ? `, ${details.join(', ')}` : ''}`, days });
+      const item = digestItem(raw as Record<string, unknown>);
+      if (item) items.push(item);
     }
   }
   const rawCount = own(data, 'count');
@@ -629,6 +739,8 @@ function recordatorios(data: Record<string, unknown>): RenderedDisenoNotice {
     typeof rawCount === 'number' && Number.isInteger(rawCount) && rawCount >= 0 && rawCount <= 100000 ? rawCount : 0,
     items.length
   );
+
+  if (items.some((item) => item.no !== 11)) return mixedDigest(items, count);
 
   const one = count <= 1;
   const firstDays = items[0]?.days ?? null;
@@ -645,15 +757,37 @@ function recordatorios(data: Record<string, unknown>): RenderedDisenoNotice {
     const shown: string[] = [];
     let length = 0;
     for (const item of items) {
-      if (length + item.text.length > DIGEST_TEXT_MAX) break;
-      shown.push(item.text);
-      length += item.text.length + 2;
+      if (length + item.short.length > DIGEST_TEXT_MAX) break;
+      shown.push(item.short);
+      length += item.short.length + 2;
     }
     const rest = count - shown.length;
     const more = rest > 0 ? `; y ${rest === 1 ? 'una promesa más' : `${rest} promesas más`}` : '';
     description = `${one ? 'Espera' : 'Esperan'} tu respuesta: ${shown.join('; ')}${more}. Entra a Diseño 2027 para responder.`;
   }
   return notice(title, description, DISENO_HOME_PATH);
+}
+
+/** The digest when at least one item is of reminder 12 or 18 (items is never empty here). */
+function mixedDigest(items: DigestItem[], count: number): RenderedDisenoNotice {
+  if (count <= 1 && items.length === 1) {
+    const item = items[0];
+    return notice(singleTitle(item), `${capitalize(item.phrase)}: ${singleAdvice(item)}`, DISENO_HOME_PATH);
+  }
+  const shown: string[] = [];
+  let length = 0;
+  for (const item of items) {
+    if (length + item.phrase.length > DIGEST_TEXT_MAX) break;
+    shown.push(item.phrase);
+    length += item.phrase.length + 2;
+  }
+  const rest = count - shown.length;
+  const more = rest > 0 ? `; y ${rest === 1 ? 'un recordatorio más' : `${rest} recordatorios más`}` : '';
+  return notice(
+    `Tienes ${count} recordatorios en Diseño 2027`,
+    `Tus recordatorios de hoy: ${shown.join('; ')}${more}. Entra a Diseño 2027 para verlos.`,
+    DISENO_HOME_PATH
+  );
 }
 
 /** «del 5° A», «del 5° A y del 6° B», «del 5° A, del 6° B, del 7° C y 2 más». */
@@ -723,4 +857,257 @@ function contraparte(data: Record<string, unknown>): RenderedDisenoNotice {
     `Hubo un cambio en las contrapartes de Diseño 2027 ${where}: puedes verlo en Diseño 2027.`,
     DISENO_HOME_PATH
   );
+}
+
+// ============================================================================
+// Release 4: events 13, 14, 15, 16, 19, 20 and 22 (PRD 10). Payloads: R4 contract section 6 (the release 4
+// migrations): `diseno_promesa_payload` plus `to` and the keys named (`kind`, `answer`); event 22
+// `diseno_people_payload` plus `to`, `new_name`, `earlier_name` and `path`. Each form is chosen from the payload's own
+// `kind`, `to` and `answer`; an unknown or missing one gives a calm general form that tells nobody anything untrue.
+// Never a hito's name, an avance's text, a condición's text, a reason, a comment, a reconocimiento, a reclamo or a
+// reparación: the reader opens the promesa for those.
+// ============================================================================
+
+export const DISENO_HITO_EVENT = 'diseno_hito';
+export const DISENO_AVANCE_EVENT = 'diseno_avance';
+export const DISENO_CONDICION_ALERTA_EVENT = 'diseno_condicion_alerta';
+export const DISENO_RENEGOCIACION_EVENT = 'diseno_renegociacion';
+export const DISENO_CUMPLIMIENTO_EVENT = 'diseno_cumplimiento';
+export const DISENO_RECLAMO_EVENT = 'diseno_reclamo';
+export const DISENO_CAMBIO_A_CARGO_EVENT = 'diseno_cambio_a_cargo';
+
+/** The event types of release 4, in PRD order (13, 14, 15, 16, 19, 20, 22). Reminders 12 and 18 ride on event 11. */
+export const DISENO_RELEASE_4_EVENTS = [
+  DISENO_HITO_EVENT,
+  DISENO_AVANCE_EVENT,
+  DISENO_CONDICION_ALERTA_EVENT,
+  DISENO_RENEGOCIACION_EVENT,
+  DISENO_CUMPLIMIENTO_EVENT,
+  DISENO_RECLAMO_EVENT,
+  DISENO_CAMBIO_A_CARGO_EVENT,
+] as const;
+
+/**
+ * Event 13 (`diseno_hito`). `kind: declarado`, to the contraparte: «[Nombre] declaró cumplido un hito»;
+ * `kind: reconocido`, to the realizador: «[Nombre] reconoció tu hito», to the audience (notice) a form naming the
+ * realizador; `kind: devuelto`, to the realizador: «[Nombre] te devolvió un hito con un comentario».
+ */
+function hito(data: Record<string, unknown>): RenderedDisenoNotice {
+  const { forCourse, realizador, actor, where, path, to } = promesaParts(data);
+  const kind = own(data, 'kind');
+  if (kind === 'declarado') {
+    const who = actor ?? realizador;
+    return notice(
+      who ? `${who} declaró cumplido un hito` : 'Se declaró cumplido un hito',
+      `${who ?? 'La persona a cargo'} declaró cumplido un hito de su promesa${forCourse} ${where}, con su evidencia: revísala y declara tu satisfacción con un reconocimiento, o devuélvelo con un comentario.`,
+      path
+    );
+  }
+  if (kind === 'reconocido' && to === 'realizador') {
+    return notice(
+      actor ? `${actor} reconoció tu hito` : 'Reconocieron tu hito',
+      `${actor ?? 'Tu contraparte'} declaró su satisfacción con un hito de tu promesa${forCourse} ${where}: el hito quedó «Cerrado» y puedes leer su reconocimiento en Diseño 2027.`,
+      path
+    );
+  }
+  if (kind === 'reconocido') {
+    return notice(
+      actor && realizador ? `${actor} reconoció un hito de ${realizador}` : `Se cerró un hito de una promesa${forCourse}`,
+      `Un hito de la promesa${realizador ? ` de ${realizador}` : ''}${forCourse} ${where} quedó «Cerrado» con un reconocimiento: puedes verlo en Diseño 2027.`,
+      path
+    );
+  }
+  if (kind === 'devuelto') {
+    return notice(
+      `${actor ?? 'Tu contraparte'} te devolvió un hito con un comentario`,
+      `${actor ?? 'Tu contraparte'} te devolvió con un comentario un hito de tu promesa${forCourse} ${where}: léelo, completa lo que haga falta y vuelve a declararlo.`,
+      path
+    );
+  }
+  return notice(
+    `Hubo un cambio en un hito de una promesa${forCourse}`,
+    `Hubo un cambio en un hito de una promesa${forCourse} ${where}: puedes verlo en Diseño 2027.`,
+    path
+  );
+}
+
+/** Event 14 (`diseno_avance`), notice only: «[Nombre] dio cuenta de un avance», to the contraparte and collaborators. */
+function avance(data: Record<string, unknown>): RenderedDisenoNotice {
+  const { forCourse, realizador, actor, where, path, to } = promesaParts(data);
+  const who = actor ?? realizador;
+  const title = who ? `${who} dio cuenta de un avance` : `Hay un avance nuevo en una promesa${forCourse}`;
+  const lead = `${who ?? 'La persona a cargo'} dio cuenta de un avance en su promesa${forCourse} ${where}`;
+  if (to === 'contraparte') return notice(title, `${lead}: puedes leerlo y responderle en Diseño 2027.`, path);
+  return notice(title, `${lead}: puedes leerlo en Diseño 2027.`, path);
+}
+
+/** Event 15 (`diseno_condicion_alerta`), to the provider and the contraparte: «[Nombre] avisa que una condición no se está cumpliendo». */
+function condicionAlerta(data: Record<string, unknown>): RenderedDisenoNotice {
+  const { forCourse, realizador, actor, where, path, to } = promesaParts(data);
+  const who = actor ?? realizador;
+  const title = who ? `${who} avisa que una condición no se está cumpliendo` : 'Una condición no se está cumpliendo';
+  const lead = `${who ?? 'La persona a cargo'} avisa que una condición de su promesa${forCourse} ${where}`;
+  if (to === 'provider') {
+    return notice(title, `${lead}, en la que te nombró, no se está cumpliendo: léela y responde si ya quedó resuelta.`, path);
+  }
+  if (to === 'contraparte') {
+    return notice(title, `${lead}, de la que eres contraparte, no se está cumpliendo: puedes verla en Diseño 2027.`, path);
+  }
+  return notice(title, `${lead} no se está cumpliendo: puedes verla en Diseño 2027.`, path);
+}
+
+/**
+ * Event 16 (`diseno_renegociacion`). `kind: propuesta`, to the contraparte: «[Nombre] te propone renegociar una
+ * promesa»; `kind: respuesta`, to the realizador: «[Nombre] respondió a tu renegociación», with `answer`
+ * aceptada|rechazada|no_puedo choosing the sentence (no_puedo comes from a provider).
+ */
+function renegociacion(data: Record<string, unknown>): RenderedDisenoNotice {
+  const { forCourse, realizador, actor, where, path } = promesaParts(data);
+  const kind = own(data, 'kind');
+  const answer = own(data, 'answer');
+  if (kind === 'propuesta') {
+    const who = actor ?? realizador;
+    return notice(
+      who ? `${who} te propone renegociar una promesa` : 'Te proponen renegociar una promesa',
+      `${who ?? 'La persona a cargo'} propone renegociar su promesa${forCourse} ${where} con nuevos términos, y explica por qué: léelos y acéptalos, o recházalos con un comentario. Mientras tanto siguen valiendo los términos acordados.`,
+      path
+    );
+  }
+  if (kind === 'respuesta') {
+    const title = actor ? `${actor} respondió a tu renegociación` : 'Respondieron a tu renegociación';
+    let description: string;
+    if (answer === 'aceptada') {
+      description = `${actor ?? 'Tu contraparte'} aceptó la renegociación de tu promesa${forCourse} ${where}: los nuevos términos valen en cuanto cada condición nueva o cambiada tenga «Cuenta conmigo». Puedes ver en qué va en Diseño 2027.`;
+    } else if (answer === 'rechazada') {
+      description = `${actor ?? 'Tu contraparte'} rechazó con un comentario la renegociación de tu promesa${forCourse} ${where}: siguen valiendo los términos acordados. Puedes leer su comentario en Diseño 2027.`;
+    } else if (answer === 'no_puedo') {
+      description = `${actor ?? 'Una persona que nombraste'} respondió «No puedo» a una condición de la renegociación de tu promesa${forCourse} ${where}: la renegociación terminó y siguen valiendo los términos acordados.`;
+    } else {
+      description = `${actor ?? 'Alguien'} respondió a la renegociación de tu promesa${forCourse} ${where}: puedes ver su respuesta en Diseño 2027.`;
+    }
+    return notice(title, description, path);
+  }
+  return notice(
+    `Hubo un cambio en una renegociación${forCourse}`,
+    `Hubo un cambio en la renegociación de una promesa${forCourse} ${where}: puedes verlo en Diseño 2027.`,
+    path
+  );
+}
+
+/**
+ * Event 19 (`diseno_cumplimiento`). `kind: declarado`, to the contraparte: «[Nombre] declaró cumplida su promesa»;
+ * `kind: satisfaccion`, to the realizador: «[Nombre] declaró su satisfacción con tu promesa», to the audience
+ * (notice) a form naming the realizador.
+ */
+function cumplimiento(data: Record<string, unknown>): RenderedDisenoNotice {
+  const { forCourse, realizador, actor, where, path, to } = promesaParts(data);
+  const kind = own(data, 'kind');
+  if (kind === 'declarado') {
+    const who = actor ?? realizador;
+    return notice(
+      who ? `${who} declaró cumplida su promesa` : 'Se declaró cumplida una promesa',
+      `${who ?? 'La persona a cargo'} declaró cumplida su promesa${forCourse} ${where}, con su evidencia y su material de legado: revísala y declara tu satisfacción con un reconocimiento, o abre un reclamo si hay diferencia entre lo prometido y lo recibido.`,
+      path
+    );
+  }
+  if (kind === 'satisfaccion' && to === 'realizador') {
+    return notice(
+      actor ? `${actor} declaró su satisfacción con tu promesa` : 'Declararon su satisfacción con tu promesa',
+      `${actor ?? 'Tu contraparte'} declaró su satisfacción con tu promesa${forCourse} ${where}: tu promesa quedó «Cumplida» y puedes leer su reconocimiento en Diseño 2027.`,
+      path
+    );
+  }
+  if (kind === 'satisfaccion') {
+    return notice(
+      actor && realizador ? `${actor} declaró su satisfacción con la promesa de ${realizador}` : `Se cumplió una promesa${forCourse}`,
+      `La promesa${realizador ? ` de ${realizador}` : ''}${forCourse} ${where} quedó «Cumplida»: puedes verla en Diseño 2027.`,
+      path
+    );
+  }
+  return notice(
+    `Hubo un cambio en el cierre de una promesa${forCourse}`,
+    `Hubo un cambio en el cierre de una promesa${forCourse} ${where}: puedes verlo en Diseño 2027.`,
+    path
+  );
+}
+
+/**
+ * Event 20 (`diseno_reclamo`). `kind: reclamo`, to the realizador: «[Nombre] abrió un reclamo sobre tu promesa»;
+ * `kind: reparacion`, to the contraparte: «[Nombre] te propone una reparación»; `kind: respuesta`, to the realizador:
+ * «[Nombre] respondió a tu reparación», with `answer` aceptada|devuelta. A reclamo is not blame (PRD 8.5).
+ */
+function reclamo(data: Record<string, unknown>): RenderedDisenoNotice {
+  const { forCourse, realizador, actor, where, path } = promesaParts(data);
+  const kind = own(data, 'kind');
+  const answer = own(data, 'answer');
+  if (kind === 'reclamo') {
+    return notice(
+      actor ? `${actor} abrió un reclamo sobre tu promesa` : 'Se abrió un reclamo sobre tu promesa',
+      `${actor ?? 'Tu contraparte'} abrió un reclamo sobre tu promesa${forCourse} ${where}. Un reclamo no es una culpa: dice la diferencia entre lo prometido y lo recibido. Léelo y propón una reparación.`,
+      path
+    );
+  }
+  if (kind === 'reparacion') {
+    const who = actor ?? realizador;
+    return notice(
+      who ? `${who} te propone una reparación` : 'Te proponen una reparación',
+      `${who ?? 'La persona a cargo'} responde con una reparación al reclamo que abriste sobre su promesa${forCourse} ${where}: léela y acéptala, o devuélvela con un comentario.`,
+      path
+    );
+  }
+  if (kind === 'respuesta') {
+    const title = actor ? `${actor} respondió a tu reparación` : 'Respondieron a tu reparación';
+    let description: string;
+    if (answer === 'aceptada') {
+      description = `${actor ?? 'Tu contraparte'} aceptó tu reparación de la promesa${forCourse} ${where}: la promesa quedó «Cerrada con reparación» y puedes verla en Diseño 2027.`;
+    } else if (answer === 'devuelta') {
+      description = `${actor ?? 'Tu contraparte'} te devolvió con un comentario tu reparación de la promesa${forCourse} ${where}: léelo y propón una reparación nueva.`;
+    } else {
+      description = `${actor ?? 'Tu contraparte'} respondió a tu reparación de la promesa${forCourse} ${where}: puedes ver su respuesta en Diseño 2027.`;
+    }
+    return notice(title, description, path);
+  }
+  return notice(
+    `Hubo un cambio en un reclamo${forCourse}`,
+    `Hubo un cambio en el reclamo de una promesa${forCourse} ${where}: puedes verlo en Diseño 2027.`,
+    path
+  );
+}
+
+/**
+ * Event 22 (`diseno_cambio_a_cargo`). `to: nueva`: «Ahora estás a cargo del Diseño 2027 del [curso]» (PRD 10);
+ * `to: anterior`: «Ya no estás a cargo del Diseño 2027 del [curso]», always to the home (the person no longer opens
+ * the diseño); `to: contraparte` and `to: collaborator`: «[Nombre] está ahora a cargo del Diseño 2027 del [curso]».
+ * Never says whether the open promesas passed or were revoked: the page shows what happened.
+ */
+function cambioACargo(data: Record<string, unknown>): RenderedDisenoNotice {
+  const dis = disenoOf(subject3(own(data, 'subject_label'), own(data, 'subject_kind')));
+  const where = inSchool(own(data, 'school_name'));
+  const path = noticePath(own(data, 'path'));
+  const nueva = person(data, 'new_name');
+  const anterior = person(data, 'earlier_name');
+  const to = own(data, 'to');
+  const instead = anterior ? `, en lugar de ${anterior}` : '';
+
+  if (to === 'nueva') {
+    return notice(
+      `Ahora estás a cargo del ${dis}`,
+      `Desde ahora estás a cargo del ${dis} ${where}${instead}: entra a Diseño 2027 para ver su legado, sus personas y sus promesas.`,
+      path
+    );
+  }
+  if (to === 'anterior') {
+    return notice(
+      `Ya no estás a cargo del ${dis}`,
+      `${nueva ? `Desde ahora ${nueva} está a cargo` : 'Desde ahora otra persona está a cargo'} del ${dis} ${where}: la historia de sus promesas guarda con tu nombre lo que hiciste.`,
+      DISENO_HOME_PATH
+    );
+  }
+  const title = nueva ? `${nueva} está ahora a cargo del ${dis}` : `Cambió la persona a cargo del ${dis}`;
+  const lead = `${nueva ? `${nueva} está ahora a cargo` : 'Cambió la persona a cargo'} del ${dis} ${where}${instead}`;
+  if (to === 'contraparte') {
+    return notice(title, `${lead}: como contraparte, puedes ver en Diseño 2027 en qué quedaron sus promesas.`, path);
+  }
+  if (to === 'collaborator') return notice(title, `${lead}: puedes verlo en Diseño 2027.`, path);
+  return notice(`Cambió la persona a cargo del ${dis}`, `Cambió la persona a cargo del ${dis} ${where}: puedes verlo en Diseño 2027.`, DISENO_HOME_PATH);
 }

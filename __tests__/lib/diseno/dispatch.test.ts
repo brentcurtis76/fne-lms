@@ -281,6 +281,14 @@ describe('dispatchDisenoNotices: the happy path', () => {
       'diseno_recordatorios',
       'diseno_promesa_revocada',
       'diseno_contraparte',
+      // Release 4 (part N): events 13, 14, 15, 16, 19, 20 and 22.
+      'diseno_hito',
+      'diseno_avance',
+      'diseno_condicion_alerta',
+      'diseno_renegociacion',
+      'diseno_cumplimiento',
+      'diseno_reclamo',
+      'diseno_cambio_a_cargo',
     ]);
     expect(ledger.calls.some((c) => c.args.p_id === 'n-otro')).toBe(false);
     expect(other).toMatchObject({ status: 'pending', bell_status: 'pending', email_status: 'pending', lease_owner: null });

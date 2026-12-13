@@ -148,7 +148,7 @@ describe('GET /api/diseno/inicio, release 3', () => {
     expect(answer.body.esperan.promesas).toEqual([{
       promesaId: PROMESA_1, disenoId: DISENO_5A, subjectKind: 'course', subjectLabel: '5° A', realizadorName: 'Marta Ríos',
       practicaName: 'Lectura compartida', as: 'contraparte', condicionId: null, condicionTexto: null,
-      since: '2027-03-10T12:00:00+00:00', proposalRound: 1, revision: 3,
+      since: '2027-03-10T12:00:00+00:00', proposalRound: 1, revision: 3, kind: 'propuesta', hitoKey: null,
     }]);
     expect(answer.body.esperan.comentarios).toEqual([]);
   });

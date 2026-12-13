@@ -108,4 +108,36 @@ describe('requestDiseno', () => {
     next = { status: 405, body: { error: 'Método no permitido.' } };
     expect(await requestDiseno('/x', { method: 'GET' }, () => 1)).toEqual({ kind: 'failed', message: 'Método no permitido.' });
   });
+
+  it('cancels the body of a 404 (real Response) and still gives not_found', async () => {
+    const response = new Response(JSON.stringify({ error: 'No encontrado' }), { status: 404, headers: { 'Content-Type': 'application/json' } });
+    const cancel = response.body ? vi.spyOn(response.body, 'cancel') : null;
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(response)));
+    expect(await requestDiseno('/x', { method: 'GET' }, () => 1)).toEqual({ kind: 'not_found' });
+    expect(cancel).not.toBeNull();
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('a 404 whose body is missing or refuses to cancel is still not_found, without throwing', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(null, { status: 404 }))));
+    expect(await requestDiseno('/x', { method: 'GET' }, () => 1)).toEqual({ kind: 'not_found' });
+    const refusing = new Response('{}', { status: 404 });
+    if (refusing.body) vi.spyOn(refusing.body, 'cancel').mockRejectedValue(new TypeError('locked'));
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(refusing)));
+    expect(await requestDiseno('/x', { method: 'GET' }, () => 1)).toEqual({ kind: 'not_found' });
+  });
+
+  it('ends the body of every other answer (real Response), also one that is not JSON', async () => {
+    const cases: Array<[string, number, unknown]> = [
+      ['{"error":"Algo falló."}', 500, { kind: 'failed', message: 'Algo falló.' }],
+      ['no es json', 500, { kind: 'failed' }],
+      ['{"ok":true}', 200, { kind: 'ok', data: 1 }],
+    ];
+    for (const [text, status, expected] of cases) {
+      const response = new Response(text, { status });
+      vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(response)));
+      expect(await requestDiseno('/x', { method: 'GET' }, () => 1)).toEqual(expected);
+      expect(response.bodyUsed).toBe(true);
+    }
+  });
 });

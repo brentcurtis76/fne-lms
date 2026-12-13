@@ -16,7 +16,7 @@ vi.mock('../../../../../components/gestor-nuevo/diseno/ruta/RutaCurso', () => ({
 vi.mock('../../../../../components/gestor-nuevo/diseno/personas/PersonasCurso', () => ({ default: () => <div data-testid="personas-falsas" /> }));
 vi.mock('../../../../../components/gestor-nuevo/diseno/conversacion/Conversacion', () => ({ default: () => <div data-testid="conversacion-falsa" /> }));
 
-import Cierres, { CierresLista, cierresApi, shapeCierres } from '../../../../../components/gestor-nuevo/diseno/legado/Cierres';
+import Cierres, { CierresLista, cierresApi, readCierres, shapeCierres } from '../../../../../components/gestor-nuevo/diseno/legado/Cierres';
 import CursoLegado from '../../../../../components/gestor-nuevo/diseno/CursoLegado';
 import type { DisenoPage } from '../../../../../lib/diseno/reader';
 
@@ -166,6 +166,44 @@ describe('Cierres reads its route once', () => {
     render(<Cierres disenoId={DISENO} answer={shapeCierres(ANSWER)} />);
     expect(screen.getByTestId('legado-cierres')).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('readCierres ends every answer it receives', () => {
+  it('cancels the body of a 404 (real Response) and still gives null', async () => {
+    const response = new Response(JSON.stringify({ error: 'No encontrado' }), { status: 404, headers: { 'Content-Type': 'application/json' } });
+    const cancel = response.body ? vi.spyOn(response.body, 'cancel') : null;
+    fetchMock.mockResolvedValue(response);
+    await expect(readCierres(DISENO)).resolves.toBeNull();
+    expect(cancel).not.toBeNull();
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['500', 500, JSON.stringify(ANSWER)],
+    ['200 that is not JSON', 200, 'no es json'],
+    ['200 of another form', 200, JSON.stringify({ otra: 1 })],
+  ])('uses the body of a %s answer (real Response) and gives null', async (_label, status, text) => {
+    const response = new Response(text, { status });
+    fetchMock.mockResolvedValue(response);
+    await expect(readCierres(DISENO)).resolves.toBeNull();
+    expect(response.bodyUsed).toBe(true);
+  });
+
+  it('a 200 with closings is still read and shaped', async () => {
+    const response = new Response(JSON.stringify(ANSWER), { status: 200 });
+    fetchMock.mockResolvedValue(response);
+    await expect(readCierres(DISENO)).resolves.toEqual(shapeCierres(ANSWER));
+    expect(response.bodyUsed).toBe(true);
+  });
+
+  it('is null without throwing for a 404 whose body is missing or refuses to cancel', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 404 }));
+    await expect(readCierres(DISENO)).resolves.toBeNull();
+    const refusing = new Response('{}', { status: 404 });
+    if (refusing.body) vi.spyOn(refusing.body, 'cancel').mockRejectedValue(new TypeError('locked'));
+    fetchMock.mockResolvedValue(refusing);
+    await expect(readCierres(DISENO)).resolves.toBeNull();
   });
 });
 

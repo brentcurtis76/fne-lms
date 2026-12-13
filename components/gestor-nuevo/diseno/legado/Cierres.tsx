@@ -109,13 +109,31 @@ export function cierresApi(disenoId: string): string {
   return `/api/diseno/cursos/${encodeURIComponent(disenoId)}/cierres`;
 }
 
-/** Reads the route once; null for a 404, any other status, a body of another form, or a failure. */
-export async function readCierres(disenoId: string): Promise<LegadoCierres | null> {
+/** Cancels a body nobody will read. A body that is missing or already used is left as it is; this never throws. */
+async function endBody(response: Response): Promise<void> {
   try {
-    const response = await fetch(cierresApi(disenoId), { credentials: 'same-origin', headers: { Accept: 'application/json' } });
-    if (response.status !== 200) return null;
+    await response.body?.cancel();
+  } catch {
+    // Already read or locked: nothing is left open.
+  }
+}
+
+/**
+ * Reads the route once; null for a 404, any other status, a body of another form, or a failure. Every answer's body
+ * is ended before it returns: read to its end on a 200, cancelled on any other status or when reading it fails. A
+ * body left unread keeps its request open in the browser, so the page would never finish loading.
+ */
+export async function readCierres(disenoId: string): Promise<LegadoCierres | null> {
+  let response: Response | null = null;
+  try {
+    response = await fetch(cierresApi(disenoId), { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    if (response.status !== 200) {
+      await endBody(response);
+      return null;
+    }
     return shapeCierres(await response.json());
   } catch {
+    if (response) await endBody(response);
     return null;
   }
 }

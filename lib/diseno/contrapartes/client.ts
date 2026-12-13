@@ -44,12 +44,26 @@ export async function requestDiseno<T>(
   } catch {
     return { kind: 'failed' };
   }
-  if (response.status === 404) return { kind: 'not_found' };
+  if (response.status === 404) {
+    // End the body nobody will read: an unread body keeps the request open in the browser.
+    try {
+      await response.body?.cancel();
+    } catch {
+      // Already read or locked: nothing is left open.
+    }
+    return { kind: 'not_found' };
+  }
   let body: unknown = null;
   try {
     body = await response.json();
   } catch {
     body = null;
+    // A body that failed to read is cancelled, so nothing is left open.
+    try {
+      await response.body?.cancel();
+    } catch {
+      // Already read or locked: nothing is left open.
+    }
   }
   if (response.status === 200) {
     if (init.method !== 'GET') signalDisenoMenuChanged();

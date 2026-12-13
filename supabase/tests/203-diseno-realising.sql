@@ -907,8 +907,9 @@ SELECT is(
                        'proposed_at', 'made_at', 'closed_at', 'realizador_name', 'contraparte_name', 'contraparte_accepted',
                        'necesita_contraparte', 'espera_realizador', 'proponer_bloqueado', 'plazo_vencido', 'condiciones',
                        'hitos', 'en_apoyo_de', 'sostienen', 'historia', 'puede', 'caller', 'avances', 'renegociacion',
-                       'terminos_anteriores']),
-  'the page keeps every key and adds avances, renegociacion and terminos_anteriores');
+                       'terminos_anteriores', 'cierre', 'reclamo', 'reconocimientos', 'puede_reconocer', 'nace_de',
+                       'registro_posterior']),
+  'the page keeps every key and adds avances, renegociacion and terminos_anteriores (and the closing part''s keys, 20261214100100)');
 SELECT is(
   ARRAY[array_to_string(pg_temp.keys(pg_temp.view_as('marta', 'M1') -> 'hitos' -> 0), ','),
         array_to_string(pg_temp.keys(pg_temp.view_as('marta', 'M1') -> 'condiciones' -> 0), ','),

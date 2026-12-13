@@ -679,8 +679,11 @@ SELECT is(pg_temp.act('marta', 'M1', 'alerta_condicion', jsonb_build_object('con
 SELECT is(pg_temp.act('marta', 'M1', 'alerta_condicion', jsonb_build_object('condicion_id', pg_temp.cid('M1', 'bruno'),
                                                                             'comment', 'Otra vez')),
   '55000:alert_open', '... a second alert while it is open is refused');
+-- The date is read through the page (a function of its own, so it sees the
+-- act of the element before it; a plain sub-select of this statement would
+-- read the statement's snapshot, taken before the act).
 SELECT is(ARRAY[pg_temp.act('marta', 'M1', 'dicha_ante_claustro', '{"fecha": "2027-03-15"}'::jsonb),
-                (SELECT p.dicha_ante_claustro::text FROM public.diseno_promesa p WHERE p.id = pg_temp.k('M1')),
+                pg_temp.view_as('marta', 'M1') ->> 'dicha_ante_claustro',
                 pg_temp.act('marta', 'M1', 'dicha_ante_claustro', '{"fecha": "2028-01-10"}'::jsonb),
                 pg_temp.act('lucia', 'M1', 'dicha_ante_claustro', '{"fecha": "2027-03-15"}'::jsonb)],
   ARRAY['state=prometida', '2027-03-15', '22023:invalid_fecha', '55000:invalid_transition'],
@@ -929,8 +932,8 @@ SELECT ok(COALESCE((SELECT bool_and(pg_temp.keys(x) @> ARRAY['kind', 'hito_key',
 -- 6. Reminders 12 and 18 (12)
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION pg_temp.due(d date, pk text) RETURNS text[] AS $$
-  SELECT ARRAY(SELECT u.reminder_no || ':' || u.when_mark || ':' || u.item_as || ':' || u.days
-                 FROM public.diseno_reminder12_18_due(d) u WHERE u.promesa_id = pg_temp.k(pk) ORDER BY 1 COLLATE "C");
+  SELECT pg_temp.sorted(ARRAY(SELECT u.reminder_no || ':' || u.when_mark || ':' || u.item_as || ':' || u.days
+                                FROM public.diseno_reminder12_18_due(d) u WHERE u.promesa_id = pg_temp.k(pk)));
 $$ LANGUAGE sql;
 SELECT is(pg_temp.due('2027-05-20', 'R1'), '{}'::text[], 'nothing is due eleven days before the hito');
 SELECT is(pg_temp.due('2027-05-25', 'R1'), ARRAY['12:m7:realizador:-6'],
@@ -943,9 +946,9 @@ SELECT is(pg_temp.due('2027-11-05', 'R1'), ARRAY['12:0:contraparte:158', '12:0:r
   'reminder 18, 8 to 30 days before the date: the realizador');
 SELECT is(pg_temp.due('2027-11-25', 'R1'), ARRAY['12:0:contraparte:178', '12:0:realizador:178', '18:m7:realizador:-5'],
   'reminder 18, 0 to 7 days before: the realizador');
-SELECT is(ARRAY(SELECT u.item_key || '|' || u.reminder_no || '|' || COALESCE(u.waits_as, '-') || '|' || u.fecha
-                  FROM public.diseno_reminder12_18_due('2027-12-02') u
-                 WHERE u.promesa_id = pg_temp.k('R1') AND u.reminder_no = 18 ORDER BY 1 COLLATE "C"),
+SELECT is(pg_temp.sorted(ARRAY(SELECT u.item_key || '|' || u.reminder_no || '|' || COALESCE(u.waits_as, '-') || '|' || u.fecha
+                                 FROM public.diseno_reminder12_18_due('2027-12-02') u
+                                WHERE u.promesa_id = pg_temp.k('R1') AND u.reminder_no = 18)),
   pg_temp.sorted(ARRAY[
     'r18:' || pg_temp.k('R1') || ':' || pg_temp.k('R1_t1') || ':0:' || pg_temp.uid('marta') || '|18|-|2027-11-30',
     'r18:' || pg_temp.k('R1') || ':' || pg_temp.k('R1_t1') || ':0:' || pg_temp.uid('lucia') || '|18|contraparte|2027-11-30']),

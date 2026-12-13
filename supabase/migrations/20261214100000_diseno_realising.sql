@@ -2075,7 +2075,7 @@ BEGIN
                                           WHERE c.terms_id = pr.current_terms_id
                                             AND c.removed_at IS NULL
                                             AND c.answer = 'pending'
-                                            AND c.provider_id = r.recipient_id))))
+                                            AND c.provider_id = r.recipient_id)))
                  UNION ALL
                  -- Reminders 12 (a hito's date) and 18 (the promesa's date):
                  -- the promesa is still «Prometida» or «En renegociación», the

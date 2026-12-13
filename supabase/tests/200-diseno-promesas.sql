@@ -974,9 +974,13 @@ SELECT is(pg_temp.q_all(ARRAY['marta', 'lucia', 'carla'], format(
   'S10: the comment of an answer is for the people of the promesa, not for Carla');
 SELECT ok(pg_temp.q('carla', 'SELECT answer_comment FROM public.diseno_condicion LIMIT 1') LIKE 'ERR:42501:%',
   '... nor can she read it from the table');
+-- Release 4, first part (20261214100000): in «Prometida» Marta may also
+-- realise it; alerta_condicion is listed once per agreed condición (each
+-- entry carries its condicion_id; P1 has two), the others once.
 SELECT is(pg_temp.puede_all(ARRAY['marta', 'lucia', 'raul', 'bruno', 'carla', 'ana', 'sofia', 'nora'], 'P1'),
-  ARRAY['marta:revocar', 'lucia:', 'raul:', 'bruno:', 'carla:', 'ana:', 'sofia:', 'nora:'],
-  'in «Prometida» only Marta may act (revoke) in this release');
+  ARRAY['marta:alerta_condicion,alerta_condicion,avance,declarar_hito,dicha_ante_claustro,renegociar,revocar',
+        'lucia:', 'raul:', 'bruno:', 'carla:', 'ana:', 'sofia:', 'nora:'],
+  'in «Prometida» only Marta may act: revoke, and the realising acts of release 4 (an alert per condición)');
 SELECT is(pg_temp.q_all(ARRAY['diego', 'hugo', 'mario'], format('SELECT public.diseno_promesas_of(%L)::text', pg_temp.k('d5'))),
   ARRAY['diego:<null>', 'hugo:<null>', 'mario:<null>'], 'S11b: the promesas of the 5 BASICO A: nothing for them');
 SELECT is(pg_temp.q_all(ARRAY['marta', 'carla', 'ana'], format(

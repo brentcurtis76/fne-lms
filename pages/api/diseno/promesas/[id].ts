@@ -16,11 +16,14 @@ import { readPromesaView } from '../../../../lib/diseno/promesas/readers';
 import { parseSaveBody } from '../../../../lib/diseno/promesas/requests';
 
 /**
- * /api/diseno/promesas/[id] (Diseño 2027, release 3, PRD 6, 8.1, 8.2): one promesa.
+ * /api/diseno/promesas/[id] (Diseño 2027, releases 3 and 4, PRD 6, 8.1 to 8.5): one promesa.
  *
  * GET: the promesa as the caller may see it (`diseno_promesa_view`). The database decides which view it is
  * (`caller.is_realizador`, `caller.is_contraparte`, `caller.is_provider`; all false: a collaborator or the
- * audience) and which acts it offers (`puede`); the route passes both through and computes neither.
+ * audience) and which acts it offers (`puede`); the route passes both through and computes neither. Release 4's
+ * keys (hitos' declarations, avances, alerts, the renegotiation and past terms, the closing, the reclamo,
+ * reconocimientos, «Nace de», «Registro posterior»: R4 contract, section 4) are shaped like the rest, only the known
+ * keys, as the database gives them to this caller.
  * PUT `{ expectedState, expectedRevision, fields }`: saves the fields of a draft or a returned promesa
  * (`diseno_promesa_save`); `expectedState` and `expectedRevision` are the view's `state` and `revision`, both
  * REQUIRED (missing: 400); the answer is `{ promesa_id, revision }`. Someone else's change meanwhile is the

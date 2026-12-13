@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * Diseño 2027, release 3: /api/diseno/promesas/[id] (GET the view, PUT the save) and /api/diseno/promesas/[id]/acto
- * (POST one act of release 3). PRD 6, 8.1, 8.2, 8.4 (revoke), 3.2, 3.3; scenarios S10, S12, S12b, S13, S15a, S19b,
+ * (POST one act of release 3; release 4's acts are taken by the route and refused by a release-3 database). PRD 6, 8.1, 8.2, 8.4 (revoke), 3.2, 3.3; scenarios S10, S12, S12b, S13, S15a, S19b,
  * S29, S30's server half. The invented people of SCENARIOS.md, in a fake world that answers as the migration does.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -444,16 +444,46 @@ describe('POST /api/diseno/promesas/[id]/acto: the acts', () => {
     });
   });
 
-  it('an act of release 4, editar, a system act or an unknown act: 404, no database call', async () => {
+  it('editar, a system act or an unknown act: 404, no database call', async () => {
     const p = seedPromesa(world, { state: 'prometida', round: 1, contraparte: 'lucia' });
-    const release4 = [...new Set(TRANSITIONS.filter((t) => t.release === 4).map((t) => t.act))].filter(
-      (a) => !['cuenta_conmigo', 'no_puedo', 'revocar'].includes(a)
-    );
     signIn('marta');
-    for (const name of [...release4, 'editar', 'cambio_contraparte', 'cambio_a_cargo', 'borrar', '', undefined]) {
+    for (const name of ['editar', 'cambio_contraparte', 'cambio_a_cargo', 'borrar', 'reconocer', '', undefined]) {
       expect(await act(p.id, actBody(p, name as string))).toMatchObject(NOT_FOUND);
     }
     expect(session!.rpc).not.toHaveBeenCalled();
+  });
+
+  it('release 4 (R4 contract, section 3): the route takes its acts and leaves the refusal to the database', async () => {
+    const release4 = [...new Set(TRANSITIONS.filter((t) => t.release === 4 && t.actorKind !== 'system').map((t) => t.act))];
+    const p = seedPromesa(world, { state: 'prometida', round: 1, contraparte: 'lucia' });
+    signIn('marta');
+    // Without its keys, each act of release 4 is the body's 400 (or the revision's), never the 404 of an unknown act.
+    for (const name of release4) {
+      const answer = await act(p.id, actBody(p, name, { expectedRevision: undefined }));
+      expect(answer.status, name).not.toBe(404);
+    }
+    // With its keys it reaches the database; a database of release 3 refuses it (409), and the act's sentence is sent.
+    expect(await act(p.id, actBody(p, 'avance', { texto: 'Primera sesión hecha.' }))).toMatchObject({
+      status: 409,
+      body: { code: 'invalid_transition' },
+    });
+    expect(await act(p.id, actBody(p, 'avance', { texto: 'x', hito_key: PR_NONE }))).toMatchObject({ status: 400 });
+    expect(await act(p.id, actBody(p, 'renegociar', { expectedRevision: undefined, reason: 'x' }))).toMatchObject({
+      status: 400,
+      body: { error: 'Falta saber qué versión de la promesa tienes a la vista. Vuelve a cargar la página e inténtalo de nuevo.' },
+    });
+    expect(await act(p.id, actBody(p, 'abrir_reclamo', {}))).toMatchObject({
+      status: 400,
+      body: { code: 'texto_required' },
+    });
+    expect(world.writes).toEqual([]);
+  });
+
+  it('release 4, row 25: a person with no part gets the 404 unless the view offers that very act', async () => {
+    const p = seedPromesa(world, { state: 'prometida', round: 1, contraparte: 'lucia' });
+    signIn('irene');
+    expect(await act(p.id, actBody(p, 'nueva_promesa'))).toMatchObject(NOT_FOUND);
+    expect(writesCalled(session!)).toEqual([]);
   });
 
   it('S19b: Sofía has no act that writes: 404 for every act, nothing that writes is called', async () => {

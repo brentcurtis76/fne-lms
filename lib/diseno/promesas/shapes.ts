@@ -1,5 +1,5 @@
 /**
- * «Diseño 2027», promesas (release 3): the answers of the database's promesa readers and writers, typed.
+ * «Diseño 2027», promesas (releases 3 and 4): the answers of the database's promesa readers and writers, typed.
  *
  * Each shape keeps the function's OWN keys (snake_case, as the contrapartes server does) and only the known ones: a
  * key the database might add later is dropped, so nothing reaches a browser that this file does not name. The
@@ -9,7 +9,10 @@
  * answer that is not of the function's form is `null`, and the route answers that as a failed read.
  *
  * The functions (migration 20261213100200_diseno_promesas): `diseno_promesas_of`, `diseno_promesa_form`,
- * `diseno_promesa_people`, `diseno_promesa_view`, `diseno_promesa_save`, `diseno_promesa_act`.
+ * `diseno_promesa_people`, `diseno_promesa_view`, `diseno_promesa_save`, `diseno_promesa_act`. Release 4
+ * (migrations 20261214100000 and 20261214100100, R4 contract section 4) widens the view and the act's answer; the
+ * new keys are read by `lib/diseno/seguimiento/shapes.ts` and `lib/diseno/cierre/shapes.ts` (one reader for the
+ * server and the browser) and are optional in the types, so that the view of a database without them still reads.
  */
 import { isUuid } from '../informes/caller';
 import {
@@ -25,6 +28,43 @@ import {
   type PromesaState,
 } from '../shared';
 import { PROMESA_ROUTE_ACTS, type PromesaRouteAct } from './requests';
+import {
+  readCondicionAlerta,
+  readHitoDetalle,
+  readOfferTarget,
+  type CondicionAlerta,
+  type HitoDetalle,
+  type OfferTarget,
+  type PromesaAvance,
+  type PromesaLinkItem,
+  type PromesaRenegociacion,
+  type PromesaTerminoAnterior,
+} from '../seguimiento/shapes';
+import { readNuevaPromesaId, readViewR4, type PromesaViewR4 } from '../seguimiento/view';
+
+export type {
+  CondicionAlerta,
+  HitoDetalle,
+  PromesaAvance,
+  PromesaLinkItem,
+  PromesaRenegociacion,
+  PromesaTerminoAnterior,
+  PromesaCierre,
+  PromesaNaceDe,
+  PromesaReclamo,
+  PromesaReconocimiento,
+  PromesaViewR4,
+  PuedeReconocer,
+  RegistroPosterior,
+};
+import type {
+  PromesaCierre,
+  PromesaNaceDe,
+  PromesaReclamo,
+  PromesaReconocimiento,
+  PuedeReconocer,
+  RegistroPosterior,
+} from '../cierre/shapes';
 
 export type SubjectKind = 'course' | 'via';
 
@@ -118,7 +158,8 @@ export interface PromesaPeople {
   people: PromesaPerson[];
 }
 
-export interface PromesaCondicion {
+/** Release 4 adds the alert keys (`alert_state`, `alert_comment`, `alert_at`, `alert_answer_comment`). */
+export interface PromesaCondicion extends Partial<CondicionAlerta> {
   condicion_id: string;
   condicion_key: string;
   texto: string;
@@ -133,7 +174,8 @@ export interface PromesaCondicion {
   mine: boolean;
 }
 
-export interface PromesaHito {
+/** Release 4 adds the declaration's keys (`declared_at` … `returned_comment`). */
+export interface PromesaHito extends Partial<HitoDetalle> {
   hito_id: string;
   hito_key: string;
   nombre: string | null;
@@ -168,16 +210,18 @@ export interface PromesaHistoria {
 }
 
 /**
- * One act the database offers this caller now; a provider's acts name the condición they answer. 'editar' means
- * that the save (PUT /api/diseno/promesas/[id]) is offered; it is never sent to the act route.
+ * One act the database offers this caller now; a provider's acts name the condición they answer, a hito's or an
+ * avance's acts the hito or the avance (release 4). 'editar' means that the save (PUT /api/diseno/promesas/[id]) is
+ * offered; it is never sent to the act route.
  */
 export type PromesaOfferAct = PromesaRouteAct | 'editar';
-export type PromesaOffer = { act: PromesaOfferAct; condicion_id?: string };
+export type PromesaOffer = { act: PromesaOfferAct } & OfferTarget;
 
 const OFFER_ACTS: readonly PromesaOfferAct[] = [...PROMESA_ROUTE_ACTS, 'editar'];
 
 /** GET /api/diseno/promesas/[id]: `diseno_promesa_view(p_promesa_id)`. */
-export interface PromesaView {
+/** Release 4's keys (`PromesaViewR4`) are in the answer only when the database sends them. */
+export interface PromesaView extends PromesaViewR4<PromesaCondicion, PromesaHito> {
   promesa_id: string;
   diseno_id: string;
   school_id: number;
@@ -218,7 +262,7 @@ export interface PromesaView {
   en_apoyo_de: PromesaLink | null;
   sostienen: PromesaSostiene[];
   historia: PromesaHistoria[];
-  /** The acts the database offers this caller now (release 3 only; 'editar' = the save is offered). */
+  /** The acts the database offers this caller now ('editar' = the save is offered). */
   puede: PromesaOffer[];
   /** Which view this is: the person a cargo, the contraparte, a provider; all false = a reader (collaborator or audience). */
   caller: { is_realizador: boolean; is_contraparte: boolean; is_provider: boolean };
@@ -240,6 +284,8 @@ export interface PromesaActAnswer {
   revision: number;
   /** True after «Eliminar». */
   deleted: boolean;
+  /** After «Hacer una nueva promesa» (release 4): the new promesa's id, else null; only when the database sends the key. */
+  nueva_promesa_id?: string | null;
 }
 
 type Row = Record<string, unknown>;
@@ -386,6 +432,7 @@ function shapeCondicion(raw: unknown): PromesaCondicion | null {
     answer_comment: textOrNull(raw.answer_comment),
     answered_at: textOrNull(raw.answered_at),
     mine: raw.mine === true,
+    ...readCondicionAlerta(raw),
   };
 }
 
@@ -402,6 +449,7 @@ function shapeHito(raw: unknown): PromesaHito | null {
     fecha_fin: textOrNull(raw.fecha_fin),
     evidencia: textOrNull(raw.evidencia),
     state: raw.state,
+    ...readHitoDetalle(raw),
   };
 }
 
@@ -444,9 +492,8 @@ function shapeOffer(raw: unknown): PromesaOffer | null {
   if (!isRow(raw)) return null;
   const act = OFFER_ACTS.find((a) => a === raw.act);
   if (!act) return null;
-  if (raw.condicion_id === undefined || raw.condicion_id === null) return { act };
-  const condicionId = id(raw.condicion_id);
-  return condicionId ? { act, condicion_id: condicionId } : null;
+  const target = readOfferTarget(raw);
+  return target ? { act, ...target } : null;
 }
 
 export function shapePromesaView(raw: unknown): PromesaView | null {
@@ -519,6 +566,7 @@ export function shapePromesaView(raw: unknown): PromesaView | null {
       is_contraparte: caller.is_contraparte === true,
       is_provider: caller.is_provider === true,
     },
+    ...readViewR4(raw, shapeCondicion, shapeHito),
   };
 }
 
@@ -542,5 +590,6 @@ export function shapeActAnswer(raw: unknown): PromesaActAnswer | null {
     terms_id: id(raw.terms_id),
     revision,
     deleted: raw.deleted === true,
+    ...readNuevaPromesaId(raw),
   };
 }

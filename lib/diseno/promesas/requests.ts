@@ -1,5 +1,5 @@
 /**
- * «Diseño 2027», promesas (release 3): what the routes read from a request, checked before any database call.
+ * «Diseño 2027», promesas (releases 3 and 4): what the routes read from a request, checked before any database call.
  *
  * The routes check only the FORM of a body (known keys, the right kinds of values, the keys an act needs); what a
  * value means (a level in range, a date in the year, a person who may provide, whether the caller may act at all)
@@ -10,13 +10,20 @@
  */
 import { TRANSITIONS, isPromesaState, type PromesaAct, type PromesaState } from '../shared';
 import { isUuid } from '../informes/caller';
+import {
+  SEGUIMIENTO_ACT_SPECS,
+  isCondicionItem,
+  isHitoItem,
+  parseSpecKeys,
+  specBodyKeys,
+  type ActKeyCode,
+  type ActSpec,
+  type SeguimientoAct,
+} from '../seguimiento/payload';
+import { CIERRE_ACT_SPECS, type CierreAct } from '../cierre/payload';
 
-/**
- * The acts the act route accepts: exactly the acts of release 3 in `TRANSITIONS` that a person (not 'system')
- * performs, without 'editar' (editing is the save). An act of release 4 is not here: the route answers it as not
- * found, like an act that does not exist.
- */
-export type PromesaRouteAct =
+/** The acts of release 3 the act route accepts (a person's acts, without 'editar'). */
+export type PromesaRouteActR3 =
   | 'proponer'
   | 'eliminar'
   | 'aceptar'
@@ -26,7 +33,18 @@ export type PromesaRouteAct =
   | 'retirar'
   | 'revocar';
 
-export const PROMESA_ROUTE_ACTS: readonly PromesaRouteAct[] = [
+/** The acts of release 4 the act route accepts (R4 contract, section 3; rows 14 and 15 reuse release 3's acts). */
+export type PromesaRouteActR4 = SeguimientoAct | CierreAct;
+
+/**
+ * The acts the act route accepts: exactly the acts in `TRANSITIONS` that a person (not 'system') performs, without
+ * 'editar' (editing is the save). Release 4's acts are accepted here; until the database opens them (migrations
+ * 20261214100000 and 20261214100100) it refuses them itself (`invalid_transition`, 409), and its view offers none.
+ * Anything else ('editar', 'cambio_a_cargo', an unknown word) is answered as not found.
+ */
+export type PromesaRouteAct = PromesaRouteActR3 | PromesaRouteActR4;
+
+export const PROMESA_ROUTE_ACTS_R3: readonly PromesaRouteActR3[] = [
   'proponer',
   'eliminar',
   'aceptar',
@@ -37,11 +55,46 @@ export const PROMESA_ROUTE_ACTS: readonly PromesaRouteAct[] = [
   'revocar',
 ];
 
+/** In the order of the shared state table. */
+export const PROMESA_ROUTE_ACTS_R4: readonly PromesaRouteActR4[] = [
+  'renegociar',
+  'aceptar_renegociacion',
+  'rechazar_renegociacion',
+  'retirar_renegociacion',
+  'declarar_cumplimiento',
+  'abrir_reclamo',
+  'declarar_satisfaccion',
+  'proponer_reparacion',
+  'aceptar_reparacion',
+  'devolver_reparacion',
+  'nueva_promesa',
+  'avance',
+  'declarar_hito',
+  'alerta_condicion',
+  'dicha_ante_claustro',
+  'hito_satisfaccion',
+  'hito_devolver',
+  'responder_avance',
+  'responder_alerta',
+];
+
+export const PROMESA_ROUTE_ACTS: readonly PromesaRouteAct[] = [...PROMESA_ROUTE_ACTS_R3, ...PROMESA_ROUTE_ACTS_R4];
+
 /** The acts of release 3 a person performs, read from the shared copy (a unit test proves it equals the list above). */
 export function releaseThreePersonActs(): PromesaAct[] {
   const acts: PromesaAct[] = [];
   for (const t of TRANSITIONS) {
     if (t.release === 3 && t.actorKind !== 'system' && t.act !== 'editar' && !acts.includes(t.act)) acts.push(t.act);
+  }
+  return acts;
+}
+
+/** The acts of release 4 a person performs that release 3 has not already (a unit test proves it equals the list). */
+export function releaseFourPersonActs(): PromesaAct[] {
+  const earlier = releaseThreePersonActs();
+  const acts: PromesaAct[] = [];
+  for (const t of TRANSITIONS) {
+    if (t.release === 4 && t.actorKind !== 'system' && !earlier.includes(t.act) && !acts.includes(t.act)) acts.push(t.act);
   }
   return acts;
 }
@@ -97,20 +150,6 @@ export interface PromesaFields {
 const nullableString = (value: unknown) => value === null || typeof value === 'string';
 const nullableNumber = (value: unknown) => value === null || (typeof value === 'number' && Number.isFinite(value));
 const onlyKeys = (row: Row, keys: readonly string[]) => Object.keys(row).every((k) => keys.includes(k));
-
-function isCondicionItem(raw: unknown): boolean {
-  if (!isRow(raw) || !onlyKeys(raw, ['condicion_key', 'texto', 'provider_id'])) return false;
-  if (raw.condicion_key !== undefined && !nullableString(raw.condicion_key)) return false;
-  if (raw.texto !== undefined && !nullableString(raw.texto)) return false;
-  return typeof raw.provider_id === 'string';
-}
-
-function isHitoItem(raw: unknown): boolean {
-  if (!isRow(raw) || !onlyKeys(raw, ['hito_key', 'nombre', 'mes_inicio', 'fecha_fin', 'evidencia'])) return false;
-  return ['hito_key', 'nombre', 'mes_inicio', 'fecha_fin', 'evidencia'].every(
-    (k) => raw[k] === undefined || nullableString(raw[k])
-  );
-}
 
 /** The form of each field's value; the database says whether the value itself is valid. */
 const FIELD_FORMS: Readonly<Record<PromesaFieldKey, (value: unknown) => boolean>> = {
@@ -168,8 +207,8 @@ export function parseSaveBody(body: unknown): Parsed<SaveRequest> {
   return { ok: true, value: { expectedState, expectedRevision, fields } };
 }
 
-/** The keys each act reads besides the common ones, and which of them it needs. */
-const ACT_KEYS: Readonly<Record<PromesaRouteAct, { optional: readonly string[]; required: readonly string[] }>> = {
+/** The keys each act of release 3 reads besides the common ones, and which of them it needs. */
+const ACT_KEYS: Readonly<Record<PromesaRouteActR3, { optional: readonly string[]; required: readonly string[] }>> = {
   proponer: { optional: [], required: [] },
   eliminar: { optional: [], required: [] },
   aceptar: { optional: ['comment'], required: [] },
@@ -180,6 +219,15 @@ const ACT_KEYS: Readonly<Record<PromesaRouteAct, { optional: readonly string[]; 
   revocar: { optional: [], required: ['reason'] },
 };
 
+/** The table of each act of release 4 (`lib/diseno/seguimiento/payload.ts`, `lib/diseno/cierre/payload.ts`). */
+export const PROMESA_R4_ACT_SPECS: Readonly<Record<PromesaRouteActR4, ActSpec>> = {
+  ...SEGUIMIENTO_ACT_SPECS,
+  ...CIERRE_ACT_SPECS,
+};
+
+const isReleaseThreeAct = (act: PromesaRouteAct): act is PromesaRouteActR3 =>
+  (PROMESA_ROUTE_ACTS_R3 as readonly string[]).includes(act);
+
 const COMMON_ACT_KEYS = ['act', 'expectedState', 'expectedRound', 'expectedTermsId', 'expectedRevision'];
 
 /** The arguments of `diseno_promesa_act` built from a body. */
@@ -188,20 +236,23 @@ export interface ActRequest {
   expectedState: PromesaState;
   expectedRound: number;
   expectedTermsId: string | null;
-  /** `p_payload`: only the act's own keys, in the database's names. */
+  /** `p_payload`: only the act's own keys, in the database's names (release 4's acts add their own). */
   payload: {
     expected_revision?: number;
     comment?: string;
     reason?: string;
     condicion_id?: string;
-  };
+  } & Record<string, unknown>;
 }
+
+/** A missing (or, for some keys, malformed) key the act needs, as the database's own code. */
+export type ActMissingCode = 'comment_required' | 'reason_required' | 'condicion_required' | ActKeyCode;
 
 export type ParsedAct =
   | { ok: true; value: ActRequest }
   | { ok: false; reason: 'body' | 'revision' }
   /** A missing key the act needs: the database's own message, so the sentence is the one the database would give. */
-  | { ok: false; reason: 'missing'; code: 'comment_required' | 'reason_required' | 'condicion_required' };
+  | { ok: false; reason: 'missing'; code: ActMissingCode };
 
 const MISSING_CODE: Readonly<Record<string, 'comment_required' | 'reason_required' | 'condicion_required'>> = {
   comment: 'comment_required',
@@ -209,20 +260,29 @@ const MISSING_CODE: Readonly<Record<string, 'comment_required' | 'reason_require
   condicionId: 'condicion_required',
 };
 
+/** The acts that need `expectedRevision`: 'proponer' (release 3) and those the R4 contract names. */
+export function actNeedsRevision(act: PromesaRouteAct): boolean {
+  if (act === 'proponer') return true;
+  return !isReleaseThreeAct(act) && PROMESA_R4_ACT_SPECS[act].revisionRequired === true;
+}
+
 /**
  * POST /api/diseno/promesas/[id]/acto, once the act is known: `{ act, expectedState, expectedRound,
  * expectedTermsId, expectedRevision?, ...the act's own keys }`. `expectedState`, `expectedRound` and
  * `expectedTermsId` are the view's `state`, `proposal_round` and `terms_id`; `expectedRevision` its `revision`,
- * REQUIRED for 'proponer'. Text is sent as written (the database trims it and checks its length).
+ * REQUIRED for 'proponer', 'renegociar', 'declarar_cumplimiento' and 'nueva_promesa'. Text is sent as written (the
+ * database trims it and checks its length).
  */
 export function parseActBody(act: PromesaRouteAct, body: Row): ParsedAct {
-  const keys = ACT_KEYS[act];
-  if (!onlyKeys(body, [...COMMON_ACT_KEYS, ...keys.optional, ...keys.required])) return { ok: false, reason: 'body' };
+  const r3 = isReleaseThreeAct(act) ? ACT_KEYS[act] : null;
+  const spec = r3 ? null : PROMESA_R4_ACT_SPECS[act as PromesaRouteActR4];
+  const ownKeys = r3 ? [...r3.optional, ...r3.required] : specBodyKeys(spec as ActSpec);
+  if (!onlyKeys(body, [...COMMON_ACT_KEYS, ...ownKeys])) return { ok: false, reason: 'body' };
 
   const revisionGiven = body.expectedRevision !== undefined && body.expectedRevision !== null;
   const expectedRevision = revisionGiven ? revisionOf(body.expectedRevision) : null;
   if (revisionGiven && expectedRevision === null) return { ok: false, reason: 'revision' };
-  if (act === 'proponer' && expectedRevision === null) return { ok: false, reason: 'revision' };
+  if (actNeedsRevision(act) && expectedRevision === null) return { ok: false, reason: 'revision' };
 
   const expectedRound = revisionOf(body.expectedRound);
   const termsGiven: unknown = body.expectedTermsId;
@@ -235,23 +295,28 @@ export function parseActBody(act: PromesaRouteAct, body: Row): ParsedAct {
     return { ok: false, reason: 'body' };
   }
 
-  for (const key of [...keys.optional, ...keys.required]) {
-    const value = body[key];
-    if (value === undefined || value === null) continue;
-    if (key === 'condicionId' ? !isUuid(value) : typeof value !== 'string') return { ok: false, reason: 'body' };
-  }
-  for (const key of keys.required) {
-    const value = body[key];
-    if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) {
-      return { ok: false, reason: 'missing', code: MISSING_CODE[key] };
-    }
-  }
-
   const payload: ActRequest['payload'] = {};
+  if (r3) {
+    for (const key of ownKeys) {
+      const value = body[key];
+      if (value === undefined || value === null) continue;
+      if (key === 'condicionId' ? !isUuid(value) : typeof value !== 'string') return { ok: false, reason: 'body' };
+    }
+    for (const key of r3.required) {
+      const value = body[key];
+      if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) {
+        return { ok: false, reason: 'missing', code: MISSING_CODE[key] };
+      }
+    }
+    if (typeof body.comment === 'string') payload.comment = body.comment;
+    if (typeof body.reason === 'string') payload.reason = body.reason;
+    if (typeof body.condicionId === 'string') payload.condicion_id = body.condicionId.toLowerCase();
+  } else {
+    const keys = parseSpecKeys(spec as ActSpec, body);
+    if (keys.ok === false) return keys;
+    Object.assign(payload, keys.payload);
+  }
   if (expectedRevision !== null) payload.expected_revision = expectedRevision;
-  if (typeof body.comment === 'string') payload.comment = body.comment;
-  if (typeof body.reason === 'string') payload.reason = body.reason;
-  if (typeof body.condicionId === 'string') payload.condicion_id = body.condicionId.toLowerCase();
 
   return {
     ok: true,

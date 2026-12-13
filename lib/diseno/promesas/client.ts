@@ -1,5 +1,5 @@
 /**
- * Diseño 2027, release 3: the browser's fetchers for the page of one promesa (`/diseno/promesas/<id>`).
+ * Diseño 2027, releases 3 and 4: the browser's fetchers for the page of one promesa (`/diseno/promesas/<id>`).
  *
  * GET `/api/diseno/promesas/<id>` (the view: which part the caller has and which acts the database offers now) and
  * POST `/api/diseno/promesas/<id>/acto` (one act). Like the other Diseño clients they never throw: every answer is one
@@ -10,6 +10,10 @@
  * body itself and keeps only the known keys. Nothing here decides who may act: the page draws exactly the acts the
  * view's `puede` lists, and every act carries the `expected…` keys taken from the view the page last read, so the
  * database refuses it (409) when the promesa changed meanwhile.
+ *
+ * Release 4 (R4 contract, sections 3 and 4): the view's new keys are read by `../seguimiento/shapes` and
+ * `../cierre/shapes` (pure; the same readers as the server's) and are optional in the type, filled by
+ * `readPromesaView`; the acts of release 4 go through `actOnPromesa` with the route's body keys.
  */
 import { requestDiseno, isRow, type DisenoClientResult } from '../contrapartes/client';
 import {
@@ -25,7 +29,41 @@ import {
   type PromesaState,
 } from '../shared';
 
+import {
+  readCondicionAlerta,
+  readHitoDetalle,
+  readOfferTarget,
+  type CondicionAlerta,
+  type HitoDetalle,
+  type PromesaAvance,
+  type PromesaLinkItem,
+  type PromesaRenegociacion,
+  type PromesaTerminoAnterior,
+} from '../seguimiento/shapes';
+import { readNuevaPromesaId, readViewR4, type PromesaViewR4 } from '../seguimiento/view';
+import type {
+  PromesaCierre,
+  PromesaNaceDe,
+  PromesaReclamo,
+  PromesaReconocimiento,
+  PuedeReconocer,
+  RegistroPosterior,
+} from '../cierre/shapes';
+
 export type { DisenoClientResult } from '../contrapartes/client';
+export type {
+  PromesaViewR4,
+  PromesaAvance,
+  PromesaLinkItem,
+  PromesaRenegociacion,
+  PromesaTerminoAnterior,
+  PromesaCierre,
+  PromesaNaceDe,
+  PromesaReclamo,
+  PromesaReconocimiento,
+  PuedeReconocer,
+  RegistroPosterior,
+};
 
 export type PromesaSubjectKind = 'course' | 'via';
 
@@ -42,12 +80,63 @@ export const PROMESA_ACT_NAMES: readonly PromesaActName[] = [
   'revocar',
 ];
 
+/**
+ * The acts of release 4 the act route takes (R4 contract, section 3). Rows 14 and 15 («Cuenta conmigo» and «No
+ * puedo» in «En renegociación») are release 3's `cuenta_conmigo` and `no_puedo`. Kept apart from `PromesaActName`,
+ * whose texts the release-3 page already has.
+ */
+export type PromesaR4ActName =
+  | 'renegociar'
+  | 'aceptar_renegociacion'
+  | 'rechazar_renegociacion'
+  | 'retirar_renegociacion'
+  | 'declarar_cumplimiento'
+  | 'abrir_reclamo'
+  | 'declarar_satisfaccion'
+  | 'proponer_reparacion'
+  | 'aceptar_reparacion'
+  | 'devolver_reparacion'
+  | 'nueva_promesa'
+  | 'avance'
+  | 'declarar_hito'
+  | 'alerta_condicion'
+  | 'dicha_ante_claustro'
+  | 'hito_satisfaccion'
+  | 'hito_devolver'
+  | 'responder_avance'
+  | 'responder_alerta';
+export const PROMESA_R4_ACT_NAMES: readonly PromesaR4ActName[] = [
+  'renegociar',
+  'aceptar_renegociacion',
+  'rechazar_renegociacion',
+  'retirar_renegociacion',
+  'declarar_cumplimiento',
+  'abrir_reclamo',
+  'declarar_satisfaccion',
+  'proponer_reparacion',
+  'aceptar_reparacion',
+  'devolver_reparacion',
+  'nueva_promesa',
+  'avance',
+  'declarar_hito',
+  'alerta_condicion',
+  'dicha_ante_claustro',
+  'hito_satisfaccion',
+  'hito_devolver',
+  'responder_avance',
+  'responder_alerta',
+];
+
 /** An offer of the view: an act, or 'editar' (the save is offered: a link to the form, never an act button). */
-export type PromesaOfferName = PromesaActName | 'editar';
+export type PromesaOfferName = PromesaActName | PromesaR4ActName | 'editar';
 export interface PromesaOffer {
   act: PromesaOfferName;
   /** A provider's acts name the condición they answer. */
   condicion_id?: string;
+  /** A hito's acts (release 4) name the hito. */
+  hito_key?: string;
+  /** «Responder» to an avance (release 4) names the avance. */
+  avance_id?: string;
 }
 
 export interface PromesaLinkView {
@@ -60,7 +149,8 @@ export interface PromesaLinkView {
   state: PromesaState;
 }
 
-export interface PromesaCondicionView {
+/** Release 4 adds the alert keys (filled by `readPromesaView`). */
+export interface PromesaCondicionView extends Partial<CondicionAlerta> {
   condicion_id: string;
   condicion_key: string;
   texto: string;
@@ -71,7 +161,8 @@ export interface PromesaCondicionView {
   mine: boolean;
 }
 
-export interface PromesaHitoView {
+/** Release 4 adds the declaration's keys (filled by `readPromesaView`). */
+export interface PromesaHitoView extends Partial<HitoDetalle> {
   hito_id: string;
   hito_key: string;
   nombre: string | null;
@@ -104,7 +195,8 @@ export interface PromesaHistoriaView {
 }
 
 /** The answer of GET /api/diseno/promesas/<id>, as the browser keeps it. */
-export interface PromesaView {
+/** Release 4's keys (`PromesaViewR4`) are in the answer only when the database sends them. */
+export interface PromesaView extends PromesaViewR4<PromesaCondicionView, PromesaHitoView> {
   promesa_id: string;
   diseno_id: string;
   school_id: number;
@@ -152,7 +244,73 @@ export interface PromesaActResult {
   terms_id: string | null;
   revision: number;
   deleted: boolean;
+  /** After «Hacer una nueva promesa»: the new promesa's id (open it with `promesaPageHref`); else null. */
+  nueva_promesa_id?: string | null;
 }
+
+/** A link as an act sends it: `{ url, label? }` (the url begins with «https://»). */
+export interface PromesaLinkInput {
+  url: string;
+  label?: string;
+}
+
+/** A condición of a renegotiation's terms, as the form sends it (no `condicion_key`: a new one). */
+export interface PromesaCondicionInput {
+  condicion_key?: string | null;
+  texto: string | null;
+  provider_id: string;
+}
+
+/** A hito of a renegotiation's terms, as the form sends it (no `hito_key`: a new one). */
+export interface PromesaHitoInput {
+  hito_key?: string | null;
+  nombre?: string | null;
+  mes_inicio?: string | null;
+  fecha_fin?: string | null;
+  evidencia?: string | null;
+}
+
+/**
+ * One act of release 4 as the page asks for it, with the act route's body keys (R4 contract, section 3, the keys in
+ * brackets; the new terms of 'renegociar' keep the save's own names, as the contract writes them).
+ */
+export type PromesaR4ActRequest =
+  | {
+      act: 'renegociar';
+      reason: string;
+      nivel_prometido: number | null;
+      fecha: string | null;
+      evidencia: string | null;
+      condiciones: PromesaCondicionInput[];
+      hitos: PromesaHitoInput[];
+    }
+  | { act: 'aceptar_renegociacion'; comment?: string }
+  | { act: 'rechazar_renegociacion'; comment: string }
+  | { act: 'retirar_renegociacion' }
+  | { act: 'avance'; texto: string; links?: PromesaLinkInput[]; hitoKey?: string | null }
+  | { act: 'declarar_hito'; hitoKey: string; note: string; links: PromesaLinkInput[]; peopleNamed?: string }
+  | { act: 'alerta_condicion'; condicionId: string; comment: string }
+  /** «YYYY-MM-DD», a day of the promesa's year. */
+  | { act: 'dicha_ante_claustro'; fecha: string }
+  | { act: 'hito_satisfaccion'; hitoKey: string; reconocimiento: string }
+  | { act: 'hito_devolver'; hitoKey: string; comment: string }
+  | { act: 'responder_avance'; avanceId: string; comment: string }
+  | { act: 'responder_alerta'; condicionId: string; resuelta: boolean; comment?: string }
+  | {
+      act: 'declarar_cumplimiento';
+      nivelAlcanzado: number;
+      evidenceLinks: PromesaLinkInput[];
+      materialLegado: Array<{ url: string; label: string }>;
+      queFunciono: string;
+      queNoFunciono: string;
+      queRecomiendo: string;
+    }
+  | { act: 'abrir_reclamo'; texto: string }
+  | { act: 'declarar_satisfaccion'; reconocimiento: string }
+  | { act: 'proponer_reparacion'; texto: string; nuevaPromesaFollows: boolean }
+  | { act: 'aceptar_reparacion' }
+  | { act: 'devolver_reparacion'; comment: string }
+  | { act: 'nueva_promesa' };
 
 /** One act as the page asks for it: the act and its own keys (the `expected…` keys come from the view). */
 export type PromesaActRequest =
@@ -163,7 +321,8 @@ export type PromesaActRequest =
   | { act: 'devolver'; comment: string }
   | { act: 'cuenta_conmigo'; condicionId: string; comment?: string }
   | { act: 'no_puedo'; condicionId: string; comment: string }
-  | { act: 'revocar'; reason: string };
+  | { act: 'revocar'; reason: string }
+  | PromesaR4ActRequest;
 
 const UUID_FORM = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const id = (value: unknown): string | null => (typeof value === 'string' && UUID_FORM.test(value) ? value.toLowerCase() : null);
@@ -213,6 +372,11 @@ function readLink(raw: unknown): PromesaLinkView | null {
 }
 
 function readCondicion(raw: unknown): PromesaCondicionView | null {
+  const base = readCondicionBase(raw);
+  return base && isRow(raw) ? { ...base, ...readCondicionAlerta(raw) } : null;
+}
+
+function readCondicionBase(raw: unknown): PromesaCondicionView | null {
   if (!isRow(raw)) return null;
   const condicionId = id(raw.condicion_id);
   const condicionKey = id(raw.condicion_key);
@@ -230,6 +394,11 @@ function readCondicion(raw: unknown): PromesaCondicionView | null {
 }
 
 function readHito(raw: unknown): PromesaHitoView | null {
+  const base = readHitoBase(raw);
+  return base && isRow(raw) ? { ...base, ...readHitoDetalle(raw) } : null;
+}
+
+function readHitoBase(raw: unknown): PromesaHitoView | null {
   if (!isRow(raw)) return null;
   const hitoId = id(raw.hito_id);
   const hitoKey = id(raw.hito_key);
@@ -279,21 +448,21 @@ function readHistoria(raw: unknown): PromesaHistoriaView | null {
   };
 }
 
-const OFFER_NAMES: readonly PromesaOfferName[] = [...PROMESA_ACT_NAMES, 'editar'];
+const OFFER_NAMES: readonly PromesaOfferName[] = [...PROMESA_ACT_NAMES, ...PROMESA_R4_ACT_NAMES, 'editar'];
 
 function readOffer(raw: unknown): PromesaOffer | null {
   if (!isRow(raw)) return null;
   const act = OFFER_NAMES.find((a) => a === raw.act);
   if (!act) return null;
-  if (raw.condicion_id === undefined || raw.condicion_id === null) return { act };
-  const condicionId = id(raw.condicion_id);
-  return condicionId ? { act, condicion_id: condicionId } : null;
+  const target = readOfferTarget(raw);
+  return target ? { act, ...target } : null;
 }
 
 /**
  * The view route's answer, kept only when it is of its form (else null: the page treats it as a failed read).
- * Unknown offers are dropped (an act of a later release is never drawn). No value is `undefined`, so the server page
- * can hand the result to the browser as it is.
+ * Unknown offers are dropped ('cambio_contraparte', a word the route does not take); release 4's acts are kept,
+ * each with the condición, hito or avance it is about. No value is `undefined`, so the server page can hand the
+ * result to the browser as it is.
  */
 export function readPromesaView(body: unknown): PromesaView | null {
   if (!isRow(body)) return null;
@@ -365,6 +534,7 @@ export function readPromesaView(body: unknown): PromesaView | null {
       is_contraparte: caller.is_contraparte === true,
       is_provider: caller.is_provider === true,
     },
+    ...readViewR4(body, readCondicion, readHito),
   };
 }
 
@@ -382,6 +552,7 @@ export function readActResult(body: unknown): PromesaActResult | null {
     terms_id: id(body.terms_id),
     revision,
     deleted: body.deleted === true,
+    ...readNuevaPromesaId(body),
   };
 }
 
@@ -410,8 +581,19 @@ export function actBody(view: Pick<PromesaView, 'state' | 'proposal_round' | 'te
       return { ...base, condicionId: request.condicionId, comment: request.comment };
     case 'revocar':
       return { ...base, reason: request.reason };
-    default:
+    case 'proponer':
+    case 'eliminar':
+    case 'retirar':
       return base;
+    default: {
+      // Release 4: the act's own keys as given, without a key left undefined (the route refuses no defined key of
+      // the act, and a JSON body drops undefined anyway).
+      const { act: _act, ...keys } = request;
+      void _act;
+      const own: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(keys)) if (value !== undefined) own[key] = value;
+      return { ...base, ...own };
+    }
   }
 }
 

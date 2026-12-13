@@ -1,0 +1,113 @@
+import React, { useEffect, useState } from 'react';
+import { Button, Card, CardBody, CardHeader, CardTitle, Field, Notice, Textarea } from '../../../ui/kit';
+import { DevolverHitoDialogo } from './DialogosHito';
+import { useEnvio } from './Enlaces';
+import { T, devolverAviso, reconocimientoAyuda, respuestaHitoLinea } from './textos';
+import type { DevolverHitoDatos, SatisfaccionHitoDatos, SeguimientoHito, SeguimientoRespuesta } from './tipos';
+
+/**
+ * Diseño 2027, release 4: the contraparte's answer to a declared hito (PRD 8.3; picture 08b, the card «Tu respuesta
+ * al hito» beside the page). The reconocimiento (required) and «Declarar satisfacción», which closes the hito; or
+ * «Devolver con un comentario», which opens the return pop-up. The page draws this card only for a hito whose view
+ * offers `hito_satisfaccion` (and the return button only when it offers `hito_devolver`); `principal` makes
+ * «Declarar satisfacción» the page's one yellow button.
+ */
+
+export interface RespuestaHitoProps {
+  hito: SeguimientoHito;
+  /** Its number in the promesa's list (1-based). */
+  numero: number;
+  realizadorName: string | null;
+  /** Whether the view offers `hito_devolver` for this hito. */
+  puedeDevolver: boolean;
+  /** «Declarar satisfacción» is the page's yellow button. Default false. */
+  principal?: boolean;
+  onSatisfaccion: (datos: SatisfaccionHitoDatos) => SeguimientoRespuesta;
+  onDevolver: (datos: DevolverHitoDatos) => SeguimientoRespuesta;
+}
+
+export default function RespuestaHito({
+  hito,
+  numero,
+  realizadorName,
+  puedeDevolver,
+  principal = false,
+  onSatisfaccion,
+  onDevolver,
+}: RespuestaHitoProps) {
+  const [text, setText] = useState('');
+  const [missing, setMissing] = useState(false);
+  const [devolverOpen, setDevolverOpen] = useState(false);
+  const envio = useEnvio();
+
+  useEffect(() => {
+    setText('');
+    setMissing(false);
+    envio.setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hito.hito_key]);
+
+  const send = async () => {
+    const value = text.trim();
+    if (value === '') {
+      setMissing(true);
+      return;
+    }
+    if (await envio.enviar(() => onSatisfaccion({ hitoKey: hito.hito_key, reconocimiento: value }))) setText('');
+  };
+
+  return (
+    <Card leading data-testid="respuesta-hito">
+      <CardHeader>
+        <CardTitle as="h2">{T.tuRespuestaHito}</CardTitle>
+      </CardHeader>
+      <CardBody className="space-y-4">
+        <p className="text-sm text-gray-700" data-testid="respuesta-hito-linea">
+          {respuestaHitoLinea(hito, numero, realizadorName)}
+        </p>
+        <Field
+          label={T.reconocimiento}
+          required
+          help={reconocimientoAyuda(realizadorName)}
+          error={missing ? T.reconocimientoRequired : undefined}
+        >
+          <Textarea
+            rows={4}
+            value={text}
+            maxLength={2000}
+            disabled={envio.busy}
+            onChange={(e) => {
+              setText(e.target.value);
+              if (e.target.value.trim() !== '') setMissing(false);
+            }}
+            data-testid="respuesta-hito-texto"
+          />
+        </Field>
+        {envio.error ? (
+          <Notice tone="error" data-testid="respuesta-hito-error">
+            {envio.error}
+          </Notice>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <Button variant={principal ? 'primary' : 'outline'} onClick={send} loading={envio.busy} data-testid="respuesta-hito-satisfaccion">
+            {T.satisfaccion}
+          </Button>
+          {puedeDevolver ? (
+            <Button variant="outline" onClick={() => setDevolverOpen(true)} disabled={envio.busy} data-testid="respuesta-hito-devolver">
+              {T.devolver}
+            </Button>
+          ) : null}
+        </div>
+        {puedeDevolver ? <p className="text-sm text-gray-600">{devolverAviso(realizadorName)}</p> : null}
+      </CardBody>
+      <DevolverHitoDialogo
+        open={devolverOpen}
+        hito={hito}
+        numero={numero}
+        realizadorName={realizadorName}
+        onClose={() => setDevolverOpen(false)}
+        onConfirm={onDevolver}
+      />
+    </Card>
+  );
+}

@@ -947,9 +947,28 @@ async function openFromHome(page: Page, kind: string, title: string, promesaId: 
   await expect(page.getByTestId('promesa')).toBeVisible();
 }
 
-/** The home no longer lists the entry (the act it waited for is done). */
-async function expectNotWaiting(page: Page, kind: string, title: string): Promise<void> {
-  expect((await page.goto(HOME_PATH))?.status(), 'the home').toBe(200);
+/**
+ * What the home is once the act an entry waited for is done: still drawn because the person has something else on it
+ * (`shown`), or not found because nothing is left on it (`empty`: no course, no informe, no diseño they collaborate
+ * in, nothing waiting; pages/diseno/index.tsx answers not found when lib/diseno/reader.ts `isHomeEmpty` holds).
+ * `either` takes both, for a moment the ground does not settle.
+ */
+type HomeAfter = 'shown' | 'empty' | 'either';
+
+/**
+ * The home no longer lists the entry (the act it waited for is done): the home drawn without it, or the home not
+ * found because it is now empty. Any other status fails, and so does the one of the two the caller did not pin.
+ */
+async function expectNotWaiting(page: Page, kind: string, title: string, home: HomeAfter): Promise<void> {
+  const status = (await page.goto(HOME_PATH))?.status();
+  if (home === 'shown') expect(status, 'the home is drawn').toBe(200);
+  else if (home === 'empty') expect(status, 'the home is now empty: not found').toBe(404);
+  else expect([200, 404], 'the home: drawn, or not found because it is now empty').toContain(status);
+  if (status === 404) {
+    await expect(page.getByText(NOT_FOUND_TEXT)).toBeVisible();
+    for (const id of PAGE_IDS) await expect(page.getByTestId(id)).toHaveCount(0);
+    return;
+  }
   await expect(page.getByTestId('diseno-inicio')).toBeVisible();
   await expect(page.locator(`[data-testid="esperan-promesa"][data-kind="${kind}"]`).filter({ hasText: title })).toHaveCount(0);
 }
@@ -1412,7 +1431,8 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     await expect(luciaHito.getByTestId('seguimiento-hito-reconocimiento')).toContainText(`«${HITO_RECONOCIMIENTO}»`);
     await expect(lucia.getByTestId('seguimiento-hitos-cuenta')).toHaveText('1 de 2 cerrados');
     expect((await hitoNamed(p1, HITO_UNO)).state).toBe('cerrado');
-    await expectNotWaiting(lucia, 'hito', hitoWaits);
+    // Lucía is only a contraparte here, and of three promesas «Prometida» with nothing else declared: her home is empty.
+    await expectNotWaiting(lucia, 'hito', hitoWaits, 'empty');
 
     // Event 13 «reconocido»: the realizador with its e-mail, the audience with a notice, nobody else.
     const recognised = (r: NoticeRow) => r.event_no === 13 && r.occurrence.startsWith(`hito:${hito1.key}:`) && r.occurrence.includes(':hito_satisfaccion:');
@@ -1477,7 +1497,8 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     await expect(raulCondicion.getByTestId('alerta-condicion')).toHaveAttribute('data-alerta', 'resolved');
     await expect(raulCondicion.getByTestId('alerta-tu-respuesta')).toHaveCount(0);
     expect((await condicionesOf(p1))[0].alert).toBe('resolved');
-    await expectNotWaiting(raul, 'alerta', alertWaits);
+    // Raúl is only the provider of one condición, already answered and its alert resolved: his home is empty.
+    await expectNotWaiting(raul, 'alerta', alertWaits, 'empty');
 
     // Marta reads the state.
     await openPromesa(marta, p1);
@@ -1611,7 +1632,8 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     expect(await promesaRow(p1)).toMatchObject({ state: 'prometida', fecha: '2027-11-26' });
     expect((await renegotiationStatuses(p1)).find((t) => t.id === t4)?.status).toBe('abandoned');
     expect((await ledger()).filter((r) => r.occurrence.startsWith(`reneg:${t4}:`))).toEqual([]);
-    await expectNotWaiting(lucia, 'renegociacion', renegotiationWaits);
+    // The withdrawn round was the one thing that waited for Lucía (the three promesas are «Prometida», no hito declared).
+    await expectNotWaiting(lucia, 'renegociacion', renegotiationWaits, 'empty');
   });
 
   test('S15b S22 cumplimiento and satisfacción: not offered with a hito open; every field required; Lucía declares satisfacción: «Cumplida»; Carla reads the closing and leaves a reconocimiento; event 19', async ({
@@ -1690,7 +1712,8 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     await expect(lucia.getByTestId('promesa-estado')).toContainText('Cumplida');
     await expect(lucia.getByTestId('satisfaccion-cierre')).toHaveCount(0);
     expect((await promesaRow(p1))?.state).toBe('cumplida');
-    await expectNotWaiting(lucia, 'cumplimiento', cumplimientoWaits);
+    // The first promesa is «Cumplida»; the second and third are «Prometida» with their hitos not declared: nothing waits.
+    await expectNotWaiting(lucia, 'cumplimiento', cumplimientoWaits, 'empty');
 
     // Event 19 «satisfacción»: the realizador with its e-mail, the audience with a notice, nobody else.
     const satisfied = (r: NoticeRow) => r.event_no === 19 && r.occurrence === `satis:${p1}`;

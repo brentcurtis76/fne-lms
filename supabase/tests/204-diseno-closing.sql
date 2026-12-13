@@ -455,7 +455,9 @@ INSERT INTO k VALUES
   ('HX', '20400000-0000-4000-8000-0000000000ef'),
   ('TE', '20400000-0000-4000-8000-00000000e001'), ('SN', '20400000-0000-4000-8000-00000000f001'),
   ('MOD1', '20400000-0000-4000-8000-000000000a01'), ('MOD2', '20400000-0000-4000-8000-000000000a02'),
-  ('I1', '20400000-0000-4000-8000-000000000b01'), ('I2', '20400000-0000-4000-8000-000000000b02');
+  ('I1', '20400000-0000-4000-8000-000000000b01'), ('I2', '20400000-0000-4000-8000-000000000b02'),
+  ('SN2', '20400000-0000-4000-8000-00000000f002'),
+  ('MOD1b', '20400000-0000-4000-8000-000000000a03'), ('MOD2b', '20400000-0000-4000-8000-000000000a04');
 -- School C's year: that of the date twenty days from today (Chile); school
 -- D's: that of yesterday, and yesterday as its promesa's date when it is a
 -- date from 2027 on (none is while the test runs in 2026: the side after the
@@ -559,7 +561,10 @@ VALUES
    'Las rúbricas', 'Otro calendario', 'proposed');
 
 -- The registros of today's 5 BASICO A (Evaluación): one completed before K1
--- was made (its level would be 4), one after (level 2).
+-- was made (its level would be 4), one after (level 2). Each is of its own
+-- snapshot of the template (204.1 and 204.2, the same modules by name), as
+-- a course holds one live instance per snapshot
+-- (assessment_instances_course_snapshot_active_key).
 UPDATE public.diseno_promesa SET made_at = now() - interval '20 days' WHERE id = pg_temp.k('K1');
 INSERT INTO public.assessment_templates (id, area, version, name, status, grade_id) VALUES
   (pg_temp.k('TE'), 'evaluacion', '204.1', 'D27C Evaluación (pgTAP 204)', 'published', 920490);
@@ -570,21 +575,28 @@ INSERT INTO public.assessment_template_snapshots (id, template_id, version, snap
        jsonb_build_object('id', pg_temp.k('MOD1'), 'name', 'Construcción de rúbricas', 'display_order', 1, 'indicators', '[]'::jsonb),
        jsonb_build_object('id', pg_temp.k('MOD2'), 'name', 'Retroalimentación oportuna', 'display_order', 2,
                           'indicators', '[]'::jsonb))))),
-   '2026-02-01T12:00:00Z');
+   '2026-02-01T12:00:00Z'),
+  (pg_temp.k('SN2'), pg_temp.k('TE'), '204.2', jsonb_build_object('objectives', jsonb_build_array(jsonb_build_object(
+     'id', gen_random_uuid(), 'name', 'Diseño de la evaluación', 'display_order', 1,
+     'modules', jsonb_build_array(
+       jsonb_build_object('id', pg_temp.k('MOD1b'), 'name', 'Construcción de rúbricas', 'display_order', 1, 'indicators', '[]'::jsonb),
+       jsonb_build_object('id', pg_temp.k('MOD2b'), 'name', 'Retroalimentación oportuna', 'display_order', 2,
+                          'indicators', '[]'::jsonb))))),
+   '2026-06-01T12:00:00Z');
 INSERT INTO public.assessment_instances
   (id, template_snapshot_id, school_id, course_structure_id, transformation_year, status, assigned_at, completed_at)
 VALUES
   (pg_temp.k('I1'), pg_temp.k('SN'), 920401, pg_temp.k('ST5'), 2, 'completed', now() - interval '40 days',
    now() - interval '30 days'),
-  (pg_temp.k('I2'), pg_temp.k('SN'), 920401, pg_temp.k('ST5'), 2, 'completed', now() - interval '15 days',
+  (pg_temp.k('I2'), pg_temp.k('SN2'), 920401, pg_temp.k('ST5'), 2, 'completed', now() - interval '15 days',
    now() - interval '10 days');
 INSERT INTO public.assessment_instance_results (instance_id, module_scores, calculated_at) VALUES
   (pg_temp.k('I1'), jsonb_build_array(jsonb_build_object('moduleId', pg_temp.k('MOD1'), 'moduleName', 'x', 'moduleScore', 100,
                                                          'moduleWeight', 1, 'indicators', '[]'::jsonb)),
    now() - interval '30 days'),
-  (pg_temp.k('I2'), jsonb_build_array(jsonb_build_object('moduleId', pg_temp.k('MOD1'), 'moduleName', 'x', 'moduleScore', 50,
+  (pg_temp.k('I2'), jsonb_build_array(jsonb_build_object('moduleId', pg_temp.k('MOD1b'), 'moduleName', 'x', 'moduleScore', 50,
                                                          'moduleWeight', 1, 'indicators', '[]'::jsonb),
-                                      jsonb_build_object('moduleId', pg_temp.k('MOD2'), 'moduleName', 'y', 'moduleScore', 100,
+                                      jsonb_build_object('moduleId', pg_temp.k('MOD2b'), 'moduleName', 'y', 'moduleScore', 100,
                                                          'moduleWeight', 1, 'indicators', '[]'::jsonb)),
    now() - interval '10 days');
 

@@ -976,11 +976,19 @@ SELECT ok(pg_temp.q('carla', 'SELECT answer_comment FROM public.diseno_condicion
   '... nor can she read it from the table');
 -- Release 4, first part (20261214100000): in «Prometida» Marta may also
 -- realise it; alerta_condicion is listed once per agreed condición (each
--- entry carries its condicion_id; P1 has two), the others once.
+-- entry carries its condicion_id; P1 has two), the others once. Closing part
+-- (20261214100100): Lucía, the contraparte, is offered abrir_reclamo only
+-- once P1's agreed date (2027-11-30, a date of the promesa's year, so it
+-- cannot be set later for good) has passed, Chile time; her expected list is
+-- worked out from that date, so the assertion holds on either side of it.
 SELECT is(pg_temp.puede_all(ARRAY['marta', 'lucia', 'raul', 'bruno', 'carla', 'ana', 'sofia', 'nora'], 'P1'),
   ARRAY['marta:alerta_condicion,alerta_condicion,avance,declarar_hito,dicha_ante_claustro,renegociar,revocar',
-        'lucia:', 'raul:', 'bruno:', 'carla:', 'ana:', 'sofia:', 'nora:'],
-  'in «Prometida» only Marta may act: revoke, and the realising acts of release 4 (an alert per condición)');
+        'lucia:' || (SELECT CASE WHEN t.fecha < (now() AT TIME ZONE 'America/Santiago')::date
+                                 THEN 'abrir_reclamo' ELSE '' END
+                       FROM public.diseno_promesa p JOIN public.diseno_promesa_terms t ON t.id = p.current_terms_id
+                      WHERE p.id = pg_temp.k('P1') AND t.fecha = '2027-11-30'),
+        'raul:', 'bruno:', 'carla:', 'ana:', 'sofia:', 'nora:'],
+  'in «Prometida» only Marta may act: revoke, and the realising acts of release 4 (an alert per condición); Lucía may open a reclamo only once the agreed date has passed');
 SELECT is(pg_temp.q_all(ARRAY['diego', 'hugo', 'mario'], format('SELECT public.diseno_promesas_of(%L)::text', pg_temp.k('d5'))),
   ARRAY['diego:<null>', 'hugo:<null>', 'mario:<null>'], 'S11b: the promesas of the 5 BASICO A: nothing for them');
 SELECT is(pg_temp.q_all(ARRAY['marta', 'carla', 'ana'], format(

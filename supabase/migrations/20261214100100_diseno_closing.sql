@@ -1576,7 +1576,7 @@ BEGIN
     v_nivel := (v_val #>> '{}')::smallint;
     v_ev := v_payload -> 'evidence_links';
     IF v_ev IS NULL OR jsonb_typeof(v_ev) = 'null'
-       OR CASE WHEN jsonb_typeof(v_ev) = 'array' THEN jsonb_array_length(v_ev) = 0 ELSE false END THEN
+       OR (CASE WHEN jsonb_typeof(v_ev) = 'array' THEN jsonb_array_length(v_ev) = 0 ELSE false END) THEN
       RAISE EXCEPTION 'links_required' USING ERRCODE = '22023';
     END IF;
     IF NOT public.diseno_links_valid(v_ev, false) THEN
@@ -1584,7 +1584,7 @@ BEGIN
     END IF;
     v_mat := v_payload -> 'material_legado';
     IF v_mat IS NULL OR jsonb_typeof(v_mat) = 'null'
-       OR CASE WHEN jsonb_typeof(v_mat) = 'array' THEN jsonb_array_length(v_mat) = 0 ELSE false END THEN
+       OR (CASE WHEN jsonb_typeof(v_mat) = 'array' THEN jsonb_array_length(v_mat) = 0 ELSE false END) THEN
       RAISE EXCEPTION 'material_required' USING ERRCODE = '22023';
     END IF;
     IF NOT public.diseno_links_valid(v_mat, true) THEN

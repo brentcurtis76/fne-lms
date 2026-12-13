@@ -7,6 +7,7 @@ import RutaCurso from './ruta/RutaCurso';
 import PersonasCurso from './personas/PersonasCurso';
 import Conversacion from './conversacion/Conversacion';
 import PromesasCurso from './curso/PromesasCurso';
+import Cierres from './legado/Cierres';
 import {
   ASIDE_LABEL,
   CURSO_VISTAS,
@@ -83,16 +84,26 @@ export function LegadoLector({ legado, subjectKind }: LegadoLectorProps) {
   );
 }
 
+/**
+ * The tab «Legado»: release 2's informe (or its empty state) and, from release 4, below it how last year's promesas
+ * of the course closed (`legado/Cierres`, which draws nothing unless its reader returns closings, so without them
+ * the tab is exactly as before).
+ */
 function LegadoTab({ page }: { page: DisenoPage }) {
-  return page.legado ? (
-    <LegadoLector legado={page.legado} subjectKind={page.subjectKind} />
-  ) : (
-    <EmptyState
-      headingLevel={2}
-      title="Este curso aún no tiene legado"
-      description="Cuando se cargue el informe 2026 de este curso, lo leerás aquí."
-      data-testid="curso-sin-legado"
-    />
+  return (
+    <>
+      {page.legado ? (
+        <LegadoLector legado={page.legado} subjectKind={page.subjectKind} />
+      ) : (
+        <EmptyState
+          headingLevel={2}
+          title="Este curso aún no tiene legado"
+          description="Cuando se cargue el informe 2026 de este curso, lo leerás aquí."
+          data-testid="curso-sin-legado"
+        />
+      )}
+      <Cierres disenoId={page.disenoId} />
+    </>
   );
 }
 

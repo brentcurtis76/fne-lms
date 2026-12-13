@@ -2,27 +2,25 @@ import React from 'react';
 import { Badge, Button, Card, CardBody, CardHeader } from '../../../ui/kit';
 import type { DisenoEsperan, DisenoEsperaComentarios, DisenoEsperaPromesa } from '../../../../lib/diseno/inicio/shapes';
 import { momentText } from '../archivo';
-import { comentariosLine, delSubject, paraSubject, pendientesLine } from './textos';
+import { comentariosLine, delSubject, esperaWords, pendientesLine } from './textos';
 
 /**
- * «Diseño 2027», release 3: the block «Esperan tu respuesta» of the home. The promesas that wait for the person
- * (as their contraparte, or as the person named in a condición), each a link to the promesa's page, where the
- * person answers; and, per diseño a cargo, the comments of others still open, a link to the diseño. Nothing is
- * answered here: the answer is given on the promesa's own page. Not drawn when there is nothing.
+ * «Diseño 2027», releases 3 and 4: the block «Esperan tu respuesta» of the home. The promesas that wait for the
+ * person (as their contraparte, or as the person named in a condición), each a link to the promesa's page, where the
+ * person answers: a proposal (release 3), and from release 4 a renegotiation, a hito or the promesa declared
+ * fulfilled, a condición said not met, a reparación (the words by kind are in `textos.ts`); and, per diseño a cargo,
+ * the comments of others still open, a link to the diseño. Nothing is answered here: the answer is given on the
+ * promesa's own page. Not drawn when there is nothing. An answer with proposals only draws exactly as release 3.
  */
 
 function PromesaItem({ item }: { item: DisenoEsperaPromesa }) {
-  const when = momentText(item.since);
-  const provider = item.as === 'provider';
-  const title = provider
-    ? `${item.realizadorName} necesita algo de ti: «${item.condicionTexto ?? ''}»`
-    : `${item.realizadorName} te propone una promesa: «${item.practicaName}»`;
-  const line = provider
-    ? `Es una condición de una promesa suya ${paraSubject(item.subjectLabel, item.subjectKind)}. Si respondes «Cuenta conmigo», ${item.realizadorName} podrá contar con tu aporte para cumplirla.`
-    : `Eres su contraparte ${paraSubject(item.subjectLabel, item.subjectKind)}. Léela y acéptala, o devuélvela con un comentario.`;
-  const since = when ? (provider ? `Te lo pidió el ${when}` : `Te la envió el ${when}`) : null;
+  const { title, line, since } = esperaWords(item, momentText(item.since));
   return (
-    <li data-testid="esperan-promesa" className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between">
+    <li
+      data-testid="esperan-promesa"
+      data-kind={item.kind === 'propuesta' ? undefined : item.kind}
+      className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between"
+    >
       <div className="min-w-0">
         <h3 className="text-base font-semibold text-gray-900">{title}</h3>
         <p className="mt-1 text-sm text-gray-700">{line}</p>
@@ -80,7 +78,7 @@ export default function EsperanTuRespuesta({ esperan }: { esperan: DisenoEsperan
         <CardBody>
           <ul className="divide-y divide-gray-200">
             {esperan.promesas.map((item) => (
-              <PromesaItem key={`${item.promesaId}-${item.as}-${item.condicionId ?? ''}`} item={item} />
+              <PromesaItem key={`${item.promesaId}-${item.kind}-${item.as}-${item.condicionId ?? ''}-${item.hitoKey ?? ''}`} item={item} />
             ))}
             {esperan.comentarios.map((item) => (
               <ComentariosItem key={item.disenoId} item={item} />

@@ -9,7 +9,9 @@ import {
   CardHeader,
   CardTitle,
   ConfirmDialog,
+  Dialog,
   Field,
+  Input,
   Notice,
   PageHeader,
   Textarea,
@@ -26,28 +28,68 @@ import type { Level } from '../../../../lib/diseno/shared';
 import {
   actOnPromesa,
   fetchPromesaView,
+  promesaApi,
   promesaEditHref,
   promesaPageHref,
-  type PromesaActName,
   type PromesaActRequest,
   type PromesaCondicionView,
+  type PromesaLinkInput,
   type PromesaOffer,
+  type PromesaOfferName,
   type PromesaView,
 } from '../../../../lib/diseno/promesas/client';
+import { isRow, requestDiseno, type DisenoClientResult } from '../../../../lib/diseno/contrapartes/client';
+import {
+  AvanceFormulario,
+  AvancesLista,
+  CartaGantt,
+  HitosLista,
+  RespuestaHito,
+  type SeguimientoEnlace,
+  type SeguimientoRespuesta,
+} from '../seguimiento';
+import {
+  AbrirReclamo,
+  AvisoReclamo,
+  BotonDeclararCumplimiento,
+  CierrePromesa,
+  DeclararCumplimiento,
+  NaceDe,
+  NuevaPromesaCaja,
+  Reconocimientos,
+  RegistroPosterior,
+  ReparacionForm,
+  RespuestaReparacion,
+  SatisfaccionCierre,
+} from '../cierre';
+import {
+  AlertaCondicion,
+  RenegociacionPropuesta,
+  RenegociarPromesa,
+  type TerminosVigentes,
+} from '../renegociacion';
 import { momentText } from '../archivo';
 import Conversacion, { type ConversacionParte } from '../conversacion/Conversacion';
 import RevocarPromesa from './RevocarPromesa';
 import {
-  ACT_DONE,
   ACT_FAILED,
   ACT_LABELS,
+  BUSY_TEXT,
+  CLAUSTRO,
   COMMENT_REQUIRED,
+  CUMPLIMIENTO_ESPERA_HITOS,
+  R4_LABELS,
+  RECONOCIMIENTO_DONE,
+  RETIRAR_RENEGOCIACION,
+  actoHecho,
+  claustroFueraDelAno,
   diaTexto,
   frase,
   hitoFechas,
   historiaLinea,
   historiaOrdenada,
   primerNombre,
+  reclamoPlazoTexto,
   sujetoCorto,
 } from './textos';
 
@@ -60,7 +102,16 @@ import {
  * The acts are EXACTLY those of the view's `puede`, each a button with the PRD's words; 'editar' is a quiet link to
  * the form, never a button. One yellow button at most. The page decides nobody's part: a collaborator, the audience
  * or a consultor get a view with nothing offered, so nothing is drawn. After an act the page reads the view again; a
- * refusal shows the route's sentence (a 409 also reads the view again). Nothing of release 4 is drawn.
+ * refusal shows the route's sentence (a 409 also reads the view again).
+ *
+ * Release 4 (R4 contract sections 3 and 4; pictures 06, 08b, 09a, 10): every piece is drawn ONLY when the view
+ * carries its key, and its buttons only where `puede` offers the act: the Carta Gantt, the hitos with their pop-ups
+ * and the avances (key `avances`, from «Prometida» on; a draft keeps the plain list); the renegotiation (key
+ * `renegociacion`) and each condición's alert (its `alert_state`); the closing, reclamo and reparación (key `cierre`
+ * or `reclamo`), the reconocimientos (`reconocimientos`, `puede_reconocer`), «Registro posterior», «Nace de», and
+ * the date «Dicha ante el claustro» (offered with `avances`). A release-3 answer carries none of these keys and
+ * draws the page exactly as before, even when its `puede` lists an act of release 4. The words of a reclamo or a
+ * reparación are drawn only when the view carries them. One yellow button at a time (`principalDe`).
  */
 
 export interface PromesaPaginaProps {
@@ -78,6 +129,141 @@ export function actoPrincipal(puede: PromesaOffer[]): string | null {
   if (puede.some((o) => o.act === 'aceptar')) return 'aceptar';
   const cuenta = puede.find((o) => o.act === 'cuenta_conmigo' && o.condicion_id);
   return cuenta ? `cuenta_conmigo:${cuenta.condicion_id}` : null;
+}
+
+/** `run`'s mark: the piece's own window shows the refusal. */
+const PROPIA = '__propia';
+
+const EN_MARCHA_NO: readonly string[] = ['borrador', 'propuesta', 'devuelta'];
+
+/** The view carries release 4's realising keys (part D1 of the database). */
+export function tieneSeguimiento(view: PromesaView): boolean {
+  return view.avances !== undefined;
+}
+
+/** The view carries release 4's closing keys (part D2 of the database). */
+export function tieneCierre(view: PromesaView): boolean {
+  return view.cierre !== undefined || view.reclamo !== undefined;
+}
+
+/** The Gantt, the hitos with their states and the avances: from «Prometida» on, when the view carries them. */
+export function enMarcha(view: PromesaView): boolean {
+  return tieneSeguimiento(view) && !EN_MARCHA_NO.includes(view.state);
+}
+
+/** «Declarar cumplimiento» waits while a hito is not closed (the narrower option; R4-DECISIONS doubt 12). */
+export function hitosAbiertos(view: Pick<PromesaView, 'hitos'>): boolean {
+  return view.hitos.some((h) => h.state !== 'cerrado');
+}
+
+const ofrece = (puede: PromesaOffer[], act: PromesaOfferName) => puede.some((o) => o.act === act && !o.condicion_id && !o.hito_key && !o.avance_id);
+
+/**
+ * The one yellow button of the page: release 3's choice first (`actoPrincipal`), then, among the pieces of release 4
+ * the view draws: the renegotiation's answer (that piece paints its own), the promesa's satisfacción, the answer to
+ * a reparación, the reparación, the new promesa, the first hito waiting for the contraparte, the first alert waiting
+ * for its provider, «Declarar cumplimiento» when every hito is closed, «Dar cuenta de un avance».
+ */
+export function principalDe(view: PromesaView): string | null {
+  const r3 = actoPrincipal(view.puede);
+  const puede = view.puede;
+  if (view.renegociacion) {
+    const reneg = view.renegociacion;
+    if (ofrece(puede, 'aceptar_renegociacion')) return 'renegociacion';
+    if (reneg.condiciones.some((c) => puede.some((o) => o.act === 'cuenta_conmigo' && o.condicion_id === c.condicion_id))) return 'renegociacion';
+  }
+  if (r3) return r3;
+  if (tieneCierre(view)) {
+    if (view.state === 'cumplimiento_declarado' && ofrece(puede, 'declarar_satisfaccion')) return 'satisfaccion';
+    if (ofrece(puede, 'aceptar_reparacion')) return 'respuesta_reparacion';
+    if (ofrece(puede, 'proponer_reparacion')) return 'reparacion';
+    if (ofrece(puede, 'nueva_promesa')) return 'nueva_promesa';
+  }
+  if (enMarcha(view)) {
+    const hito = view.hitos.find((h) => puede.some((o) => o.act === 'hito_satisfaccion' && o.hito_key === h.hito_key));
+    if (hito) return `hito:${hito.hito_key}`;
+  }
+  if (tieneSeguimiento(view)) {
+    const alerta = view.condiciones.find(
+      (c) => c.alert_state !== undefined && puede.some((o) => o.act === 'responder_alerta' && o.condicion_id === c.condicion_id)
+    );
+    if (alerta) return `alerta:${alerta.condicion_id}`;
+  }
+  if (tieneCierre(view) && ofrece(puede, 'declarar_cumplimiento') && !hitosAbiertos(view)) return 'cumplimiento';
+  if (tieneSeguimiento(view) && ofrece(puede, 'avance')) return 'avance';
+  return null;
+}
+
+/** A link list as an act sends it: an empty name is left out. */
+function enlaces(links: SeguimientoEnlace[] | null | undefined): PromesaLinkInput[] {
+  return (links ?? []).map((l) => (l.label ? { url: l.url, label: l.label } : { url: l.url }));
+}
+
+/** POST /api/diseno/promesas/<id>/reconocimientos (R4 contract section 5): `{texto, hitoKey}` → `{reconocimiento_id}`. */
+function dejarReconocimiento(promesaId: string, texto: string, hitoKey: string | null): Promise<DisenoClientResult<{ reconocimiento_id: string }>> {
+  return requestDiseno(`${promesaApi(promesaId)}/reconocimientos`, { method: 'POST', body: { texto, hitoKey } }, (body) =>
+    isRow(body) && typeof body.reconocimiento_id === 'string' ? { reconocimiento_id: body.reconocimiento_id } : null
+  );
+}
+
+/** The pop-up of «Dicha ante el claustro»: one date of the promesa's year. */
+function ClaustroDialogo({
+  open,
+  year,
+  inicial,
+  busy,
+  error,
+  onClose,
+  onConfirm,
+}: {
+  open: boolean;
+  year: number;
+  inicial: string | null;
+  busy: boolean;
+  error: string | null;
+  onClose: () => void;
+  onConfirm: (fecha: string) => void;
+}) {
+  const [fecha, setFecha] = useState(inicial ?? '');
+  const [propio, setPropio] = useState<string | null>(null);
+  const guardar = () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || fecha.slice(0, 4) !== String(year)) {
+      setPropio(claustroFueraDelAno(year));
+      return;
+    }
+    setPropio(null);
+    onConfirm(fecha);
+  };
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={CLAUSTRO.titulo}
+      description={CLAUSTRO.descripcion}
+      data-testid="claustro-dialogo"
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose} disabled={busy} data-testid="claustro-cancelar">
+            {CLAUSTRO.cancelar}
+          </Button>
+          <Button variant="primary" onClick={guardar} loading={busy} data-testid="claustro-guardar">
+            {CLAUSTRO.guardar}
+          </Button>
+        </>
+      }
+    >
+      <Field label={CLAUSTRO.campo} error={propio ?? error ?? undefined}>
+        <Input
+          type="date"
+          value={fecha}
+          min={`${year}-01-01`}
+          max={`${year}-12-31`}
+          onChange={(event: React.ChangeEvent<HTMLInputElement>) => setFecha(event.target.value)}
+          data-testid="claustro-fecha"
+        />
+      </Field>
+    </Dialog>
+  );
 }
 
 /** The parts of the promesa a comment may point at (the select «Sobre» of the comments). */
@@ -170,7 +356,11 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [revocarOpen, setRevocarOpen] = useState(false);
   const [revocarError, setRevocarError] = useState<string | null>(null);
-  const [confirmar, setConfirmar] = useState<'eliminar' | 'retirar' | null>(null);
+  const [confirmar, setConfirmar] = useState<'eliminar' | 'retirar' | 'retirar_renegociacion' | null>(null);
+  /** The page's own pop-ups of release 4 (the seguimiento pop-ups and the alert's own their state). */
+  const [ventana, setVentana] = useState<'renegociar' | 'cumplimiento' | 'reclamo' | 'avance' | 'claustro' | null>(null);
+  /** A refusal shown inside the piece that sent the act (release 4). */
+  const [piezaError, setPiezaError] = useState<{ pieza: string; text: string } | null>(null);
   const [respuesta, setRespuesta] = useState('');
   const [respuestaError, setRespuestaError] = useState<string | null>(null);
   const [comentarios, setComentarios] = useState<Record<string, string>>({});
@@ -178,10 +368,10 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
 
   const subject = sujetoCorto(view);
   const realizador = primerNombre(view.realizador_name);
-  const offered = (act: PromesaActName) => view.puede.some((o) => o.act === act && !o.condicion_id);
+  const offered = (act: PromesaOfferName) => view.puede.some((o) => o.act === act && !o.condicion_id);
   const providerOffers = (condicionId: string) =>
     view.puede.filter((o) => (o.act === 'cuenta_conmigo' || o.act === 'no_puedo') && o.condicion_id === condicionId);
-  const principal = actoPrincipal(view.puede);
+  const principal = principalDe(view);
   const editar = view.puede.some((o) => o.act === 'editar');
   const respondeContraparte = offered('aceptar') || offered('devolver');
   /** She has accepted and only the return is still offered (the same signal as the «te propone» notice). */
@@ -194,40 +384,89 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
     else setAviso({ tone: 'error', text: result.kind === 'refused' ? result.message : result.message ?? LOAD_FAILED });
   };
 
-  const run = async (request: PromesaActRequest, key: string) => {
-    if (busy) return;
+  /**
+   * One act, then the view read again. `pieza` names the release-4 piece that shows a refusal itself (its window
+   * stays open); `PROPIA` = the piece's own window shows the returned sentence. Returns null when done (or when the
+   * promesa changed meanwhile: the page then says so and reads the view again), else the sentence.
+   */
+  const run = async (request: PromesaActRequest, key: string, pieza?: string): Promise<string | null> => {
+    if (busy) return BUSY_TEXT;
     setBusy(key);
     setAviso(null);
     setRevocarError(null);
+    setPiezaError(null);
     const result = await actOnPromesa(view, request);
     if (result.kind === 'ok') {
       if (result.data.deleted) {
         setBusy(null);
         void router.push(`/diseno/${encodeURIComponent(view.diseno_id)}`);
-        return;
+        return null;
+      }
+      if (request.act === 'nueva_promesa' && result.data.nueva_promesa_id) {
+        setBusy(null);
+        void router.push(promesaPageHref(result.data.nueva_promesa_id));
+        return null;
       }
       setRevocarOpen(false);
       setConfirmar(null);
+      setVentana(null);
       setRespuesta('');
       setComentarios({});
-      setAviso({ tone: 'success', text: ACT_DONE[request.act] });
+      setAviso({ tone: 'success', text: actoHecho(request.act) });
       await reload();
     } else if (result.kind === 'refused' && result.status === 409) {
       setRevocarOpen(false);
       setConfirmar(null);
+      setVentana(null);
       setAviso({ tone: 'warning', text: result.message });
       await reload();
     } else {
       const text = result.kind === 'refused' ? result.message : result.kind === 'failed' ? result.message ?? ACT_FAILED : ACT_FAILED;
       if (request.act === 'revocar') {
         setRevocarError(text);
+      } else if (pieza === PROPIA) {
+        // The piece's own window shows it.
+      } else if (pieza) {
+        setConfirmar(null);
+        setPiezaError({ pieza, text });
       } else {
         setConfirmar(null);
         setAviso({ tone: 'error', text });
       }
       if (result.kind === 'not_found') await reload();
+      setBusy(null);
+      return text;
     }
     setBusy(null);
+    return null;
+  };
+
+  /** The seguimiento pieces' callbacks: their windows show the sentence and close on null. */
+  const seg = (request: PromesaActRequest, key: string): SeguimientoRespuesta => run(request, key, PROPIA);
+
+  const errorDe = (pieza: string): string | null => (piezaError?.pieza === pieza ? piezaError.text : null);
+
+  const reconocer = async (texto: string, hitoKey: string | null): Promise<boolean> => {
+    if (busy) return false;
+    const pieza = `reconocimiento:${hitoKey ?? 'promesa'}`;
+    setBusy(pieza);
+    setAviso(null);
+    setPiezaError(null);
+    const result = await dejarReconocimiento(view.promesa_id, texto, hitoKey);
+    let done = false;
+    if (result.kind === 'ok') {
+      setAviso({ tone: 'success', text: RECONOCIMIENTO_DONE });
+      done = true;
+      await reload();
+    } else if (result.kind === 'refused' && result.status === 409) {
+      setAviso({ tone: 'warning', text: result.message });
+      await reload();
+    } else {
+      setPiezaError({ pieza, text: result.kind === 'refused' ? result.message : result.kind === 'failed' ? result.message ?? ACT_FAILED : ACT_FAILED });
+      if (result.kind === 'not_found') await reload();
+    }
+    setBusy(null);
+    return done;
   };
 
   if (gone) {
@@ -269,8 +508,65 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
     void run(text ? { act: 'cuenta_conmigo', condicionId, comment: text } : { act: 'cuenta_conmigo', condicionId }, `cuenta_conmigo:${condicionId}`);
   };
 
+  // Release 4: each piece only when the view carries its key (a release-3 answer draws nothing of it).
+  const seguimiento = tieneSeguimiento(view);
+  const cierreOn = tieneCierre(view);
+  const marcha = enMarcha(view);
+  const puedeAvance = seguimiento && offered('avance');
+  const puedeRenegociar = seguimiento && view.renegociacion !== undefined && offered('renegociar');
+  const puedeClaustro = seguimiento && offered('dicha_ante_claustro');
+  const puedeCumplimiento = cierreOn && offered('declarar_cumplimiento');
+  const reclamoPorPlazo = cierreOn && (view.state === 'prometida' || view.state === 'en_renegociacion') && offered('abrir_reclamo');
+  const satisfaccionOn = cierreOn && view.state === 'cumplimiento_declarado' && (offered('declarar_satisfaccion') || offered('abrir_reclamo'));
+  const hitoEspera = marcha ? view.hitos.find((h) => view.puede.some((o) => o.act === 'hito_satisfaccion' && o.hito_key === h.hito_key)) ?? null : null;
+  const reparaciones = [...(view.reclamo?.reparaciones ?? [])].sort((a, b) => (a.round_no ?? 0) - (b.round_no ?? 0));
+  const ultimaReparacion = reparaciones.length > 0 ? reparaciones[reparaciones.length - 1] : null;
+  const vigentes: TerminosVigentes = {
+    nivel_partida: view.nivel_partida,
+    nivel_prometido: view.nivel_prometido,
+    fecha: view.fecha,
+    evidencia: view.evidencia,
+    condiciones: view.condiciones.map((c) => ({
+      condicion_key: c.condicion_key,
+      texto: c.texto,
+      provider_id: c.provider_id ?? null,
+      provider_name: c.provider_name,
+    })),
+    hitos: view.hitos.map((h) => ({
+      hito_key: h.hito_key,
+      nombre: h.nombre,
+      mes_inicio: h.mes_inicio,
+      fecha_fin: h.fecha_fin,
+      evidencia: h.evidencia,
+      state: h.state,
+    })),
+  };
+  const hitosCerrados = view.hitos.filter((h) => h.state === 'cerrado').length;
+  const hitosDato =
+    view.hitos.length === 0 ? null : marcha ? `${hitosCerrados} de ${view.hitos.length} cerrados` : String(view.hitos.length);
+  const reconocimientosOn = view.reconocimientos !== undefined;
+  const hitosReconocibles = reconocimientosOn
+    ? view.hitos
+        .map((h, i) => ({ hito: h, numero: i + 1 }))
+        .filter(
+          ({ hito }) =>
+            (view.reconocimientos ?? []).some((r) => r.hito_key === hito.hito_key) ||
+            (view.puede_reconocer?.hito_keys ?? []).includes(hito.hito_key)
+        )
+    : [];
+  const reconocimientosPromesa =
+    reconocimientosOn && ((view.reconocimientos ?? []).some((r) => r.hito_key === null) || view.puede_reconocer?.promesa === true);
+
   const realizadorActs =
-    offered('proponer') || editar || offered('retirar') || offered('revocar') || offered('eliminar');
+    offered('proponer') ||
+    editar ||
+    offered('retirar') ||
+    offered('revocar') ||
+    offered('eliminar') ||
+    puedeAvance ||
+    puedeRenegociar ||
+    puedeClaustro ||
+    puedeCumplimiento;
   const historia = historiaOrdenada(view.historia);
   const apoyoInfo = view.en_apoyo_de ? promesaStateInfo(view.en_apoyo_de.state) : null;
   const descripcion = [view.via_name ? `Vía ${view.via_name}` : null, view.proceso_name, view.realizador_name ? `${subject}, a cargo de ${view.realizador_name}` : subject]
@@ -292,6 +588,7 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
           responder.
         </Notice>
       ) : null}
+      {cierreOn && view.state === 'en_reclamo' ? <AvisoReclamo /> : null}
       {respondeContraparte && !view.contraparte_accepted ? (
         <Notice tone="warning" data-testid="promesa-te-propone">
           {`${realizador ?? 'La persona a cargo'} te propone esta promesa. Queda hecha cuando tú la aceptes y cada condición tenga un «Cuenta conmigo».`}
@@ -310,13 +607,17 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
             <CardBody className="space-y-4">
               <Frase view={view} />
               <Niveles partida={view.nivel_partida} prometido={view.nivel_prometido} testId="promesa-niveles" />
+              {view.registro_posterior !== undefined ? <RegistroPosterior registro={view.registro_posterior} /> : null}
               <dl className="grid grid-cols-2 gap-3 border-t border-gray-200 pt-3 sm:grid-cols-4">
                 <Dato label="Hecha" value={momentText(view.made_at)} testId="dato-hecha" />
                 <Dato label="Propuesta" value={view.made_at ? null : momentText(view.proposed_at)} testId="dato-propuesta" />
                 <Dato label="Dicha ante el claustro" value={diaTexto(view.dicha_ante_claustro)} testId="dato-claustro" />
                 <Dato label="Para cuándo" value={diaTexto(view.fecha)} testId="dato-fecha" />
                 <Dato label="Revocada" value={view.state === 'revocada' ? momentText(view.closed_at) : null} testId="dato-revocada" />
-                <Dato label="Hitos" value={view.hitos.length > 0 ? String(view.hitos.length) : null} testId="dato-hitos" />
+                <Dato label="Hitos" value={hitosDato} testId="dato-hitos" />
+                {cierreOn ? (
+                  <Dato label="Cumplimiento declarado" value={diaTexto(view.cierre?.declared_at ?? null)} testId="dato-cumplimiento" />
+                ) : null}
               </dl>
               {view.proponer_bloqueado === 'no_contraparte' ? (
                 <Notice tone="neutral" data-testid="promesa-sin-contraparte">
@@ -339,7 +640,31 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
                 </Notice>
               ) : null}
               {realizadorActs ? (
-                <div className="flex flex-wrap items-center gap-2 border-t border-gray-200 pt-3" data-testid="promesa-actos">
+                <div className="space-y-3 border-t border-gray-200 pt-3" data-testid="promesa-actos">
+                <div className="flex flex-wrap items-center gap-2">
+                  {puedeAvance ? (
+                    <Button
+                      variant={principal === 'avance' ? 'primary' : 'outline'}
+                      disabled={busy !== null}
+                      onClick={() => setVentana('avance')}
+                      data-testid="acto-avance"
+                    >
+                      {R4_LABELS.avance}
+                    </Button>
+                  ) : null}
+                  {puedeRenegociar ? (
+                    <Button
+                      variant="outline"
+                      disabled={busy !== null}
+                      onClick={() => {
+                        setPiezaError(null);
+                        setVentana('renegociar');
+                      }}
+                      data-testid="acto-renegociar"
+                    >
+                      {R4_LABELS.renegociar}
+                    </Button>
+                  ) : null}
                   {offered('proponer') ? (
                     <Button
                       variant={principal === 'proponer' ? 'primary' : 'outline'}
@@ -380,9 +705,123 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
                     </Button>
                   ) : null}
                 </div>
+                {puedeCumplimiento || puedeClaustro ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {puedeCumplimiento ? (
+                      <BotonDeclararCumplimiento
+                        principal={principal === 'cumplimiento'}
+                        disabledReason={hitosAbiertos(view) ? CUMPLIMIENTO_ESPERA_HITOS : null}
+                        busy={busy === 'declarar_cumplimiento'}
+                        onClick={() => {
+                          setPiezaError(null);
+                          setVentana('cumplimiento');
+                        }}
+                      />
+                    ) : null}
+                    {puedeClaustro ? (
+                      <Button variant="quiet" disabled={busy !== null} onClick={() => setVentana('claustro')} data-testid="acto-claustro">
+                        {view.dicha_ante_claustro ? R4_LABELS.claustroCambiar : R4_LABELS.claustroAnotar}
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+                </div>
               ) : null}
             </CardBody>
           </Card>
+
+          {cierreOn ? (
+            <CierrePromesa
+              state={view.state}
+              cierre={view.cierre ?? null}
+              reclamo={view.reclamo ?? null}
+              realizadorName={view.realizador_name}
+              contraparteName={view.contraparte_name}
+            >
+              {offered('proponer_reparacion') ? (
+                <ReparacionForm
+                  contraparteName={primerNombre(view.contraparte_name)}
+                  practicaName={view.practica_name}
+                  devueltaComentario={ultimaReparacion?.decision === 'returned' ? ultimaReparacion.decision_comment : null}
+                  busy={busy === 'proponer_reparacion'}
+                  error={errorDe('reparacion')}
+                  principal={principal === 'reparacion'}
+                  onConfirm={(p) =>
+                    void run({ act: 'proponer_reparacion', texto: p.texto, nuevaPromesaFollows: p.nuevaPromesaFollows }, 'proponer_reparacion', 'reparacion')
+                  }
+                />
+              ) : null}
+              {offered('aceptar_reparacion') || offered('devolver_reparacion') ? (
+                <RespuestaReparacion
+                  realizadorName={realizador}
+                  puedeAceptar={offered('aceptar_reparacion')}
+                  puedeDevolver={offered('devolver_reparacion')}
+                  busy={busy === 'aceptar_reparacion' ? 'aceptar' : busy === 'devolver_reparacion' ? 'devolver' : null}
+                  error={errorDe('respuesta_reparacion')}
+                  principal={principal === 'respuesta_reparacion'}
+                  onAceptar={() => void run({ act: 'aceptar_reparacion' }, 'aceptar_reparacion', 'respuesta_reparacion')}
+                  onDevolver={(comment) => void run({ act: 'devolver_reparacion', comment }, 'devolver_reparacion', 'respuesta_reparacion')}
+                />
+              ) : null}
+              {offered('nueva_promesa') ? (
+                <NuevaPromesaCaja
+                  comprometida={reparaciones.some((r) => r.decision === 'accepted' && r.nueva_promesa_follows)}
+                  practicaName={view.practica_name}
+                  busy={busy === 'nueva_promesa'}
+                  error={errorDe('nueva_promesa')}
+                  principal={principal === 'nueva_promesa'}
+                  onStart={() => void run({ act: 'nueva_promesa' }, 'nueva_promesa', 'nueva_promesa')}
+                />
+              ) : null}
+            </CierrePromesa>
+          ) : null}
+
+          {view.renegociacion ? (
+            <RenegociacionPropuesta
+              renegociacion={{ ...view.renegociacion, terms_no: view.renegociacion.terms_no ?? 0 }}
+              vigentes={vigentes}
+              realizadorName={view.realizador_name}
+              contraparteName={view.contraparte_name}
+              puede={view.puede}
+              busy={busy}
+              error={errorDe('renegociacion')}
+              onAceptar={(comment) =>
+                void run(comment ? { act: 'aceptar_renegociacion', comment } : { act: 'aceptar_renegociacion' }, 'aceptar_renegociacion', 'renegociacion')
+              }
+              onRechazar={(comment) => void run({ act: 'rechazar_renegociacion', comment }, 'rechazar_renegociacion', 'renegociacion')}
+              onCuentaConmigo={(condicionId, comment) =>
+                void run(
+                  comment ? { act: 'cuenta_conmigo', condicionId, comment } : { act: 'cuenta_conmigo', condicionId },
+                  `cuenta_conmigo:${condicionId}`,
+                  'renegociacion'
+                )
+              }
+              onNoPuedo={(condicionId, comment) => void run({ act: 'no_puedo', condicionId, comment }, `no_puedo:${condicionId}`, 'renegociacion')}
+              onRetirar={() => {
+                setPiezaError(null);
+                setConfirmar('retirar_renegociacion');
+              }}
+            />
+          ) : null}
+
+          {reclamoPorPlazo ? (
+            <Card data-testid="promesa-reclamo-plazo">
+              <CardBody className="space-y-3">
+                <p className="text-sm text-gray-700">{reclamoPlazoTexto(realizador)}</p>
+                <Button
+                  variant="outline"
+                  disabled={busy !== null}
+                  onClick={() => {
+                    setPiezaError(null);
+                    setVentana('reclamo');
+                  }}
+                  data-testid="acto-abrir-reclamo"
+                >
+                  {R4_LABELS.abrirReclamo}
+                </Button>
+              </CardBody>
+            </Card>
+          ) : null}
 
           {respondeContraparte ? (
             <Card data-testid="promesa-tu-respuesta">
@@ -530,6 +969,36 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
                             </div>
                           </div>
                         ) : null}
+                        {seguimiento && condicion.alert_state !== undefined ? (
+                          <AlertaCondicion
+                            condicion={{
+                              condicion_id: condicion.condicion_id,
+                              texto: condicion.texto,
+                              provider_name: condicion.provider_name,
+                              mine: condicion.mine,
+                              alert_state: condicion.alert_state,
+                              alert_comment: condicion.alert_comment ?? null,
+                              alert_at: condicion.alert_at ?? null,
+                              alert_answer_comment: condicion.alert_answer_comment ?? null,
+                            }}
+                            realizadorName={view.realizador_name}
+                            contraparteName={view.contraparte_name}
+                            puede={view.puede}
+                            busy={busy}
+                            error={errorDe(`alerta:${condicion.condicion_id}`)}
+                            principal={principal === `alerta:${condicion.condicion_id}`}
+                            onAvisar={(condicionId, comment) =>
+                              void run({ act: 'alerta_condicion', condicionId, comment }, `alerta_condicion:${condicionId}`, `alerta:${condicionId}`)
+                            }
+                            onResponder={(condicionId, resuelta, comment) =>
+                              void run(
+                                comment ? { act: 'responder_alerta', condicionId, resuelta, comment } : { act: 'responder_alerta', condicionId, resuelta },
+                                `responder_alerta:${condicionId}:${resuelta}`,
+                                `alerta:${condicionId}`
+                              )
+                            }
+                          />
+                        ) : null}
                       </li>
                     );
                   })}
@@ -543,7 +1012,36 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
             </Card>
           ) : null}
 
-          {view.hitos.length > 0 ? (
+          {marcha ? (
+            <>
+              {view.hitos.length > 0 ? <CartaGantt year={view.year} hitos={view.hitos} fecha={view.fecha} /> : null}
+              <HitosLista
+                hitos={view.hitos}
+                fecha={view.fecha}
+                puede={view.puede}
+                realizadorName={view.realizador_name}
+                contraparteName={view.contraparte_name}
+                soyContraparte={view.caller.is_contraparte}
+                onDeclarar={(d) =>
+                  seg(
+                    d.peopleNamed
+                      ? { act: 'declarar_hito', hitoKey: d.hitoKey, note: d.note, links: enlaces(d.links), peopleNamed: d.peopleNamed }
+                      : { act: 'declarar_hito', hitoKey: d.hitoKey, note: d.note, links: enlaces(d.links) },
+                    `declarar_hito:${d.hitoKey}`
+                  )
+                }
+                onSatisfaccion={(d) => seg({ act: 'hito_satisfaccion', hitoKey: d.hitoKey, reconocimiento: d.reconocimiento }, `hito_satisfaccion:${d.hitoKey}`)}
+                onDevolver={(d) => seg({ act: 'hito_devolver', hitoKey: d.hitoKey, comment: d.comment }, `hito_devolver:${d.hitoKey}`)}
+              />
+              <AvancesLista
+                avances={view.avances ?? []}
+                hitos={view.hitos}
+                puede={view.puede}
+                soyContraparte={view.caller.is_contraparte}
+                onResponder={(d) => seg({ act: 'responder_avance', avanceId: d.avanceId, comment: d.comment }, `responder_avance:${d.avanceId}`)}
+              />
+            </>
+          ) : view.hitos.length > 0 ? (
             <Card data-testid="promesa-hitos">
               <CardHeader className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle as="h2">Hitos</CardTitle>
@@ -612,10 +1110,69 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
             </Card>
           ) : null}
 
+          {reconocimientosPromesa || hitosReconocibles.length > 0 ? (
+            <Card data-testid="promesa-reconocimientos">
+              <CardBody className="space-y-4">
+                {reconocimientosPromesa ? (
+                  <Reconocimientos
+                    reconocimientos={view.reconocimientos ?? []}
+                    hitoKey={null}
+                    puede={view.puede_reconocer?.promesa === true}
+                    busy={busy === 'reconocimiento:promesa'}
+                    error={errorDe('reconocimiento:promesa')}
+                    onAdd={reconocer}
+                    headingAs="h2"
+                  />
+                ) : null}
+                {hitosReconocibles.map(({ hito, numero }) => (
+                  <div key={hito.hito_key} className="space-y-2 border-t border-gray-200 pt-3 first:border-t-0 first:pt-0">
+                    <p className="break-words text-sm font-semibold text-gray-900">{`Hito ${numero} · ${hito.nombre ?? 'Hito sin nombre'}`}</p>
+                    <Reconocimientos
+                      reconocimientos={view.reconocimientos ?? []}
+                      hitoKey={hito.hito_key}
+                      puede={(view.puede_reconocer?.hito_keys ?? []).includes(hito.hito_key)}
+                      busy={busy === `reconocimiento:${hito.hito_key}`}
+                      error={errorDe(`reconocimiento:${hito.hito_key}`)}
+                      onAdd={reconocer}
+                      headingAs="h3"
+                    />
+                  </div>
+                ))}
+              </CardBody>
+            </Card>
+          ) : null}
+
           <Conversacion disenoId={view.diseno_id} promesaId={view.promesa_id} partes={partesDe(view)} />
         </div>
 
         <aside className="min-w-0 space-y-4" aria-label="Sobre esta promesa">
+          {hitoEspera ? (
+            <RespuestaHito
+              hito={hitoEspera}
+              numero={view.hitos.indexOf(hitoEspera) + 1}
+              realizadorName={realizador}
+              puedeDevolver={view.puede.some((o) => o.act === 'hito_devolver' && o.hito_key === hitoEspera.hito_key)}
+              principal={principal === `hito:${hitoEspera.hito_key}`}
+              onSatisfaccion={(d) => seg({ act: 'hito_satisfaccion', hitoKey: d.hitoKey, reconocimiento: d.reconocimiento }, `hito_satisfaccion:${d.hitoKey}`)}
+              onDevolver={(d) => seg({ act: 'hito_devolver', hitoKey: d.hitoKey, comment: d.comment }, `hito_devolver:${d.hitoKey}`)}
+            />
+          ) : null}
+          {satisfaccionOn ? (
+            <SatisfaccionCierre
+              realizadorName={realizador}
+              declaredAt={view.cierre?.declared_at ?? null}
+              puedeSatisfaccion={offered('declarar_satisfaccion')}
+              puedeReclamo={offered('abrir_reclamo')}
+              busy={busy === 'declarar_satisfaccion' ? 'satisfaccion' : busy === 'abrir_reclamo' ? 'reclamo' : null}
+              error={errorDe('satisfaccion')}
+              principal={principal === 'satisfaccion'}
+              onSatisfaccion={(reconocimiento) => void run({ act: 'declarar_satisfaccion', reconocimiento }, 'declarar_satisfaccion', 'satisfaccion')}
+              onAbrirReclamo={() => {
+                setPiezaError(null);
+                setVentana('reclamo');
+              }}
+            />
+          ) : null}
           <Card data-testid="promesa-personas">
             <CardBody className="space-y-3">
               <div>
@@ -655,6 +1212,8 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
               </CardBody>
             </Card>
           ) : null}
+
+          {view.nace_de !== undefined ? <NaceDe naceDe={view.nace_de} /> : null}
 
           {historia.length > 0 ? (
             <Card data-testid="promesa-historia">
@@ -706,6 +1265,83 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
         onCancel={() => setConfirmar(null)}
         data-testid="confirmar-retirar"
       />
+      <ConfirmDialog
+        open={confirmar === 'retirar_renegociacion'}
+        title={RETIRAR_RENEGOCIACION.titulo}
+        message={RETIRAR_RENEGOCIACION.mensaje}
+        confirmLabel={RETIRAR_RENEGOCIACION.confirmar}
+        loading={busy === 'retirar_renegociacion'}
+        onConfirm={() => void run({ act: 'retirar_renegociacion' }, 'retirar_renegociacion', 'renegociacion')}
+        onCancel={() => setConfirmar(null)}
+        data-testid="confirmar-retirar-renegociacion"
+      />
+      {puedeAvance ? (
+        <AvanceFormulario
+          open={ventana === 'avance'}
+          hitos={view.hitos}
+          contraparteName={primerNombre(view.contraparte_name)}
+          onClose={() => setVentana(null)}
+          onConfirm={(d) => seg({ act: 'avance', texto: d.texto, links: enlaces(d.links), hitoKey: d.hitoKey }, 'avance')}
+        />
+      ) : null}
+      {puedeRenegociar ? (
+        <RenegociarPromesa
+          open={ventana === 'renegociar'}
+          disenoId={view.diseno_id}
+          year={view.year}
+          contraparteName={view.contraparte_name}
+          vigentes={vigentes}
+          busy={busy === 'renegociar'}
+          error={errorDe('renegociar')}
+          onClose={() => setVentana(null)}
+          onProponer={(p) =>
+            void run(
+              {
+                act: 'renegociar',
+                reason: p.reason,
+                nivel_prometido: p.nivel_prometido,
+                fecha: p.fecha,
+                evidencia: p.evidencia,
+                condiciones: p.condiciones,
+                hitos: p.hitos,
+              },
+              'renegociar',
+              'renegociar'
+            )
+          }
+        />
+      ) : null}
+      {puedeCumplimiento ? (
+        <DeclararCumplimiento
+          open={ventana === 'cumplimiento'}
+          nivelPrometido={view.nivel_prometido}
+          busy={busy === 'declarar_cumplimiento'}
+          error={errorDe('cumplimiento')}
+          onClose={() => setVentana(null)}
+          onConfirm={(p) => void run({ act: 'declarar_cumplimiento', ...p }, 'declarar_cumplimiento', 'cumplimiento')}
+        />
+      ) : null}
+      {cierreOn && offered('abrir_reclamo') ? (
+        <AbrirReclamo
+          open={ventana === 'reclamo'}
+          realizadorName={realizador}
+          busy={busy === 'abrir_reclamo'}
+          error={errorDe('reclamo')}
+          onClose={() => setVentana(null)}
+          onConfirm={(texto) => void run({ act: 'abrir_reclamo', texto }, 'abrir_reclamo', 'reclamo')}
+        />
+      ) : null}
+      {puedeClaustro && ventana === 'claustro' ? (
+        <ClaustroDialogo
+          open
+          year={view.year}
+          inicial={view.dicha_ante_claustro}
+          busy={busy === 'dicha_ante_claustro'}
+          error={errorDe('claustro')}
+          onClose={() => setVentana(null)}
+          onConfirm={(fecha) => void run({ act: 'dicha_ante_claustro', fecha }, 'dicha_ante_claustro', 'claustro')}
+        />
+      ) : null}
     </div>
   );
 }

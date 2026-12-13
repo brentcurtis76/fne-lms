@@ -15,6 +15,8 @@ import { readPromesaView as keepView, type PromesaView } from '../../../lib/dise
  * reader the view route uses, so the page answers exactly whom the route answers. Everybody the database answers
  * nothing to (a draft for anyone but the person a cargo and the collaborators, a person of another school, a school
  * that is off, an unknown id), a malformed id, anybody signed out and a failed read get the same "not found".
+ * Release 4: the view's new keys pass through `keepView` only when the database sends them (no value undefined), so
+ * the page draws release 4's pieces exactly when the view carries them.
  */
 
 interface PromesaPageProps {

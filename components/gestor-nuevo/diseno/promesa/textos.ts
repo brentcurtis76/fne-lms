@@ -1,9 +1,10 @@
 /**
- * Diseño 2027, release 3: the words of the page of one promesa (PRD 6.1, 8.1, 8.2, 8.4; pictures 06, 07, 08a, 09b).
+ * Diseño 2027, releases 3 and 4: the words of the page of one promesa (PRD 6.1, 8.1 to 8.5; pictures 06, 07, 08a,
+ * 08b, 09b, 10). The words of the release-4 pieces themselves live with those pieces; here are only the page's own.
  * Pure; safe in the browser. Dates are shown as written by the server, in Spanish, never worked out.
  */
 import { levelName, promesaStateInfo, subjectShortLabel } from '../../../../lib/diseno/shared';
-import type { PromesaActName, PromesaHistoriaView, PromesaView } from '../../../../lib/diseno/promesas/client';
+import type { PromesaActName, PromesaHistoriaView, PromesaR4ActName, PromesaView } from '../../../../lib/diseno/promesas/client';
 
 const MONTH = new Intl.DateTimeFormat('es-CL', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const DAY = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -136,6 +137,76 @@ export const ACT_FAILED = 'No se pudo completar la acción. Inténtalo de nuevo.
 export const COMMENT_REQUIRED = 'Escribe un comentario: ayuda a ajustar la promesa.';
 export const REASON_REQUIRED = 'Escribe por qué revocas la promesa.';
 
+/** The page's own buttons of release 4 (picture 06); the pieces' buttons keep their own words. */
+export const R4_LABELS = {
+  avance: 'Dar cuenta de un avance',
+  renegociar: 'Renegociar',
+  claustroAnotar: 'Anotar cuándo la dijiste ante el claustro',
+  claustroCambiar: 'Cambiar la fecha ante el claustro',
+  abrirReclamo: 'Abrir un reclamo',
+} as const;
+
+/** «Declarar cumplimiento» stays disabled while a hito is not closed (picture 06; R4-DECISIONS doubt 12). */
+export const CUMPLIMIENTO_ESPERA_HITOS = 'Disponible cuando cierres tus hitos';
+
+/** The pop-up of «Dicha ante el claustro» (own words; PRD 8.1: an optional date, set after the promesa is made). */
+export const CLAUSTRO = {
+  titulo: 'Dicha ante el claustro',
+  descripcion: 'Anota el día en que dijiste esta promesa ante el claustro de tu colegio. Queda en la promesa.',
+  campo: 'Fecha',
+  guardar: 'Guardar la fecha',
+  cancelar: 'Cancelar',
+} as const;
+
+export function claustroFueraDelAno(year: number): string {
+  return `Indica una fecha dentro de ${year}.`;
+}
+
+/** The contraparte may open a reclamo once the date has passed (row 19; own words). */
+export function reclamoPlazoTexto(realizador: string | null): string {
+  return `El plazo de esta promesa ya pasó. Si lo recibido no es lo prometido, puedes abrir un reclamo${
+    realizador ? ` a ${realizador}` : ''
+  }: no es una culpa, es nombrar la diferencia para hacerse cargo juntos.`;
+}
+
+/** «Retirar la renegociación» asks first. */
+export const RETIRAR_RENEGOCIACION = {
+  titulo: '¿Retirar la renegociación?',
+  mensaje: 'Tu promesa sigue con sus términos actuales.',
+  confirmar: 'Retirar',
+} as const;
+
+export const BUSY_TEXT = 'Espera a que termine la acción anterior.';
+export const RECONOCIMIENTO_DONE = 'Dejaste tu reconocimiento.';
+
+/** What the page says once an act of release 4 went through (own words). */
+export const ACT_DONE_R4: Readonly<Record<PromesaR4ActName, string>> = {
+  renegociar: 'Propusiste la renegociación. Tu promesa sigue en pie hasta que respondan.',
+  aceptar_renegociacion: 'Aceptaste los nuevos términos.',
+  rechazar_renegociacion: 'La promesa sigue con sus términos actuales.',
+  retirar_renegociacion: 'Retiraste la renegociación. Tu promesa sigue con sus términos actuales.',
+  declarar_cumplimiento: 'Declaraste el cumplimiento de la promesa.',
+  abrir_reclamo: 'Abriste un reclamo.',
+  declarar_satisfaccion: 'Declaraste tu satisfacción. La promesa quedó «Cumplida».',
+  proponer_reparacion: 'Propusiste una reparación.',
+  aceptar_reparacion: 'Aceptaste la reparación.',
+  devolver_reparacion: 'Devolviste la reparación con tu comentario.',
+  nueva_promesa: 'Empezaste la nueva promesa.',
+  avance: 'Diste cuenta de un avance.',
+  declarar_hito: 'Declaraste el cumplimiento del hito.',
+  alerta_condicion: 'Avisaste que la condición no se está cumpliendo.',
+  dicha_ante_claustro: 'Anotaste la fecha ante el claustro.',
+  hito_satisfaccion: 'Declaraste tu satisfacción con el hito.',
+  hito_devolver: 'Devolviste el hito con tu comentario.',
+  responder_avance: 'Respondiste el avance.',
+  responder_alerta: 'Respondiste el aviso.',
+};
+
+/** The sentence after any act, of release 3 or 4. */
+export function actoHecho(act: PromesaActName | PromesaR4ActName): string {
+  return (ACT_DONE as Record<string, string>)[act] ?? ACT_DONE_R4[act as PromesaR4ActName] ?? 'Listo.';
+}
+
 const VERBS: Readonly<Record<string, string>> = {
   proponer: 'propuso la promesa',
   aceptar: 'aceptó la promesa',
@@ -147,6 +218,26 @@ const VERBS: Readonly<Record<string, string>> = {
   editar: 'cambió la promesa',
   cambio_contraparte: 'cambió la contraparte',
   cambio_a_cargo: 'cambió la persona a cargo',
+  // Release 4 (history rows of acts 12 to 28; reclamo rows carry no text, R4 contract section 3).
+  renegociar: 'propuso renegociar la promesa',
+  aceptar_renegociacion: 'aceptó los nuevos términos',
+  rechazar_renegociacion: 'siguió con la promesa actual',
+  retirar_renegociacion: 'retiró la renegociación',
+  declarar_cumplimiento: 'declaró el cumplimiento de la promesa',
+  abrir_reclamo: 'abrió un reclamo',
+  declarar_satisfaccion: 'declaró su satisfacción con la promesa',
+  proponer_reparacion: 'propuso una reparación',
+  aceptar_reparacion: 'aceptó la reparación',
+  devolver_reparacion: 'devolvió la reparación',
+  nueva_promesa: 'empezó una nueva promesa a partir de esta',
+  avance: 'dio cuenta de un avance',
+  declarar_hito: 'declaró el cumplimiento de un hito',
+  alerta_condicion: 'avisó que una condición no se está cumpliendo',
+  dicha_ante_claustro: 'anotó cuándo la dijo ante el claustro',
+  hito_satisfaccion: 'declaró su satisfacción con un hito',
+  hito_devolver: 'devolvió un hito',
+  responder_avance: 'respondió un avance',
+  responder_alerta: 'respondió un aviso sobre una condición',
 };
 
 const SYSTEM_LINES: Readonly<Record<string, string>> = {

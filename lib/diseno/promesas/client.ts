@@ -154,6 +154,11 @@ export interface PromesaCondicionView extends Partial<CondicionAlerta> {
   condicion_id: string;
   condicion_key: string;
   texto: string;
+  /**
+   * The person who gives the condición, only when the database sends it (to the person a cargo); absent otherwise.
+   * The renegotiation pop-up sends it back for every condición (R4 contract, row 12).
+   */
+  provider_id?: string;
   provider_name: string | null;
   answer: CondicionAnswer;
   answer_comment: string | null;
@@ -373,7 +378,10 @@ function readLink(raw: unknown): PromesaLinkView | null {
 
 function readCondicion(raw: unknown): PromesaCondicionView | null {
   const base = readCondicionBase(raw);
-  return base && isRow(raw) ? { ...base, ...readCondicionAlerta(raw) } : null;
+  if (!base || !isRow(raw)) return null;
+  // `provider_id` only when the database sent an id: a release-3 reader and other people read as before.
+  const providerId = id(raw.provider_id);
+  return { ...base, ...(providerId ? { provider_id: providerId } : {}), ...readCondicionAlerta(raw) };
 }
 
 function readCondicionBase(raw: unknown): PromesaCondicionView | null {

@@ -641,3 +641,395 @@ describe('the person a cargo', () => {
     expect(routerPush).toHaveBeenCalledWith(`/diseno/${DISENO}`);
   });
 });
+
+/* ------------------------------------------------------------------------------------------------------------------
+ * Release 4 (R4-U4): each piece only when the view carries its key, its buttons only where `puede` offers the act,
+ * one yellow button, each act's body and the view read again, a refusal's sentence, «Declarar cumplimiento» waiting
+ * for the hitos, «Retirar la renegociación» asking first, the words of a reclamo only when the view carries them.
+ * ---------------------------------------------------------------------------------------------------------------- */
+
+const AVANCE_1 = '0b5a0000-0000-4000-8000-000000000001';
+const RENEG_TERMS = '0f5a0000-0000-4000-8000-000000000002';
+const RENEG_COND = '0c5a0000-0000-4000-8000-000000000009';
+const NACE = '0d5a0000-0000-4000-8000-000000000005';
+const PROVIDER_PERSON = '0a5a0000-0000-4000-8000-0000000000f1';
+const RECONOCIMIENTOS_URL = `${VIEW_URL}/reconocimientos`;
+
+/** A view with release 4's keys (parts D1 and D2), «Prometida». */
+function vistaR4(extra: Partial<PromesaView> = {}): PromesaView {
+  const base = vista({ state: 'prometida', proposal_round: 1, terms_id: TERMS, made_at: '2026-12-16T15:00:00Z' });
+  return {
+    ...base,
+    condiciones: [{ ...base.condiciones[0], answer: 'cuenta_conmigo', alert_state: 'none', alert_comment: null, alert_at: null, alert_answer_comment: null }],
+    hitos: [
+      {
+        ...base.hitos[0],
+        declared_at: null,
+        declared_note: null,
+        declared_links: [],
+        people_named: null,
+        reconocimiento: null,
+        closed_at: null,
+        returned_comment: null,
+      },
+    ],
+    avances: [
+      {
+        avance_id: AVANCE_1,
+        hito_key: null,
+        texto: 'Los niños terminaron su primera rúbrica.',
+        links: [],
+        author_name: 'Marta Ríos',
+        created_at: '2027-05-22T15:00:00Z',
+        answer_text: null,
+        answered_by_name: null,
+        answered_at: null,
+      },
+    ],
+    renegociacion: null,
+    terminos_anteriores: [],
+    cierre: null,
+    reclamo: null,
+    reconocimientos: [],
+    puede_reconocer: { promesa: false, hito_keys: [] },
+    nace_de: null,
+    registro_posterior: null,
+    ...extra,
+  };
+}
+
+const ok = (state: string, revision: number) => ({
+  status: 200,
+  body: { promesa_id: PROMESA, state, proposal_round: 1, terms_id: TERMS, revision, deleted: false },
+});
+
+function postBody(): Record<string, unknown> {
+  const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!;
+  return JSON.parse(String(post[1]!.body));
+}
+
+describe('release 4: the person a cargo', () => {
+  const realizador = (extra: Partial<PromesaView> = {}) =>
+    vistaR4({
+      caller: A_CARGO,
+      revision: 9,
+      puede: [{ act: 'avance' }, { act: 'renegociar' }, { act: 'revocar' }, { act: 'declarar_cumplimiento' }, { act: 'dicha_ante_claustro' }],
+      ...extra,
+    });
+
+  it('draws the Gantt, the hitos and the avances; «Dar cuenta de un avance» is the one yellow button', () => {
+    render(<PromesaPagina view={realizador()} />);
+    expect(screen.getByText(/Carta Gantt 2027/)).toBeInTheDocument();
+    expect(screen.getByTestId('seguimiento-hitos')).toBeInTheDocument();
+    expect(screen.getByText('Los niños terminaron su primera rúbrica.')).toBeInTheDocument();
+    expect(screen.queryByTestId('promesa-hitos')).toBeNull();
+    expect(yellowButtons().map((b) => b.textContent)).toEqual(['Dar cuenta de un avance']);
+    expect(screen.getByRole('button', { name: 'Renegociar' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Revocar a tiempo' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Anotar cuándo la dijiste ante el claustro' })).toBeInTheDocument();
+  });
+
+  it('«Declarar cumplimiento» is disabled with its reason while a hito is not closed', () => {
+    render(<PromesaPagina view={realizador()} />);
+    const boton = screen.getByRole('button', { name: /Declarar cumplimiento/ });
+    expect(boton).toBeDisabled();
+    expect(screen.getByText('Disponible cuando cierres tus hitos')).toBeInTheDocument();
+  });
+
+  it('with every hito closed, «Declarar cumplimiento» opens and is the one yellow button', async () => {
+    const view = realizador();
+    view.hitos = view.hitos.map((h) => ({ ...h, state: 'cerrado' as const, closed_at: '2027-05-31T15:00:00Z' }));
+    render(<PromesaPagina view={view} />);
+    const boton = screen.getByRole('button', { name: /Declarar cumplimiento/ });
+    expect(boton).not.toBeDisabled();
+    expect(yellowButtons().map((b) => b.textContent)).toEqual(['Declarar cumplimiento']);
+    expect(screen.queryByText('Disponible cuando cierres tus hitos')).toBeNull();
+    fireEvent.click(boton);
+    expect(await screen.findByText('El cierre de tu promesa')).toBeInTheDocument();
+  });
+
+  it('«Renegociar» opens the pop-up; «Retirar la renegociación» asks first, then sends', async () => {
+    const { unmount } = render(<PromesaPagina view={realizador()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Renegociar' }));
+    expect(await screen.findByText('Renegociar la promesa')).toBeInTheDocument();
+    unmount();
+    const reneg = realizador({
+      state: 'en_renegociacion',
+      puede: [{ act: 'retirar_renegociacion' }],
+      renegociacion: {
+        terms_id: RENEG_TERMS,
+        terms_no: 2,
+        reason: 'Una licencia corta en agosto.',
+        nivel_prometido: 3,
+        fecha: '2027-12-15',
+        evidencia: 'Las rúbricas elaboradas por los niños',
+        created_at: '2027-06-01T15:00:00Z',
+        contraparte_accepted: false,
+        condiciones: [],
+        hitos: [],
+      },
+    });
+    routes[`POST ${ACT_URL}`] = [ok('prometida', 10)];
+    routes[`GET ${VIEW_URL}`] = [{ status: 200, body: { ...reneg, state: 'prometida', renegociacion: null, revision: 10, puede: [] } }];
+    render(<PromesaPagina view={reneg} />);
+    expect(screen.getByTestId('renegociacion-propuesta')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('renegociacion-retirar'));
+    expect(fetchMock).not.toHaveBeenCalled();
+    const confirm = await screen.findByTestId('confirmar-retirar-renegociacion');
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Retirar' }));
+    await settle();
+    await settle();
+    expect(postBody()).toEqual({
+      act: 'retirar_renegociacion',
+      expectedState: 'en_renegociacion',
+      expectedRound: 1,
+      expectedTermsId: TERMS,
+      expectedRevision: 9,
+    });
+    expect(screen.getByTestId('promesa-estado')).toHaveTextContent('Prometida');
+    expect(screen.queryByTestId('renegociacion-propuesta')).toBeNull();
+  });
+
+  it('«Dicha ante el claustro»: a day of another year is refused on screen; a day of the year is sent', async () => {
+    routes[`POST ${ACT_URL}`] = [ok('prometida', 10)];
+    routes[`GET ${VIEW_URL}`] = [{ status: 200, body: { ...realizador(), dicha_ante_claustro: '2027-03-03', revision: 10 } }];
+    render(<PromesaPagina view={realizador()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Anotar cuándo la dijiste ante el claustro' }));
+    const dialog = await screen.findByTestId('claustro-dialogo');
+    fireEvent.change(within(dialog).getByTestId('claustro-fecha'), { target: { value: '2026-03-03' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar la fecha' }));
+    expect(within(dialog).getByText('Indica una fecha dentro de 2027.')).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.change(within(dialog).getByTestId('claustro-fecha'), { target: { value: '2027-03-03' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar la fecha' }));
+    await settle();
+    await settle();
+    expect(postBody()).toMatchObject({ act: 'dicha_ante_claustro', fecha: '2027-03-03', expectedRevision: 9 });
+    expect(screen.getByTestId('dato-claustro')).toHaveTextContent('3 de marzo de 2027');
+  });
+
+  it('a release-3 answer offering release-4 acts draws none of them', () => {
+    render(<PromesaPagina view={vista({ caller: A_CARGO, state: 'prometida', puede: [{ act: 'avance' }, { act: 'declarar_cumplimiento' }, { act: 'revocar' }] })} />);
+    expect(buttonNames()).toEqual(['Revocar a tiempo']);
+    expect(screen.getByTestId('promesa-hitos')).toBeInTheDocument();
+  });
+});
+
+describe('release 4: the contraparte', () => {
+  const declarado = () => {
+    const view = vistaR4({
+      caller: CONTRAPARTE,
+      revision: 12,
+      puede: [
+        { act: 'hito_satisfaccion', hito_key: HITO_KEY_1 },
+        { act: 'hito_devolver', hito_key: HITO_KEY_1 },
+        { act: 'responder_avance', avance_id: AVANCE_1 },
+      ],
+    });
+    view.hitos = view.hitos.map((h) => ({ ...h, state: 'cumplimiento_declarado' as const, declared_at: '2027-06-10T15:00:00Z', declared_note: 'Se hizo.' }));
+    return view;
+  };
+
+  it('a hito waiting for her: «Tu respuesta al hito» holds the one yellow button; the act is sent and the view read again', async () => {
+    routes[`POST ${ACT_URL}`] = [ok('prometida', 13)];
+    const after = declarado();
+    after.hitos = after.hitos.map((h) => ({ ...h, state: 'cerrado' as const }));
+    routes[`GET ${VIEW_URL}`] = [{ status: 200, body: { ...after, revision: 13, puede: [] } }];
+    render(<PromesaPagina view={declarado()} />);
+    expect(screen.getByTestId('respuesta-hito')).toBeInTheDocument();
+    expect(yellowButtons()).toHaveLength(1);
+    expect(yellowButtons()[0]).toHaveAttribute('data-testid', 'respuesta-hito-satisfaccion');
+    fireEvent.change(screen.getByTestId('respuesta-hito-texto'), { target: { value: 'Gracias por abrir el camino.' } });
+    fireEvent.click(screen.getByTestId('respuesta-hito-satisfaccion'));
+    await settle();
+    await settle();
+    expect(postBody()).toEqual({
+      act: 'hito_satisfaccion',
+      expectedState: 'prometida',
+      expectedRound: 1,
+      expectedTermsId: TERMS,
+      expectedRevision: 12,
+      hitoKey: HITO_KEY_1,
+      reconocimiento: 'Gracias por abrir el camino.',
+    });
+    expect(screen.queryByTestId('respuesta-hito')).toBeNull();
+    expect(screen.getByTestId('promesa-aviso')).toHaveTextContent('Declaraste tu satisfacción con el hito.');
+  });
+
+  it('a refusal shows the server’s sentence in the card', async () => {
+    const refusal = 'Este hito no tiene una declaración por responder. Vuelve a cargar la página para verlo.';
+    routes[`POST ${ACT_URL}`] = [{ status: 400, body: { error: refusal, code: 'hito_not_declared' } }];
+    render(<PromesaPagina view={declarado()} />);
+    fireEvent.change(screen.getByTestId('respuesta-hito-texto'), { target: { value: 'Gracias.' } });
+    fireEvent.click(screen.getByTestId('respuesta-hito-satisfaccion'));
+    await settle();
+    await settle();
+    expect(screen.getByTestId('respuesta-hito-error')).toHaveTextContent(refusal);
+  });
+
+  it('a renegotiation to answer: its «Aceptar los nuevos términos» is the one yellow button and sends the act', async () => {
+    const reneg = vistaR4({
+      caller: CONTRAPARTE,
+      state: 'en_renegociacion',
+      revision: 4,
+      puede: [{ act: 'aceptar_renegociacion' }, { act: 'rechazar_renegociacion' }],
+      renegociacion: {
+        terms_id: RENEG_TERMS,
+        terms_no: 2,
+        reason: 'Una licencia corta en agosto.',
+        nivel_prometido: 3,
+        fecha: '2027-12-15',
+        evidencia: 'Las rúbricas elaboradas por los niños',
+        created_at: '2027-06-01T15:00:00Z',
+        contraparte_accepted: false,
+        condiciones: [],
+        hitos: [],
+      },
+    });
+    routes[`POST ${ACT_URL}`] = [ok('prometida', 5)];
+    routes[`GET ${VIEW_URL}`] = [{ status: 200, body: { ...reneg, state: 'prometida', renegociacion: null, revision: 5, puede: [] } }];
+    render(<PromesaPagina view={reneg} />);
+    expect(yellowButtons().map((b) => b.textContent)).toEqual(['Aceptar los nuevos términos']);
+    fireEvent.click(screen.getByRole('button', { name: 'Aceptar los nuevos términos' }));
+    await settle();
+    await settle();
+    expect(postBody()).toEqual({
+      act: 'aceptar_renegociacion',
+      expectedState: 'en_renegociacion',
+      expectedRound: 1,
+      expectedTermsId: TERMS,
+      expectedRevision: 4,
+    });
+  });
+
+  it('cumplimiento declared: «Declarar satisfacción» is the one yellow button; «Abrir un reclamo» opens its pop-up', async () => {
+    const view = vistaR4({
+      caller: CONTRAPARTE,
+      state: 'cumplimiento_declarado',
+      puede: [{ act: 'declarar_satisfaccion' }, { act: 'abrir_reclamo' }],
+      cierre: {
+        nivel_alcanzado: 3,
+        evidence_links: [{ url: 'https://ejemplo.invalid/evidencia', label: 'Rúbricas' }],
+        material_legado: [{ url: 'https://ejemplo.invalid/legado', label: 'Pauta' }],
+        que_funciono: 'Que los niños eligieran.',
+        que_no_funciono: 'El calendario.',
+        que_recomiendo: 'Fijar fechas en marzo.',
+        declared_at: '2027-11-28T15:00:00Z',
+        satisfaccion_at: null,
+        reconocimiento: null,
+        revoke_reason: null,
+      },
+    });
+    view.hitos = view.hitos.map((h) => ({ ...h, state: 'cerrado' as const }));
+    render(<PromesaPagina view={view} />);
+    expect(screen.getByTestId('cierre-promesa')).toBeInTheDocument();
+    expect(screen.getByTestId('satisfaccion-cierre')).toBeInTheDocument();
+    expect(yellowButtons().map((b) => b.textContent)).toEqual(['Declarar satisfacción']);
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir un reclamo' }));
+    expect(await screen.findByText('Abrir el reclamo')).toBeInTheDocument();
+  });
+});
+
+describe('release 4: reclamo, alerts and the lines of a closed promesa', () => {
+  const enReclamo = (reclamo: PromesaView['reclamo']) =>
+    vistaR4({
+      state: 'en_reclamo',
+      cierre: {
+        nivel_alcanzado: 2,
+        evidence_links: [],
+        material_legado: [],
+        que_funciono: 'a',
+        que_no_funciono: 'b',
+        que_recomiendo: 'c',
+        declared_at: '2027-11-28T15:00:00Z',
+        satisfaccion_at: null,
+        reconocimiento: null,
+        revoke_reason: null,
+      },
+      reclamo,
+    });
+
+  it('the audience sees «En reclamo» and no words of the reclamo; a reader the view gives them to reads them', () => {
+    const { unmount } = render(<PromesaPagina view={enReclamo(null)} />);
+    expect(screen.getByTestId('aviso-reclamo')).toBeInTheDocument();
+    expect(screen.getByTestId('cierre-solo-en-reclamo')).toBeInTheDocument();
+    expect(screen.queryByTestId('reclamo-texto')).toBeNull();
+    expect(buttonNames()).toEqual([]);
+    unmount();
+    render(
+      <PromesaPagina
+        view={enReclamo({ texto: 'El tercer encuentro no se hizo.', opened_by_name: 'Lucía Mena', opened_at: '2027-12-02T15:00:00Z', reparaciones: [] })}
+      />
+    );
+    expect(screen.getByTestId('reclamo-texto')).toHaveTextContent('El tercer encuentro no se hizo.');
+  });
+
+  it('the person a cargo proposes a reparación (the one yellow button)', async () => {
+    const view = {
+      ...enReclamo({ texto: 'El tercer encuentro no se hizo.', opened_by_name: 'Lucía Mena', opened_at: '2027-12-02T15:00:00Z', reparaciones: [] }),
+      caller: A_CARGO,
+      revision: 20,
+      puede: [{ act: 'proponer_reparacion' as const }],
+    };
+    routes[`POST ${ACT_URL}`] = [ok('en_reclamo', 21)];
+    routes[`GET ${VIEW_URL}`] = [{ status: 200, body: { ...view, revision: 21, puede: [] } }];
+    render(<PromesaPagina view={view} />);
+    expect(yellowButtons().map((b) => b.textContent)).toEqual(['Proponer reparación']);
+    fireEvent.change(screen.getByTestId('reparacion-campo'), { target: { value: 'Haré el encuentro en marzo.' } });
+    fireEvent.click(screen.getByTestId('acto-proponer-reparacion'));
+    await settle();
+    await settle();
+    expect(postBody()).toMatchObject({ act: 'proponer_reparacion', texto: 'Haré el encuentro en marzo.', nuevaPromesaFollows: false, expectedRevision: 20 });
+  });
+
+  it('a provider answers an alert: «Ya está resuelta» is the one yellow button and sends resuelta', async () => {
+    const base = vistaR4({ caller: PROVIDER, revision: 6, puede: [{ act: 'responder_alerta', condicion_id: COND_1 }] });
+    const view = {
+      ...base,
+      condiciones: [{ ...base.condiciones[0], mine: true, alert_state: 'not_met' as const, alert_comment: 'No hubo hora en mayo.', alert_at: '2027-05-20T15:00:00Z' }],
+    };
+    routes[`POST ${ACT_URL}`] = [ok('prometida', 7)];
+    routes[`GET ${VIEW_URL}`] = [{ status: 200, body: { ...view, revision: 7, puede: [] } }];
+    render(<PromesaPagina view={view} />);
+    expect(screen.getByTestId('alerta-comentario')).toHaveTextContent('No hubo hora en mayo.');
+    expect(yellowButtons().map((b) => b.textContent)).toEqual(['Ya está resuelta']);
+    fireEvent.click(screen.getByTestId('alerta-resuelta'));
+    await settle();
+    await settle();
+    expect(postBody()).toMatchObject({ act: 'responder_alerta', condicionId: COND_1, resuelta: true, expectedRevision: 6 });
+  });
+
+  it('«Registro posterior», «Nace de» and the reconocimientos of a closed promesa (sent to their route)', async () => {
+    const view = vistaR4({
+      state: 'cumplida',
+      registro_posterior: { nivel: 3, registered_month: '2027-12-01' },
+      nace_de: { promesa_id: NACE, practica_name: 'Encuentros de familia', state: 'cerrada_con_reparacion' },
+      puede_reconocer: { promesa: true, hito_keys: [] },
+      reconocimientos: [],
+    });
+    routes[`POST ${RECONOCIMIENTOS_URL}`] = [{ status: 200, body: { reconocimiento_id: '0a5a0000-0000-4000-8000-0000000000e1' } }];
+    routes[`GET ${VIEW_URL}`] = [{ status: 200, body: view }];
+    render(<PromesaPagina view={view} />);
+    expect(screen.getByTestId('registro-posterior')).toHaveTextContent('Avanzado');
+    expect(screen.getByTestId('promesa-nace-de')).toHaveTextContent('Encuentros de familia');
+    fireEvent.change(screen.getByTestId('reconocimiento-campo'), { target: { value: 'Gracias, Marta.' } });
+    fireEvent.click(screen.getByTestId('reconocimiento-dejar'));
+    await settle();
+    await settle();
+    const post = fetchMock.mock.calls.find(([url, init]) => url === RECONOCIMIENTOS_URL && init?.method === 'POST')!;
+    expect(JSON.parse(String(post[1]!.body))).toEqual({ texto: 'Gracias, Marta.', hitoKey: null });
+    expect(screen.getByTestId('promesa-aviso')).toHaveTextContent('Dejaste tu reconocimiento.');
+  });
+});
+
+describe('release 4: the browser keeps a condición’s provider_id when the database sends it', () => {
+  it('kept when it is an id; absent otherwise', async () => {
+    const { readPromesaView } = await import('../../../../../lib/diseno/promesas/client');
+    const raw = vista({ caller: A_CARGO });
+    const withId = readPromesaView({ ...raw, condiciones: [{ ...raw.condiciones[0], provider_id: PROVIDER_PERSON }] });
+    expect(withId?.condiciones[0].provider_id).toBe(PROVIDER_PERSON);
+    const without = readPromesaView({ ...raw, condiciones: [{ ...raw.condiciones[0], provider_id: null }] });
+    expect(without?.condiciones[0]).not.toHaveProperty('provider_id');
+    expect(readPromesaView(raw)?.condiciones[0]).not.toHaveProperty('provider_id');
+  });
+});

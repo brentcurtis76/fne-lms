@@ -159,3 +159,54 @@ describe('a refused send is brought into view', () => {
     expect(scrolled.length).toBe(2);
   });
 });
+
+describe('a send that is not refused is left alone (send-back 1, minor)', () => {
+  it('Avance: a send that went through closes the window and moves neither the focus nor the scroll', async () => {
+    const onClose = vi.fn();
+    const onConfirm = vi.fn(async () => null);
+    render(<AvanceFormulario open hitos={[]} contraparteName={LUCIA} onClose={onClose} onConfirm={onConfirm} />);
+    const dialog = screen.getByTestId('avance-dialogo');
+    fireEvent.change(within(dialog).getByTestId('avance-texto'), { target: { value: 'Hicimos la primera sesión.' } });
+    const boton = within(dialog).getByTestId('avance-confirmar');
+    boton.focus();
+    const antes = document.activeElement;
+    await act(async () => {
+      fireEvent.click(boton);
+    });
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(scrolled).toEqual([]);
+    expect(document.activeElement).toBe(antes);
+    expect(within(dialog).queryByTestId('avance-error')).toBeNull();
+  });
+
+  it('Avance: the window closed, or gone, while its send is on its way does not throw when the answer comes', async () => {
+    let refuse!: (value: string) => void;
+    const onConfirm = vi.fn(() => new Promise<string>((r) => (refuse = r)));
+    const props = { hitos: [], contraparteName: LUCIA, onClose: vi.fn(), onConfirm };
+    const { rerender, unmount } = render(<AvanceFormulario open {...props} />);
+    fireEvent.change(screen.getByTestId('avance-texto'), { target: { value: 'Hicimos la primera sesión.' } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('avance-confirmar'));
+    });
+    rerender(<AvanceFormulario open={false} {...props} />);
+    unmount();
+    await act(async () => {
+      refuse('No se pudo guardar.');
+    });
+    expect(scrolled).toEqual([]);
+
+    let accept!: (value: null) => void;
+    const onConfirm2 = vi.fn(() => new Promise<null>((r) => (accept = r)));
+    const second = render(<AvanceFormulario open {...props} onConfirm={onConfirm2} />);
+    fireEvent.change(screen.getByTestId('avance-texto'), { target: { value: 'Otra sesión.' } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('avance-confirmar'));
+    });
+    second.unmount();
+    await act(async () => {
+      accept(null);
+    });
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+});

@@ -39,6 +39,7 @@ vi.mock('../../../components/gestor-nuevo/diseno/conversacion/Conversacion', () 
 }));
 
 import PromesaPage, { getServerSideProps } from '../../../pages/diseno/promesas/[id]';
+import { signalDisenoMenuChanged } from '../../../lib/diseno/menuClient';
 import { promesaCrumbsPropias } from '../../../components/gestor-nuevo/diseno/promesa/textos';
 import type { PromesaView } from '../../../lib/diseno/promesas/client';
 import type { EnlacesPropios } from '../../../components/gestor-nuevo/diseno/promesa/textos';
@@ -108,6 +109,182 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+/** A promise the test settles when it wants (a request still on its way). */
+function aplazado<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
+const MENU_SI = { status: 200, json: async () => ({ show: true, comunidad: false, colegio: false }) } as unknown as Response;
+const MENU_NO = { status: 404, body: null, json: async () => ({ error: 'No encontrado' }) } as unknown as Response;
+const nunca = () => new Promise<never>(() => {});
+
+describe('a read of the links that never answers does not hold the page (send-back 1, point 1)', () => {
+  it('the course read stalls: after the short deadline the page answers, the course is plain text, the home as read', async () => {
+    vi.useFakeTimers();
+    menu = { diseno: true, comunidad: false, colegio: false };
+    session.rpc.mockImplementation((name: string) => {
+      if (name === 'diseno_promesa_view') return Promise.resolve({ data: RAW, error: null });
+      if (name === 'diseno_menu') return Promise.resolve({ data: menu, error: null });
+      return nunca();
+    });
+    let settled: unknown;
+    void getServerSideProps(contextFor(PROMESA)).then((r) => {
+      settled = r;
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(settled).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(600);
+    expect(settled).toMatchObject({ props: { view: { promesa_id: PROMESA }, propios: { inicio: true, curso: false } } });
+  });
+
+  it('the menu read stalls: after the short deadline the page answers and the home is plain text', async () => {
+    vi.useFakeTimers();
+    session.rpc.mockImplementation((name: string) => {
+      if (name === 'diseno_promesa_view') return Promise.resolve({ data: RAW, error: null });
+      if (name === 'diseno_menu') return nunca();
+      return Promise.resolve({ data: null, error: null });
+    });
+    let settled: unknown;
+    void getServerSideProps(contextFor(PROMESA)).then((r) => {
+      settled = r;
+    });
+    await vi.advanceTimersByTimeAsync(1600);
+    expect(settled).toMatchObject({ props: { view: { promesa_id: PROMESA }, propios: { inicio: false, curso: false } } });
+  });
+
+  it('both stall: the page still answers, with no link to either', async () => {
+    vi.useFakeTimers();
+    session.rpc.mockImplementation((name: string) =>
+      name === 'diseno_promesa_view' ? Promise.resolve({ data: RAW, error: null }) : nunca()
+    );
+    let settled: unknown;
+    void getServerSideProps(contextFor(PROMESA)).then((r) => {
+      settled = r;
+    });
+    await vi.advanceTimersByTimeAsync(1600);
+    expect(settled).toMatchObject({ props: { view: { promesa_id: PROMESA }, propios: { inicio: false, curso: false } } });
+  });
+});
+
+describe('the home link after an act never leads to an old answer (send-back 1, point 2)', () => {
+  it('the promesa answers 404 before the menu does: no link to the home meanwhile, nor after the menu says no', async () => {
+    const puede = [{ act: 'revocar' }];
+    const caller = { is_realizador: true, is_contraparte: false, is_provider: false };
+    session.rpc.mockImplementation(async (name: string) =>
+      name === 'diseno_promesa_view' ? { data: { ...RAW, puede, caller }, error: null } : { data: null, error: null }
+    );
+    const result = (await getServerSideProps(contextFor(PROMESA))) as { props: { view: PromesaView } };
+    const menuLento = aplazado<Response>();
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        return {
+          status: 200,
+          json: async () => ({ promesa_id: PROMESA, state: 'revocada', proposal_round: 1, terms_id: null, revision: 7, deleted: false }),
+        } as unknown as Response;
+      }
+      if (url === '/api/diseno/menu') return menuLento.promise;
+      return MENU_NO;
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<PromesaPage view={result.props.view} propios={{ inicio: true, curso: true }} />);
+    fireEvent.click(screen.getByTestId('acto-revocar'));
+    fireEvent.change(screen.getByTestId('revocar-motivo'), { target: { value: 'Cambió el plan' } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('revocar-confirmar'));
+    });
+    await screen.findByTestId('promesa-no-disponible');
+    expect(screen.getByRole('navigation', { name: 'Migas' })).toHaveTextContent(`Diseño 2027 / 5° A(/diseno/${DISENO})`);
+    expect(screen.queryByText(/Volver a Diseño/)).toBeNull();
+    await act(async () => {
+      menuLento.resolve(MENU_NO);
+    });
+    expect(screen.getByRole('navigation', { name: 'Migas' })).toHaveTextContent(`Diseño 2027 / 5° A(/diseno/${DISENO})`);
+    expect(screen.getByTestId('promesa-ir-mi-panel')).toHaveAttribute('href', '/dashboard');
+  });
+
+  it('an older menu answer that arrives after a newer one does not bring the home link back', async () => {
+    const result = (await getServerSideProps(contextFor(PROMESA))) as { props: { view: PromesaView } };
+    const primero = aplazado<Response>();
+    const segundo = aplazado<Response>();
+    const pedidos = [primero, segundo];
+    vi.stubGlobal('fetch', vi.fn(() => (pedidos.shift() ?? segundo).promise));
+    render(<PromesaPage view={result.props.view} propios={{ inicio: true, curso: false }} />);
+    await act(async () => {
+      signalDisenoMenuChanged();
+      signalDisenoMenuChanged();
+    });
+    await act(async () => {
+      segundo.resolve(MENU_NO);
+    });
+    expect(screen.getByRole('navigation', { name: 'Migas' })).toHaveTextContent('Diseño 2027 / 5° A / Construcción de rúbricas');
+    await act(async () => {
+      primero.resolve(MENU_SI);
+    });
+    expect(screen.getByRole('navigation', { name: 'Migas' })).toHaveTextContent('Diseño 2027 / 5° A / Construcción de rúbricas');
+  });
+
+  it('the newest answer counts: the home link comes back when the latest menu says it is theirs', async () => {
+    const result = (await getServerSideProps(contextFor(PROMESA))) as { props: { view: PromesaView } };
+    const menuLento = aplazado<Response>();
+    vi.stubGlobal('fetch', vi.fn(() => menuLento.promise));
+    render(<PromesaPage view={result.props.view} propios={{ inicio: true, curso: false }} />);
+    await act(async () => {
+      signalDisenoMenuChanged();
+    });
+    // While the request is on its way the step is plain text, never a link that may lead to "not found".
+    expect(screen.getByRole('navigation', { name: 'Migas' })).toHaveTextContent('Diseño 2027 / 5° A / Construcción de rúbricas');
+    await act(async () => {
+      menuLento.resolve(MENU_SI);
+    });
+    expect(screen.getByRole('navigation', { name: 'Migas' })).toHaveTextContent('Diseño 2027(/diseno) / 5° A / Construcción de rúbricas');
+  });
+});
+
+describe('moving to another promesa takes the new page’s links (send-back 1, point 3)', () => {
+  it('the second promesa’s server answer is adopted, and a request of the first page that answers late is ignored', async () => {
+    const OTRA = '0d5a0000-0000-4000-8000-000000000002';
+    const first = (await getServerSideProps(contextFor(PROMESA))) as { props: { view: PromesaView } };
+    const second = { ...first.props.view, promesa_id: OTRA, practica_name: 'Retroalimentación oral' };
+    const menuLento = aplazado<Response>();
+    vi.stubGlobal('fetch', vi.fn(() => menuLento.promise));
+    const { rerender, unmount } = render(<PromesaPage view={first.props.view} propios={{ inicio: false, curso: false }} />);
+    expect(screen.getByRole('navigation', { name: 'Migas' })).toHaveTextContent('Diseño 2027 / 5° A / Construcción de rúbricas');
+    await act(async () => {
+      signalDisenoMenuChanged();
+    });
+    rerender(<PromesaPage view={second} propios={{ inicio: true, curso: false }} />);
+    expect(screen.getByRole('navigation', { name: 'Migas' })).toHaveTextContent('Diseño 2027(/diseno) / 5° A / Retroalimentación oral');
+    rerender(<PromesaPage view={first.props.view} propios={{ inicio: false, curso: false }} />);
+    expect(screen.getByRole('navigation', { name: 'Migas' })).toHaveTextContent('Diseño 2027 / 5° A / Construcción de rúbricas');
+    await act(async () => {
+      menuLento.resolve(MENU_SI);
+    });
+    // The answer belonged to the request asked before the moves: the page keeps its own server's answer.
+    expect(screen.getByRole('navigation', { name: 'Migas' })).toHaveTextContent('Diseño 2027 / 5° A / Construcción de rúbricas');
+    unmount();
+  });
+
+  it('a request still on its way when the page goes away does not throw', async () => {
+    const result = (await getServerSideProps(contextFor(PROMESA))) as { props: { view: PromesaView } };
+    const menuLento = aplazado<Response>();
+    vi.stubGlobal('fetch', vi.fn(() => menuLento.promise));
+    const { unmount } = render(<PromesaPage view={result.props.view} propios={{ inicio: true, curso: false }} />);
+    await act(async () => {
+      signalDisenoMenuChanged();
+    });
+    unmount();
+    await act(async () => {
+      menuLento.resolve(MENU_SI);
+    });
+    expect(screen.queryByRole('navigation', { name: 'Migas' })).toBeNull();
+  });
 });
 
 describe('which addresses are the person’s', () => {

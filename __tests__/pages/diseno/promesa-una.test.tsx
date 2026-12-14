@@ -161,8 +161,13 @@ describe('the page', () => {
       const { rerender } = render(<PromesaPage view={first.props.view} propios={{ inicio: true, curso: true }} />);
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Construcción de rúbricas');
       // Next keeps the page mounted on a move in the browser: only its props change.
-      rerender(<PromesaPage view={second.props.view} propios={{ inicio: true, curso: true }} />);
+      expect(screen.getByRole('navigation', { name: 'Migas' })).toHaveTextContent(
+        `Diseño 2027(/diseno) / 5° A(/diseno/${DISENO}) / Construcción de rúbricas`
+      );
+      // The second page's server says neither address is the person's: its breadcrumbs follow it, not the first's.
+      rerender(<PromesaPage view={second.props.view} propios={{ inicio: false, curso: false }} />);
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Retroalimentación oral');
+      expect(screen.getByRole('navigation', { name: 'Migas' })).toHaveTextContent('Diseño 2027 / 5° A / Retroalimentación oral');
       expect(screen.queryByText('Construcción de rúbricas')).toBeNull();
       fireEvent.click(screen.getByTestId('acto-revocar'));
       fireEvent.change(screen.getByTestId('revocar-motivo'), { target: { value: 'Cambió el plan' } });

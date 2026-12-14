@@ -22,8 +22,31 @@ import { readPromesaView as keepView, type PromesaView } from '../../../lib/dise
  * Release 4 (R4-U7): two more reads with the person's own session, never deciding who gets the page: whether the
  * course's page (`diseno_page()`, as `/diseno/<id>` reads it) and the home (`diseno_menu()`'s «Diseño 2027», as the
  * sidebar reads it) are the person's. A step of the breadcrumbs whose address is not theirs is plain text; a failed
- * read counts as "not theirs".
+ * read, or one that has not answered within a short deadline, counts as "not theirs".
  */
+
+/**
+ * How long the page waits for each of the two reads of its links (the course, the home). They only decide whether a
+ * step of the breadcrumbs is a link, so a read that stalls must not hold the page: past this deadline it counts as
+ * "not theirs" (plain text), the safe side.
+ */
+const PLAZO_ENLACES_MS = 1500;
+
+/** One read of the links, bounded by `PLAZO_ENLACES_MS`: its answer, or null on a timeout, a failure or a throw. */
+function aTiempo<T>(leer: () => Promise<T>): Promise<T | null> {
+  return new Promise<T | null>((resolve) => {
+    const plazo = setTimeout(() => resolve(null), PLAZO_ENLACES_MS);
+    const fin = (valor: T | null) => {
+      clearTimeout(plazo);
+      resolve(valor);
+    };
+    try {
+      leer().then(fin, () => fin(null));
+    } catch {
+      fin(null);
+    }
+  });
+}
 
 interface PromesaPageProps {
   view: PromesaView;
@@ -45,8 +68,8 @@ export const getServerSideProps: GetServerSideProps<PromesaPageProps> = async (c
     const view = keepView(result.answer);
     if (!view) return { notFound: true };
     const [curso, menu] = await Promise.all([
-      readDisenoPage(sessionClient, view.diseno_id).catch(() => null),
-      readDisenoMenu(sessionClient).catch(() => null),
+      aTiempo(() => readDisenoPage(sessionClient, view.diseno_id)),
+      aTiempo(() => readDisenoMenu(sessionClient)),
     ]);
     const propios: EnlacesPropios = { inicio: menu?.diseno === true, curso: curso?.kind === 'ok' };
     return { props: { view, propios } };
@@ -56,7 +79,7 @@ export const getServerSideProps: GetServerSideProps<PromesaPageProps> = async (c
 };
 
 export default function PromesaPage({ view, propios }: PromesaPageProps) {
-  const enlaces = useEnlacesPropios(propios);
+  const enlaces = useEnlacesPropios(propios, view.promesa_id);
   return (
     <MainLayout currentPage="diseno-curso" pageTitle="" breadcrumbs={promesaCrumbsPropias(view, enlaces)}>
       {/* Keyed by the promesa: moving to another promesa in the browser draws it anew, with its own state. */}

@@ -757,7 +757,11 @@ describe('S12: progress shows the route’s numbers', () => {
   });
 
   it('the page asks the route again on its timer', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    // Response.json() needs native microtasks while the polling timer advances.
+    vi.useFakeTimers({
+      shouldAdvanceTime: true,
+      toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+    });
     const calls = fakeFetch((url) => {
       if (url === `/api/admin/correos/campanas/${ID}`) return { status: 200, body: { campaign: campaignOf({ state: 'sending', editable: false }) } };
       if (url === `/api/admin/correos/campanas/${ID}/informe`) return { status: 200, body: { report: reportOf() } };

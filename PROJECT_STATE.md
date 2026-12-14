@@ -1,3 +1,7 @@
+## D27 review — 2026-12-14 · release verification follow-up
+
+PR #249 stopped in CI before rehearsal. The report test now checks the assignment history that distinguishes an unrelated teacher from a former owner. A fresh local database passed 41/41 Diseño browser checks. The unit job had reported success despite a worker crash. Three suites now simulate only dates and timers. An uninterrupted UTC run completed all 1,104 files with 28,706 passes and 18 existing skips. Only tests, the unit timeout and documentation changed after `e69e4dab1`. See [release verification](docs/planning/reviews/fase-d27-review-review-request.md#release-check-follow-up).
+
 ## D27 review — 2026-12-14 · local corrections after release 4
 
 Branch `fix/d27-review` on `5b75aa933`. The two additive migrations narrow missed-condition exchanges to the parties, surface the current renegotiation reason, distinguish counterpart choices and support neutral return pages. Proposal success waits for the committed view. The existing FNE admin and director assignment rights remain in place. Consultant access stays read-only. No push or deployment.

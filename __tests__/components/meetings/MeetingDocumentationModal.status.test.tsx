@@ -141,6 +141,14 @@ async function openEditOnStep2(status: string) {
   return utils;
 }
 
+// Keep native microtasks available to Response.json() while advancing the UI clock.
+function startUiClock() {
+  vi.useFakeTimers({
+    shouldAdvanceTime: true,
+    toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+  });
+}
+
 describe('MeetingDocumentationModal — «Crear Reunión» saves a draft (EC-R1)', () => {
   it('a new meeting sent with «Crear Reunión» is inserted as borrador and says how to finalise it', async () => {
     const utils = render(<MeetingDocumentationModal {...defaultProps} />);
@@ -191,7 +199,7 @@ describe('MeetingDocumentationModal — background saving only for drafts (EC-R2
     vi.mocked(global.fetch).mock.calls.filter(([input]) => String(input).endsWith('/autosave'));
 
   it('a meeting stored as completada: typing in the summary sends no autosave and the text stays', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    startUiClock();
     const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
     const utils = await openEditOnStep2('completada');
 
@@ -216,7 +224,7 @@ describe('MeetingDocumentationModal — background saving only for drafts (EC-R2
   });
 
   it('a stored draft still saves in the background after typing', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    startUiClock();
     const utils = await openEditOnStep2('borrador');
     expect(utils.getByText(/Guardado hace/)).toBeDefined();
 
@@ -229,7 +237,7 @@ describe('MeetingDocumentationModal — background saving only for drafts (EC-R2
   });
 
   it('a stored draft whose background save hits a version conflict still asks to reload', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    startUiClock();
     const confirmSpy = vi.spyOn(window, 'confirm').mockImplementation(() => false);
     const plainFetch = global.fetch;
     // @ts-expect-error override global fetch for test
@@ -248,7 +256,7 @@ describe('MeetingDocumentationModal — background saving only for drafts (EC-R2
   });
 
   it('after «Guardar borrador» on a new meeting, typing saves in the background', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    startUiClock();
     const utils = render(<MeetingDocumentationModal {...defaultProps} />);
     await fillStep1AndGoToStep2(utils);
     await click(utils.getByRole('button', { name: /Guardar borrador/i }));

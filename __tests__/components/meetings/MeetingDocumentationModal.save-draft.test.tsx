@@ -144,6 +144,14 @@ async function addCompleteItems(utils: ReturnType<typeof render>) {
   fireEvent.change(getByTestId('meeting-task-due-0'), { target: { value: '2026-05-12' } });
 }
 
+// Keep native microtasks available to Response.json() while advancing the UI clock.
+function startUiClock() {
+  vi.useFakeTimers({
+    shouldAdvanceTime: true,
+    toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+  });
+}
+
 describe('MeetingDocumentationModal — saving (SM-H8)', () => {
   it('create mode: "Guardar borrador" writes the meeting, participant, commitment and task, then says so', async () => {
     const utils = render(<MeetingDocumentationModal {...defaultProps} />);
@@ -824,7 +832,7 @@ describe('MeetingDocumentationModal — the full save checks the version (EC-R11
 
   it('a successful save writes version loaded + 1, and the next background save sends that version', async () => {
     await useRealUpdateMeeting();
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    startUiClock();
     mockGetMeetingDetails.mockResolvedValue(loadedDraft());
     seedRows('community_meetings', [{ id: 'meeting-1', title: 'Existing meeting', status: 'borrador', version: 1 }]);
     const utils = await openEditOnStep3();
@@ -948,7 +956,7 @@ describe('MeetingDocumentationModal — own background save and lost rights are 
 
   it('a background save that answers version 5 after «Guardar borrador» was clicked at 4: the full save goes out with 5 and succeeds', async () => {
     await useRealUpdateMeeting();
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    startUiClock();
     seedRows('community_meetings', [{ id: 'meeting-1', title: 'Existing meeting', status: 'borrador', version: 4 }]);
     const gate = makeGate();
     const plainFetch = global.fetch;
@@ -981,7 +989,7 @@ describe('MeetingDocumentationModal — own background save and lost rights are 
 
   it('a background save scheduled before «Guardar borrador» does not fire afterwards', async () => {
     await useRealUpdateMeeting();
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    startUiClock();
     seedRows('community_meetings', [{ id: 'meeting-1', title: 'Existing meeting', status: 'borrador', version: 4 }]);
     const utils = await openOnStep2(4);
     await act(async () => { editorOnChange.get('Resumen de la reunión…')!(richDoc('Mi resumen')); });
@@ -1043,7 +1051,7 @@ describe('MeetingDocumentationModal — the full save waits at most ten seconds 
 
   /** Opens the stored draft, types in the summary and lets the background save start; its answer is `answer`. */
   async function openWithBackgroundSave(answer: Promise<Response>) {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    startUiClock();
     const plainFetch = global.fetch;
     // @ts-expect-error override global fetch for test
     global.fetch = vi.fn(async (input: RequestInfo, init?: RequestInit) => {
@@ -1152,7 +1160,7 @@ describe('MeetingDocumentationModal — the background save sends what is in the
   afterEach(() => { consoleError.mockRestore(); vi.useRealTimers(); });
 
   async function openOnStep2() {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    startUiClock();
     const plainFetch = global.fetch;
     // @ts-expect-error override global fetch for test
     global.fetch = vi.fn(async (input: RequestInfo, init?: RequestInit) => {

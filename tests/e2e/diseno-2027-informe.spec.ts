@@ -1408,7 +1408,7 @@ test.describe('Diseño 2027, release 2: the informe and the legado', () => {
     await expectNoSideways(phone, 'the course page with the legado');
 
     // The informe's person (a cargo in 2026, of nothing in 2027): «Mi informe 2026» with «Leer» and «Descargar»,
-    // and not found on the course's diseño.
+    // and no access to the 2027 course data, even if they previously held its assignment.
     const docente = await as(browser, 'docente');
     // No course a cargo, no collaboration, nothing waiting: release 2's sentence.
     await openHome(docente, 'soloInforme');
@@ -1425,7 +1425,27 @@ test.describe('Diseño 2027, release 2: the informe and the legado', () => {
       expect(href).toMatch(/^(\/diseno\/[0-9a-f-]{36}|\/api\/diseno\/informes\/[0-9a-f-]{36}\/archivo\?descargar=1)$/);
     }
     await expect(docente.getByTestId('diseno-inicio').getByText(/promesa|ruta/i)).toHaveCount(0);
-    await expectNotFound(docente, `${HOME_PATH}/${diseno.id}`);
+    // The ground spec can keep the 2026 teacher in charge until this spec assigns Marta.
+    // When run on its own, this spec can instead assign Marta before the diseño even exists.
+    // Derive the expected page from the fixture history, independently of the page and its RPC.
+    const previousOwners = await sql(
+      `SELECT 1 FROM public.diseno_assignment a JOIN public.diseno d ON d.course_year_id = a.course_year_id
+        WHERE d.id = $1 AND a.person_id = $2 AND a.end_reason = 'replaced' AND a.ended_at >= d.opened_at`,
+      [diseno.id, ids.docente]
+    );
+    const coursePath = `${HOME_PATH}/${diseno.id}`;
+    if (previousOwners.length > 0) {
+      expect((await docente.goto(coursePath))?.status()).toBe(200);
+      await expect(docente.getByTestId('diseno-volver')).toContainText('Ya no puedes ver este diseño.');
+      await expect(docente.getByTestId('diseno-ir-panel')).toHaveAttribute('href', '/dashboard');
+      await expect(docente.getByTestId('curso')).toHaveCount(0);
+      const payload = JSON.parse(await docente.locator('#__NEXT_DATA__').innerText());
+      expect(payload.props.pageProps).toEqual({ returnToPanel: true });
+    } else {
+      await expectNotFound(docente, coursePath);
+    }
+    const promisesPath = `/api/diseno/cursos/${diseno.id}/promesas`;
+    await expectRouteNotFound(await docente.request.get(promisesPath), 'the 2026 teacher cannot read the 2027 promises');
 
     // The assigned consultor reads the course's diseño and its legado (S19a).
     const consultor = await as(browser, 'consultorAssigned');

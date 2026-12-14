@@ -1,6 +1,6 @@
 # Diseño 2027 · December 14 QA corrections
 
-Branch `fix/d27-review` from `5b75aa93352f85918a2fa92657a002858e30b318`. One local commit including this request and `PROJECT_STATE.md`.
+Branch `fix/d27-review` from `5b75aa93352f85918a2fa92657a002858e30b318`. Two commits. The second adjusts only tests, the unit job time limit and release notes.
 
 ## Objective and scope
 
@@ -28,6 +28,14 @@ Investigate the 22 reported differences and two missing outsider checks. Fix con
 - The 41 tests generated 89 captured messages. Only the intended provider and counterpart received the missed-condition notice. The six synthetic private strings were absent from those messages.
 
 The test data and private screenshots stay outside this checkout. Browser coverage concerns the affected workflows and selected states in each design. It does not certify real inbox delivery, all live fixtures or every possible role and device combination. Both local schools ended off.
+
+## Release check follow-up
+
+PR #249 stopped before rehearsal. The initial browser run had no 2027 assignment for the report author. A fresh fixture in CI kept the teacher from 2026 when confirming 2027 and then replaced them with the next owner. The server correctly returned the neutral page. The test now derives the expected result from assignment history. It requires an exact one-field page payload, no course and a panel link for a former owner, a 404 for a teacher with no qualifying role, and a 404 from the promises API in both cases. The report tests passed 9/9 on the original fixture. All 41 Diseño tests passed without retries on a second, freshly migrated fixture with the prior assignment. Both synthetic schools ended off.
+
+GitHub reported unit success after a worker ran out of memory with only 698 of 1,104 files complete. The same happened on #248. Three suites now leave native microtasks available for Response.json() while simulating timers. No assertions were removed. The unit job gets 42 minutes because the first 698 files already took 25–27 minutes. No other workflow setting changed. Review the actual Vitest totals on the replacement PR.
+
+One uninterrupted local run under Node 22 in UTC completed all 1,104 files with 28,706 passes and 18 existing skips in 27m16s. This includes the UTC-only contract test and uses the native Response implementation throughout. Type checking, lint on changed files and the Actions runtime check passed. The application and migrations are identical to the ones in the first commit.
 
 ## Files by risk
 
@@ -70,6 +78,10 @@ The test data and private screenshots stay outside this checkout. Browser covera
 
 ### Regression coverage
 
+- `.github/workflows/ci.yml`
+- `__tests__/components/meetings/MeetingDocumentationModal.save-draft.test.tsx`
+- `__tests__/components/meetings/MeetingDocumentationModal.status.test.tsx`
+- `__tests__/correos/campaign-screens.test.tsx`
 - `__tests__/components/gestor-nuevo/contexto/Contexto2027.test.tsx`
 - `__tests__/components/gestor-nuevo/diseno/curso/curso.test.tsx`
 - `__tests__/components/gestor-nuevo/diseno/promesa/PromesaPagina.test.tsx`

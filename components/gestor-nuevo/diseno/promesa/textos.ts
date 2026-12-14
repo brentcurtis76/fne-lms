@@ -191,6 +191,12 @@ export const TIEMPO_AGOTADO =
 /** The next try after such an act: the page read the view again first and sends nothing yet (own words). */
 export const REVISA_ANTES = 'Volvimos a leer la promesa. Revisa si tu acción anterior ya quedó guardada antes de enviarla de nuevo.';
 
+/**
+ * A release-4 window (or card) kept with what was typed after the view read again no longer offers its act (R4-U6
+ * send-back 1; own words): its send button is disabled and this shows inside it.
+ */
+export const NO_DISPONIBLE = 'La promesa cambió y este paso ya no está disponible. Lo que escribiste sigue aquí: puedes copiarlo antes de cancelar.';
+
 /** «Términos anteriores» in the history (S15b, version 1's scenario 10: the history keeps every date; own words). */
 export const TERMINOS_ANTERIORES = 'Términos anteriores';
 

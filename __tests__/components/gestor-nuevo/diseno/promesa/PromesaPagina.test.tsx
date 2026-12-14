@@ -1188,6 +1188,363 @@ describe('release 4: a window keeps what was typed (R4-U6)', () => {
   });
 });
 
+/* ------------------------------------------------------------------------------------------------------------------
+ * R4-U6 send-back 1 (the code reader's second read): the view read again after a 409 or a timeout CHANGES THE STATE
+ * and REMOVES THE OFFER. The open window keeps every field, shows the refusal inside it, cannot send, and cancels;
+ * the hito card keeps ITS hito; two presses send one request. Each `puede` is what the database lists for that
+ * state and caller (migration 20261214100100, `diseno_promesa_view`).
+ * ---------------------------------------------------------------------------------------------------------------- */
+
+describe('release 4: an open window keeps its draft when the act is no longer offered (R4-U6 send-back 1)', () => {
+  const STALE = 'Alguien cambió esta promesa mientras la tenías abierta. Vuelve a cargarla para ver lo último y repite lo que querías hacer.';
+  const TIEMPO =
+    'La respuesta no llegó a tiempo y no sabemos si tu acción quedó guardada. Revisa la promesa antes de enviarla de nuevo; lo que escribiste sigue aquí.';
+  const NO_DISPONIBLE = 'La promesa cambió y este paso ya no está disponible. Lo que escribiste sigue aquí: puedes copiarlo antes de cancelar.';
+  const HITO_2 = '0e5a0000-0000-4000-8000-000000000002';
+  const HITO_KEY_2 = '0e5a0000-0000-4000-8000-0000000000b2';
+  const posts = () => fetchMock.mock.calls.filter(([url, init]) => url === ACT_URL && init?.method === 'POST');
+  const gets = () => fetchMock.mock.calls.filter(([url, init]) => url === VIEW_URL && (init?.method ?? 'GET') === 'GET');
+  const conflicto = { status: 409, body: { error: STALE, code: 'stale' } };
+
+  /** «Prometida», every hito closed: the person a cargo's offers (cumplimiento is listed: no hito is open). */
+  const cerrados = () => {
+    const base = vistaR4({
+      caller: A_CARGO,
+      revision: 9,
+      puede: [
+        { act: 'alerta_condicion', condicion_id: COND_1 },
+        { act: 'avance' },
+        { act: 'declarar_cumplimiento' },
+        { act: 'dicha_ante_claustro' },
+        { act: 'renegociar' },
+        { act: 'revocar' },
+      ],
+    });
+    return {
+      ...base,
+      condiciones: base.condiciones.map((c) => ({ ...c, provider_id: PROVIDER_PERSON })),
+      hitos: base.hitos.map((h) => ({ ...h, state: 'cerrado' as const, closed_at: '2027-05-31T15:00:00Z', reconocimiento: 'Bien hecho.' })),
+    };
+  };
+
+  /** Another tab proposed a renegotiation: «En renegociación», and «Declarar cumplimiento» is no longer listed. */
+  const enRenegociacion = (view: PromesaView): PromesaView => ({
+    ...view,
+    state: 'en_renegociacion',
+    revision: 10,
+    renegociacion: {
+      terms_id: RENEG_TERMS,
+      terms_no: 2,
+      reason: 'Una licencia corta en agosto.',
+      nivel_prometido: 3,
+      fecha: '2027-12-15',
+      evidencia: 'Las rúbricas elaboradas por los niños',
+      created_at: '2027-06-01T15:00:00Z',
+      contraparte_accepted: false,
+      condiciones: [],
+      hitos: [],
+    },
+    puede: [
+      { act: 'alerta_condicion', condicion_id: COND_1 },
+      { act: 'avance' },
+      { act: 'dicha_ante_claustro' },
+      { act: 'retirar_renegociacion' },
+      { act: 'revocar' },
+    ],
+  });
+
+  async function llenarCumplimiento() {
+    fireEvent.click(screen.getByTestId('acto-declarar-cumplimiento'));
+    const dialog = await screen.findByTestId('cumplimiento-dialogo');
+    fireEvent.change(within(dialog).getByTestId('cumplimiento-nivel'), { target: { value: '3' } });
+    fireEvent.change(within(dialog).getByTestId('cumplimiento-evidencia-url'), { target: { value: 'https://ejemplo.invalid/rubricas' } });
+    fireEvent.change(within(dialog).getByTestId('cumplimiento-evidencia-label'), { target: { value: 'Rúbricas del curso' } });
+    fireEvent.change(within(dialog).getByTestId('cumplimiento-legado-url'), { target: { value: 'https://ejemplo.invalid/pauta' } });
+    fireEvent.change(within(dialog).getByTestId('cumplimiento-legado-label'), { target: { value: 'Pauta para el año siguiente' } });
+    fireEvent.change(within(dialog).getByTestId('cumplimiento-que-funciono'), { target: { value: 'Que los niños eligieran.' } });
+    fireEvent.change(within(dialog).getByTestId('cumplimiento-que-no-funciono'), { target: { value: 'El calendario de junio.' } });
+    fireEvent.change(within(dialog).getByTestId('cumplimiento-que-recomiendo'), { target: { value: 'Fijar las fechas en marzo.' } });
+    return dialog;
+  }
+
+  function cumplimientoIntacto() {
+    const dialog = screen.getByTestId('cumplimiento-dialogo');
+    expect(within(dialog).getByTestId('cumplimiento-nivel')).toHaveValue('3');
+    expect(within(dialog).getByTestId('cumplimiento-evidencia-url')).toHaveValue('https://ejemplo.invalid/rubricas');
+    expect(within(dialog).getByTestId('cumplimiento-evidencia-label')).toHaveValue('Rúbricas del curso');
+    expect(within(dialog).getByTestId('cumplimiento-legado-url')).toHaveValue('https://ejemplo.invalid/pauta');
+    expect(within(dialog).getByTestId('cumplimiento-legado-label')).toHaveValue('Pauta para el año siguiente');
+    expect(within(dialog).getByTestId('cumplimiento-que-funciono')).toHaveValue('Que los niños eligieran.');
+    expect(within(dialog).getByTestId('cumplimiento-que-no-funciono')).toHaveValue('El calendario de junio.');
+    expect(within(dialog).getByTestId('cumplimiento-que-recomiendo')).toHaveValue('Fijar las fechas en marzo.');
+    return dialog;
+  }
+
+  afterEach(() => vi.useRealTimers());
+
+  it('cumplimiento: a 409 whose re-read is «En renegociación» keeps every field, shows the refusal inside, cannot send, and cancels', async () => {
+    const view = cerrados();
+    routes[`POST ${ACT_URL}`] = [conflicto];
+    routes[`GET ${VIEW_URL}`] = [{ status: 200, body: enRenegociacion(view) }];
+    render(<PromesaPagina view={view} />);
+    await llenarCumplimiento();
+    fireEvent.click(screen.getByTestId('cumplimiento-confirmar'));
+    await settle();
+    await settle();
+    expect(posts()).toHaveLength(1);
+    expect(gets()).toHaveLength(1);
+    expect(screen.getByTestId('promesa-estado')).toHaveTextContent('En renegociación');
+    const dialog = cumplimientoIntacto();
+    expect(within(dialog).getByTestId('cumplimiento-error')).toHaveTextContent(STALE);
+    expect(within(dialog).getByTestId('cumplimiento-no-disponible')).toHaveTextContent(NO_DISPONIBLE);
+    expect(within(dialog).getByTestId('cumplimiento-no-disponible')).toHaveAttribute('role', 'alert');
+    expect(within(dialog).getByTestId('cumplimiento-confirmar')).toBeDisabled();
+    fireEvent.click(within(dialog).getByTestId('cumplimiento-confirmar'));
+    await settle();
+    expect(posts()).toHaveLength(1);
+    fireEvent.click(within(dialog).getByTestId('cumplimiento-cancelar'));
+    expect(screen.queryByTestId('cumplimiento-dialogo')).toBeNull();
+  });
+
+  it('cumplimiento: an answer that never arrives, then a re-read without the offer: the same, after the deadline', async () => {
+    const { PROMESA_DEADLINE_MS } = await import('../../../../../lib/diseno/promesas/client');
+    const view = cerrados();
+    fetchMock.mockImplementationOnce(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+        })
+    );
+    routes[`GET ${VIEW_URL}`] = [{ status: 200, body: enRenegociacion(view) }];
+    render(<PromesaPagina view={view} />);
+    await llenarCumplimiento();
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByTestId('cumplimiento-confirmar'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PROMESA_DEADLINE_MS);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(posts()).toHaveLength(1);
+    expect(gets()).toHaveLength(1);
+    const dialog = cumplimientoIntacto();
+    expect(within(dialog).getByTestId('cumplimiento-error')).toHaveTextContent(TIEMPO);
+    expect(within(dialog).getByTestId('cumplimiento-no-disponible')).toHaveTextContent(NO_DISPONIBLE);
+    expect(within(dialog).getByTestId('cumplimiento-confirmar')).toBeDisabled();
+    expect(within(dialog).getByTestId('cumplimiento-cancelar')).not.toBeDisabled();
+    fireEvent.click(within(dialog).getByTestId('cumplimiento-confirmar'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(posts()).toHaveLength(1);
+    fireEvent.click(within(dialog).getByTestId('cumplimiento-cancelar'));
+    expect(screen.queryByTestId('cumplimiento-dialogo')).toBeNull();
+  });
+
+  it('avance: a 409 whose re-read is «Cumplimiento declarado» (nothing offered to her) keeps the text, the hito and the link', async () => {
+    const view = cerrados();
+    routes[`POST ${ACT_URL}`] = [conflicto];
+    routes[`GET ${VIEW_URL}`] = [
+      {
+        status: 200,
+        body: {
+          ...view,
+          state: 'cumplimiento_declarado',
+          revision: 10,
+          puede: [],
+          cierre: {
+            nivel_alcanzado: 3,
+            evidence_links: [{ url: 'https://ejemplo.invalid/evidencia', label: 'Rúbricas' }],
+            material_legado: [{ url: 'https://ejemplo.invalid/legado', label: 'Pauta' }],
+            que_funciono: 'a',
+            que_no_funciono: 'b',
+            que_recomiendo: 'c',
+            declared_at: '2027-11-28T15:00:00Z',
+            satisfaccion_at: null,
+            reconocimiento: null,
+            revoke_reason: null,
+          },
+        },
+      },
+    ];
+    render(<PromesaPagina view={view} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Dar cuenta de un avance' }));
+    const dialog = await screen.findByTestId('avance-dialogo');
+    fireEvent.change(within(dialog).getByTestId('avance-texto'), { target: { value: 'Terminamos la segunda rúbrica.' } });
+    fireEvent.change(within(dialog).getByTestId('avance-sobre'), { target: { value: HITO_KEY_1 } });
+    fireEvent.change(within(dialog).getByTestId('avance-enlaces-url-0'), { target: { value: 'https://ejemplo.invalid/segunda' } });
+    fireEvent.click(within(dialog).getByTestId('avance-confirmar'));
+    await settle();
+    await settle();
+    expect(posts()).toHaveLength(1);
+    expect(screen.getByTestId('promesa-estado')).toHaveTextContent('Cumplimiento declarado');
+    const kept = screen.getByTestId('avance-dialogo');
+    expect(within(kept).getByTestId('avance-texto')).toHaveValue('Terminamos la segunda rúbrica.');
+    expect(within(kept).getByTestId('avance-sobre')).toHaveValue(HITO_KEY_1);
+    expect(within(kept).getByTestId('avance-enlaces-url-0')).toHaveValue('https://ejemplo.invalid/segunda');
+    expect(within(kept).getByTestId('avance-error')).toHaveTextContent(STALE);
+    expect(within(kept).getByTestId('avance-no-disponible')).toHaveTextContent(NO_DISPONIBLE);
+    expect(within(kept).getByTestId('avance-confirmar')).toBeDisabled();
+    fireEvent.click(within(kept).getByTestId('avance-confirmar'));
+    await settle();
+    expect(posts()).toHaveLength(1);
+    fireEvent.click(within(kept).getByTestId('avance-cancelar'));
+    expect(screen.queryByTestId('avance-dialogo')).toBeNull();
+  });
+
+  /** «Prometida», two hitos: the person a cargo may declare each («pendiente»). */
+  const dosPendientes = () => {
+    const base = vistaR4({
+      caller: A_CARGO,
+      revision: 9,
+      puede: [
+        { act: 'alerta_condicion', condicion_id: COND_1 },
+        { act: 'avance' },
+        { act: 'declarar_hito', hito_key: HITO_KEY_1 },
+        { act: 'declarar_hito', hito_key: HITO_KEY_2 },
+        { act: 'dicha_ante_claustro' },
+        { act: 'renegociar' },
+        { act: 'revocar' },
+      ],
+    });
+    return {
+      ...base,
+      hitos: [
+        base.hitos[0],
+        { ...base.hitos[0], hito_id: HITO_2, hito_key: HITO_KEY_2, nombre: 'Segundo proyecto con rúbrica', mes_inicio: '2027-06-01', fecha_fin: '2027-08-31' },
+      ],
+    };
+  };
+
+  it('a hito pop-up: a 409 whose re-read declared that hito elsewhere keeps the hito and the fields; send is disabled; cancel closes', async () => {
+    const view = dosPendientes();
+    routes[`POST ${ACT_URL}`] = [conflicto];
+    routes[`GET ${VIEW_URL}`] = [
+      {
+        status: 200,
+        body: {
+          ...view,
+          revision: 10,
+          hitos: [
+            { ...view.hitos[0], state: 'cumplimiento_declarado', declared_at: '2027-05-30T15:00:00Z', declared_note: 'Declarado en otra pestaña.' },
+            view.hitos[1],
+          ],
+          puede: view.puede.filter((o) => !(o.act === 'declarar_hito' && o.hito_key === HITO_KEY_1)),
+        },
+      },
+    ];
+    render(<PromesaPagina view={view} />);
+    fireEvent.click(screen.getAllByTestId('seguimiento-hito-declarar')[0]);
+    const dialog = await screen.findByTestId('declarar-hito-dialogo');
+    expect(dialog).toHaveTextContent('Primer proyecto con rúbrica');
+    fireEvent.change(within(dialog).getByTestId('declarar-hito-nota'), { target: { value: 'Cada grupo presentó su rúbrica.' } });
+    fireEvent.change(within(dialog).getByTestId('declarar-hito-enlaces-url-0'), { target: { value: 'https://ejemplo.invalid/fotos' } });
+    fireEvent.click(within(dialog).getByTestId('declarar-hito-confirmar'));
+    await settle();
+    await settle();
+    expect(posts()).toHaveLength(1);
+    expect(JSON.parse(String(posts()[0][1]!.body))).toMatchObject({ act: 'declarar_hito', hitoKey: HITO_KEY_1 });
+    const kept = screen.getByTestId('declarar-hito-dialogo');
+    expect(kept).toHaveTextContent('Primer proyecto con rúbrica');
+    expect(kept).not.toHaveTextContent('Segundo proyecto con rúbrica');
+    expect(within(kept).getByTestId('declarar-hito-nota')).toHaveValue('Cada grupo presentó su rúbrica.');
+    expect(within(kept).getByTestId('declarar-hito-enlaces-url-0')).toHaveValue('https://ejemplo.invalid/fotos');
+    expect(within(kept).getByTestId('declarar-hito-error')).toHaveTextContent(STALE);
+    expect(within(kept).getByTestId('declarar-hito-no-disponible')).toHaveTextContent(NO_DISPONIBLE);
+    expect(within(kept).getByTestId('declarar-hito-confirmar')).toBeDisabled();
+    fireEvent.click(within(kept).getByTestId('declarar-hito-confirmar'));
+    await settle();
+    expect(posts()).toHaveLength(1);
+    fireEvent.click(within(kept).getByTestId('declarar-hito-cancelar'));
+    expect(screen.queryByTestId('declarar-hito-dialogo')).toBeNull();
+  });
+
+  it('the hito card keeps ITS hito after a 409, though another hito now waits for her; cancel lets it go to the next one', async () => {
+    const declarados = vistaR4({
+      caller: CONTRAPARTE,
+      revision: 12,
+      puede: [
+        { act: 'hito_devolver', hito_key: HITO_KEY_1 },
+        { act: 'hito_devolver', hito_key: HITO_KEY_2 },
+        { act: 'hito_satisfaccion', hito_key: HITO_KEY_1 },
+        { act: 'hito_satisfaccion', hito_key: HITO_KEY_2 },
+        { act: 'responder_avance', avance_id: AVANCE_1 },
+      ],
+    });
+    const declarado = { ...declarados.hitos[0], state: 'cumplimiento_declarado' as const, declared_at: '2027-06-10T15:00:00Z', declared_note: 'Se hizo.' };
+    const view = {
+      ...declarados,
+      hitos: [declarado, { ...declarado, hito_id: HITO_2, hito_key: HITO_KEY_2, nombre: 'Segundo proyecto con rúbrica' }],
+    };
+    routes[`POST ${ACT_URL}`] = [conflicto];
+    // In another tab she returned the first hito: only the second still waits for her.
+    routes[`GET ${VIEW_URL}`] = [
+      {
+        status: 200,
+        body: {
+          ...view,
+          revision: 13,
+          hitos: [{ ...view.hitos[0], state: 'devuelto', returned_comment: 'Falta la rúbrica final.' }, view.hitos[1]],
+          puede: view.puede.filter((o) => o.hito_key !== HITO_KEY_1),
+        },
+      },
+    ];
+    render(<PromesaPagina view={view} />);
+    expect(screen.getByTestId('respuesta-hito-linea')).toHaveTextContent('Hito 1 · Primer proyecto con rúbrica');
+    fireEvent.change(screen.getByTestId('respuesta-hito-texto'), { target: { value: 'Gracias por abrir el camino.' } });
+    fireEvent.click(screen.getByTestId('respuesta-hito-satisfaccion'));
+    await settle();
+    await settle();
+    expect(posts()).toHaveLength(1);
+    expect(screen.getByTestId('respuesta-hito-linea')).toHaveTextContent('Hito 1 · Primer proyecto con rúbrica');
+    expect(screen.getByTestId('respuesta-hito-texto')).toHaveValue('Gracias por abrir el camino.');
+    expect(screen.getByTestId('respuesta-hito-error')).toHaveTextContent(STALE);
+    expect(screen.getByTestId('respuesta-hito-no-disponible')).toHaveTextContent(NO_DISPONIBLE);
+    expect(screen.getByTestId('respuesta-hito-satisfaccion')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('respuesta-hito-satisfaccion'));
+    await settle();
+    expect(posts()).toHaveLength(1);
+    fireEvent.click(screen.getByTestId('respuesta-hito-cancelar'));
+    expect(screen.getByTestId('respuesta-hito-linea')).toHaveTextContent('Hito 2 · Segundo proyecto con rúbrica');
+    expect(screen.getByTestId('respuesta-hito-texto')).toHaveValue('');
+    expect(screen.getByTestId('respuesta-hito-satisfaccion')).not.toBeDisabled();
+    expect(screen.queryByTestId('respuesta-hito-no-disponible')).toBeNull();
+  });
+
+  it('a 409 on a reconocimiento puts the refusal in its own window too, not only in the page notice', async () => {
+    const refusal = 'Esto se puede reconocer cuando esté cerrado.';
+    const view = vistaR4({ state: 'cumplida', puede_reconocer: { promesa: true, hito_keys: [] }, reconocimientos: [] });
+    routes[`POST ${RECONOCIMIENTOS_URL}`] = [{ status: 409, body: { error: refusal, code: 'not_closed' } }];
+    routes[`GET ${VIEW_URL}`] = [{ status: 200, body: view }];
+    render(<PromesaPagina view={view} />);
+    fireEvent.change(screen.getByTestId('reconocimiento-campo'), { target: { value: 'Gracias, Marta.' } });
+    fireEvent.click(screen.getByTestId('reconocimiento-dejar'));
+    await settle();
+    await settle();
+    expect(screen.getByTestId('reconocimiento-error')).toHaveTextContent(refusal);
+    expect(screen.getByTestId('promesa-aviso')).toHaveTextContent(refusal);
+    expect(screen.getByTestId('reconocimiento-campo')).toHaveValue('Gracias, Marta.');
+  });
+
+  it('two presses of «Declarar cumplimiento» in the same moment send one request', async () => {
+    const view = cerrados();
+    routes[`POST ${ACT_URL}`] = [ok('cumplimiento_declarado', 10)];
+    routes[`GET ${VIEW_URL}`] = [{ status: 200, body: { ...view, state: 'cumplimiento_declarado', revision: 10, puede: [] } }];
+    render(<PromesaPagina view={view} />);
+    await llenarCumplimiento();
+    const boton = screen.getByTestId('cumplimiento-confirmar');
+    act(() => {
+      boton.click();
+      boton.click();
+    });
+    await settle();
+    await settle();
+    expect(posts()).toHaveLength(1);
+    expect(screen.queryByTestId('cumplimiento-dialogo')).toBeNull();
+  });
+});
+
 describe('release 4: the closing card and the declared day (R4-U6)', () => {
   it('no closing step is drawn when every conditional child is empty', () => {
     render(<PromesaPagina view={vistaR4({ caller: A_CARGO, puede: [{ act: 'avance' }] })} />);

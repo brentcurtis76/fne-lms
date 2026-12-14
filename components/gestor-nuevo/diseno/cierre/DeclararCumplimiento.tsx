@@ -64,6 +64,11 @@ export interface DeclararCumplimientoProps {
   error: string | null;
   onClose: () => void;
   onConfirm: (payload: CumplimientoPayload) => void;
+  /**
+   * Set when the view the page read last no longer offers the act while this window is open: the window stays with
+   * what was typed, the send button is disabled and this sentence shows inside it (an empty sentence disables only).
+   */
+  noDisponible?: string | null;
 }
 
 interface Errores {
@@ -105,7 +110,8 @@ export function validarEnlaces(filas: EnlaceFila[], requeridoTexto: string) {
   return { ok, enlaces, errores, lista };
 }
 
-export function DeclararCumplimiento({ open, nivelPrometido, busy, error, onClose, onConfirm }: DeclararCumplimientoProps) {
+export function DeclararCumplimiento({ open, nivelPrometido, busy, error, onClose, onConfirm, noDisponible = null }: DeclararCumplimientoProps) {
+  const cerrado = noDisponible !== null;
   const [nivel, setNivel] = useState('');
   const [evidencia, setEvidencia] = useState<EnlaceFila[]>(VACIA);
   const [legado, setLegado] = useState<EnlaceFila[]>(VACIA);
@@ -127,6 +133,7 @@ export function DeclararCumplimiento({ open, nivelPrometido, busy, error, onClos
   }, [open]);
 
   const confirm = () => {
+    if (cerrado) return;
     const n = nivel === '' ? null : Number(nivel);
     const ev = validarEnlaces(evidencia, CUMPLIMIENTO.evidenciaRequerida);
     const le = validarEnlaces(legado, CUMPLIMIENTO.legadoRequerido);
@@ -193,7 +200,7 @@ export function DeclararCumplimiento({ open, nivelPrometido, busy, error, onClos
           <Button variant="outline" onClick={onClose} disabled={busy} data-testid="cumplimiento-cancelar">
             {CUMPLIMIENTO.cancelar}
           </Button>
-          <Button variant="primary" onClick={confirm} loading={busy} data-testid="cumplimiento-confirmar">
+          <Button variant="primary" onClick={confirm} loading={busy} disabled={cerrado} data-testid="cumplimiento-confirmar">
             {CUMPLIMIENTO.confirmar}
           </Button>
         </>
@@ -271,6 +278,11 @@ export function DeclararCumplimiento({ open, nivelPrometido, busy, error, onClos
         {error ? (
           <Notice tone="error" data-testid="cumplimiento-error">
             {error}
+          </Notice>
+        ) : null}
+        {noDisponible ? (
+          <Notice tone="error" data-testid="cumplimiento-no-disponible">
+            {noDisponible}
           </Notice>
         ) : null}
       </div>

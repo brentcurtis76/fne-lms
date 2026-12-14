@@ -18,9 +18,15 @@ export interface AvanceFormularioProps {
   contraparteName: string | null;
   onClose: () => void;
   onConfirm: (datos: AvanceDatos) => SeguimientoRespuesta;
+  /**
+   * Set when the view the page read last no longer offers the act while this window is open: the window stays with
+   * what was typed, «Dar cuenta» is disabled and this sentence shows inside it (an empty sentence disables only).
+   */
+  noDisponible?: string | null;
 }
 
-export default function AvanceFormulario({ open, hitos, contraparteName, onClose, onConfirm }: AvanceFormularioProps) {
+export default function AvanceFormulario({ open, hitos, contraparteName, onClose, onConfirm, noDisponible = null }: AvanceFormularioProps) {
+  const cerrado = noDisponible !== null;
   const [texto, setTexto] = useState('');
   const [hitoKey, setHitoKey] = useState('');
   const [filas, setFilas] = useState<EnlaceFila[]>([FILA_VACIA]);
@@ -45,6 +51,7 @@ export default function AvanceFormulario({ open, hitos, contraparteName, onClose
   };
 
   const confirm = async () => {
+    if (cerrado) return;
     const value = texto.trim();
     const checked = validarEnlaces(filas, false);
     setMissing(value === '');
@@ -67,7 +74,7 @@ export default function AvanceFormulario({ open, hitos, contraparteName, onClose
           <Button variant="outline" onClick={close} disabled={envio.busy} data-testid="avance-cancelar">
             {T.cancelar}
           </Button>
-          <Button variant="confirm" onClick={confirm} loading={envio.busy} data-testid="avance-confirmar">
+          <Button variant="confirm" onClick={confirm} loading={envio.busy} disabled={cerrado} data-testid="avance-confirmar">
             {T.darCuentaBoton}
           </Button>
         </>
@@ -123,6 +130,11 @@ export default function AvanceFormulario({ open, hitos, contraparteName, onClose
         {envio.error ? (
           <Notice tone="error" data-testid="avance-error">
             {envio.error}
+          </Notice>
+        ) : null}
+        {noDisponible ? (
+          <Notice tone="error" data-testid="avance-no-disponible">
+            {noDisponible}
           </Notice>
         ) : null}
       </div>

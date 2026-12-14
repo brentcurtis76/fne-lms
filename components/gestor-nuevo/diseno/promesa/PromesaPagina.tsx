@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import {
@@ -29,6 +29,7 @@ import {
   actOnPromesa,
   fetchPromesaView,
   PROMESA_DEADLINE_MS,
+  PROMESA_R4_ACT_NAMES,
   promesaApi,
   promesaEditHref,
   promesaPageHref,
@@ -80,6 +81,7 @@ import {
   CLAUSTRO,
   COMMENT_REQUIRED,
   CUMPLIMIENTO_ESPERA_HITOS,
+  NO_DISPONIBLE,
   R4_LABELS,
   RECONOCIMIENTO_DONE,
   RETIRAR_RENEGOCIACION,
@@ -167,6 +169,35 @@ export function hitosAbiertos(view: Pick<PromesaView, 'hitos'>): boolean {
 
 const ofrece = (puede: PromesaOffer[], act: PromesaOfferName) => puede.some((o) => o.act === act && !o.condicion_id && !o.hito_key && !o.avance_id);
 
+const ACTOS_HITO: readonly string[] = ['declarar_hito', 'hito_satisfaccion', 'hito_devolver'];
+
+/** An act of release 4 (release 3's acts keep their old path exactly). */
+const esR4 = (request: PromesaActRequest) => (PROMESA_R4_ACT_NAMES as readonly string[]).includes(request.act);
+
+/**
+ * Whether the view offers this very act: a hito's act for that hito, an answer for that avance, a condición's act
+ * for that condición, any other act by its name.
+ */
+export function ofreceActo(puede: PromesaOffer[], request: PromesaActRequest): boolean {
+  return puede.some((o) => {
+    if (o.act !== request.act) return false;
+    if (ACTOS_HITO.includes(request.act) && 'hitoKey' in request) return o.hito_key === request.hitoKey;
+    if (request.act === 'responder_avance') return o.avance_id === request.avanceId;
+    if ('condicionId' in request) return o.condicion_id === request.condicionId;
+    return true;
+  });
+}
+
+/**
+ * A release-4 piece drawn in the page (not a pop-up) that sent an act and keeps what was typed: it stays drawn,
+ * whatever the view read again offers, until an act goes through or its «Cancelar» lets it go. The hito card keeps
+ * ITS hito (by key, with the hito as it was), never the next one waiting.
+ */
+type Fija =
+  | { pieza: 'reparacion' }
+  | { pieza: 'satisfaccion' }
+  | { pieza: 'respuesta_hito'; hito: PromesaView['hitos'][number]; numero: number };
+
 /**
  * The one yellow button of the page: release 3's choice first (`actoPrincipal`), then, among the pieces of release 4
  * the view draws: the renegotiation's answer (that piece paints its own), the promesa's satisfacción, the answer to
@@ -222,6 +253,7 @@ function ClaustroDialogo({
   inicial,
   busy,
   error,
+  noDisponible,
   onClose,
   onConfirm,
 }: {
@@ -230,12 +262,15 @@ function ClaustroDialogo({
   inicial: string | null;
   busy: boolean;
   error: string | null;
+  /** The act is no longer offered: «Guardar» is disabled and this shows inside the window. */
+  noDisponible: string | null;
   onClose: () => void;
   onConfirm: (fecha: string) => void;
 }) {
   const [fecha, setFecha] = useState(inicial ?? '');
   const [propio, setPropio] = useState<string | null>(null);
   const guardar = () => {
+    if (noDisponible !== null) return;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || fecha.slice(0, 4) !== String(year)) {
       setPropio(claustroFueraDelAno(year));
       return;
@@ -255,7 +290,7 @@ function ClaustroDialogo({
           <Button variant="outline" onClick={onClose} disabled={busy} data-testid="claustro-cancelar">
             {CLAUSTRO.cancelar}
           </Button>
-          <Button variant="primary" onClick={guardar} loading={busy} data-testid="claustro-guardar">
+          <Button variant="primary" onClick={guardar} loading={busy} disabled={noDisponible !== null} data-testid="claustro-guardar">
             {CLAUSTRO.guardar}
           </Button>
         </>
@@ -271,6 +306,11 @@ function ClaustroDialogo({
           data-testid="claustro-fecha"
         />
       </Field>
+      {noDisponible ? (
+        <Notice tone="error" className="mt-4" data-testid="claustro-no-disponible">
+          {noDisponible}
+        </Notice>
+      ) : null}
     </Dialog>
   );
 }
@@ -376,6 +416,10 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
   const [comentarioError, setComentarioError] = useState<Record<string, string>>({});
   /** A write whose answer never arrived and whose view could not be read again: the next send reads it first. */
   const [dudosa, setDudosa] = useState(false);
+  /** A release-4 piece of the page kept with what was typed (see `Fija`). */
+  const [fija, setFija] = useState<Fija | null>(null);
+  /** A release-4 act on its way: a second press in the same moment sends nothing (the state `busy` lags a render). */
+  const enVuelo = useRef(false);
 
   const subject = sujetoCorto(view);
   const realizador = primerNombre(view.realizador_name);
@@ -424,6 +468,21 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
    * before another send is allowed.
    */
   const run = async (request: PromesaActRequest, key: string, pieza?: string): Promise<string | null> => {
+    if (!esR4(request)) return correr(request, key, pieza);
+    if (busy || enVuelo.current) return BUSY_TEXT;
+    enVuelo.current = true;
+    try {
+      return await correr(request, key, pieza);
+    } finally {
+      enVuelo.current = false;
+    }
+  };
+
+  /**
+   * `run`'s body. A release-4 act the view does not offer (a window kept after the offer went away) is not sent: the
+   * window says so.
+   */
+  const correr = async (request: PromesaActRequest, key: string, pieza?: string): Promise<string | null> => {
     if (busy) return BUSY_TEXT;
     setBusy(key);
     setAviso(null);
@@ -437,6 +496,11 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
       mostrar(text, request, pieza);
       setBusy(null);
       return text;
+    }
+    if (esR4(request) && pieza && !ofreceActo(view.puede, request)) {
+      mostrar(NO_DISPONIBLE, request, pieza);
+      setBusy(null);
+      return NO_DISPONIBLE;
     }
     const result = await actOnPromesa(view, request);
     if (result.kind === 'ok') {
@@ -453,6 +517,7 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
       setRevocarOpen(false);
       setConfirmar(null);
       setVentana(null);
+      setFija(null);
       setRespuesta('');
       setComentarios({});
       setAviso({ tone: 'success', text: actoHecho(request.act) });
@@ -460,7 +525,7 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
     } else if (result.kind === 'refused' && result.status === 409 && pieza) {
       mostrar(result.message, request, pieza);
       const fresh = await reload();
-      // The act is no longer offered: its window is gone with the new view, so the page says it.
+      // The act is no longer offered: the window stays with what was typed, its send disabled; the page says it too.
       if (fresh && !fresh.puede.some((o) => o.act === request.act)) setAviso({ tone: 'warning', text: result.message });
       setBusy(null);
       return result.message;
@@ -516,6 +581,7 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
       await reload();
     } else if (result.kind === 'refused' && result.status === 409) {
       setAviso({ tone: 'warning', text: result.message });
+      setPiezaError({ pieza, text: result.message });
       await reload();
     } else {
       setPiezaError({ pieza, text: result.kind === 'refused' ? result.message : result.kind === 'failed' ? result.message ?? ACT_FAILED : ACT_FAILED });
@@ -582,6 +648,25 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
   const reclamoPorPlazo = cierreOn && (view.state === 'prometida' || view.state === 'en_renegociacion') && offered('abrir_reclamo');
   const satisfaccionOn = cierreOn && view.state === 'cumplimiento_declarado' && (offered('declarar_satisfaccion') || offered('abrir_reclamo'));
   const hitoEspera = marcha ? view.hitos.find((h) => view.puede.some((o) => o.act === 'hito_satisfaccion' && o.hito_key === h.hito_key)) ?? null : null;
+  /**
+   * R4-U6 send-back 1: a window or card of release 4 that is open with what was typed stays drawn whatever the view
+   * read again offers. Its send is disabled and `NO_DISPONIBLE` shows in it while the act is not offered; it works
+   * again when a later read offers the act; «Cancelar» closes it.
+   */
+  const sinOferta = (ofrecido: boolean) => (ofrecido ? null : NO_DISPONIBLE);
+  const reclamoOfrecido = cierreOn && offered('abrir_reclamo');
+  const reparacionOn = offered('proponer_reparacion') || fija?.pieza === 'reparacion';
+  const satisfaccionFija = fija?.pieza === 'satisfaccion';
+  const hitoFijo = fija?.pieza === 'respuesta_hito' ? fija : null;
+  const indiceFijo = hitoFijo ? view.hitos.findIndex((h) => h.hito_key === hitoFijo.hito.hito_key) : -1;
+  const hitoRespuesta = hitoFijo ? (indiceFijo >= 0 ? view.hitos[indiceFijo] : hitoFijo.hito) : hitoEspera;
+  const numeroRespuesta = hitoFijo ? (indiceFijo >= 0 ? indiceFijo + 1 : hitoFijo.numero) : hitoEspera ? view.hitos.indexOf(hitoEspera) + 1 : 0;
+  const ofreceHitoActo = (act: PromesaOfferName, hitoKey: string) => view.puede.some((o) => o.act === act && o.hito_key === hitoKey);
+  /** The hito card sends for its hito and stays on it (and with what was typed) until an act goes through. */
+  const respuestaHito = (request: PromesaActRequest, key: string): SeguimientoRespuesta => {
+    if (hitoRespuesta) setFija({ pieza: 'respuesta_hito', hito: hitoRespuesta, numero: numeroRespuesta });
+    return seg(request, key);
+  };
   const reparaciones = [...(view.reclamo?.reparaciones ?? [])].sort((a, b) => (a.round_no ?? 0) - (b.round_no ?? 0));
   const ultimaReparacion = reparaciones.length > 0 ? reparaciones[reparaciones.length - 1] : null;
   const vigentes: TerminosVigentes = {
@@ -802,7 +887,7 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
               realizadorName={view.realizador_name}
               contraparteName={view.contraparte_name}
             >
-              {offered('proponer_reparacion') ? (
+              {reparacionOn ? (
                 <ReparacionForm
                   contraparteName={primerNombre(view.contraparte_name)}
                   practicaName={view.practica_name}
@@ -810,9 +895,15 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
                   busy={busy === 'proponer_reparacion'}
                   error={errorDe('reparacion')}
                   principal={principal === 'reparacion'}
-                  onConfirm={(p) =>
-                    void run({ act: 'proponer_reparacion', texto: p.texto, nuevaPromesaFollows: p.nuevaPromesaFollows }, 'proponer_reparacion', 'reparacion')
-                  }
+                  noDisponible={fija?.pieza === 'reparacion' ? sinOferta(offered('proponer_reparacion')) : null}
+                  onCerrar={() => {
+                    setFija(null);
+                    setPiezaError(null);
+                  }}
+                  onConfirm={(p) => {
+                    setFija({ pieza: 'reparacion' });
+                    void run({ act: 'proponer_reparacion', texto: p.texto, nuevaPromesaFollows: p.nuevaPromesaFollows }, 'proponer_reparacion', 'reparacion');
+                  }}
                 />
               ) : null}
               {offered('aceptar_reparacion') || offered('devolver_reparacion') ? (
@@ -1086,6 +1177,7 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
                 realizadorName={view.realizador_name}
                 contraparteName={view.contraparte_name}
                 soyContraparte={view.caller.is_contraparte}
+                textoNoDisponible={NO_DISPONIBLE}
                 onDeclarar={(d) =>
                   seg(
                     d.peopleNamed
@@ -1210,18 +1302,22 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
         </div>
 
         <aside className="min-w-0 space-y-4" aria-label="Sobre esta promesa">
-          {hitoEspera ? (
+          {hitoRespuesta ? (
             <RespuestaHito
-              hito={hitoEspera}
-              numero={view.hitos.indexOf(hitoEspera) + 1}
+              hito={hitoRespuesta}
+              numero={numeroRespuesta}
               realizadorName={realizador}
-              puedeDevolver={view.puede.some((o) => o.act === 'hito_devolver' && o.hito_key === hitoEspera.hito_key)}
-              principal={principal === `hito:${hitoEspera.hito_key}`}
-              onSatisfaccion={(d) => seg({ act: 'hito_satisfaccion', hitoKey: d.hitoKey, reconocimiento: d.reconocimiento }, `hito_satisfaccion:${d.hitoKey}`)}
-              onDevolver={(d) => seg({ act: 'hito_devolver', hitoKey: d.hitoKey, comment: d.comment }, `hito_devolver:${d.hitoKey}`)}
+              puedeDevolver={ofreceHitoActo('hito_devolver', hitoRespuesta.hito_key)}
+              principal={principal === `hito:${hitoRespuesta.hito_key}`}
+              noDisponible={hitoFijo ? sinOferta(ofreceHitoActo('hito_satisfaccion', hitoRespuesta.hito_key)) : null}
+              onCerrar={() => setFija(null)}
+              onSatisfaccion={(d) =>
+                respuestaHito({ act: 'hito_satisfaccion', hitoKey: d.hitoKey, reconocimiento: d.reconocimiento }, `hito_satisfaccion:${d.hitoKey}`)
+              }
+              onDevolver={(d) => respuestaHito({ act: 'hito_devolver', hitoKey: d.hitoKey, comment: d.comment }, `hito_devolver:${d.hitoKey}`)}
             />
           ) : null}
-          {satisfaccionOn ? (
+          {satisfaccionOn || satisfaccionFija ? (
             <SatisfaccionCierre
               realizadorName={realizador}
               declaredAt={view.cierre?.declared_at ?? null}
@@ -1230,7 +1326,15 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
               busy={busy === 'declarar_satisfaccion' ? 'satisfaccion' : busy === 'abrir_reclamo' ? 'reclamo' : null}
               error={errorDe('satisfaccion')}
               principal={principal === 'satisfaccion'}
-              onSatisfaccion={(reconocimiento) => void run({ act: 'declarar_satisfaccion', reconocimiento }, 'declarar_satisfaccion', 'satisfaccion')}
+              noDisponible={satisfaccionFija ? sinOferta(offered('declarar_satisfaccion')) : null}
+              onCerrar={() => {
+                setFija(null);
+                setPiezaError(null);
+              }}
+              onSatisfaccion={(reconocimiento) => {
+                setFija({ pieza: 'satisfaccion' });
+                void run({ act: 'declarar_satisfaccion', reconocimiento }, 'declarar_satisfaccion', 'satisfaccion');
+              }}
               onAbrirReclamo={() => {
                 setPiezaError(null);
                 setVentana('reclamo');
@@ -1370,18 +1474,20 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
         onCancel={() => setConfirmar(null)}
         data-testid="confirmar-retirar-renegociacion"
       />
-      {puedeAvance ? (
+      {puedeAvance || ventana === 'avance' ? (
         <AvanceFormulario
           open={ventana === 'avance'}
           hitos={view.hitos}
           contraparteName={primerNombre(view.contraparte_name)}
+          noDisponible={sinOferta(puedeAvance)}
           onClose={() => setVentana(null)}
           onConfirm={(d) => seg({ act: 'avance', texto: d.texto, links: enlaces(d.links), hitoKey: d.hitoKey }, 'avance')}
         />
       ) : null}
-      {puedeRenegociar ? (
+      {puedeRenegociar || ventana === 'renegociar' ? (
         <RenegociarPromesa
           open={ventana === 'renegociar'}
+          noDisponible={sinOferta(puedeRenegociar)}
           disenoId={view.diseno_id}
           year={view.year}
           contraparteName={view.contraparte_name}
@@ -1406,9 +1512,10 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
           }
         />
       ) : null}
-      {puedeCumplimiento ? (
+      {puedeCumplimiento || ventana === 'cumplimiento' ? (
         <DeclararCumplimiento
           open={ventana === 'cumplimiento'}
+          noDisponible={sinOferta(puedeCumplimiento)}
           nivelPrometido={view.nivel_prometido}
           busy={busy === 'declarar_cumplimiento'}
           error={errorDe('cumplimiento')}
@@ -1416,9 +1523,10 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
           onConfirm={(p) => void run({ act: 'declarar_cumplimiento', ...p }, 'declarar_cumplimiento', 'cumplimiento')}
         />
       ) : null}
-      {cierreOn && offered('abrir_reclamo') ? (
+      {reclamoOfrecido || ventana === 'reclamo' ? (
         <AbrirReclamo
           open={ventana === 'reclamo'}
+          noDisponible={sinOferta(reclamoOfrecido)}
           realizadorName={realizador}
           busy={busy === 'abrir_reclamo'}
           error={errorDe('reclamo')}
@@ -1426,13 +1534,14 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
           onConfirm={(texto) => void run({ act: 'abrir_reclamo', texto }, 'abrir_reclamo', 'reclamo')}
         />
       ) : null}
-      {puedeClaustro && ventana === 'claustro' ? (
+      {ventana === 'claustro' ? (
         <ClaustroDialogo
           open
           year={view.year}
           inicial={view.dicha_ante_claustro}
           busy={busy === 'dicha_ante_claustro'}
           error={errorDe('claustro')}
+          noDisponible={sinOferta(puedeClaustro)}
           onClose={() => setVentana(null)}
           onConfirm={(fecha) => void run({ act: 'dicha_ante_claustro', fecha }, 'dicha_ante_claustro', 'claustro')}
         />

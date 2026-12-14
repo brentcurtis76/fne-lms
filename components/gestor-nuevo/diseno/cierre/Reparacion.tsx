@@ -4,6 +4,7 @@ import {
   MAX_COMENTARIO,
   MAX_TEXTO,
   NUEVA_PROMESA,
+  RECLAMO,
   RECLAMO_NO_ES_CULPA,
   REPARACION,
   RESPUESTA_REPARACION_NOTA,
@@ -43,6 +44,12 @@ export interface ReparacionFormProps {
   /** The page's one yellow button. Default true. */
   principal?: boolean;
   onConfirm: (payload: ReparacionPayload) => void;
+  /**
+   * Set when the view the page read last no longer offers the act while this piece holds what was typed: the piece
+   * stays, its send button is disabled, this sentence shows in it and «Cancelar» (`onCerrar`) lets it go.
+   */
+  noDisponible?: string | null;
+  onCerrar?: () => void;
 }
 
 export function ReparacionForm({
@@ -53,7 +60,10 @@ export function ReparacionForm({
   error,
   principal = true,
   onConfirm,
+  noDisponible = null,
+  onCerrar,
 }: ReparacionFormProps) {
+  const cerrado = noDisponible !== null;
   const [texto, setTexto] = useState('');
   const [nueva, setNueva] = useState(false);
   const [missing, setMissing] = useState(false);
@@ -61,6 +71,7 @@ export function ReparacionForm({
   const devuelta = reparacionDevueltaAntes(devueltaComentario ?? null);
 
   const proponer = () => {
+    if (cerrado) return;
     const t = texto.trim();
     if (t === '') {
       setMissing(true);
@@ -106,13 +117,31 @@ export function ReparacionForm({
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-gray-600">{reparacionPie(contraparteName)}</p>
-        <Button variant={principal ? 'primary' : 'outline'} loading={busy} onClick={proponer} data-testid="acto-proponer-reparacion">
-          {REPARACION.proponer}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {cerrado && onCerrar ? (
+            <Button variant="quiet" onClick={onCerrar} disabled={busy} data-testid="reparacion-cancelar">
+              {RECLAMO.cancelar}
+            </Button>
+          ) : null}
+          <Button
+            variant={principal && !cerrado ? 'primary' : 'outline'}
+            loading={busy}
+            disabled={cerrado}
+            onClick={proponer}
+            data-testid="acto-proponer-reparacion"
+          >
+            {REPARACION.proponer}
+          </Button>
+        </div>
       </div>
       {error ? (
         <Notice tone="error" data-testid="reparacion-error">
           {error}
+        </Notice>
+      ) : null}
+      {noDisponible ? (
+        <Notice tone="error" data-testid="reparacion-no-disponible">
+          {noDisponible}
         </Notice>
       ) : null}
     </section>

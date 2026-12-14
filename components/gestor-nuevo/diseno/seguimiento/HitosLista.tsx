@@ -38,9 +38,21 @@ export interface HitosListaProps {
   onDeclarar: (datos: DeclararHitoDatos) => SeguimientoRespuesta;
   onSatisfaccion: (datos: SatisfaccionHitoDatos) => SeguimientoRespuesta;
   onDevolver: (datos: DevolverHitoDatos) => SeguimientoRespuesta;
+  /**
+   * The sentence an open pop-up shows when the view no longer offers its act for its hito (or no longer has the
+   * hito): the pop-up stays with what was typed and its send button is disabled. Default: disabled, no sentence.
+   */
+  textoNoDisponible?: string;
 }
 
-type Abierto = { kind: 'declarar' | 'satisfaccion' | 'devolver'; index: number } | null;
+/** An open pop-up keeps ITS hito (by key, with the hito as it was when opened), never the one now at that place. */
+type Abierto = { kind: 'declarar' | 'satisfaccion' | 'devolver'; hito: SeguimientoHito; numero: number } | null;
+
+const ACTO: Readonly<Record<NonNullable<Abierto>['kind'], string>> = {
+  declarar: 'declarar_hito',
+  satisfaccion: 'hito_satisfaccion',
+  devolver: 'hito_devolver',
+};
 
 function Numero({ hito, n }: { hito: SeguimientoHito; n: number }) {
   const cls =
@@ -80,11 +92,14 @@ export default function HitosLista({
   onDeclarar,
   onSatisfaccion,
   onDevolver,
+  textoNoDisponible = '',
 }: HitosListaProps) {
   const [abierto, setAbierto] = useState<Abierto>(null);
   const esperan = hitos.filter((h) => ofreceHito(puede, 'hito_satisfaccion', h.hito_key)).length;
-  const actual = abierto ? hitos[abierto.index] ?? null : null;
-  const numero = abierto ? abierto.index + 1 : 0;
+  const indice = abierto ? hitos.findIndex((h) => h.hito_key === abierto.hito.hito_key) : -1;
+  const actual = abierto ? (indice >= 0 ? hitos[indice] : abierto.hito) : null;
+  const numero = abierto ? (indice >= 0 ? indice + 1 : abierto.numero) : 0;
+  const noDisponible = abierto && (indice < 0 || !ofreceHito(puede, ACTO[abierto.kind], abierto.hito.hito_key)) ? textoNoDisponible : null;
   const cierre = diaTexto(fecha);
 
   return (
@@ -191,7 +206,7 @@ export default function HitosLista({
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => setAbierto({ kind: 'declarar', index: i })}
+                          onClick={() => setAbierto({ kind: 'declarar', hito, numero: i + 1 })}
                           aria-label={`${T.declararHito} ${i + 1}`}
                           data-testid="seguimiento-hito-declarar"
                         >
@@ -202,7 +217,7 @@ export default function HitosLista({
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => setAbierto({ kind: 'satisfaccion', index: i })}
+                          onClick={() => setAbierto({ kind: 'satisfaccion', hito, numero: i + 1 })}
                           aria-label={`${T.satisfaccion}: ${hitoNumero(i + 1)}`}
                           data-testid="seguimiento-hito-satisfaccion"
                         >
@@ -213,7 +228,7 @@ export default function HitosLista({
                         <Button
                           variant="quiet"
                           size="sm"
-                          onClick={() => setAbierto({ kind: 'devolver', index: i })}
+                          onClick={() => setAbierto({ kind: 'devolver', hito, numero: i + 1 })}
                           aria-label={`${T.devolver}: ${hitoNumero(i + 1)}`}
                           data-testid="seguimiento-hito-devolver"
                         >
@@ -245,6 +260,7 @@ export default function HitosLista({
         open={abierto?.kind === 'declarar'}
         hito={abierto?.kind === 'declarar' ? actual : null}
         numero={numero}
+        noDisponible={abierto?.kind === 'declarar' ? noDisponible : null}
         contraparteName={contraparteName}
         onClose={() => setAbierto(null)}
         onConfirm={onDeclarar}
@@ -253,6 +269,7 @@ export default function HitosLista({
         open={abierto?.kind === 'satisfaccion'}
         hito={abierto?.kind === 'satisfaccion' ? actual : null}
         numero={numero}
+        noDisponible={abierto?.kind === 'satisfaccion' ? noDisponible : null}
         realizadorName={realizadorName}
         onClose={() => setAbierto(null)}
         onConfirm={onSatisfaccion}
@@ -261,6 +278,7 @@ export default function HitosLista({
         open={abierto?.kind === 'devolver'}
         hito={abierto?.kind === 'devolver' ? actual : null}
         numero={numero}
+        noDisponible={abierto?.kind === 'devolver' ? noDisponible : null}
         realizadorName={realizadorName}
         onClose={() => setAbierto(null)}
         onConfirm={onDevolver}

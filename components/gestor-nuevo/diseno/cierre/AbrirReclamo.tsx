@@ -16,9 +16,15 @@ export interface AbrirReclamoProps {
   error: string | null;
   onClose: () => void;
   onConfirm: (texto: string) => void;
+  /**
+   * Set when the view the page read last no longer offers the act while this window is open: the window stays with
+   * what was typed, the send button is disabled and this sentence shows inside it (an empty sentence disables only).
+   */
+  noDisponible?: string | null;
 }
 
-export function AbrirReclamo({ open, realizadorName, busy, error, onClose, onConfirm }: AbrirReclamoProps) {
+export function AbrirReclamo({ open, realizadorName, busy, error, onClose, onConfirm, noDisponible = null }: AbrirReclamoProps) {
+  const cerrado = noDisponible !== null;
   const [texto, setTexto] = useState('');
   const [missing, setMissing] = useState(false);
 
@@ -30,6 +36,7 @@ export function AbrirReclamo({ open, realizadorName, busy, error, onClose, onCon
   }, [open]);
 
   const confirm = () => {
+    if (cerrado) return;
     const t = texto.trim();
     if (t === '') {
       setMissing(true);
@@ -54,7 +61,7 @@ export function AbrirReclamo({ open, realizadorName, busy, error, onClose, onCon
           <Button variant="outline" onClick={onClose} disabled={busy} data-testid="reclamo-cancelar">
             {RECLAMO.cancelar}
           </Button>
-          <Button variant="primary" onClick={confirm} loading={busy} data-testid="reclamo-confirmar">
+          <Button variant="primary" onClick={confirm} loading={busy} disabled={cerrado} data-testid="reclamo-confirmar">
             {RECLAMO.confirmar}
           </Button>
         </>
@@ -81,6 +88,11 @@ export function AbrirReclamo({ open, realizadorName, busy, error, onClose, onCon
         {error ? (
           <Notice tone="error" data-testid="reclamo-error">
             {error}
+          </Notice>
+        ) : null}
+        {noDisponible ? (
+          <Notice tone="error" data-testid="reclamo-no-disponible">
+            {noDisponible}
           </Notice>
         ) : null}
       </div>

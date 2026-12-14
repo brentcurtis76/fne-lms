@@ -24,6 +24,13 @@ export interface RespuestaHitoProps {
   principal?: boolean;
   onSatisfaccion: (datos: SatisfaccionHitoDatos) => SeguimientoRespuesta;
   onDevolver: (datos: DevolverHitoDatos) => SeguimientoRespuesta;
+  /**
+   * Set when the view the page read last no longer offers «Declarar satisfacción» for this hito (or no longer has
+   * it) while the card holds what was typed: the card stays, its send button is disabled, this sentence shows in it
+   * and «Cancelar» (`onCerrar`) lets it go. The return pop-up is disabled the same way when its act is not offered.
+   */
+  noDisponible?: string | null;
+  onCerrar?: () => void;
 }
 
 export default function RespuestaHito({
@@ -34,7 +41,10 @@ export default function RespuestaHito({
   principal = false,
   onSatisfaccion,
   onDevolver,
+  noDisponible = null,
+  onCerrar,
 }: RespuestaHitoProps) {
+  const cerrado = noDisponible !== null;
   const [text, setText] = useState('');
   const [missing, setMissing] = useState(false);
   const [devolverOpen, setDevolverOpen] = useState(false);
@@ -48,6 +58,7 @@ export default function RespuestaHito({
   }, [hito.hito_key]);
 
   const send = async () => {
+    if (cerrado) return;
     const value = text.trim();
     if (value === '') {
       setMissing(true);
@@ -88,13 +99,29 @@ export default function RespuestaHito({
             {envio.error}
           </Notice>
         ) : null}
+        {noDisponible ? (
+          <Notice tone="error" data-testid="respuesta-hito-no-disponible">
+            {noDisponible}
+          </Notice>
+        ) : null}
         <div className="flex flex-wrap gap-2">
-          <Button variant={principal ? 'primary' : 'outline'} onClick={send} loading={envio.busy} data-testid="respuesta-hito-satisfaccion">
+          <Button
+            variant={principal && !cerrado ? 'primary' : 'outline'}
+            onClick={send}
+            loading={envio.busy}
+            disabled={cerrado}
+            data-testid="respuesta-hito-satisfaccion"
+          >
             {T.satisfaccion}
           </Button>
           {puedeDevolver ? (
             <Button variant="outline" onClick={() => setDevolverOpen(true)} disabled={envio.busy} data-testid="respuesta-hito-devolver">
               {T.devolver}
+            </Button>
+          ) : null}
+          {cerrado && onCerrar ? (
+            <Button variant="quiet" onClick={onCerrar} disabled={envio.busy} data-testid="respuesta-hito-cancelar">
+              {T.cancelar}
             </Button>
           ) : null}
         </div>
@@ -107,6 +134,7 @@ export default function RespuestaHito({
         realizadorName={realizadorName}
         onClose={() => setDevolverOpen(false)}
         onConfirm={onDevolver}
+        noDisponible={puedeDevolver ? null : noDisponible ?? ''}
       />
     </Card>
   );

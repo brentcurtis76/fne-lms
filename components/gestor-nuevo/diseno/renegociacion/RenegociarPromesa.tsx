@@ -51,6 +51,11 @@ export interface RenegociarPromesaProps {
   error: string | null;
   onClose: () => void;
   onProponer: (payload: RenegociarPayload) => void;
+  /**
+   * Set when the view the page read last no longer offers «Renegociar» while this window is open: the window stays
+   * with what was typed, «Proponer» is disabled and this sentence shows inside it (an empty sentence disables only).
+   */
+  noDisponible?: string | null;
 }
 
 function Antes({ changed, children, testId }: { changed: boolean; children: React.ReactNode; testId: string }) {
@@ -65,6 +70,8 @@ function Antes({ changed, children, testId }: { changed: boolean; children: Reac
 
 export default function RenegociarPromesa(props: RenegociarPromesaProps) {
   const { open, vigentes, year, busy } = props;
+  const noDisponible = props.noDisponible ?? null;
+  const cerrado = noDisponible !== null;
   const [draft, setDraft] = useState<RenegDraft>(() => borradorDesde(vigentes));
   const [tried, setTried] = useState(false);
 
@@ -85,6 +92,7 @@ export default function RenegociarPromesa(props: RenegociarPromesaProps) {
     setDraft((d) => ({ ...d, hitos: d.hitos.map((h) => (h.localId === id ? { ...h, ...patch } : h)) }));
 
   const proponer = () => {
+    if (cerrado) return;
     setTried(true);
     if (hayProblemas(issues)) return;
     props.onProponer(payloadDe(draft, vigentes));
@@ -110,7 +118,7 @@ export default function RenegociarPromesa(props: RenegociarPromesaProps) {
           <Button variant="outline" onClick={props.onClose} disabled={busy} data-testid="renegociar-cancelar">
             {T.CANCELAR}
           </Button>
-          <Button variant="primary" onClick={proponer} loading={busy} data-testid="renegociar-proponer">
+          <Button variant="primary" onClick={proponer} loading={busy} disabled={cerrado} data-testid="renegociar-proponer">
             {T.PROPONER_RENEGOCIACION}
           </Button>
         </>
@@ -434,6 +442,11 @@ export default function RenegociarPromesa(props: RenegociarPromesaProps) {
         {props.error ? (
           <Notice tone="error" data-testid="renegociar-error">
             {props.error}
+          </Notice>
+        ) : null}
+        {noDisponible ? (
+          <Notice tone="error" data-testid="renegociar-no-disponible">
+            {noDisponible}
           </Notice>
         ) : null}
       </div>

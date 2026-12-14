@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Button, Card, CardBody, CardHeader, CardTitle, Field, Notice, Textarea } from '../../../ui/kit';
 import {
   MAX_RECONOCIMIENTO_PROMESA,
+  RECLAMO,
   SATISFACCION,
   SATISFACCION_NOTA,
   satisfaccionAyuda,
@@ -29,6 +30,12 @@ export interface SatisfaccionCierreProps {
   principal?: boolean;
   onSatisfaccion: (reconocimiento: string) => void;
   onAbrirReclamo: () => void;
+  /**
+   * Set when the view the page read last no longer offers «Declarar satisfacción» while this piece holds what was typed: the piece
+   * stays, its send button is disabled, this sentence shows in it and «Cancelar» (`onCerrar`) lets it go.
+   */
+  noDisponible?: string | null;
+  onCerrar?: () => void;
 }
 
 export function SatisfaccionCierre({
@@ -41,12 +48,18 @@ export function SatisfaccionCierre({
   principal = true,
   onSatisfaccion,
   onAbrirReclamo,
+  noDisponible = null,
+  onCerrar,
 }: SatisfaccionCierreProps) {
   const [texto, setTexto] = useState('');
   const [missing, setMissing] = useState(false);
-  if (!puedeSatisfaccion && !puedeReclamo) return null;
+  const cerrado = noDisponible !== null;
+  /** The field and its button: offered, or kept with what was typed after the offer went away. */
+  const conCampo = puedeSatisfaccion || cerrado;
+  if (!conCampo && !puedeReclamo) return null;
 
   const declarar = () => {
+    if (cerrado) return;
     const t = texto.trim();
     if (t === '') {
       setMissing(true);
@@ -62,7 +75,7 @@ export function SatisfaccionCierre({
       </CardHeader>
       <CardBody className="space-y-3">
         <p className="text-sm text-gray-700">{satisfaccionIntro(realizadorName, declaredAt)}</p>
-        {puedeSatisfaccion ? (
+        {conCampo ? (
           <Field
             label={SATISFACCION.reconocimiento}
             required
@@ -83,11 +96,11 @@ export function SatisfaccionCierre({
           </Field>
         ) : null}
         <div className="flex flex-wrap gap-2">
-          {puedeSatisfaccion ? (
+          {conCampo ? (
             <Button
-              variant={principal ? 'primary' : 'outline'}
+              variant={principal && !cerrado ? 'primary' : 'outline'}
               loading={busy === 'satisfaccion'}
-              disabled={busy !== null && busy !== 'satisfaccion'}
+              disabled={cerrado || (busy !== null && busy !== 'satisfaccion')}
               onClick={declarar}
               data-testid="acto-declarar-satisfaccion"
             >
@@ -105,11 +118,21 @@ export function SatisfaccionCierre({
               {SATISFACCION.reclamo}
             </Button>
           ) : null}
+          {cerrado && onCerrar ? (
+            <Button variant="quiet" onClick={onCerrar} disabled={busy !== null} data-testid="satisfaccion-cancelar">
+              {RECLAMO.cancelar}
+            </Button>
+          ) : null}
         </div>
         {puedeReclamo ? <p className="text-sm text-gray-600">{SATISFACCION_NOTA}</p> : null}
         {error ? (
           <Notice tone="error" data-testid="satisfaccion-error">
             {error}
+          </Notice>
+        ) : null}
+        {noDisponible ? (
+          <Notice tone="error" data-testid="satisfaccion-no-disponible">
+            {noDisponible}
           </Notice>
         ) : null}
       </CardBody>

@@ -35,16 +35,32 @@ interface BaseProps {
   hito: SeguimientoHito | null;
   numero: number;
   onClose: () => void;
+  /**
+   * Set when the view the page read last no longer offers this act for this hito (or no longer has the hito) while
+   * the window is open: it stays with what was typed, the send button is disabled and this sentence shows inside it
+   * (an empty sentence disables only).
+   */
+  noDisponible?: string | null;
+}
+
+function NoDisponible({ text, testId }: { text: string | null; testId: string }) {
+  return text ? (
+    <Notice tone="error" data-testid={`${testId}-no-disponible`}>
+      {text}
+    </Notice>
+  ) : null;
 }
 
 function Pie({
   busy,
+  cerrado = false,
   onClose,
   onConfirm,
   confirmLabel,
   testId,
 }: {
   busy: boolean;
+  cerrado?: boolean;
   onClose: () => void;
   onConfirm: () => void;
   confirmLabel: string;
@@ -55,7 +71,7 @@ function Pie({
       <Button variant="outline" onClick={onClose} disabled={busy} data-testid={`${testId}-cancelar`}>
         {T.cancelar}
       </Button>
-      <Button variant="confirm" onClick={onConfirm} loading={busy} data-testid={`${testId}-confirmar`}>
+      <Button variant="confirm" onClick={onConfirm} loading={busy} disabled={cerrado} data-testid={`${testId}-confirmar`}>
         {confirmLabel}
       </Button>
     </>
@@ -70,7 +86,8 @@ export interface DeclararHitoDialogoProps extends BaseProps {
   onConfirm: (datos: DeclararHitoDatos) => SeguimientoRespuesta;
 }
 
-export function DeclararHitoDialogo({ open, hito, numero, contraparteName, onClose, onConfirm }: DeclararHitoDialogoProps) {
+export function DeclararHitoDialogo({ open, hito, numero, contraparteName, onClose, onConfirm, noDisponible = null }: DeclararHitoDialogoProps) {
+  const cerrado = noDisponible !== null;
   const [note, setNote] = useState('');
   const [people, setPeople] = useState('');
   const [filas, setFilas] = useState<EnlaceFila[]>([FILA_VACIA]);
@@ -95,7 +112,7 @@ export function DeclararHitoDialogo({ open, hito, numero, contraparteName, onClo
   };
 
   const confirm = async () => {
-    if (!hito) return;
+    if (!hito || cerrado) return;
     const text = note.trim();
     const checked = validarEnlaces(filas, true);
     setNoteMissing(text === '');
@@ -117,7 +134,7 @@ export function DeclararHitoDialogo({ open, hito, numero, contraparteName, onClo
       size="wide"
       className="max-[559px]:min-h-[90vh]"
       data-testid="declarar-hito-dialogo"
-      footer={<Pie busy={envio.busy} onClose={close} onConfirm={confirm} confirmLabel={T.declararHitoBoton} testId="declarar-hito" />}
+      footer={<Pie busy={envio.busy} cerrado={cerrado} onClose={close} onConfirm={confirm} confirmLabel={T.declararHitoBoton} testId="declarar-hito" />}
     >
       <div className="space-y-4">
         <Field label={T.queSeHizo} required help={T.queSeHizoAyuda} error={noteMissing ? T.noteRequired : undefined}>
@@ -174,6 +191,7 @@ export function DeclararHitoDialogo({ open, hito, numero, contraparteName, onClo
             {envio.error}
           </Notice>
         ) : null}
+        <NoDisponible text={noDisponible} testId="declarar-hito" />
       </div>
     </Dialog>
   );
@@ -187,7 +205,8 @@ export interface SatisfaccionHitoDialogoProps extends BaseProps {
   onConfirm: (datos: SatisfaccionHitoDatos) => SeguimientoRespuesta;
 }
 
-export function SatisfaccionHitoDialogo({ open, hito, numero, realizadorName, onClose, onConfirm }: SatisfaccionHitoDialogoProps) {
+export function SatisfaccionHitoDialogo({ open, hito, numero, realizadorName, onClose, onConfirm, noDisponible = null }: SatisfaccionHitoDialogoProps) {
+  const cerrado = noDisponible !== null;
   const [text, setText] = useState('');
   const [missing, setMissing] = useState(false);
   const envio = useEnvio();
@@ -206,7 +225,7 @@ export function SatisfaccionHitoDialogo({ open, hito, numero, realizadorName, on
   };
 
   const confirm = async () => {
-    if (!hito) return;
+    if (!hito || cerrado) return;
     const value = text.trim();
     if (value === '') {
       setMissing(true);
@@ -225,7 +244,7 @@ export function SatisfaccionHitoDialogo({ open, hito, numero, realizadorName, on
       size="wide"
       className="max-[559px]:min-h-[90vh]"
       data-testid="satisfaccion-hito-dialogo"
-      footer={<Pie busy={envio.busy} onClose={close} onConfirm={confirm} confirmLabel={T.satisfaccion} testId="satisfaccion-hito" />}
+      footer={<Pie busy={envio.busy} cerrado={cerrado} onClose={close} onConfirm={confirm} confirmLabel={T.satisfaccion} testId="satisfaccion-hito" />}
     >
       <div className="space-y-4">
         <Field
@@ -251,6 +270,7 @@ export function SatisfaccionHitoDialogo({ open, hito, numero, realizadorName, on
             {envio.error}
           </Notice>
         ) : null}
+        <NoDisponible text={noDisponible} testId="satisfaccion-hito" />
       </div>
     </Dialog>
   );
@@ -263,7 +283,8 @@ export interface DevolverHitoDialogoProps extends BaseProps {
   onConfirm: (datos: DevolverHitoDatos) => SeguimientoRespuesta;
 }
 
-export function DevolverHitoDialogo({ open, hito, numero, realizadorName, onClose, onConfirm }: DevolverHitoDialogoProps) {
+export function DevolverHitoDialogo({ open, hito, numero, realizadorName, onClose, onConfirm, noDisponible = null }: DevolverHitoDialogoProps) {
+  const cerrado = noDisponible !== null;
   const [text, setText] = useState('');
   const [missing, setMissing] = useState(false);
   const envio = useEnvio();
@@ -282,7 +303,7 @@ export function DevolverHitoDialogo({ open, hito, numero, realizadorName, onClos
   };
 
   const confirm = async () => {
-    if (!hito) return;
+    if (!hito || cerrado) return;
     const value = text.trim();
     if (value === '') {
       setMissing(true);
@@ -301,7 +322,7 @@ export function DevolverHitoDialogo({ open, hito, numero, realizadorName, onClos
       size="wide"
       className="max-[559px]:min-h-[90vh]"
       data-testid="devolver-hito-dialogo"
-      footer={<Pie busy={envio.busy} onClose={close} onConfirm={confirm} confirmLabel={T.devolverBoton} testId="devolver-hito" />}
+      footer={<Pie busy={envio.busy} cerrado={cerrado} onClose={close} onConfirm={confirm} confirmLabel={T.devolverBoton} testId="devolver-hito" />}
     >
       <div className="space-y-4">
         <Field label={T.comentario} required error={missing ? T.commentRequired : undefined}>
@@ -323,6 +344,7 @@ export function DevolverHitoDialogo({ open, hito, numero, realizadorName, onClos
             {envio.error}
           </Notice>
         ) : null}
+        <NoDisponible text={noDisponible} testId="devolver-hito" />
       </div>
     </Dialog>
   );

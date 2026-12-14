@@ -165,6 +165,16 @@ INSERT INTO public.schools (id, name) VALUES
   (919603, 'D27E Liceo Las Brisas (pgTAP 196)')
 ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.diseno_school_switch (school_id, enabled) VALUES (919601, true), (919602, false), (919603, true);
+-- A database made from structure alone has none of the rows a migration wrote. This file reads the setting
+-- leaver_reads_before_delivery at its built default (true, 20261211100000), so it writes that row when it is
+-- missing. On a database built from the migrations the row is there and this writes nothing.
+INSERT INTO public.diseno_setting (key, value) VALUES ('leaver_reads_before_delivery', 'true'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+-- The same holds for the private bucket diseno-informes (20261212100000), which this file reads and stores an
+-- object in: it writes that row as the migration builds it when it is missing, and nothing otherwise.
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('diseno-informes', 'diseno-informes', false, 20971520, ARRAY['application/pdf']::text[])
+ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.user_roles (user_id, role_type, school_id, is_active)
 SELECT pg_temp.uid(p), r::public.user_role_type, s, true FROM (VALUES
   ('ana',   'equipo_directivo', 919601), ('pablo', 'equipo_directivo', 919601),

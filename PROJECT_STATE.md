@@ -1,3 +1,13 @@
+## D27 review — 2026-12-14 · release verification follow-up
+
+PR #249 stopped in CI before rehearsal. The report test now checks the assignment history that distinguishes an unrelated teacher from a former owner. A fresh local database passed 41/41 Diseño browser checks. The unit job had reported success despite a worker crash. Three suites now simulate only dates and timers. An uninterrupted UTC run completed all 1,104 files with 28,706 passes and 18 existing skips. Only tests, the unit timeout and documentation changed after `e69e4dab1`. See [release verification](docs/planning/reviews/fase-d27-review-review-request.md#release-check-follow-up).
+
+## D27 review — 2026-12-14 · local corrections after release 4
+
+Branch `fix/d27-review` on `5b75aa933`. The two additive migrations narrow missed-condition exchanges to the parties, surface the current renegotiation reason, distinguish counterpart choices and support neutral return pages. Proposal success waits for the committed view. The existing FNE admin and director assignment rights remain in place. Consultant access stays read-only. No push or deployment.
+
+All 41 Diseño browser tests and 14,603 pgTAP tests passed locally. Vitest covered all 1,104 files with 28,705 tests passed and 19 existing skips. I finished in batches after a worker stalled. Four unrelated suites with fake timers used the node-fetch Response implementation in the test process to avoid a native stream hang. No test runner configuration changed. See [the review request](docs/planning/reviews/fase-d27-review-review-request.md) for scope, decisions and limits.
+
 ## D27-3 — Diseño 2027, release 3: making promesas (2026-12-12, built and proven locally on release 2's tip; not pushed)
 
 Branch `feat/d27-3-promesas` on release 2's tip (`4c8e9dc4`, which stands on main `26870498`, after pull request 241), 55 commits `8792f5e8` to `4cda44d0`. Record and reviewer notes: `docs/planning/reviews/diseno-2027-r3-review-request.md`. The fourth release of «Diseño 2027»: writing, proposing and making the promesas of 2027, the people around them, and the boards. It stands on release 2 and is proposed only after release 2 is live.

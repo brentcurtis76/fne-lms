@@ -1,4 +1,5 @@
 import React from 'react';
+import { momentText } from '../diseno/archivo';
 import { Check } from 'lucide-react';
 import {
   Badge,
@@ -145,7 +146,7 @@ function Pasos({ states }: { states: [StepState, StepState, StepState] }) {
   );
 }
 
-const fecha = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('es-CL') : '');
+const fecha = (iso: string | null) => momentText(iso) ?? '';
 
 export default function Contexto2027({ schoolId, hidden = false, ids, onConfirmadoChange }: Contexto2027Props) {
   const [data, setData] = React.useState<YearAnswer | null>(null);

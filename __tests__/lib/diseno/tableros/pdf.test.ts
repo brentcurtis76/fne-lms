@@ -92,7 +92,7 @@ describe('the document model (before anything is drawn)', () => {
     expect(model.title).toBe('Informe de mi comunidad');
     expect(model.yearLine).toBe('Registros completados en 2026');
     expect(model.notice).toBe(
-      'Este informe reúne los registros de la comunidad sin nombres ni cursos. Una práctica muestra sus números solo ' +
+      'Este informe reúne los registros de tu comunidad sin nombres ni cursos. Una práctica muestra sus números solo ' +
         'cuando la registraron al menos tres personas. No es parte del legado de ningún curso.'
     );
     expect(model.heads).toEqual([

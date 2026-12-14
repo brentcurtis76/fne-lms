@@ -197,6 +197,6 @@ export const respuestaLinea = (provider: string | null) => `Respuesta de ${provi
 export const ESPERA_PROVEEDOR = (provider: string | null) => `Espera la respuesta de ${provider ?? 'quien aporta la condición'}.`;
 export const proveedorAlertaIntro = (realizador: string | null) =>
   `${realizador ?? 'La persona a cargo'} avisó que esta condición no se está cumpliendo. Cuéntale cómo está.`;
-export const COMENTARIO_AYUDA_ALERTA = 'Opcional.';
+export const COMENTARIO_AYUDA_ALERTA = 'Opcional. Solo podrán leer tu respuesta la persona a cargo, su contraparte y tú.';
 export const ESTA_RESUELTA = 'Ya está resuelta';
 export const AUN_NO_RESUELTA = 'Aún no está resuelta';

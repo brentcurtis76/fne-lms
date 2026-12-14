@@ -486,7 +486,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({
       </div>
 
       {/* Feedback Button - Only visible to users with permission */}
-      <FeedbackButtonWithPermissions />
+      <FeedbackButtonWithPermissions compactOnPhone={currentPage?.startsWith('diseno')} />
     </>
   );
 };

@@ -29,6 +29,7 @@ export interface DisenoCursoMas {
   promesasPorEstado: PromesasPorEstado;
   /** The contraparte resolved now, or null. */
   contraparteName: string | null;
+  choicePending?: boolean;
 }
 
 /** One card of «Donde colaboro»: a diseño of somebody else in which the caller is an active collaborator. */
@@ -184,6 +185,7 @@ function toCursoMas(row: unknown): DisenoCursoMas | null {
     colaboradoresCount: count(row.colaboradores_count) ?? 0,
     promesasPorEstado: porEstado(row.promesas_por_estado),
     contraparteName: textOrNull(row.contraparte_name),
+    ...(row.choice_pending === true ? { choicePending: true } : {}),
   };
 }
 

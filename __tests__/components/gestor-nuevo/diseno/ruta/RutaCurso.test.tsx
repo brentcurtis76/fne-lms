@@ -115,7 +115,7 @@ describe('RutaCurso', () => {
     expect(screen.getByTestId('ruta-niveles-origen').textContent).toBe('Los niveles 2026 vienen del registro del curso.');
     expect(screen.queryByTestId('ruta-sin-registro')).toBeNull();
     const vias = screen.getAllByTestId('ruta-via');
-    expect(vias.map((v) => v.textContent)).toEqual(['Evaluación· 3 prácticas · 1 promesa', 'Familias· 0 prácticas']);
+    expect(vias.map((v) => v.textContent)).toEqual(['Evaluación· 3 prácticas · 1 promesa', 'Familias· 0 prácticas · 0 promesas']);
     expect(screen.queryByTestId('ruta-practica')).toBeNull();
     const familias = openVia('Familias');
     expect(within(familias).getByTestId('ruta-via-vacia').textContent).toBe(

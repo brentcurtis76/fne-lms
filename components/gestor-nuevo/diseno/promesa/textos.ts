@@ -338,3 +338,25 @@ export function promesaCrumbs(view: Pick<PromesaView, 'year' | 'diseno_id' | 'su
     { label: view.practica_name },
   ];
 }
+
+/** Which of Diseño 2027's addresses are the person's: the home `/diseno` and the course's page. */
+export interface EnlacesPropios {
+  inicio: boolean;
+  curso: boolean;
+}
+
+/** The platform's own start page for a signed-in person (the sidebar's «Mi Panel»). */
+export const MI_PANEL_HREF = '/dashboard';
+export const IR_A_MI_PANEL = 'Ir a Mi Panel';
+
+/**
+ * The breadcrumbs as `promesaCrumbs`, but a step whose address is not the person's (a person whose only part was to
+ * answer has no home and no course page: they would land on "not found") is plain text, without a link.
+ */
+export function promesaCrumbsPropias(
+  view: Pick<PromesaView, 'year' | 'diseno_id' | 'subject_label' | 'subject_kind' | 'practica_name'>,
+  propios: EnlacesPropios
+) {
+  const [inicio, curso, practica] = promesaCrumbs(view);
+  return [propios.inicio ? inicio : { label: inicio.label }, propios.curso ? curso : { label: curso.label }, practica];
+}

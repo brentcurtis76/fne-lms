@@ -133,7 +133,7 @@ describe('getServerSideProps', () => {
 describe('the page', () => {
   it('draws the promesa with its breadcrumbs, and nothing to act on for the audience (S10)', async () => {
     const result = (await getServerSideProps(contextFor(PROMESA))) as { props: { view: PromesaView } };
-    render(<PromesaPage view={result.props.view} />);
+    render(<PromesaPage view={result.props.view} propios={{ inicio: true, curso: true }} />);
     expect(screen.getByRole('navigation', { name: 'Migas' })).toHaveTextContent(
       `Diseño 2027(/diseno) / 5° A(/diseno/${DISENO}) / Construcción de rúbricas`
     );
@@ -145,20 +145,23 @@ describe('the page', () => {
     const OTRA = '0d5a0000-0000-4000-8000-000000000002';
     const puede = [{ act: 'revocar' }];
     const caller = { is_realizador: true, is_contraparte: false, is_provider: false };
-    session.rpc.mockResolvedValueOnce({ data: { ...RAW, puede, caller }, error: null });
-    session.rpc.mockResolvedValueOnce({
-      data: { ...RAW, promesa_id: OTRA, practica_name: 'Retroalimentación oral', revision: 2, puede, caller },
-      error: null,
+    // By the function asked: the page's server also reads the course and the menu (R4-U7), answered here as nothing.
+    session.rpc.mockImplementation(async (name: string, args: { p_promesa_id?: string }) => {
+      if (name !== 'diseno_promesa_view') return { data: null, error: null };
+      if (args.p_promesa_id === OTRA) {
+        return { data: { ...RAW, promesa_id: OTRA, practica_name: 'Retroalimentación oral', revision: 2, puede, caller }, error: null };
+      }
+      return { data: { ...RAW, puede, caller }, error: null };
     });
     const first = (await getServerSideProps(contextFor(PROMESA))) as { props: { view: PromesaView } };
     const second = (await getServerSideProps(contextFor(OTRA))) as { props: { view: PromesaView } };
     const fetchMock = vi.fn(async () => ({ status: 500, json: async () => ({ error: 'fallo inventado' }) }) as unknown as Response);
     vi.stubGlobal('fetch', fetchMock);
     try {
-      const { rerender } = render(<PromesaPage view={first.props.view} />);
+      const { rerender } = render(<PromesaPage view={first.props.view} propios={{ inicio: true, curso: true }} />);
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Construcción de rúbricas');
       // Next keeps the page mounted on a move in the browser: only its props change.
-      rerender(<PromesaPage view={second.props.view} />);
+      rerender(<PromesaPage view={second.props.view} propios={{ inicio: true, curso: true }} />);
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Retroalimentación oral');
       expect(screen.queryByText('Construcción de rúbricas')).toBeNull();
       fireEvent.click(screen.getByTestId('acto-revocar'));

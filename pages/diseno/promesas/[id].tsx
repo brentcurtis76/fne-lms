@@ -3,9 +3,11 @@ import type { GetServerSideProps } from 'next';
 import { createPagesServerClient } from '@supabase/auth-helpers-nextjs';
 import MainLayout from '../../../components/layout/MainLayout';
 import PromesaPagina from '../../../components/gestor-nuevo/diseno/promesa/PromesaPagina';
-import { promesaCrumbs } from '../../../components/gestor-nuevo/diseno/promesa/textos';
+import { promesaCrumbsPropias, type EnlacesPropios } from '../../../components/gestor-nuevo/diseno/promesa/textos';
+import { useEnlacesPropios } from '../../../components/gestor-nuevo/diseno/promesa/enlacesPropios';
 import { createServiceRoleClient, getForcedPasswordChangeVerdict, getServerSideUser } from '../../../lib/api-auth';
-import { parseDisenoId } from '../../../lib/diseno/reader';
+import { parseDisenoId, readDisenoPage } from '../../../lib/diseno/reader';
+import { readDisenoMenu } from '../../../lib/diseno/inicio/reader';
 import { readPromesaView } from '../../../lib/diseno/promesas/readers';
 import { readPromesaView as keepView, type PromesaView } from '../../../lib/diseno/promesas/client';
 
@@ -17,10 +19,15 @@ import { readPromesaView as keepView, type PromesaView } from '../../../lib/dise
  * that is off, an unknown id), a malformed id, anybody signed out and a failed read get the same "not found".
  * Release 4: the view's new keys pass through `keepView` only when the database sends them (no value undefined), so
  * the page draws release 4's pieces exactly when the view carries them.
+ * Release 4 (R4-U7): two more reads with the person's own session, never deciding who gets the page: whether the
+ * course's page (`diseno_page()`, as `/diseno/<id>` reads it) and the home (`diseno_menu()`'s «Diseño 2027», as the
+ * sidebar reads it) are the person's. A step of the breadcrumbs whose address is not theirs is plain text; a failed
+ * read counts as "not theirs".
  */
 
 interface PromesaPageProps {
   view: PromesaView;
+  propios: EnlacesPropios;
 }
 
 export const getServerSideProps: GetServerSideProps<PromesaPageProps> = async (context) => {
@@ -31,22 +38,29 @@ export const getServerSideProps: GetServerSideProps<PromesaPageProps> = async (c
     if (!viewer) return { notFound: true };
     const verdict = await getForcedPasswordChangeVerdict(createServiceRoleClient(), viewer.id);
     if (verdict !== 'allowed') return { notFound: true };
-    const result = await readPromesaView(createPagesServerClient(context), promesaId);
+    const sessionClient = createPagesServerClient(context);
+    const result = await readPromesaView(sessionClient, promesaId);
     if (result.kind !== 'ok') return { notFound: true };
     // The browser's own reading of the answer: only known keys, nothing undefined.
     const view = keepView(result.answer);
     if (!view) return { notFound: true };
-    return { props: { view } };
+    const [curso, menu] = await Promise.all([
+      readDisenoPage(sessionClient, view.diseno_id).catch(() => null),
+      readDisenoMenu(sessionClient).catch(() => null),
+    ]);
+    const propios: EnlacesPropios = { inicio: menu?.diseno === true, curso: curso?.kind === 'ok' };
+    return { props: { view, propios } };
   } catch {
     return { notFound: true };
   }
 };
 
-export default function PromesaPage({ view }: PromesaPageProps) {
+export default function PromesaPage({ view, propios }: PromesaPageProps) {
+  const enlaces = useEnlacesPropios(propios);
   return (
-    <MainLayout currentPage="diseno-curso" pageTitle="" breadcrumbs={promesaCrumbs(view)}>
+    <MainLayout currentPage="diseno-curso" pageTitle="" breadcrumbs={promesaCrumbsPropias(view, enlaces)}>
       {/* Keyed by the promesa: moving to another promesa in the browser draws it anew, with its own state. */}
-      <PromesaPagina key={view.promesa_id} view={view} />
+      <PromesaPagina key={view.promesa_id} view={view} inicioPropio={enlaces.inicio} />
     </MainLayout>
   );
 }

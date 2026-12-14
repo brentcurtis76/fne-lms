@@ -23,7 +23,7 @@ vi.mock('../../../../../components/gestor-nuevo/diseno/conversacion/Conversacion
   ),
 }));
 
-import PromesaPagina, { actoPrincipal } from '../../../../../components/gestor-nuevo/diseno/promesa/PromesaPagina';
+import PromesaPagina, { ACTOS_FILA, actoPrincipal } from '../../../../../components/gestor-nuevo/diseno/promesa/PromesaPagina';
 import { fraseTexto, historiaLinea, revocarAviso } from '../../../../../components/gestor-nuevo/diseno/promesa/textos';
 import type { PromesaView } from '../../../../../lib/diseno/promesas/client';
 
@@ -727,6 +727,16 @@ describe('release 4: the person a cargo', () => {
     expect(screen.getByRole('button', { name: 'Renegociar' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Revocar a tiempo' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Anotar cuándo la dijiste ante el claustro' })).toBeInTheDocument();
+  });
+
+  it('R4-U7: the act rows let a long label («Anotar cuándo la dijiste ante el claustro») wrap inside the card', () => {
+    render(<PromesaPagina view={realizador()} />);
+    const claustro = screen.getByTestId('acto-claustro');
+    const fila = claustro.parentElement!;
+    expect(fila).toBe(screen.getByTestId('promesa-actos-cierre'));
+    expect(fila.className).toBe(ACTOS_FILA);
+    for (const cls of ['flex-wrap', '[&>button]:max-w-full', '[&>button]:whitespace-normal']) expect(fila.className.split(' ')).toContain(cls);
+    expect(screen.getByTestId('acto-avance').parentElement!.className).toBe(ACTOS_FILA);
   });
 
   it('«Declarar cumplimiento» is disabled with its reason while a hito is not closed (the server leaves its offer out)', () => {

@@ -82,6 +82,8 @@ import {
   CLAUSTRO,
   COMMENT_REQUIRED,
   CUMPLIMIENTO_ESPERA_HITOS,
+  IR_A_MI_PANEL,
+  MI_PANEL_HREF,
   NO_DISPONIBLE,
   R4_LABELS,
   RECONOCIMIENTO_DONE,
@@ -129,6 +131,11 @@ import {
 export interface PromesaPaginaProps {
   /** The view the server read for this person. */
   view: PromesaView;
+  /**
+   * Release 4 (R4-U7): whether the home `/diseno` is the person's. `false`: the link «Volver a Diseño …» would land on
+   * "not found", so the page offers the platform's start page instead. Default `true` (as before).
+   */
+  inicioPropio?: boolean;
 }
 
 type Aviso = { tone: 'success' | 'warning' | 'error'; text: string };
@@ -246,6 +253,13 @@ function dejarReconocimiento(promesaId: string, texto: string, hitoKey: string |
     isRow(body) && typeof body.reconocimiento_id === 'string' ? { reconocimiento_id: body.reconocimiento_id } : null
   );
 }
+
+/**
+ * A row of the realizador's act buttons. On a phone (390 px) the longest label («Anotar cuándo la dijiste ante el
+ * claustro») wraps inside the card: the buttons of the row may break their words onto lines and never grow wider than
+ * the card.
+ */
+export const ACTOS_FILA = 'flex flex-wrap items-center gap-2 [&>button]:max-w-full [&>button]:whitespace-normal [&>button]:text-center';
 
 /** The pop-up of «Dicha ante el claustro»: one date of the promesa's year. */
 function ClaustroDialogo({
@@ -402,7 +416,7 @@ function condicionBadge(view: PromesaView, condicion: PromesaCondicionView) {
   return condicionAnswerInfo(condicion.answer);
 }
 
-export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
+export default function PromesaPagina({ view: first, inicioPropio = true }: PromesaPaginaProps) {
   const router = useRouter();
   const [view, setView] = useState<PromesaView>(first);
   const [gone, setGone] = useState(false);
@@ -600,9 +614,15 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
     return (
       <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
         <Notice tone="neutral" title="Ya no puedes ver esta promesa." data-testid="promesa-no-disponible">
-          <Link href="/diseno" className="underline underline-offset-2">
-            Volver a Diseño {view.year}
-          </Link>
+          {inicioPropio ? (
+            <Link href="/diseno" className="underline underline-offset-2">
+              Volver a Diseño {view.year}
+            </Link>
+          ) : (
+            <Link href={MI_PANEL_HREF} className="underline underline-offset-2" data-testid="promesa-ir-mi-panel">
+              {IR_A_MI_PANEL}
+            </Link>
+          )}
         </Notice>
       </div>
     );
@@ -795,7 +815,7 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
               ) : null}
               {realizadorActs ? (
                 <div className="space-y-3 border-t border-gray-200 pt-3" data-testid="promesa-actos">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className={ACTOS_FILA}>
                   {puedeAvance ? (
                     <Button
                       variant={principal === 'avance' ? 'primary' : 'outline'}
@@ -860,7 +880,7 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
                   ) : null}
                 </div>
                 {botonCumplimiento || puedeClaustro ? (
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className={ACTOS_FILA} data-testid="promesa-actos-cierre">
                     {botonCumplimiento ? (
                       <BotonDeclararCumplimiento
                         principal={principal === 'cumplimiento'}

@@ -2125,8 +2125,11 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
     await expect(marta.getByTestId('acto-renegociar')).toHaveText('Renegociar');
     await expect(marta.getByTestId('carta-gantt')).toBeVisible();
     await expect(marta.getByTestId('seguimiento-hito-declarar')).toHaveCount(1);
-    // Its one hito is open: the view offers no «Declarar cumplimiento» yet, and the agreed date has not passed.
-    await expect(marta.getByTestId('acto-declarar-cumplimiento')).toHaveCount(0);
+    // Its one hito is open: the view offers no «Declarar cumplimiento» yet, so the page draws the button disabled with
+    // its reason (PromesaPagina `cumplimientoEspera`: the person a cargo, «Prometida», a hito not «Cerrado»); and the
+    // agreed date has not passed.
+    await expect(marta.getByTestId('acto-declarar-cumplimiento')).toBeDisabled();
+    await expect(marta.getByTestId('declarar-cumplimiento-motivo')).toHaveText('Disponible cuando cierres tus hitos');
     await expect(marta.getByTestId('acto-abrir-reclamo')).toHaveCount(0);
     const lucia = await as(browser, 'lucia');
     expect((await lucia.goto(promesaPath(p2)))?.status()).toBe(200);

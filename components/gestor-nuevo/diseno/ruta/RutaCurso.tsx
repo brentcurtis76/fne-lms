@@ -77,9 +77,7 @@ function practicasOf(via: RutaVia): RutaPractica[] {
 export function viaSummary(via: RutaVia): string {
   const practicas = practicasOf(via);
   const promesas = practicas.reduce((sum, p) => sum + p.promesas.length, 0);
-  const parts = [plural(practicas.length, 'práctica', 'prácticas')];
-  if (promesas > 0) parts.push(plural(promesas, 'promesa', 'promesas'));
-  return parts.join(' · ');
+  return [plural(practicas.length, 'práctica', 'prácticas'), plural(promesas, 'promesa', 'promesas')].join(' · ');
 }
 
 /** «El mapa de las vías del 5° A. Tú eliges el tramo del camino.» (the second sentence for the person a cargo only). */

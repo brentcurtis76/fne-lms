@@ -83,12 +83,13 @@ const PAGE = {
   },
 };
 
-type Db = { form?: unknown; page?: unknown; view?: unknown; error?: string };
+type Db = { form?: unknown; page?: unknown; view?: unknown; former?: boolean; error?: string };
 let db: Db;
 const session = {
   rpc: vi.fn(async (name: string) => {
     if (db.error === name) return { data: null, error: { message: 'boom' } };
     if (name === 'diseno_promesa_form') return { data: db.form ?? null, error: null };
+    if (name === 'diseno_return_to_panel') return { data: db.former ?? false, error: null };
     if (name === 'diseno_page') return { data: db.page ?? null, error: null };
     if (name === 'diseno_promesa_view') return { data: db.view ?? null, error: null };
     return { data: null, error: null };
@@ -130,10 +131,16 @@ describe('getServerSideProps', () => {
     expect(result.props.practicaInicial).toBe('k-rubricas');
   });
 
-  it('not the person a cargo (the form answers nothing): not found, and nothing else is read', async () => {
+  it('only the former assignment check follows a denied form read', async () => {
     db.form = null;
     expect(await getServerSideProps(contextFor(DISENO))).toEqual({ notFound: true });
-    expect(session.rpc).toHaveBeenCalledTimes(1);
+    expect(session.rpc).toHaveBeenCalledTimes(2);
+    expect(session.rpc).toHaveBeenLastCalledWith('diseno_return_to_panel', { p_id: DISENO });
+  });
+
+  it('gives a former owner only the return link, without any course data', async () => {
+    db = { form: null, former: true };
+    expect(await getServerSideProps(contextFor(DISENO))).toEqual({ props: { returnToPanel: true } });
   });
 
   it('a malformed id, a malformed promesa id, signed out, a forced password change, a failed read: not found', async () => {

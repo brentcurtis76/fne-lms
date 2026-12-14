@@ -601,7 +601,7 @@ export default function LoginPage() {
         {/* Additional Links */}
         <div className="mt-8 text-center">
           <p className="text-sm text-gray-600">
-            ¿Necesitas ayuda?
+            ¿Necesitas ayuda?{' '}
             <a href="mailto:soporte@nuevaeducacion.org" className="font-medium text-[#0a0a0a] hover:text-[#fbbf24] transition-colors duration-200">
               Contacta soporte
             </a>

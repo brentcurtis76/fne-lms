@@ -32,6 +32,13 @@ export function momentText(moment: string | null): string | null {
   return Number.isNaN(at.getTime()) ? null : DATE.format(at);
 }
 
+const TIME = new Intl.DateTimeFormat('es-CL', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Santiago' });
+
+export function deliveryText(moment: string | null): string | null {
+  const day = momentText(moment);
+  return day && moment ? `${day}, ${TIME.format(new Date(moment))}` : null;
+}
+
 /** «Ana», «Ana y Luis», «Ana, Luis y Rosa». */
 export function joinNames(list: string[]): string {
   if (list.length <= 1) return list[0] ?? '';

@@ -16,6 +16,7 @@ export default function MiInforme({ informes }: { informes: DisenoInforme[] }) {
         const isOpen = open === informe.versionId;
         const written = dayText(informe.writtenOn);
         const facts = [
+          informe.coversWholeCourse ? 'Todo el curso' : informe.viaLabels?.length ? `Vías: ${informe.viaLabels.join(', ')}` : null,
           informe.authors.length > 0 ? `Escrito por ${joinNames(informe.authors)}` : null,
           written ? `Escrito el ${written}` : null,
         ].filter((part): part is string => part !== null);

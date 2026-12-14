@@ -5,9 +5,10 @@ import { useUser, useSupabaseClient } from '@supabase/auth-helpers-react';
 
 interface FeedbackButtonProps {
   className?: string;
+  compactOnPhone?: boolean;
 }
 
-export default function FeedbackButtonWithPermissions({ className = '' }: FeedbackButtonProps) {
+export default function FeedbackButtonWithPermissions({ className = '', compactOnPhone = false }: FeedbackButtonProps) {
   const supabase = useSupabaseClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [hasInteracted, setHasInteracted] = useState(false);
@@ -77,7 +78,7 @@ export default function FeedbackButtonWithPermissions({ className = '' }: Feedba
 
       {/* Tooltip on first load */}
       {!hasInteracted && (
-        <div className="fixed bottom-24 right-6 z-40 bg-gray-800 text-white text-sm rounded-lg px-3 py-2 pointer-events-none animate-fade-in">
+        <div className={`fixed bottom-24 right-6 z-40 bg-gray-800 text-white text-sm rounded-lg px-3 py-2 pointer-events-none animate-fade-in ${compactOnPhone ? 'hidden sm:block' : ''}`}>
           <div className="relative">
             ¿Encontraste un problema? ¡Cuéntanos!
             <div className="absolute -bottom-2 right-4 w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[6px] border-t-gray-800"></div>

@@ -437,8 +437,9 @@ export default function PromesaPagina({ view: first, inicioPropio = true }: Prom
   const [dudosa, setDudosa] = useState(false);
   /** A release-4 piece of the page kept with what was typed (see `Fija`). */
   const [fija, setFija] = useState<Fija | null>(null);
-  /** A release-4 act on its way: a second press in the same moment sends nothing (the state `busy` lags a render). */
+  /** An act on its way: a second press in the same moment sends nothing (the state `busy` lags a render). */
   const enVuelo = useRef(false);
+  const [needsRefresh, setNeedsRefresh] = useState(false);
 
   const subject = sujetoCorto(view);
   const realizador = primerNombre(view.realizador_name);
@@ -452,9 +453,10 @@ export default function PromesaPagina({ view: first, inicioPropio = true }: Prom
   const yaAcepto = view.contraparte_accepted && !offered('aceptar');
 
   /** Reads the view again; answers the new view, or null. `quiet`: a failed read says nothing (the caller does). */
-  const reload = async (quiet = false): Promise<PromesaView | null> => {
+  const reload = async (quiet = false, minimumRevision = view.revision): Promise<PromesaView | null> => {
     const result = await fetchPromesaView(view.promesa_id);
     if (result.kind === 'ok') {
+      if (result.data.promesa_id !== view.promesa_id || result.data.revision < minimumRevision) return null;
       setView(result.data);
       return result.data;
     }
@@ -487,7 +489,6 @@ export default function PromesaPagina({ view: first, inicioPropio = true }: Prom
    * before another send is allowed.
    */
   const run = async (request: PromesaActRequest, key: string, pieza?: string): Promise<string | null> => {
-    if (!esR4(request)) return correr(request, key, pieza);
     if (busy || enVuelo.current) return BUSY_TEXT;
     enVuelo.current = true;
     try {
@@ -539,8 +540,10 @@ export default function PromesaPagina({ view: first, inicioPropio = true }: Prom
       setFija(null);
       setRespuesta('');
       setComentarios({});
-      setAviso({ tone: 'success', text: actoHecho(request.act) });
-      await reload();
+      // Wait for the committed revision. A failed read must never re-enable the old actions.
+      const fresh = await reload(true, result.data.revision);
+      if (fresh) setAviso({ tone: 'success', text: actoHecho(request.act) });
+      else setNeedsRefresh(true);
     } else if (result.kind === 'refused' && result.status === 409 && pieza) {
       mostrar(result.message, request, pieza);
       const fresh = await reload();
@@ -625,6 +628,17 @@ export default function PromesaPagina({ view: first, inicioPropio = true }: Prom
           )}
         </Notice>
       </div>
+    );
+  }
+
+  if (needsRefresh) {
+    return (
+      <Notice tone="warning" className="m-6" data-testid="promesa-actualizar">
+        El cambio se guardó, pero no pudimos mostrar la versión actualizada.{' '}
+        <button type="button" className="underline" onClick={() => router.reload()} data-testid="promesa-recargar">
+          Volver a cargar
+        </button>
+      </Notice>
     );
   }
 
@@ -716,7 +730,7 @@ export default function PromesaPagina({ view: first, inicioPropio = true }: Prom
   };
   const hitosCerrados = view.hitos.filter((h) => h.state === 'cerrado').length;
   const hitosDato =
-    view.hitos.length === 0 ? null : marcha ? `${hitosCerrados} de ${view.hitos.length} cerrados` : String(view.hitos.length);
+    view.hitos.length === 0 ? null : marcha ? `${hitosCerrados} de ${view.hitos.length} ${view.hitos.length === 1 ? 'cerrado' : 'cerrados'}` : String(view.hitos.length);
   const reconocimientosOn = view.reconocimientos !== undefined;
   const hitosReconocibles = reconocimientosOn
     ? view.hitos
@@ -752,7 +766,7 @@ export default function PromesaPagina({ view: first, inicioPropio = true }: Prom
       <PageHeader eyebrow={`Diseño ${view.year} · ${subject}`} title={view.practica_name} description={descripcion} />
 
       {aviso ? (
-        <Notice tone={aviso.tone} data-testid="promesa-aviso">
+        <Notice tone={aviso.tone} className="scroll-mt-24" data-testid="promesa-aviso">
           {aviso.text}
         </Notice>
       ) : null}
@@ -843,14 +857,14 @@ export default function PromesaPagina({ view: first, inicioPropio = true }: Prom
                     <Button
                       variant={principal === 'proponer' ? 'primary' : 'outline'}
                       loading={busy === 'proponer'}
-                      disabled={busy !== null && busy !== 'proponer'}
+                      disabled={busy !== null}
                       onClick={() => void run({ act: 'proponer' }, 'proponer')}
                       data-testid="acto-proponer"
                     >
                       {ACT_LABELS.proponer}
                     </Button>
                   ) : null}
-                  {editar ? (
+                  {editar && !busy ? (
                     <Button variant="quiet" href={promesaEditHref(view.diseno_id, view.promesa_id)} data-testid="acto-editar">
                       Editar
                     </Button>
@@ -1424,6 +1438,12 @@ export default function PromesaPagina({ view: first, inicioPropio = true }: Prom
                       </li>
                     ))}
                   </ol>
+                ) : null}
+                {view.motivo_vigente ? (
+                  <section className="space-y-1 border-t border-gray-200 pt-3 text-sm" data-testid="motivo-vigente">
+                    <h3 className="font-semibold text-gray-900">Motivo de los términos vigentes</h3>
+                    <p className="break-words text-gray-700">{view.motivo_vigente}</p>
+                  </section>
                 ) : null}
                 {anteriores.length > 0 ? (
                   <section className="space-y-1 border-t border-gray-200 pt-3" data-testid="terminos-anteriores">

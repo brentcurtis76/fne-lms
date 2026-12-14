@@ -38,7 +38,7 @@ export default function CursoDetalle({ mas }: { mas: DisenoCursoMas }) {
         {mas.contraparteName ? (
           <span className="font-semibold">{mas.contraparteName}</span>
         ) : (
-          <span className="text-gray-700">{SIN_CONTRAPARTE}</span>
+          <span className="text-gray-700">{mas.choicePending ? 'Abre el diseño para elegir tu contraparte.' : SIN_CONTRAPARTE}</span>
         )}
       </Row>
     </dl>

@@ -1,4 +1,6 @@
 import React from 'react';
+import VolverAlPanel from '@/components/gestor-nuevo/diseno/VolverAlPanel';
+import { returnOrNotFound, type ReturnProps } from '@/lib/diseno/returnToPanel';
 import type { GetServerSideProps } from 'next';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createPagesServerClient } from '@supabase/auth-helpers-nextjs';
@@ -19,9 +21,8 @@ import { readPromesasOf } from '../../lib/diseno/promesas/readers';
  * One course's diseño (`/diseno/<diseño id>`, PRD 9 screen 2) with its tabs as addresses: «Promesas» (no `vista`, or
  * `?vista=promesas`), «Legado» (`?vista=legado`) and «Ruta» (`?vista=ruta`). The id and the tab are checked for
  * their form first; the page is read on the server through `diseno_page()` with the person's own session, exactly
- * as in release 2. Everybody the database answers nothing to (not a reader of this diseño, a school that is off, a
- * role lost, an unknown id), a malformed id, an unknown tab, anybody signed out and a failed read get the same "not
- * found".
+ * as in release 2. A verified former owner may get a neutral return link on a denied read. Other denials,
+ * disabled schools, invalid ids or tabs and failed reads get "not found".
  *
  * Once the page is allowed, two more reads, both with the person's own session and never deciding who gets the page:
  *   - whether the person is the person a cargo: `can_manage` of `diseno_people()` (the database's own
@@ -49,7 +50,7 @@ async function readPromesas(sessionClient: SupabaseClient, disenoId: string): Pr
   return cursoPromesas(list.answer.promesas);
 }
 
-export const getServerSideProps: GetServerSideProps<DisenoCursoProps> = async (context) => {
+export const getServerSideProps: GetServerSideProps<DisenoCursoProps | ReturnProps> = async (context) => {
   try {
     const disenoId = parseDisenoId(context.params?.id);
     if (!disenoId) return { notFound: true };
@@ -61,6 +62,7 @@ export const getServerSideProps: GetServerSideProps<DisenoCursoProps> = async (c
     if (verdict !== 'allowed') return { notFound: true };
     const sessionClient = createPagesServerClient(context);
     const result = await readDisenoPage(sessionClient, disenoId);
+    if (result.kind === 'none') return returnOrNotFound(sessionClient, disenoId);
     if (result.kind !== 'ok') return { notFound: true };
     const [isACargo, promesas] = await Promise.all([
       learnIsACargo(sessionClient, disenoId).catch(() => false),
@@ -72,7 +74,9 @@ export const getServerSideProps: GetServerSideProps<DisenoCursoProps> = async (c
   }
 };
 
-export default function DisenoCursoPage({ page, vista, isACargo, callerPersonId, promesas }: DisenoCursoProps) {
+export default function DisenoCursoPage(props: DisenoCursoProps | ReturnProps) {
+  if ('returnToPanel' in props) return <VolverAlPanel title="Ya no puedes ver este diseño." />;
+  const { page, vista, isACargo, callerPersonId, promesas } = props;
   return (
     <MainLayout currentPage="diseno-curso" pageTitle="" breadcrumbs={disenoCrumbs(page)}>
       <CursoLegado page={page} vista={vista} isACargo={isACargo} callerPersonId={callerPersonId} promesas={promesas} />

@@ -8,6 +8,7 @@ import {
   satisfaccionAyuda,
   satisfaccionIntro,
 } from './textos';
+import { useRechazoEnVista } from '../rechazo';
 
 /**
  * Diseño 2027, release 4: the contraparte's answer to a declared cumplimiento (PRD 8.5; built like 08b's «Tu
@@ -53,6 +54,7 @@ export function SatisfaccionCierre({
 }: SatisfaccionCierreProps) {
   const [texto, setTexto] = useState('');
   const [missing, setMissing] = useState(false);
+  const rechazo = useRechazoEnVista<HTMLElement>(error);
   const cerrado = noDisponible !== null;
   /** The field and its button: offered, or kept with what was typed after the offer went away. */
   const conCampo = puedeSatisfaccion || cerrado;
@@ -63,13 +65,14 @@ export function SatisfaccionCierre({
     const t = texto.trim();
     if (t === '') {
       setMissing(true);
+      rechazo.avisar();
       return;
     }
     onSatisfaccion(t);
   };
 
   return (
-    <Card leading data-testid="satisfaccion-cierre">
+    <Card leading ref={rechazo.ref} data-testid="satisfaccion-cierre">
       <CardHeader>
         <CardTitle as="h2">{SATISFACCION.titulo}</CardTitle>
       </CardHeader>

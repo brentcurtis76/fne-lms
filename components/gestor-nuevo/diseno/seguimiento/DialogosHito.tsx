@@ -17,6 +17,7 @@ import type {
   SeguimientoHito,
   SeguimientoRespuesta,
 } from './tipos';
+import { VENTANA_TELEFONO, useRechazoEnVista } from '../rechazo';
 
 /**
  * Diseño 2027, release 4: the three pop-ups of a hito's small cycle (PRD 8.3; contract section 3 rows 26 and 27).
@@ -94,6 +95,7 @@ export function DeclararHitoDialogo({ open, hito, numero, contraparteName, onClo
   const [noteMissing, setNoteMissing] = useState(false);
   const [linkError, setLinkError] = useState<{ error: string; fila: number | null } | null>(null);
   const envio = useEnvio();
+  const rechazo = useRechazoEnVista();
 
   useEffect(() => {
     if (open) {
@@ -117,11 +119,15 @@ export function DeclararHitoDialogo({ open, hito, numero, contraparteName, onClo
     const checked = validarEnlaces(filas, true);
     setNoteMissing(text === '');
     setLinkError(checked.error ? { error: checked.error, fila: checked.fila } : null);
-    if (text === '' || checked.error) return;
+    if (text === '' || checked.error) {
+      rechazo.avisar();
+      return;
+    }
     const datos: DeclararHitoDatos = { hitoKey: hito.hito_key, note: text, links: checked.links };
     const named = people.trim();
     if (named !== '') datos.peopleNamed = named;
     if (await envio.enviar(() => onConfirm(datos))) onClose();
+    else rechazo.avisar();
   };
 
   return (
@@ -132,11 +138,11 @@ export function DeclararHitoDialogo({ open, hito, numero, contraparteName, onClo
       title={T.declararHito}
       description={hito?.nombre ?? T.sinNombre}
       size="wide"
-      className="max-[559px]:min-h-[90vh]"
+      className={VENTANA_TELEFONO}
       data-testid="declarar-hito-dialogo"
       footer={<Pie busy={envio.busy} cerrado={cerrado} onClose={close} onConfirm={confirm} confirmLabel={T.declararHitoBoton} testId="declarar-hito" />}
     >
-      <div className="space-y-4">
+      <div className="space-y-4" ref={rechazo.ref}>
         <Field label={T.queSeHizo} required help={T.queSeHizoAyuda} error={noteMissing ? T.noteRequired : undefined}>
           <Textarea
             rows={4}
@@ -210,6 +216,7 @@ export function SatisfaccionHitoDialogo({ open, hito, numero, realizadorName, on
   const [text, setText] = useState('');
   const [missing, setMissing] = useState(false);
   const envio = useEnvio();
+  const rechazo = useRechazoEnVista();
 
   useEffect(() => {
     if (open) {
@@ -229,9 +236,11 @@ export function SatisfaccionHitoDialogo({ open, hito, numero, realizadorName, on
     const value = text.trim();
     if (value === '') {
       setMissing(true);
+      rechazo.avisar();
       return;
     }
     if (await envio.enviar(() => onConfirm({ hitoKey: hito.hito_key, reconocimiento: value }))) onClose();
+    else rechazo.avisar();
   };
 
   return (
@@ -242,11 +251,11 @@ export function SatisfaccionHitoDialogo({ open, hito, numero, realizadorName, on
       title={T.satisfaccion}
       description={hito?.nombre ?? T.sinNombre}
       size="wide"
-      className="max-[559px]:min-h-[90vh]"
+      className={VENTANA_TELEFONO}
       data-testid="satisfaccion-hito-dialogo"
       footer={<Pie busy={envio.busy} cerrado={cerrado} onClose={close} onConfirm={confirm} confirmLabel={T.satisfaccion} testId="satisfaccion-hito" />}
     >
-      <div className="space-y-4">
+      <div className="space-y-4" ref={rechazo.ref}>
         <Field
           label={T.reconocimiento}
           required
@@ -288,6 +297,7 @@ export function DevolverHitoDialogo({ open, hito, numero, realizadorName, onClos
   const [text, setText] = useState('');
   const [missing, setMissing] = useState(false);
   const envio = useEnvio();
+  const rechazo = useRechazoEnVista();
 
   useEffect(() => {
     if (open) {
@@ -307,9 +317,11 @@ export function DevolverHitoDialogo({ open, hito, numero, realizadorName, onClos
     const value = text.trim();
     if (value === '') {
       setMissing(true);
+      rechazo.avisar();
       return;
     }
     if (await envio.enviar(() => onConfirm({ hitoKey: hito.hito_key, comment: value }))) onClose();
+    else rechazo.avisar();
   };
 
   return (
@@ -320,11 +332,11 @@ export function DevolverHitoDialogo({ open, hito, numero, realizadorName, onClos
       title={T.devolver}
       description={hito?.nombre ?? T.sinNombre}
       size="wide"
-      className="max-[559px]:min-h-[90vh]"
+      className={VENTANA_TELEFONO}
       data-testid="devolver-hito-dialogo"
       footer={<Pie busy={envio.busy} cerrado={cerrado} onClose={close} onConfirm={confirm} confirmLabel={T.devolverBoton} testId="devolver-hito" />}
     >
-      <div className="space-y-4">
+      <div className="space-y-4" ref={rechazo.ref}>
         <Field label={T.comentario} required error={missing ? T.commentRequired : undefined}>
           <Textarea
             rows={4}

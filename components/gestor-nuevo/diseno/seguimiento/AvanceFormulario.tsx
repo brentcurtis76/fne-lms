@@ -3,6 +3,7 @@ import { Button, Dialog, Field, Notice, Select, Textarea } from '../../../ui/kit
 import { EnlacesEditor, FILA_VACIA, useEnvio } from './Enlaces';
 import { T, avanceAviso, hitoNumero, validarEnlaces, type EnlaceFila } from './textos';
 import type { AvanceDatos, SeguimientoHito, SeguimientoRespuesta } from './tipos';
+import { VENTANA_TELEFONO, useRechazoEnVista } from '../rechazo';
 
 /**
  * Diseño 2027, release 4: the pop-up «Dar cuenta de un avance» (PRD 8.3; contract section 3 row 26 `avance`). What
@@ -33,6 +34,7 @@ export default function AvanceFormulario({ open, hitos, contraparteName, onClose
   const [missing, setMissing] = useState(false);
   const [linkError, setLinkError] = useState<{ error: string; fila: number | null } | null>(null);
   const envio = useEnvio();
+  const rechazo = useRechazoEnVista();
 
   useEffect(() => {
     if (open) {
@@ -56,9 +58,13 @@ export default function AvanceFormulario({ open, hitos, contraparteName, onClose
     const checked = validarEnlaces(filas, false);
     setMissing(value === '');
     setLinkError(checked.error ? { error: checked.error, fila: checked.fila } : null);
-    if (value === '' || checked.error) return;
+    if (value === '' || checked.error) {
+      rechazo.avisar();
+      return;
+    }
     const datos: AvanceDatos = { texto: value, links: checked.links, hitoKey: hitoKey === '' ? null : hitoKey };
     if (await envio.enviar(() => onConfirm(datos))) onClose();
+    else rechazo.avisar();
   };
 
   return (
@@ -67,7 +73,7 @@ export default function AvanceFormulario({ open, hitos, contraparteName, onClose
       onClose={close}
       title={T.darCuenta}
       size="wide"
-      className="max-[559px]:min-h-[90vh]"
+      className={VENTANA_TELEFONO}
       data-testid="avance-dialogo"
       footer={
         <>
@@ -80,7 +86,7 @@ export default function AvanceFormulario({ open, hitos, contraparteName, onClose
         </>
       }
     >
-      <div className="space-y-4">
+      <div className="space-y-4" ref={rechazo.ref}>
         <Field label={T.queAvanzaste} required error={missing ? T.textoRequired : undefined}>
           <Textarea
             rows={5}

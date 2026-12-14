@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Button, Dialog, Field, Notice, Textarea } from '../../../ui/kit';
 import { MAX_TEXTO, RECLAMO, RECLAMO_NO_ES_CULPA, reclamoAviso } from './textos';
+import { VENTANA_TELEFONO, useRechazoEnVista } from '../rechazo';
 
 /**
  * Diseño 2027, release 4: the pop-up «Abrir un reclamo» (PRD 8.5; contract rows 19 and 21). It says first, plainly,
@@ -27,6 +28,7 @@ export function AbrirReclamo({ open, realizadorName, busy, error, onClose, onCon
   const cerrado = noDisponible !== null;
   const [texto, setTexto] = useState('');
   const [missing, setMissing] = useState(false);
+  const rechazo = useRechazoEnVista(error);
 
   useEffect(() => {
     if (open) {
@@ -40,6 +42,7 @@ export function AbrirReclamo({ open, realizadorName, busy, error, onClose, onCon
     const t = texto.trim();
     if (t === '') {
       setMissing(true);
+      rechazo.avisar();
       return;
     }
     onConfirm(t);
@@ -54,7 +57,7 @@ export function AbrirReclamo({ open, realizadorName, busy, error, onClose, onCon
       eyebrow={RECLAMO.eyebrow}
       title={RECLAMO.titulo}
       size="wide"
-      className="max-[559px]:min-h-[90vh]"
+      className={VENTANA_TELEFONO}
       data-testid="reclamo-dialogo"
       footer={
         <>
@@ -67,7 +70,7 @@ export function AbrirReclamo({ open, realizadorName, busy, error, onClose, onCon
         </>
       }
     >
-      <div className="space-y-4">
+      <div className="space-y-4" ref={rechazo.ref}>
         <Notice tone="neutral" data-testid="reclamo-no-es-culpa">
           {RECLAMO_NO_ES_CULPA}
         </Notice>

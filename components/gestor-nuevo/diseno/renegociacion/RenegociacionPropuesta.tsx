@@ -5,6 +5,7 @@ import { condicionAnswerInfo, levelMark } from '../../../../lib/diseno/shared';
 import type { Level } from '../../../../lib/diseno/shared';
 import { cambioPropuesto, ofrece, COMENTARIO_MAX, type CondicionVigente, type HitoVigente, type Oferta, type RenegociacionVista } from './forma';
 import * as T from './textos';
+import { useRechazoEnVista } from '../rechazo';
 
 /**
  * Diseño 2027, release 4: the terms a renegotiation proposes, beside the agreed ones (PRD 8.4, A7a; R4 contract rows
@@ -74,6 +75,7 @@ export default function RenegociacionPropuesta(props: RenegociacionPropuestaProp
   const [respuestaError, setRespuestaError] = useState<string | null>(null);
   const [comentarios, setComentarios] = useState<Record<string, string>>({});
   const [comentarioError, setComentarioError] = useState<Record<string, string>>({});
+  const rechazo = useRechazoEnVista<HTMLElement>(props.error);
 
   const puedeAceptar = ofrece(puede, 'aceptar_renegociacion');
   const puedeRechazar = ofrece(puede, 'rechazar_renegociacion');
@@ -108,6 +110,7 @@ export default function RenegociacionPropuesta(props: RenegociacionPropuestaProp
     const text = respuesta.trim();
     if (text === '') {
       setRespuestaError(T.RECHAZO_REQUIERE);
+      rechazo.avisar();
       return;
     }
     props.onRechazar(text);
@@ -117,6 +120,7 @@ export default function RenegociacionPropuesta(props: RenegociacionPropuestaProp
     if (act === 'no_puedo') {
       if (text === '') {
         setComentarioError((prev) => ({ ...prev, [condicionId]: T.NO_PUEDO_REQUIERE }));
+        rechazo.avisar();
         return;
       }
       props.onNoPuedo(condicionId, text);
@@ -126,7 +130,7 @@ export default function RenegociacionPropuesta(props: RenegociacionPropuestaProp
   };
 
   return (
-    <Card data-testid="renegociacion-propuesta">
+    <Card ref={rechazo.ref} data-testid="renegociacion-propuesta">
       <section aria-labelledby={titleId}>
         <CardHeader>
           <CardTitle as="h2" id={titleId}>

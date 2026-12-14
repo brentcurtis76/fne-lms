@@ -3,6 +3,7 @@ import { Button, Card, CardBody, CardHeader, CardTitle, Field, Notice, Textarea 
 import { EnlacesLista, useEnvio } from './Enlaces';
 import { T, avancesCuenta, hitoNumero, momentoTexto, momentoCorto, ofreceAvance } from './textos';
 import type { ResponderAvanceDatos, SeguimientoAvance, SeguimientoHito, SeguimientoOferta, SeguimientoRespuesta } from './tipos';
+import { useRechazoEnVista } from '../rechazo';
 
 /**
  * Diseño 2027, release 4: the list of avances of a promesa (PRD 8.3; pictures 06 and 08b). Each avance: who wrote it,
@@ -36,16 +37,19 @@ function Respuesta({
   const [text, setText] = useState('');
   const [missing, setMissing] = useState(false);
   const envio = useEnvio();
+  const rechazo = useRechazoEnVista();
   const send = async () => {
     const value = text.trim();
     if (value === '') {
       setMissing(true);
+      rechazo.avisar();
       return;
     }
     if (await envio.enviar(() => onResponder({ avanceId, comment: value }))) onDone();
+    else rechazo.avisar();
   };
   return (
-    <div className="space-y-2" data-testid="avance-responder-form">
+    <div className="space-y-2" ref={rechazo.ref} data-testid="avance-responder-form">
       <Field label={T.respuestaCampo} required error={missing ? T.answerRequired : undefined}>
         <Textarea
           rows={3}

@@ -73,6 +73,7 @@ import {
 import { momentText } from '../archivo';
 import { fechaTexto } from '../cierre/textos';
 import Conversacion, { type ConversacionParte } from '../conversacion/Conversacion';
+import { useRechazoEnVista } from '../rechazo';
 import RevocarPromesa from './RevocarPromesa';
 import {
   ACT_FAILED,
@@ -269,10 +270,12 @@ function ClaustroDialogo({
 }) {
   const [fecha, setFecha] = useState(inicial ?? '');
   const [propio, setPropio] = useState<string | null>(null);
+  const rechazo = useRechazoEnVista(error);
   const guardar = () => {
     if (noDisponible !== null) return;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || fecha.slice(0, 4) !== String(year)) {
       setPropio(claustroFueraDelAno(year));
+      rechazo.avisar();
       return;
     }
     setPropio(null);
@@ -296,21 +299,23 @@ function ClaustroDialogo({
         </>
       }
     >
-      <Field label={CLAUSTRO.campo} error={propio ?? error ?? undefined}>
-        <Input
-          type="date"
-          value={fecha}
-          min={`${year}-01-01`}
-          max={`${year}-12-31`}
-          onChange={(event: React.ChangeEvent<HTMLInputElement>) => setFecha(event.target.value)}
-          data-testid="claustro-fecha"
-        />
-      </Field>
-      {noDisponible ? (
-        <Notice tone="error" className="mt-4" data-testid="claustro-no-disponible">
-          {noDisponible}
-        </Notice>
-      ) : null}
+      <div className="contents" ref={rechazo.ref}>
+        <Field label={CLAUSTRO.campo} error={propio ?? error ?? undefined}>
+          <Input
+            type="date"
+            value={fecha}
+            min={`${year}-01-01`}
+            max={`${year}-12-31`}
+            onChange={(event: React.ChangeEvent<HTMLInputElement>) => setFecha(event.target.value)}
+            data-testid="claustro-fecha"
+          />
+        </Field>
+        {noDisponible ? (
+          <Notice tone="error" className="mt-4" data-testid="claustro-no-disponible">
+            {noDisponible}
+          </Notice>
+        ) : null}
+      </div>
     </Dialog>
   );
 }

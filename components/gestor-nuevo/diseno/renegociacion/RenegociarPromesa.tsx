@@ -28,6 +28,7 @@ import {
   type TerminosVigentes,
 } from './forma';
 import * as T from './textos';
+import { VENTANA_TELEFONO, useRechazoEnVista } from '../rechazo';
 
 /**
  * Diseño 2027, release 4: the pop-up «Renegociar la promesa» (PRD 8.4, A7a; picture 09a; R4 contract row 12). The
@@ -74,6 +75,7 @@ export default function RenegociarPromesa(props: RenegociarPromesaProps) {
   const cerrado = noDisponible !== null;
   const [draft, setDraft] = useState<RenegDraft>(() => borradorDesde(vigentes));
   const [tried, setTried] = useState(false);
+  const rechazo = useRechazoEnVista(props.error);
 
   useEffect(() => {
     if (open) {
@@ -94,7 +96,10 @@ export default function RenegociarPromesa(props: RenegociarPromesaProps) {
   const proponer = () => {
     if (cerrado) return;
     setTried(true);
-    if (hayProblemas(issues)) return;
+    if (hayProblemas(issues)) {
+      rechazo.avisar();
+      return;
+    }
     props.onProponer(payloadDe(draft, vigentes));
   };
 
@@ -111,7 +116,7 @@ export default function RenegociarPromesa(props: RenegociarPromesaProps) {
       eyebrow={T.RENEGOCIAR_EYEBROW}
       title={T.RENEGOCIAR_TITULO}
       size="wide"
-      className="max-[559px]:min-h-[90vh]"
+      className={VENTANA_TELEFONO}
       data-testid="renegociar-dialogo"
       footer={
         <>
@@ -124,7 +129,7 @@ export default function RenegociarPromesa(props: RenegociarPromesaProps) {
         </>
       }
     >
-      <div className="space-y-5">
+      <div className="space-y-5" ref={rechazo.ref}>
         <div className="space-y-1 text-gray-700">
           <p data-testid="renegociar-intro">{T.renegociarIntro(props.contraparteName)}</p>
           <p className="text-sm text-gray-600">{T.RENEGOCIAR_INTRO_CONDICIONES}</p>
@@ -263,7 +268,7 @@ export default function RenegociarPromesa(props: RenegociarPromesaProps) {
                       </p>
                     ) : null}
                     {issue ? (
-                      <p className="mt-2 text-sm text-red-600" data-testid="renegociar-condicion-problema">
+                      <p className="mt-2 text-sm text-red-600" data-rechazo data-testid="renegociar-condicion-problema">
                         {issue}
                       </p>
                     ) : null}
@@ -388,7 +393,7 @@ export default function RenegociarPromesa(props: RenegociarPromesaProps) {
                     </div>
                   )}
                   {issue ? (
-                    <p className="mt-2 text-sm text-red-600" data-testid="renegociar-hito-problema">
+                    <p className="mt-2 text-sm text-red-600" data-rechazo data-testid="renegociar-hito-problema">
                       {issue}
                     </p>
                   ) : null}
@@ -403,7 +408,7 @@ export default function RenegociarPromesa(props: RenegociarPromesaProps) {
             </p>
           ))}
           {tried && issues.hitosNinguno ? (
-            <p className="text-sm text-red-600" data-testid="renegociar-hitos-ninguno">
+            <p className="text-sm text-red-600" data-rechazo data-testid="renegociar-hitos-ninguno">
               {issues.hitosNinguno}
             </p>
           ) : null}
@@ -430,7 +435,7 @@ export default function RenegociarPromesa(props: RenegociarPromesaProps) {
         </Field>
 
         {tried && issues.sinCambios ? (
-          <Notice tone="warning" data-testid="renegociar-sin-cambios">
+          <Notice tone="warning" data-rechazo data-testid="renegociar-sin-cambios">
             {issues.sinCambios}
           </Notice>
         ) : null}

@@ -3,6 +3,7 @@ import { Badge, Button, Dialog, Field, Notice, Textarea } from '../../../ui/kit'
 import { CONDICION_ALERT_INFO } from '../../../../lib/diseno/shared';
 import { ofrece, COMENTARIO_MAX, type CondicionAlertaVista, type Oferta } from './forma';
 import * as T from './textos';
+import { VENTANA_TELEFONO, useRechazoEnVista } from '../rechazo';
 
 /**
  * Diseño 2027, release 4: the alert «Esta condición no se está cumpliendo» of one agreed condición (PRD 8.2; the link
@@ -27,6 +28,7 @@ export interface AvisarCondicionProps {
 export function AvisarCondicion({ open, condicionTexto, providerName, contraparteName, busy, error, onClose, onConfirm }: AvisarCondicionProps) {
   const [comment, setComment] = useState('');
   const [missing, setMissing] = useState(false);
+  const rechazo = useRechazoEnVista(error);
 
   useEffect(() => {
     if (open) {
@@ -39,6 +41,7 @@ export function AvisarCondicion({ open, condicionTexto, providerName, contrapart
     const text = comment.trim();
     if (text === '') {
       setMissing(true);
+      rechazo.avisar();
       return;
     }
     onConfirm(text);
@@ -53,7 +56,7 @@ export function AvisarCondicion({ open, condicionTexto, providerName, contrapart
       eyebrow={T.AVISAR_EYEBROW}
       title={T.AVISAR_TITULO}
       size="wide"
-      className="max-[559px]:min-h-[90vh]"
+      className={VENTANA_TELEFONO}
       data-testid="avisar-dialogo"
       footer={
         <>
@@ -66,7 +69,7 @@ export function AvisarCondicion({ open, condicionTexto, providerName, contrapart
         </>
       }
     >
-      <div className="space-y-4">
+      <div className="space-y-4" ref={rechazo.ref}>
         <p className="break-words font-semibold text-gray-900" data-testid="avisar-condicion">
           {condicionTexto}
         </p>
@@ -119,6 +122,7 @@ export default function AlertaCondicion(props: AlertaCondicionProps) {
   const { condicion: c, puede, busy } = props;
   const [abierto, setAbierto] = useState(false);
   const [respuesta, setRespuesta] = useState('');
+  const rechazoRespuesta = useRechazoEnVista(props.error);
   const avisarKey = `alerta_condicion:${c.condicion_id}`;
   const responderKey = `responder_alerta:${c.condicion_id}`;
   const puedeAvisar = ofrece(puede, 'alerta_condicion', c.condicion_id);
@@ -176,7 +180,7 @@ export default function AlertaCondicion(props: AlertaCondicionProps) {
       ) : null}
 
       {puedeResponder ? (
-        <div className="space-y-2 rounded-md border border-gray-200 p-3" data-testid="alerta-tu-respuesta">
+        <div className="space-y-2 rounded-md border border-gray-200 p-3" ref={rechazoRespuesta.ref} data-testid="alerta-tu-respuesta">
           <p className="text-sm text-gray-700">{T.proveedorAlertaIntro(props.realizadorName)}</p>
           <Field label={T.comentarioPara(props.realizadorName)} help={T.COMENTARIO_AYUDA_ALERTA}>
             <Textarea

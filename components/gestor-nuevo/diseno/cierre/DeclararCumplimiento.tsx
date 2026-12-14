@@ -13,6 +13,7 @@ import {
   nivelPrometidoAyuda,
 } from './textos';
 import type { CumplimientoPayload } from './tipos';
+import { VENTANA_TELEFONO, useRechazoEnVista } from '../rechazo';
 
 /**
  * Diseño 2027, release 4: «Declarar cumplimiento» (PRD 8.5; contract row 18). The button, which the page may disable
@@ -119,6 +120,7 @@ export function DeclararCumplimiento({ open, nivelPrometido, busy, error, onClos
   const [queNoFunciono, setQueNoFunciono] = useState('');
   const [queRecomiendo, setQueRecomiendo] = useState('');
   const [errores, setErrores] = useState<Errores>(SIN_ERRORES);
+  const rechazo = useRechazoEnVista(error);
 
   useEffect(() => {
     if (open) {
@@ -148,7 +150,10 @@ export function DeclararCumplimiento({ open, nivelPrometido, busy, error, onClos
       queRecomiendo: queRecomiendo.trim() ? undefined : CUMPLIMIENTO.textoRequerido,
     };
     setErrores(next);
-    if (!isLevel(n) || !ev.ok || !le.ok || next.queFunciono || next.queNoFunciono || next.queRecomiendo) return;
+    if (!isLevel(n) || !ev.ok || !le.ok || next.queFunciono || next.queNoFunciono || next.queRecomiendo) {
+      rechazo.avisar();
+      return;
+    }
     onConfirm({
       nivelAlcanzado: n,
       evidenceLinks: ev.enlaces,
@@ -193,7 +198,7 @@ export function DeclararCumplimiento({ open, nivelPrometido, busy, error, onClos
       eyebrow={CUMPLIMIENTO.eyebrow}
       title={CUMPLIMIENTO.titulo}
       size="wide"
-      className="max-[559px]:min-h-[90vh]"
+      className={VENTANA_TELEFONO}
       data-testid="cumplimiento-dialogo"
       footer={
         <>
@@ -206,7 +211,7 @@ export function DeclararCumplimiento({ open, nivelPrometido, busy, error, onClos
         </>
       }
     >
-      <div className="space-y-5">
+      <div className="space-y-5" ref={rechazo.ref}>
         <p className="text-gray-700">{CUMPLIMIENTO.intro}</p>
         <Field label={CUMPLIMIENTO.nivel} required help={prometido ?? undefined} error={errores.nivel}>
           <Select

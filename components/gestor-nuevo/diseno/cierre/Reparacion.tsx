@@ -15,6 +15,7 @@ import {
   respuestaReparacionIntro,
 } from './textos';
 import type { ReparacionPayload } from './tipos';
+import { useRechazoEnVista } from '../rechazo';
 
 /**
  * Diseño 2027, release 4: the reparación (PRD 8.5; picture 10; contract rows 22 to 25). The realizador's form «Tu
@@ -67,6 +68,7 @@ export function ReparacionForm({
   const [texto, setTexto] = useState('');
   const [nueva, setNueva] = useState(false);
   const [missing, setMissing] = useState(false);
+  const rechazo = useRechazoEnVista<HTMLElement>(error);
   const tituloId = useId();
   const devuelta = reparacionDevueltaAntes(devueltaComentario ?? null);
 
@@ -75,6 +77,7 @@ export function ReparacionForm({
     const t = texto.trim();
     if (t === '') {
       setMissing(true);
+      rechazo.avisar();
       return;
     }
     onConfirm({ texto: t, nuevaPromesaFollows: nueva });
@@ -82,6 +85,7 @@ export function ReparacionForm({
 
   return (
     <section
+      ref={rechazo.ref}
       aria-labelledby={tituloId}
       className="space-y-3 rounded-md border border-gray-200 p-3 sm:p-4"
       data-testid="reparacion-form"
@@ -172,6 +176,7 @@ export function RespuestaReparacion({
 }: RespuestaReparacionProps) {
   const [comment, setComment] = useState('');
   const [missing, setMissing] = useState(false);
+  const rechazo = useRechazoEnVista<HTMLElement>(error);
   const tituloId = useId();
   if (!puedeAceptar && !puedeDevolver) return null;
 
@@ -179,6 +184,7 @@ export function RespuestaReparacion({
     const c = comment.trim();
     if (c === '') {
       setMissing(true);
+      rechazo.avisar();
       return;
     }
     onDevolver(c);
@@ -186,6 +192,7 @@ export function RespuestaReparacion({
 
   return (
     <section
+      ref={rechazo.ref}
       aria-labelledby={tituloId}
       className="space-y-3 rounded-md border border-gray-200 p-3 sm:p-4"
       data-testid="respuesta-reparacion"

@@ -3,6 +3,7 @@ import { Button, Field, Notice, Textarea } from '../../../ui/kit';
 import { Iniciales } from './piezas';
 import { MAX_RECONOCIMIENTO_CORTO, RECONOCIMIENTOS, fechaTexto, quedanCaracteres } from './textos';
 import type { ReconocimientoView } from './tipos';
+import { useRechazoEnVista } from '../rechazo';
 
 /**
  * Diseño 2027, release 4: the reconocimientos under a closed hito or a closed promesa (PRD 8.5; drawn like the
@@ -30,6 +31,7 @@ export interface ReconocimientosProps {
 export function Reconocimientos({ reconocimientos, hitoKey, puede, busy, error, onAdd, headingAs = 'h3' }: ReconocimientosProps) {
   const [texto, setTexto] = useState('');
   const [missing, setMissing] = useState(false);
+  const rechazo = useRechazoEnVista(error);
   const tituloId = useId();
   const list = (Array.isArray(reconocimientos) ? reconocimientos : []).filter((r) => (r.hito_key ?? null) === hitoKey);
   if (list.length === 0 && !puede) return null;
@@ -39,6 +41,7 @@ export function Reconocimientos({ reconocimientos, hitoKey, puede, busy, error, 
     const t = texto.trim();
     if (t === '') {
       setMissing(true);
+      rechazo.avisar();
       return;
     }
     const done = await onAdd(t, hitoKey);
@@ -69,7 +72,7 @@ export function Reconocimientos({ reconocimientos, hitoKey, puede, busy, error, 
         </ul>
       ) : null}
       {puede ? (
-        <div className="space-y-2" data-testid="reconocimiento-form">
+        <div className="space-y-2" ref={rechazo.ref} data-testid="reconocimiento-form">
           <Field
             label={RECONOCIMIENTOS.campo}
             help={`${RECONOCIMIENTOS.ayuda} ${quedanCaracteres(texto.length, MAX_RECONOCIMIENTO_CORTO)}`}

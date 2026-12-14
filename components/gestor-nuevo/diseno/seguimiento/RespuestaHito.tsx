@@ -4,6 +4,7 @@ import { DevolverHitoDialogo } from './DialogosHito';
 import { useEnvio } from './Enlaces';
 import { T, devolverAviso, reconocimientoAyuda, respuestaHitoLinea } from './textos';
 import type { DevolverHitoDatos, SatisfaccionHitoDatos, SeguimientoHito, SeguimientoRespuesta } from './tipos';
+import { useRechazoEnVista } from '../rechazo';
 
 /**
  * Diseño 2027, release 4: the contraparte's answer to a declared hito (PRD 8.3; picture 08b, the card «Tu respuesta
@@ -49,6 +50,7 @@ export default function RespuestaHito({
   const [missing, setMissing] = useState(false);
   const [devolverOpen, setDevolverOpen] = useState(false);
   const envio = useEnvio();
+  const rechazo = useRechazoEnVista<HTMLElement>();
 
   useEffect(() => {
     setText('');
@@ -62,13 +64,15 @@ export default function RespuestaHito({
     const value = text.trim();
     if (value === '') {
       setMissing(true);
+      rechazo.avisar();
       return;
     }
     if (await envio.enviar(() => onSatisfaccion({ hitoKey: hito.hito_key, reconocimiento: value }))) setText('');
+    else rechazo.avisar();
   };
 
   return (
-    <Card leading data-testid="respuesta-hito">
+    <Card leading ref={rechazo.ref} data-testid="respuesta-hito">
       <CardHeader>
         <CardTitle as="h2">{T.tuRespuestaHito}</CardTitle>
       </CardHeader>

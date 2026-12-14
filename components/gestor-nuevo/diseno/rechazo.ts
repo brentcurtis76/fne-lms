@@ -27,16 +27,57 @@ function fraseDelCampo(control: HTMLElement, box: HTMLElement): HTMLElement | nu
   return elements.find((element) => element.id.endsWith('-error')) ?? null;
 }
 
+const VENTANA = '[role="dialog"], [role="alertdialog"]';
+
+/** An element that really scrolls: its own vertical overflow scrolls and its content is taller than it. */
+function scrollsItself(element: HTMLElement): boolean {
+  const view = element.ownerDocument.defaultView;
+  if (!view) return false;
+  const overflowY = view.getComputedStyle(element).overflowY;
+  return (overflowY === 'auto' || overflowY === 'scroll') && element.scrollHeight > element.clientHeight;
+}
+
 /**
- * Scrolls the first refusal inside `box` into view and moves the focus to it (to the field itself for a field, to the
- * first field of a group). Answers whether there was one.
+ * Inside a pop-up: centres the sentence in the nearest ancestor that really scrolls (searching up from the sentence,
+ * never past the pop-up itself) by setting that one element's scrollTop, clamped to its range. Nothing moves when the
+ * sentence is already in view there, or when no such ancestor exists. `scrollIntoView` is not used here: it scrolls
+ * every scrollable ancestor (the veil around the pop-up, the page), and on a phone that carried the whole tall
+ * window up off the screen.
+ */
+function centrarEnVentana(frase: HTMLElement, ventana: HTMLElement) {
+  let scroller: HTMLElement | null = null;
+  for (let element = frase.parentElement; element; element = element.parentElement) {
+    if (scrollsItself(element)) {
+      scroller = element;
+      break;
+    }
+    if (element === ventana) break;
+  }
+  if (!scroller) return;
+  const caja = scroller.getBoundingClientRect();
+  const linea = frase.getBoundingClientRect();
+  const arriba = caja.top + scroller.clientTop;
+  const abajo = arriba + scroller.clientHeight;
+  if (linea.top >= arriba && linea.bottom <= abajo) return;
+  const centro = linea.top + linea.height / 2 - (arriba + scroller.clientHeight / 2);
+  const maximo = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+  const destino = Math.min(maximo, Math.max(0, scroller.scrollTop + centro));
+  if (destino !== scroller.scrollTop) scroller.scrollTop = destino;
+}
+
+/**
+ * Brings the first refusal inside `box` into view and moves the focus to it (to the field itself for a field, to the
+ * first field of a group). In a pop-up only the pop-up's own scrolling body moves; outside one the page scrolls to it.
+ * Answers whether there was one.
  */
 export function mostrarRechazo(box: HTMLElement | null): boolean {
   if (!box) return false;
   const first = box.querySelector<HTMLElement>(RECHAZO);
   if (!first) return false;
   const frase = first.getAttribute('aria-invalid') === 'true' ? fraseDelCampo(first, box) ?? first : first;
-  if (typeof frase.scrollIntoView === 'function') frase.scrollIntoView({ block: 'center', inline: 'nearest' });
+  const ventana = box.closest<HTMLElement>(VENTANA);
+  if (ventana) centrarEnVentana(frase, ventana);
+  else if (typeof frase.scrollIntoView === 'function') frase.scrollIntoView({ block: 'center', inline: 'nearest' });
   let destino: HTMLElement | null = null;
   if (enabledControl(first)) destino = first;
   else if (first.tagName === 'FIELDSET') destino = Array.from(first.querySelectorAll<HTMLElement>(CONTROL)).find(enabledControl) ?? null;

@@ -81,8 +81,8 @@ describe('a refused send is brought into view', () => {
     const motivo = within(dialog).getByTestId('renegociar-motivo');
     expect(motivo).toHaveAttribute('aria-invalid', 'true');
     expect(document.activeElement).toBe(motivo);
-    expect(scrolled.length).toBe(1);
-    expect(scrolled[0]).toHaveTextContent(RT.MOTIVO_REQUERIDO);
+    // In a pop-up the page is never asked to scroll (send-back 2); jsdom has no layout, so nothing scrolls at all.
+    expect(scrolled).toEqual([]);
   });
 
   it('Renegociar: a refusal from the page (a 409) is scrolled into view and focused', () => {
@@ -100,7 +100,7 @@ describe('a refused send is brought into view', () => {
     expect(scrolled).toEqual([]);
     rerender(<RenegociarPromesa {...props} error="Alguien cambió esta promesa mientras la tenías abierta." />);
     const alert = screen.getByTestId('renegociar-error');
-    expect(scrolled).toEqual([alert]);
+    expect(scrolled).toEqual([]);
     expect(document.activeElement).toBe(alert);
   });
 
@@ -122,7 +122,7 @@ describe('a refused send is brought into view', () => {
     fireEvent.click(within(dialog).getByTestId('avisar-confirmar'));
     const campo = within(dialog).getByTestId('avisar-comentario');
     expect(document.activeElement).toBe(campo);
-    expect(scrolled.length).toBe(1);
+    expect(scrolled).toEqual([]);
   });
 
   it('Avance: the server’s refusal is scrolled into view and focused', async () => {
@@ -135,7 +135,7 @@ describe('a refused send is brought into view', () => {
     });
     const error = await within(dialog).findByTestId('avance-error');
     await waitFor(() => expect(document.activeElement).toBe(error));
-    expect(scrolled).toContain(error);
+    expect(scrolled).toEqual([]);
   });
 
   it('Cumplimiento: an empty send goes to the first missing field (the level)', () => {
@@ -143,7 +143,7 @@ describe('a refused send is brought into view', () => {
     const dialog = screen.getByTestId('cumplimiento-dialogo');
     fireEvent.click(within(dialog).getByTestId('cumplimiento-confirmar'));
     expect(document.activeElement).toBe(within(dialog).getByTestId('cumplimiento-nivel'));
-    expect(scrolled.length).toBe(1);
+    expect(scrolled).toEqual([]);
   });
 
   it('Reconocimiento (inline): an empty send and a refusal from the page are shown', () => {
@@ -208,5 +208,156 @@ describe('a send that is not refused is left alone (send-back 1, minor)', () => 
       accept(null);
     });
     expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * Send-back 2: in a pop-up only its own scrolling body moves; the veil around it, an outer wrapper and the page do
+ * not. jsdom has no layout, so each scrolling element gets its overflow (inline style), its heights and its box drawn
+ * by hand; the sentence's box is placed below the fold.
+ */
+describe('a refusal in a pop-up scrolls only the pop-up’s own body (send-back 2)', () => {
+  function caja(top: number, height: number): DOMRect {
+    return { top, bottom: top + height, height, left: 0, right: 390, width: 390, x: 0, y: top, toJSON: () => ({}) } as DOMRect;
+  }
+  function desplazable(element: HTMLElement, clientHeight: number, scrollHeight: number) {
+    element.style.overflowY = 'auto';
+    Object.defineProperty(element, 'clientHeight', { configurable: true, value: clientHeight });
+    Object.defineProperty(element, 'scrollHeight', { configurable: true, value: scrollHeight });
+  }
+  function ventana() {
+    const veil = document.createElement('div');
+    veil.innerHTML =
+      '<div role="dialog"><div data-x="wrapper"><div data-x="body"><div data-x="box"><p>Intro</p>' +
+      '<textarea aria-invalid="true" aria-describedby="m-error"></textarea><span id="m-error">Falta el motivo.</span>' +
+      '</div></div></div></div>';
+    document.body.appendChild(veil);
+    puestos.push(veil);
+    const q = (selector: string) => veil.querySelector(selector) as HTMLElement;
+    return { veil, wrapper: q('[data-x="wrapper"]'), body: q('[data-x="body"]'), box: q('[data-x="box"]'), frase: q('#m-error') };
+  }
+  /** The veil, a wrapper inside the pop-up and the body all scroll; the sentence's box is at `fraseTop`. */
+  function todoDesplazable(v: ReturnType<typeof ventana>, fraseTop: number) {
+    desplazable(v.veil, 844, 1100);
+    desplazable(v.wrapper, 776, 1200);
+    desplazable(v.body, 640, 2000);
+    v.veil.getBoundingClientRect = () => caja(0, 844);
+    v.wrapper.getBoundingClientRect = () => caja(68, 776);
+    v.body.getBoundingClientRect = () => caja(120, 640);
+    v.frase.getBoundingClientRect = () => caja(fraseTop, 20);
+  }
+
+  let scrollTo: ReturnType<typeof vi.spyOn>;
+  let puestos: HTMLElement[] = [];
+  beforeEach(() => {
+    scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    puestos.forEach((element) => element.remove());
+    puestos = [];
+  });
+
+  it('(a) centres the sentence in the body; the outer wrapper, the veil and the page do not move', () => {
+    const v = ventana();
+    todoDesplazable(v, 900);
+    expect(mostrarRechazo(v.box)).toBe(true);
+    // 0 + (900 + 10) - (120 + 640 / 2)
+    expect(v.body.scrollTop).toBe(470);
+    expect(v.wrapper.scrollTop).toBe(0);
+    expect(v.veil.scrollTop).toBe(0);
+    expect(document.documentElement.scrollTop).toBe(0);
+    expect(document.body.scrollTop).toBe(0);
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(scrolled).toEqual([]);
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(v.box.querySelector('textarea'));
+  });
+
+  it('(a) the body’s new position is clamped to its range', () => {
+    const v = ventana();
+    todoDesplazable(v, 3000);
+    mostrarRechazo(v.box);
+    expect(v.body.scrollTop).toBe(2000 - 640);
+    expect(v.wrapper.scrollTop).toBe(0);
+    expect(v.veil.scrollTop).toBe(0);
+    expect(scrolled).toEqual([]);
+  });
+
+  it('(a) with no scrolling element inside the pop-up nothing moves, not even the scrollable veil around it', () => {
+    const v = ventana();
+    desplazable(v.veil, 844, 1100);
+    v.veil.getBoundingClientRect = () => caja(0, 844);
+    v.frase.getBoundingClientRect = () => caja(900, 20);
+    expect(mostrarRechazo(v.box)).toBe(true);
+    expect(v.veil.scrollTop).toBe(0);
+    expect(document.documentElement.scrollTop).toBe(0);
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(scrolled).toEqual([]);
+    expect(document.activeElement).toBe(v.box.querySelector('textarea'));
+  });
+
+  it('(b) outside a pop-up the page scrolls to the sentence as before', () => {
+    const page = document.createElement('div');
+    page.innerHTML =
+      '<div data-x="box"><textarea aria-invalid="true" aria-describedby="r-error"></textarea><span id="r-error">Falta el texto.</span></div>';
+    document.body.appendChild(page);
+    puestos.push(page);
+    desplazable(page, 400, 2000);
+    const box = page.querySelector('[data-x="box"]') as HTMLElement;
+    expect(mostrarRechazo(box)).toBe(true);
+    expect(scrolled).toEqual([page.querySelector('#r-error')]);
+    expect(vi.mocked(Element.prototype.scrollIntoView).mock.calls).toEqual([[{ block: 'center', inline: 'nearest' }]]);
+    expect(page.scrollTop).toBe(0);
+    expect(document.activeElement).toBe(box.querySelector('textarea'));
+  });
+
+  it('(c) a sentence already in view in the body: nothing moves', () => {
+    const v = ventana();
+    todoDesplazable(v, 400);
+    v.body.scrollTop = 300;
+    expect(mostrarRechazo(v.box)).toBe(true);
+    expect(v.body.scrollTop).toBe(300);
+    expect(v.wrapper.scrollTop).toBe(0);
+    expect(v.veil.scrollTop).toBe(0);
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(scrolled).toEqual([]);
+    expect(document.activeElement).toBe(v.box.querySelector('textarea'));
+  });
+
+  it('Renegociar, with the kit’s own window: an empty send scrolls its body and leaves the veil and the page alone', () => {
+    render(
+      <RenegociarPromesa
+        open
+        disenoId="00000000-0000-4000-8000-000000000099"
+        year={2027}
+        contraparteName={LUCIA}
+        vigentes={vigentes()}
+        busy={false}
+        error={null}
+        onClose={vi.fn()}
+        onProponer={vi.fn()}
+      />
+    );
+    const dialog = screen.getByTestId('renegociar-dialogo');
+    expect(dialog.getAttribute('role')).toBe('dialog');
+    const body = dialog.children[1] as HTMLElement;
+    const veil = dialog.parentElement as HTMLElement;
+    expect(veil.getAttribute('data-kit')).toBe('dialog-veil');
+    desplazable(body, 640, 2000);
+    desplazable(veil, 844, 1100);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this === body) return caja(120, 640);
+      if (this === veil) return caja(0, 844);
+      return caja(900, 20);
+    });
+    fireEvent.click(within(dialog).getByTestId('renegociar-proponer'));
+    const motivo = within(dialog).getByTestId('renegociar-motivo');
+    expect(document.activeElement).toBe(motivo);
+    expect(body.scrollTop).toBe(470);
+    expect(veil.scrollTop).toBe(0);
+    expect(document.documentElement.scrollTop).toBe(0);
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(scrolled).toEqual([]);
   });
 });

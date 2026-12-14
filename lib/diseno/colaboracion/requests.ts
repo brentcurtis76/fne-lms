@@ -7,6 +7,7 @@
  * Server only.
  */
 import { isUuid } from '../informes/caller';
+import { hasNul, isCleanString } from '../shared/nul';
 import {
   ADD_BODY_SENTENCE,
   BODY_REQUIRED_SENTENCE,
@@ -38,10 +39,11 @@ export function parseAddBody(raw: unknown): Parsed<string[]> {
 
 /**
  * A comment's text: trimmed; empty, or longer than the database keeps (counted in characters, as the database's
- * `char_length` counts them), is refused with the database's own sentence for it.
+ * `char_length` counts them), is refused with the database's own sentence for it. A text holding a NUL character
+ * (U+0000) is refused as a value that is not a text (`lib/diseno/shared/nul.ts`).
  */
 export function parseCommentText(raw: unknown): Parsed<string> {
-  const body = typeof raw === 'string' ? raw.trim() : '';
+  const body = isCleanString(raw) ? raw.trim() : '';
   if (body === '') return { ok: false, sentence: BODY_REQUIRED_SENTENCE };
   if (Array.from(body).length > COMMENT_BODY_MAX) return { ok: false, sentence: BODY_TOO_LONG_SENTENCE };
   return { ok: true, value: body };
@@ -87,10 +89,11 @@ export const SEARCH_MIN_CHARACTERS = 2;
 
 /**
  * `?q=` of the search: absent is an empty search; one text is trimmed; more than one value is refused. A search
- * shorter than two characters answers an empty list without asking the database (`short: true`).
+ * shorter than two characters answers an empty list without asking the database (`short: true`). A text holding a
+ * NUL character (U+0000) is refused as more than one value is (`lib/diseno/shared/nul.ts`).
  */
 export function parseSearchQuery(raw: string | string[] | undefined): Parsed<{ query: string; short: boolean }> {
-  if (Array.isArray(raw)) return { ok: false, sentence: SEARCH_SENTENCE };
+  if (Array.isArray(raw) || (raw !== undefined && hasNul(raw))) return { ok: false, sentence: SEARCH_SENTENCE };
   const query = (raw ?? '').trim();
   return { ok: true, value: { query, short: Array.from(query).length < SEARCH_MIN_CHARACTERS } };
 }

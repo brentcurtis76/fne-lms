@@ -974,9 +974,21 @@ SELECT is(pg_temp.q_all(ARRAY['marta', 'lucia', 'carla'], format(
   'S10: the comment of an answer is for the people of the promesa, not for Carla');
 SELECT ok(pg_temp.q('carla', 'SELECT answer_comment FROM public.diseno_condicion LIMIT 1') LIKE 'ERR:42501:%',
   '... nor can she read it from the table');
+-- Release 4, first part (20261214100000): in «Prometida» Marta may also
+-- realise it; alerta_condicion is listed once per agreed condición (each
+-- entry carries its condicion_id; P1 has two), the others once. Closing part
+-- (20261214100100): Lucía, the contraparte, is offered abrir_reclamo only
+-- once P1's agreed date (2027-11-30, a date of the promesa's year, so it
+-- cannot be set later for good) has passed, Chile time; her expected list is
+-- worked out from that date, so the assertion holds on either side of it.
 SELECT is(pg_temp.puede_all(ARRAY['marta', 'lucia', 'raul', 'bruno', 'carla', 'ana', 'sofia', 'nora'], 'P1'),
-  ARRAY['marta:revocar', 'lucia:', 'raul:', 'bruno:', 'carla:', 'ana:', 'sofia:', 'nora:'],
-  'in «Prometida» only Marta may act (revoke) in this release');
+  ARRAY['marta:alerta_condicion,alerta_condicion,avance,declarar_hito,dicha_ante_claustro,renegociar,revocar',
+        'lucia:' || (SELECT CASE WHEN t.fecha < (now() AT TIME ZONE 'America/Santiago')::date
+                                 THEN 'abrir_reclamo' ELSE '' END
+                       FROM public.diseno_promesa p JOIN public.diseno_promesa_terms t ON t.id = p.current_terms_id
+                      WHERE p.id = pg_temp.k('P1') AND t.fecha = '2027-11-30'),
+        'raul:', 'bruno:', 'carla:', 'ana:', 'sofia:', 'nora:'],
+  'in «Prometida» only Marta may act: revoke, and the realising acts of release 4 (an alert per condición); Lucía may open a reclamo only once the agreed date has passed');
 SELECT is(pg_temp.q_all(ARRAY['diego', 'hugo', 'mario'], format('SELECT public.diseno_promesas_of(%L)::text', pg_temp.k('d5'))),
   ARRAY['diego:<null>', 'hugo:<null>', 'mario:<null>'], 'S11b: the promesas of the 5 BASICO A: nothing for them');
 SELECT is(pg_temp.q_all(ARRAY['marta', 'carla', 'ana'], format(
@@ -1256,13 +1268,29 @@ SELECT is(pg_temp.act('pablo', 'PX', 'aceptar'), 'state=prometida', '... and he 
 -- ---------------------------------------------------------------------------
 -- 12. S30: the state table; payloads; the browser cannot set a state (6)
 -- ---------------------------------------------------------------------------
-SELECT is(pg_temp.probe('P1c',
-            ARRAY(SELECT t.from_state || '/' || CASE t.actor_kind WHEN 'contraparte' THEN 'pablo'
-                                                                  WHEN 'provider' THEN 'bruno' ELSE 'marta' END
-                         || '/' || t.act
-                    FROM public.diseno_transition t WHERE t.release = 4 ORDER BY 1),
-            '55000:invalid_transition'),
-  '{}'::text[], 'S30: every act of release 4 is refused by the act function, from its own state, writing nothing');
+-- Release 4 (20261214100000 and the closing part 20261214100100): rows 12 to
+-- 24 and 26 to 28 are let through to their own checks (the empty payload then
+-- fails them, writing nothing); the system row 29 stays refused. Rows 14 and
+-- 15 need an open renegotiation's terms for a provider to exist, so they are
+-- proved in test 203; row 25 (nueva_promesa) needs nothing more than the
+-- revision and would write a new promesa, so it is proved in test 204.
+SELECT is(pg_temp.probe('P1c', x.closing, '55000:invalid_transition')
+          || ARRAY(SELECT split_part(o.v, '=', 1)
+                     FROM unnest(pg_temp.probe('P1c', x.opened, '55000:invalid_transition')) WITH ORDINALITY AS o(v, n)
+                    ORDER BY o.n),
+          x.opened,
+  'S30: row 29 is refused by the act function; the acts of release 4 are let through; writing nothing')
+  FROM (SELECT ARRAY(SELECT t.from_state || '/' || CASE t.actor_kind WHEN 'contraparte' THEN 'pablo'
+                                                                     WHEN 'provider' THEN 'bruno' ELSE 'marta' END
+                            || '/' || t.act
+                       FROM public.diseno_transition t
+                      WHERE t.release = 4 AND t.row_no = 29 ORDER BY 1) AS closing,
+               ARRAY(SELECT t.from_state || '/' || CASE t.actor_kind WHEN 'contraparte' THEN 'pablo'
+                                                                     WHEN 'provider' THEN 'bruno' ELSE 'marta' END
+                            || '/' || t.act
+                       FROM public.diseno_transition t
+                      WHERE t.release = 4 AND (t.row_no BETWEEN 12 AND 24 OR t.row_no BETWEEN 26 AND 28)
+                        AND t.row_no NOT IN (14, 15) ORDER BY 1) AS opened) x;
 SELECT is(pg_temp.probe('P1c', ARRAY['propuesta/marta/aceptar', 'propuesta/bruno/devolver', 'prometida/marta/proponer',
                                      'prometida/bruno/no_puedo', 'devuelta/marta/eliminar', 'borrador/marta/retirar',
                                      'propuesta/marta/editar', 'borrador/marta/editar', 'propuesta/pablo/cambio_contraparte',

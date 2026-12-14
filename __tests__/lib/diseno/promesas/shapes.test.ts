@@ -1,7 +1,8 @@
 // @vitest-environment node
 /**
- * Diseño 2027, release 3: the promesa shapes keep the database's own keys and only the known ones; they never drop a
- * promesa for its state (the database decides who reads what) and never add one.
+ * Diseño 2027, releases 3 and 4: the promesa shapes keep the database's own keys and only the known ones; they never
+ * drop a promesa for its state (the database decides who reads what) and never add one. Release 4's view keys are
+ * added only when the database sends them.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -79,13 +80,74 @@ describe('shapePromesaView', () => {
     ]);
   });
 
-  it('an offer of an act of release 4 is not passed; editar (the save) is', async () => {
+  it('an offer of an act of release 4 is passed with what it is about; a system act or an unknown word is not', async () => {
     const world = newPromesasWorld();
     const p = seedPromesa(world, {});
     const raw = (await promesasSession(world, 'marta').rpc('diseno_promesa_view', { p_promesa_id: p.id })).data as Record<string, unknown>;
     expect(raw.puede).toEqual([{ act: 'proponer' }, { act: 'eliminar' }, { act: 'editar' }]);
-    const shaped = shapePromesaView({ ...raw, puede: [...(raw.puede as unknown[]), { act: 'renegociar' }, { act: 'avance' }] })!;
-    expect(shaped.puede).toEqual([{ act: 'proponer' }, { act: 'eliminar' }, { act: 'editar' }]);
+    const extra = [
+      { act: 'renegociar' },
+      { act: 'avance' },
+      { act: 'declarar_hito', hito_key: ID(7).toUpperCase() },
+      { act: 'responder_avance', avance_id: ID(8) },
+      { act: 'hito_devolver', hito_key: 'x' },
+      { act: 'cambio_a_cargo' },
+      { act: 'reconocer' },
+    ];
+    const shaped = shapePromesaView({ ...raw, puede: [...(raw.puede as unknown[]), ...extra] })!;
+    expect(shaped.puede).toEqual([
+      { act: 'proponer' },
+      { act: 'eliminar' },
+      { act: 'editar' },
+      { act: 'renegociar' },
+      { act: 'avance' },
+      { act: 'declarar_hito', hito_key: ID(7) },
+      { act: 'responder_avance', avance_id: ID(8) },
+    ]);
+  });
+
+  it('release 4: the new keys are shaped only when sent, each keeping only its known keys', async () => {
+    const world = newPromesasWorld();
+    const p = seedPromesa(world, { state: 'propuesta', round: 1, contraparte: 'lucia', condiciones: [{ provider: 'raul' }] });
+    const raw = (await promesasSession(world, 'raul').rpc('diseno_promesa_view', { p_promesa_id: p.id })).data as Record<string, unknown>;
+    const condicion = (raw.condiciones as Record<string, unknown>[])[0];
+    const shaped = shapePromesaView({
+      ...raw,
+      condiciones: [{ ...condicion, alert_state: 'resolved', alert_answer_comment: 'Ya está.' }],
+      cierre: {
+        nivel_alcanzado: 3,
+        evidence_links: [{ url: 'https://docs.example.org/e', label: 'Evidencia' }],
+        material_legado: [{ url: 'https://docs.example.org/m', label: 'Guía', extra: 1 }],
+        que_funciono: 'Las duplas.',
+        que_no_funciono: 'El horario.',
+        que_recomiendo: 'Empezar en marzo.',
+        declared_at: '2027-11-20T12:00:00Z',
+        satisfaccion_at: null,
+        reconocimiento: null,
+        revoke_reason: null,
+        registro: { score: 3 },
+      },
+      reclamo: null,
+      registro_posterior: null,
+    })!;
+    expect(shaped.condiciones[0]).toMatchObject({ alert_state: 'resolved', alert_comment: null, alert_at: null, alert_answer_comment: 'Ya está.' });
+    expect(shaped.cierre).toEqual({
+      nivel_alcanzado: 3,
+      evidence_links: [{ url: 'https://docs.example.org/e', label: 'Evidencia' }],
+      material_legado: [{ url: 'https://docs.example.org/m', label: 'Guía' }],
+      que_funciono: 'Las duplas.',
+      que_no_funciono: 'El horario.',
+      que_recomiendo: 'Empezar en marzo.',
+      declared_at: '2027-11-20T12:00:00Z',
+      satisfaccion_at: null,
+      reconocimiento: null,
+      revoke_reason: null,
+    });
+    expect(shaped.reclamo).toBeNull();
+    expect(shaped.registro_posterior).toBeNull();
+    expect(shaped).not.toHaveProperty('avances');
+    expect(shaped).not.toHaveProperty('reconocimientos');
+    expect(shaped.hitos.every((h) => !('declared_at' in h))).toBe(true);
   });
 
   it('null for another form', () => {
@@ -131,5 +193,11 @@ describe('the other shapes', () => {
     const act = { promesa_id: ID(1), state: 'propuesta', proposal_round: 1, terms_id: ID(2), revision: 4, deleted: false };
     expect(shapeActAnswer({ ...act, extra: 1 })).toEqual(act);
     expect(shapeActAnswer({ ...act, state: 'aceptada' })).toBeNull();
+    expect(shapeActAnswer({ ...act, state: 'cerrada_con_reparacion', nueva_promesa_id: ID(5).toUpperCase() })).toEqual({
+      ...act,
+      state: 'cerrada_con_reparacion',
+      nueva_promesa_id: ID(5),
+    });
+    expect(shapeActAnswer({ ...act, nueva_promesa_id: null })).toEqual({ ...act, nueva_promesa_id: null });
   });
 });

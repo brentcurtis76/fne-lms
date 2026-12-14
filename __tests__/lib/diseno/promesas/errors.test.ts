@@ -2,14 +2,19 @@
 /**
  * Diseño 2027, release 3: every refusal of `diseno_promesa_save` and `diseno_promesa_act` (migration
  * 20261213100200, with the revision mend) becomes its status and its Spanish sentence; the database's own text
- * never reaches a browser.
+ * never reaches a browser. Release 4: the codes of the R4 contract, section 3 (migrations 20261214100000 and
+ * 20261214100100), and the sentences an act words its own way.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   PROMESA_GENERAL_SENTENCE,
   PROMESA_INVALID_SENTENCES,
   PROMESA_STATE_SENTENCES,
   STALE_SENTENCE,
+  PROMESA_ACT_SENTENCES,
+  invalidSentenceFor,
   mapPromesaError,
 } from '../../../../lib/diseno/promesas/errors';
 
@@ -46,10 +51,39 @@ const ACT_22023 = [
   'condicion_incomplete',
   'provider_not_eligible',
 ];
-const ALL_55000 = ['stale', 'invalid_transition', 'practica_taken', 'promesa_waits', 'no_contraparte', 'already_accepted'];
+/** Release 4 (R4 contract, section 3: "M11 codes", "M12 codes"). */
+const R4_22023 = [
+  'texto_required',
+  'text_too_long',
+  'links_required',
+  'invalid_links',
+  'unknown_hito',
+  'unknown_avance',
+  'unknown_condicion',
+  'reconocimiento_required',
+  'answer_required',
+  'note_required',
+  'nivel_alcanzado_required',
+  'material_required',
+  'texts_required',
+];
+const R4_55000 = [
+  'renegotiation_open',
+  'hito_not_open',
+  'hito_not_declared',
+  'already_answered',
+  'alert_open',
+  'alert_not_open',
+  'plazo_vigente',
+  'reparacion_pending',
+  'no_pending_reparacion',
+  'not_closed',
+  'hitos_abiertos',
+];
+const ALL_55000 = ['stale', 'invalid_transition', 'practica_taken', 'promesa_waits', 'no_contraparte', 'already_accepted', ...R4_55000];
 
 describe('mapPromesaError', () => {
-  it.each([...new Set([...SAVE_22023, ...ACT_22023])])('22023 %s: 400 with its own sentence and the code', (message) => {
+  it.each([...new Set([...SAVE_22023, ...ACT_22023, ...R4_22023])])('22023 %s: 400 with its own sentence and the code', (message) => {
     const mapped = mapPromesaError({ code: '22023', message });
     expect(mapped.status).toBe(400);
     expect(mapped.body.code).toBe(message);
@@ -66,8 +100,57 @@ describe('mapPromesaError', () => {
   });
 
   it('the tables hold exactly the messages the functions raise', () => {
-    expect(Object.keys(PROMESA_INVALID_SENTENCES).sort()).toEqual([...new Set([...SAVE_22023, ...ACT_22023])].sort());
+    expect(Object.keys(PROMESA_INVALID_SENTENCES).sort()).toEqual([...new Set([...SAVE_22023, ...ACT_22023, ...R4_22023])].sort());
     expect(Object.keys(PROMESA_STATE_SENTENCES).sort()).toEqual([...ALL_55000].sort());
+  });
+
+  it('every 22023 and 55000 message the release 4 migrations raise has its own sentence (read from the files, not a list)', () => {
+    const files = ['20261214100000_diseno_realising.sql', '20261214100100_diseno_closing.sql'];
+    const raised = { '22023': new Set<string>(), '55000': new Set<string>() };
+    for (const file of files) {
+      const sql = readFileSync(join(process.cwd(), 'supabase', 'migrations', file), 'utf8');
+      for (const m of sql.matchAll(/RAISE EXCEPTION '([a-z_]+)' USING ERRCODE = '(22023|55000)'/gi)) {
+        raised[m[2] as '22023' | '55000'].add(m[1]);
+      }
+    }
+    expect(raised['55000'].has('hitos_abiertos')).toBe(true);
+    for (const message of raised['22023']) expect(Object.keys(PROMESA_INVALID_SENTENCES), message).toContain(message);
+    for (const message of raised['55000']) expect(Object.keys(PROMESA_STATE_SENTENCES), message).toContain(message);
+  });
+
+  it('hitos_abiertos: 409, its code and a sentence that says what to do', () => {
+    expect(mapPromesaError({ code: '55000', message: 'hitos_abiertos' }, 'declarar_cumplimiento')).toEqual({
+      status: 409,
+      body: {
+        error: 'Aún hay hitos abiertos. Cierra o retira cada hito antes de declarar el cumplimiento.',
+        code: 'hitos_abiertos',
+      },
+    });
+  });
+
+  it('an act words a code its own way where the general sentence would mislead; the code stays the database’s', () => {
+    expect(mapPromesaError({ code: '22023', message: 'reason_required' }, 'renegociar')).toEqual({
+      status: 400,
+      body: { error: 'Escribe por qué quieres renegociar la promesa.', code: 'reason_required' },
+    });
+    expect(mapPromesaError({ code: '22023', message: 'reason_required' }, 'revocar').body.error).toBe(PROMESA_INVALID_SENTENCES.reason_required);
+    expect(mapPromesaError({ code: '55000', message: 'already_accepted' }, 'aceptar_renegociacion').body).toEqual({
+      error: PROMESA_ACT_SENTENCES.aceptar_renegociacion.already_accepted,
+      code: 'already_accepted',
+    });
+    expect(mapPromesaError({ code: '22023', message: 'some new check' }, 'renegociar')).toEqual({ status: 400, body: { error: PROMESA_GENERAL_SENTENCE } });
+    expect(invalidSentenceFor('toString', 'comment_required')).toBe(PROMESA_INVALID_SENTENCES.comment_required);
+    expect(invalidSentenceFor('avance', 'toString')).toBeNull();
+    for (const [act, table] of Object.entries(PROMESA_ACT_SENTENCES)) {
+      for (const [code, sentence] of Object.entries(table)) {
+        expect(Object.keys({ ...PROMESA_INVALID_SENTENCES, ...PROMESA_STATE_SENTENCES })).toContain(code);
+        expect(sentence, `${act} ${code}`).not.toContain('_');
+      }
+    }
+  });
+
+  it('a reclamo is not blame: its sentence says so plainly', () => {
+    expect(invalidSentenceFor('abrir_reclamo', 'texto_required')).toMatch(/no busca culpables/);
   });
 
   it('stale: someone else changed it, reload', () => {

@@ -634,6 +634,22 @@ describe('POST /api/diseno/informes (load)', () => {
     expect(session.rpc).not.toHaveBeenCalledWith('diseno_informe_load', expect.anything());
   });
 
+  it('a text holding a NUL character (U+0000) is refused as a value that is not a text, with the same answer', async () => {
+    const cases: Array<[Record<string, unknown>, Record<string, unknown>, string]> = [
+      [{ title: 'Informe\u0000inventado' }, { title: 7 }, 'bad_title'],
+      [{ authors: [{ name: 'Nora\u0000Vidal' }] }, { authors: [{ name: 7 }] }, 'bad_authors'],
+      [{ persons: [{ personId: PEOPLE.diego, reason: 'Acompañó\u0000' }] }, { persons: [{ personId: PEOPLE.diego, reason: 7 }] }, 'bad_reason'],
+    ];
+    for (const [nul, wrongKind, code] of cases) {
+      const answer = await load(body(nul));
+      expect(answer, code).toEqual(await load(body(wrongKind)));
+      expect(answer.status, code).toBe(400);
+      expect(Object.keys(answer.body).sort(), code).toEqual(['code', 'error']);
+      expect(answer.body.code, code).toBe(code);
+    }
+    expect(session.rpc).not.toHaveBeenCalledWith('diseno_informe_load', expect.anything());
+  });
+
   it('an unanswered loading is reconciled: a version made from the upload that she may read is a success', async () => {
     sessionRpc = (name, args) => {
       if (name === 'diseno_informe_load') throw new Error('sin respuesta');

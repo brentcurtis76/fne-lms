@@ -1,5 +1,5 @@
 /**
- * «Diseño 2027», release 3: the words of the home's new parts («Esperan tu respuesta», «Donde colaboro», the
+ * «Diseño 2027», releases 3 and 4: the words of the home's new parts («Esperan tu respuesta», «Donde colaboro», the
  * extras of a card of «Mis cursos»). Pure; safe in the browser. Every course name goes through the shared
  * `subjectShortLabel`; every state word comes from the shared `promesaStateInfo`, so a state is always said in
  * words, never by colour alone.
@@ -9,7 +9,7 @@ import {
   subjectShortLabel,
   type PromesaState,
 } from '../../../../lib/diseno/shared';
-import type { PromesasPorEstado } from '../../../../lib/diseno/inicio/shapes';
+import type { DisenoEsperaPromesa, PromesasPorEstado } from '../../../../lib/diseno/inicio/shapes';
 
 /** The plural of each state word, when the number is not 1 (the singular is the shared badge text, in small letters). */
 const PLURAL: Readonly<Record<PromesaState, string>> = {
@@ -97,4 +97,75 @@ export function comentariosLine(open: number): string {
 /** «1 curso», «2 cursos» (the count beside «Donde colaboro»). */
 export function cursosCount(count: number): string {
   return count === 1 ? '1 curso' : `${count} cursos`;
+}
+
+/** The three lines of one entry of «Esperan tu respuesta»: its title, what the person is asked, and since when. */
+export interface EsperaWords {
+  title: string;
+  line: string;
+  /** Null when the database gave no moment. */
+  since: string | null;
+}
+
+/**
+ * The words of one promesa that waits for the person, by why it waits (release 3's proposal words unchanged; release
+ * 4 adds a renegotiation, a hito or the promesa declared fulfilled, a condición said not met and a reparación). No
+ * level, no score and no text of a registro: only the names, the práctica and the condición the answer already gives.
+ * `when` is the moment already written as a date («11 de diciembre de 2026»), or null.
+ */
+export function esperaWords(item: DisenoEsperaPromesa, when: string | null): EsperaWords {
+  const who = item.realizadorName;
+  const para = paraSubject(item.subjectLabel, item.subjectKind);
+  const at = (prefix: string): string | null => (when ? `${prefix} ${when}` : null);
+  switch (item.kind) {
+    case 'renegociacion':
+      return item.as === 'provider'
+        ? {
+            title: `${who} necesita algo de ti para renegociar: «${item.condicionTexto ?? ''}»`,
+            line: `Es una condición de los nuevos términos de una promesa suya ${para}. Si respondes «Cuenta conmigo», ${who} podrá contar con tu aporte para cumplirla.`,
+            since: at('Te lo pidió el'),
+          }
+        : {
+            title: `${who} te propone renegociar su promesa: «${item.practicaName}»`,
+            line: `Eres su contraparte ${para}. Lee los nuevos términos y la razón, y acéptalos o recházalos. Mientras tanto siguen valiendo los términos de antes.`,
+            since: at('Te la envió el'),
+          };
+    case 'hito':
+      return {
+        title: `${who} declaró cumplido un hito de su promesa: «${item.practicaName}»`,
+        line: `Eres su contraparte ${para}. Mira lo que hizo y declara tu satisfacción, o devuélvelo con un comentario.`,
+        since: at('Lo declaró el'),
+      };
+    case 'alerta':
+      return {
+        title: `${who} te avisa que una condición aún no se cumple: «${item.condicionTexto ?? ''}»`,
+        line: `Es una condición de una promesa suya ${para}. Respóndele para que sepa cómo sigue.`,
+        since: at('Te avisó el'),
+      };
+    case 'cumplimiento':
+      return {
+        title: `${who} declaró cumplida su promesa: «${item.practicaName}»`,
+        line: `Eres su contraparte ${para}. Mira la evidencia y declara tu satisfacción. Si lo recibido no es lo prometido, puedes abrir un reclamo: un reclamo no es una culpa.`,
+        since: at('Lo declaró el'),
+      };
+    case 'reparacion':
+      return {
+        title: `${who} te propone una reparación: «${item.practicaName}»`,
+        line: `Eres su contraparte ${para}. Léela y acéptala, o devuélvela con un comentario.`,
+        since: at('Te la envió el'),
+      };
+    case 'propuesta':
+    default:
+      return item.as === 'provider'
+        ? {
+            title: `${who} necesita algo de ti: «${item.condicionTexto ?? ''}»`,
+            line: `Es una condición de una promesa suya ${para}. Si respondes «Cuenta conmigo», ${who} podrá contar con tu aporte para cumplirla.`,
+            since: at('Te lo pidió el'),
+          }
+        : {
+            title: `${who} te propone una promesa: «${item.practicaName}»`,
+            line: `Eres su contraparte ${para}. Léela y acéptala, o devuélvela con un comentario.`,
+            since: at('Te la envió el'),
+          };
+  }
 }

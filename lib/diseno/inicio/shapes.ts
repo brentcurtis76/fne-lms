@@ -47,7 +47,33 @@ export interface DisenoDondeColaboro {
   contraparteName: string | null;
 }
 
-/** One promesa in «Propuesta» that waits for the caller, as its contraparte or as the provider of a condición. */
+/**
+ * Why a promesa waits for the caller (release 4 widens the reader; R4 contract section 4). An entry without `kind`
+ * is a release 3 answer and means `propuesta`. A kind not listed here is dropped, so nothing unknown is drawn.
+ *   - `propuesta`: a proposal to accept or return (contraparte), or a pending condición of it (provider);
+ *   - `renegociacion`: new terms to answer (contraparte), or a pending condición of the new terms (provider);
+ *   - `hito`: a hito declared fulfilled, waiting for satisfacción (contraparte);
+ *   - `alerta`: the realizador says a condición of the caller's is not met (provider);
+ *   - `cumplimiento`: the promesa declared fulfilled, waiting for satisfacción or a reclamo (contraparte);
+ *   - `reparacion`: a reparación proposed, waiting for an answer (contraparte).
+ */
+export type DisenoEsperaKind = 'propuesta' | 'renegociacion' | 'hito' | 'alerta' | 'cumplimiento' | 'reparacion';
+
+/** For each kind, the parts (`as`) the contract lets it come with; any other pair is dropped. */
+export const ESPERA_KIND_AS: Readonly<Record<DisenoEsperaKind, readonly ('contraparte' | 'provider')[]>> = {
+  propuesta: ['contraparte', 'provider'],
+  renegociacion: ['contraparte', 'provider'],
+  hito: ['contraparte'],
+  alerta: ['provider'],
+  cumplimiento: ['contraparte'],
+  reparacion: ['contraparte'],
+};
+
+export function isEsperaKind(value: unknown): value is DisenoEsperaKind {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(ESPERA_KIND_AS, value);
+}
+
+/** One promesa that waits for the caller, as its contraparte or as the provider of a condición, and why (`kind`). */
 export interface DisenoEsperaPromesa {
   promesaId: string;
   disenoId: string;
@@ -59,11 +85,15 @@ export interface DisenoEsperaPromesa {
   /** Provider only; null for the contraparte. */
   condicionId: string | null;
   condicionTexto: string | null;
-  /** When the round was proposed (the database's timestamp, as given). */
+  /** When the wait began (the database's timestamp, as given): for a proposal, when the round was proposed. */
   since: string | null;
   proposalRound: number;
   /** The promesa's revision now: the screen sends it back with an act. */
   revision: number;
+  /** Why it waits; `propuesta` for a release 3 answer. */
+  kind: DisenoEsperaKind;
+  /** The hito's key for `hito`; null otherwise. */
+  hitoKey: string | null;
 }
 
 /** Per diseño a cargo: how many comments of others are open (not resolved, not deleted). */
@@ -187,6 +217,8 @@ function toEsperaPromesa(row: unknown): DisenoEsperaPromesa | null {
   const revision = count(row.revision);
   const as = row.as === 'contraparte' || row.as === 'provider' ? row.as : null;
   if (!promesaId || !disenoId || proposalRound === null || revision === null || as === null) return null;
+  const kindOf = row.kind === undefined || row.kind === null ? 'propuesta' : row.kind;
+  if (!isEsperaKind(kindOf) || !ESPERA_KIND_AS[kindOf].includes(as)) return null;
   return {
     promesaId,
     disenoId,
@@ -200,6 +232,8 @@ function toEsperaPromesa(row: unknown): DisenoEsperaPromesa | null {
     since: textOrNull(row.since),
     proposalRound,
     revision,
+    kind: kindOf,
+    hitoKey: kindOf === 'hito' ? id(row.hito_key) : null,
   };
 }
 

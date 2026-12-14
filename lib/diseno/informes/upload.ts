@@ -29,6 +29,7 @@ import { fromBuffer } from 'file-type';
 import pdfParse from 'pdf-parse';
 import { parseSchoolId } from '../switch';
 import { isUuid } from './caller';
+import { isCleanString } from '../shared/nul';
 import { isAnsweredRefusal, type MappedError, mapInformeError, UPLOAD_SENTENCES } from './errors';
 import {
   FILE_MAX_BYTES,
@@ -403,7 +404,8 @@ export type ParsedLoad =
 
 /**
  * The body of a loading, checked for its shape before anything reaches the database. A school id or an upload id
- * that is not well formed is "not found"; any other malformed field gets the database's own code for it.
+ * that is not well formed is "not found"; any other malformed field gets the database's own code for it. A text
+ * holding a NUL character (U+0000) is malformed as a value that is not a text is (`lib/diseno/shared/nul.ts`).
  */
 export function parseLoadBody(raw: unknown): ParsedLoad {
   const body = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
@@ -433,7 +435,7 @@ export function parseLoadBody(raw: unknown): ParsedLoad {
   const year = body.year;
   if (typeof year !== 'number' || !Number.isInteger(year) || year < 2000 || year > 2100) return bad('bad_year');
   const title = body.title;
-  if (typeof title !== 'string' || title.length > 1000) return bad('bad_title');
+  if (!isCleanString(title) || title.length > 1000) return bad('bad_title');
   const writtenOn = body.writtenOn;
   if (typeof writtenOn !== 'string' || !DATE_FORM.test(writtenOn)) return bad('bad_written_on');
 
@@ -461,7 +463,7 @@ export function parseLoadBody(raw: unknown): ParsedLoad {
   for (const entry of rawAuthors as unknown[]) {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return bad('bad_authors');
     const { name, personId } = entry as { name?: unknown; personId?: unknown };
-    if (name !== undefined && name !== null && (typeof name !== 'string' || name.length > 1000)) return bad('bad_authors');
+    if (name !== undefined && name !== null && (!isCleanString(name) || name.length > 1000)) return bad('bad_authors');
     if (personId !== undefined && personId !== null && !isUuid(personId)) return bad('bad_authors');
     authors.push({
       name: typeof name === 'string' ? name : null,
@@ -485,7 +487,7 @@ export function parseLoadBody(raw: unknown): ParsedLoad {
     const { personId, include, reason } = entry as { personId?: unknown; include?: unknown; reason?: unknown };
     if (!isUuid(personId)) return bad('bad_persons');
     if (include !== undefined && typeof include !== 'boolean') return bad('bad_persons');
-    if (reason !== undefined && reason !== null && (typeof reason !== 'string' || reason.length > 2000)) return bad('bad_reason');
+    if (reason !== undefined && reason !== null && (!isCleanString(reason) || reason.length > 2000)) return bad('bad_reason');
     persons.push({
       person_id: personId.toLowerCase(),
       include: include !== false,

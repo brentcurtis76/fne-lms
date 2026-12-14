@@ -1049,7 +1049,7 @@ async function closeOpenPromesas(marta: Page, disenoId: string): Promise<void> {
   expect(await open(), 'every open promesa of the diseño is closed').toEqual([]);
 }
 
-/** R4's controls: none on the page (avances, closing a hito, renegotiating, declaring, reclamo). */
+/** R4's controls (avances, closing a hito, renegotiating, declaring, reclamo): the course page draws none of them. */
 async function expectNoRelease4(page: Page, what: string): Promise<void> {
   const r4 = /avance|cerrar (el )?hito|renegoci|cumplimiento|reclam|satisfac|reconoc|reparaci|gantt/i;
   await expect(page.getByRole('button', { name: r4 }), `${what}: no release 4 button`).toHaveCount(0);
@@ -2113,18 +2113,32 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
     await expectNoSideways(lucia, 'the community board');
   });
 
-  test('S24 nothing of release 4: no avances, closing a hito, renegotiating, cumplimiento or reclamo on a «Prometida» promesa or the course page', async ({
+  test('S24 release 4 on a «Prometida» promesa: Marta can give account, renegotiate and declare her hito, not yet the cumplimiento; Lucía follows without acting; the course page draws none of it', async ({
     browser,
   }) => {
     test.setTimeout(TEST_TIMEOUT);
     expect((await promesaRow(p2))?.state).toBe('prometida');
-    for (const key of ['inactiveConsultor', 'lucia'] as const) {
-      const page = await as(browser, key);
-      expect((await page.goto(promesaPath(p2)))?.status()).toBe(200);
-      await expect(page.getByTestId('promesa-estado')).toContainText('Prometida');
-      await expectNoRelease4(page, `${key}: the promesa page`);
-    }
     const marta = await as(browser, 'inactiveConsultor');
+    expect((await marta.goto(promesaPath(p2)))?.status()).toBe(200);
+    await expect(marta.getByTestId('promesa-estado')).toContainText('Prometida');
+    await expect(marta.getByTestId('acto-avance')).toHaveText('Dar cuenta de un avance');
+    await expect(marta.getByTestId('acto-renegociar')).toHaveText('Renegociar');
+    await expect(marta.getByTestId('carta-gantt')).toBeVisible();
+    await expect(marta.getByTestId('seguimiento-hito-declarar')).toHaveCount(1);
+    // Its one hito is open: the view offers no «Declarar cumplimiento» yet, so the page draws the button disabled with
+    // its reason (PromesaPagina `cumplimientoEspera`: the person a cargo, «Prometida», a hito not «Cerrado»); and the
+    // agreed date has not passed.
+    await expect(marta.getByTestId('acto-declarar-cumplimiento')).toBeDisabled();
+    await expect(marta.getByTestId('declarar-cumplimiento-motivo')).toHaveText('Disponible cuando cierres tus hitos');
+    await expect(marta.getByTestId('acto-abrir-reclamo')).toHaveCount(0);
+    const lucia = await as(browser, 'lucia');
+    expect((await lucia.goto(promesaPath(p2)))?.status()).toBe(200);
+    await expect(lucia.getByTestId('promesa-estado')).toContainText('Prometida');
+    await expect(lucia.getByTestId('carta-gantt')).toBeVisible();
+    await expect(lucia.getByTestId('seguimiento-hitos')).toBeVisible();
+    for (const id of ['promesa-actos', 'seguimiento-hito-declarar', 'acto-abrir-reclamo', 'renegociacion-propuesta']) {
+      await expect(lucia.getByTestId(id), `Lucía: ${id}`).toHaveCount(0);
+    }
     await expect(marta.getByTestId('acto-revocar')).toHaveText('Revocar a tiempo');
     for (const vista of [undefined, 'legado', 'ruta'] as const) {
       expect((await marta.goto(coursePath(diseno.id, vista)))?.status()).toBe(200);

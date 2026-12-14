@@ -483,6 +483,18 @@ describe('GET /personas/buscar: the search of «Agregar personas»', () => {
   });
 });
 
+describe('GET /personas/buscar: a NUL character (U+0000)', () => {
+  it('a q holding it: the two-values 400, no database call', async () => {
+    signIn('marta');
+    for (const q of ['bru\u0000no', '\u0000']) {
+      const answer = await search(q);
+      expect(answer.status).toBe(400);
+      expect(answer.body).toEqual({ error: 'Escribe un nombre o un correo para buscar.' });
+    }
+    expect(session!.rpc).not.toHaveBeenCalled();
+  });
+});
+
 describe('S9: Bruno, removed, reaches nothing of this part; his comments stay with his name', () => {
   it('every route answers him the one 404 and writes nothing', async () => {
     world = newColaboracionWorld({ collaborators: ['irene', 'bruno'] });

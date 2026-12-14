@@ -1,13 +1,15 @@
 // @vitest-environment node
 /**
- * «Diseño 2027», release 3 (scenario S30, unit part): the typed copy of the state table equals the migration's
- * INSERT row for row; anything outside the table gives null; no act of release 4 is offered or allowed now.
+ * «Diseño 2027», releases 3 and 4 (scenario S30, unit part): the typed copy of the state table equals the
+ * migration's INSERT row for row; anything outside the table gives null; no act of a release later than
+ * `CURRENT_RELEASE` is offered or allowed. Written against `CURRENT_RELEASE`, so that setting it to 4 once both
+ * release-4 migrations are in (R4-COMMON, place 3) needs no change here.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PROMESA_STATES } from '@/lib/diseno/shared/states';
-import { ACTOR_KINDS, TRANSITIONS, actsOffered, canAct, findTransition } from '@/lib/diseno/shared/transitions';
+import { ACTOR_KINDS, CURRENT_RELEASE, TRANSITIONS, actsOffered, canAct, findTransition } from '@/lib/diseno/shared/transitions';
 
 const MIGRATION = resolve(__dirname, '../../../../supabase/migrations/20261213100200_diseno_promesas.sql');
 const sql = readFileSync(MIGRATION, 'utf8');
@@ -56,7 +58,8 @@ describe('the state table copy', () => {
           if (row) {
             expect(findTransition(s, a, act)).toBe(row);
             expect(canAct(s, a, act, 4)).toBe(row.toState);
-            expect(canAct(s, a, act)).toBe(row.release === 3 ? row.toState : null);
+            expect(canAct(s, a, act)).toBe(row.release <= CURRENT_RELEASE ? row.toState : null);
+            expect(canAct(s, a, act, 3)).toBe(row.release === 3 ? row.toState : null);
           } else {
             outside += 1;
             expect(findTransition(s, a, act)).toBeNull();
@@ -69,23 +72,46 @@ describe('the state table copy', () => {
     expect(outside).toBeGreaterThan(0);
   });
 
-  it('offers only release 3 acts, never one of release 4', () => {
-    const r4 = new Set(TRANSITIONS.filter((t) => t.release === 4).map((t) => `${t.fromState}|${t.actorKind}|${t.act}`));
+  it('the release built now is exactly 4 (release 3 stays covered by the explicit canAct(..., 3) cases)', () => {
+    expect(CURRENT_RELEASE).toBe(4);
+  });
+
+  it('offers only acts of the release built now, never one of a later release', () => {
+    const later = new Set(TRANSITIONS.filter((t) => t.release > CURRENT_RELEASE).map((t) => `${t.fromState}|${t.actorKind}|${t.act}`));
     for (const s of PROMESA_STATES) {
       for (const a of ACTOR_KINDS) {
         for (const act of actsOffered(s, a)) {
-          expect(r4.has(`${s}|${a}|${act}`)).toBe(false);
-          expect(findTransition(s, a, act)?.release).toBe(3);
+          expect(later.has(`${s}|${a}|${act}`)).toBe(false);
+          expect(findTransition(s, a, act)!.release).toBeLessThanOrEqual(CURRENT_RELEASE);
         }
       }
     }
     expect(actsOffered('borrador', 'realizador')).toEqual(['proponer', 'eliminar', 'editar']);
     expect(actsOffered('propuesta', 'contraparte')).toEqual(['aceptar', 'devolver']);
     expect(actsOffered('propuesta', 'provider')).toEqual(['cuenta_conmigo', 'no_puedo']);
-    expect(actsOffered('prometida', 'realizador')).toEqual(['revocar']);
-    expect(actsOffered('prometida', 'contraparte')).toEqual([]);
-    expect(actsOffered('en_renegociacion', 'provider')).toEqual([]);
-    expect(actsOffered('cumplimiento_declarado', 'contraparte')).toEqual([]);
     expect(actsOffered('otro', 'realizador')).toEqual([]);
+    if (CURRENT_RELEASE === 3) {
+      expect(actsOffered('prometida', 'realizador')).toEqual(['revocar']);
+      expect(actsOffered('prometida', 'contraparte')).toEqual([]);
+      expect(actsOffered('en_renegociacion', 'provider')).toEqual([]);
+      expect(actsOffered('cumplimiento_declarado', 'contraparte')).toEqual([]);
+    } else {
+      expect(actsOffered('prometida', 'realizador')).toEqual([
+        'revocar',
+        'renegociar',
+        'declarar_cumplimiento',
+        'avance',
+        'declarar_hito',
+        'alerta_condicion',
+        'dicha_ante_claustro',
+      ]);
+      expect(actsOffered('prometida', 'contraparte')).toEqual(['abrir_reclamo', 'hito_satisfaccion', 'hito_devolver', 'responder_avance']);
+      expect(actsOffered('en_renegociacion', 'provider')).toEqual(['cuenta_conmigo', 'no_puedo', 'responder_alerta']);
+      expect(actsOffered('cumplimiento_declarado', 'contraparte')).toEqual(['declarar_satisfaccion', 'abrir_reclamo']);
+    }
+  });
+
+  it('with release 4, every row of the table is allowed (canAct up to 4)', () => {
+    for (const t of TRANSITIONS) expect(canAct(t.fromState, t.actorKind, t.act, 4)).toBe(t.toState);
   });
 });

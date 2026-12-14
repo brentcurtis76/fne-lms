@@ -4,6 +4,7 @@ import { sendDisenoNotFound } from '../../../../../lib/diseno/switch';
 import { dispatchDisenoNotices, newDispatchOwner } from '../../../../../lib/diseno/notices/dispatch';
 import { isUuid, queryValue, readInformeCaller } from '../../../../../lib/diseno/informes/caller';
 import { sendInformeError } from '../../../../../lib/diseno/informes/errors';
+import { isCleanString } from '../../../../../lib/diseno/shared/nul';
 
 /**
  * POST /api/diseno/informes/[id]/retirar `{ reason }` (Diseño 2027, release 2): an FNE admin withdraws informe
@@ -29,7 +30,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const informeId = queryValue(req.query.id);
   if (!isUuid(informeId)) return sendDisenoNotFound(res);
   const reason = (req.body && typeof req.body === 'object' ? (req.body as { reason?: unknown }).reason : undefined);
-  const reasonText = typeof reason === 'string' ? reason.slice(0, 2000) : null;
+  // A reason holding a NUL character (U+0000) is answered as a reason that is not a text: the database refuses it.
+  const reasonText = isCleanString(reason) ? reason.slice(0, 2000) : null;
 
   let answer: { informeId: string | null; versionId: string | null; versionNo: number | null; withdrawnAt: string | null };
   try {

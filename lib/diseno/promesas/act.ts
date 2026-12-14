@@ -1,5 +1,5 @@
 /**
- * «Diseño 2027», promesas (release 3): the writes. One database function called with the CALLER's session (the
+ * «Diseño 2027», promesas (releases 3 and 4): the writes. One database function called with the CALLER's session (the
  * functions read `auth.uid()`, lock the diseño and the promesa, and check the caller again themselves), over a
  * CLOSED union with ONE literal database call each, as `lib/diseno/ground/act.ts` and
  * `lib/diseno/contrapartes/act.ts` do. A refusal is mapped by `errors.ts` and sent; a success is returned to the
@@ -38,13 +38,15 @@ async function runWrite<T>(
   session: SupabaseClient,
   write: PromesaWrite,
   args: Record<string, unknown>,
-  shape: (raw: unknown) => T | null
+  shape: (raw: unknown) => T | null,
+  /** The act, so that a refusal gets the act's own sentence where it has one. */
+  act?: string
 ): Promise<T | null> {
   let answer: T | null;
   try {
     const { data, error } = await callPromesaWrite(session, write, args);
     if (error) {
-      sendPromesaError(res, error);
+      sendPromesaError(res, error, act);
       return null;
     }
     answer = shape(data);
@@ -102,8 +104,9 @@ export async function runPromesaSave(
 
 /**
  * `diseno_promesa_act(p_promesa_id, p_act, p_expected_state, p_expected_round, p_expected_terms_id, p_payload)`:
- * sends the act as the screen asked it and returns what the database answered (new state, round, terms, revision).
- * Returns null when the refusal (or a 500) has been sent.
+ * sends the act as the screen asked it and returns what the database answered (new state, round, terms, revision,
+ * and the new promesa's id after «Hacer una nueva promesa»). Release 4's acts go through the same call with their
+ * own payload keys. Returns null when the refusal (or a 500) has been sent.
  */
 export async function runPromesaAct(
   res: NextApiResponse,
@@ -123,7 +126,8 @@ export async function runPromesaAct(
       p_expected_terms_id: request.expectedTermsId,
       p_payload: { ...request.payload },
     },
-    shapeActAnswer
+    shapeActAnswer,
+    request.act
   );
 }
 

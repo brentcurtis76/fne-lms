@@ -26,7 +26,7 @@ const DONDE = {
 const ESPERA = {
   promesaId: PROMESA_1, disenoId: DISENO_5A, subjectKind: 'course' as const, subjectLabel: '5° A', realizadorName: 'Marta Ríos',
   practicaName: 'Lectura compartida', as: 'contraparte' as const, condicionId: null, condicionTexto: null, since: null,
-  proposalRound: 1, revision: 1,
+  proposalRound: 1, revision: 1, kind: 'propuesta' as const, hitoKey: null,
 };
 const EMPTY_HOME: DisenoHome = { misCursos: [], miInforme: [] };
 
@@ -62,6 +62,57 @@ describe('shapeHomeMore', () => {
       dondeColaboro: [],
       esperan: { promesas: [], comentarios: [] },
     });
+  });
+});
+
+describe('shapeHomeMore, release 4: the kinds of «Esperan tu respuesta»', () => {
+  const HITO = '0e5a0000-0000-4000-8000-000000000021';
+  const COND = '0c5a0000-0000-4000-8000-000000000031';
+  const base = {
+    promesa_id: PROMESA_1, diseno_id: DISENO_5A, subject_kind: 'course', subject_label: '5° A', realizador_name: 'Marta Ríos',
+    practica_name: 'Lectura compartida', as: 'contraparte', condicion_id: null, condicion_texto: null, since: null,
+    proposal_round: 1, revision: 1,
+  };
+  const shape = (...promesas: unknown[]) => shapeHomeMore({ ...MORE_EMPTY, esperan: { promesas, comentarios: [] } })?.esperan.promesas;
+
+  it('a release 3 entry (no kind) is a proposal and is copied as before', () => {
+    expect(shape(base)).toEqual([ESPERA]);
+    expect(shape({ ...base, kind: null })).toEqual([ESPERA]);
+    expect(shape({ ...base, kind: 'propuesta', hito_key: null })).toEqual([ESPERA]);
+  });
+
+  it('copies each kind the contract names, with the hito key for a hito only', () => {
+    const out = shape(
+      { ...base, kind: 'renegociacion' },
+      { ...base, kind: 'renegociacion', as: 'provider', condicion_id: COND, condicion_texto: 'Sala de computación' },
+      { ...base, kind: 'hito', hito_key: HITO.toUpperCase() },
+      { ...base, kind: 'alerta', as: 'provider', condicion_id: COND, condicion_texto: 'Sala de computación' },
+      { ...base, kind: 'cumplimiento', hito_key: HITO },
+      { ...base, kind: 'reparacion' },
+    );
+    expect(out?.map((e) => [e.kind, e.as, e.hitoKey, e.condicionId])).toEqual([
+      ['renegociacion', 'contraparte', null, null],
+      ['renegociacion', 'provider', null, COND],
+      ['hito', 'contraparte', HITO, null],
+      ['alerta', 'provider', null, COND],
+      ['cumplimiento', 'contraparte', null, null],
+      ['reparacion', 'contraparte', null, null],
+    ]);
+  });
+
+  it('drops an unknown kind and a kind with a part the contract does not give it', () => {
+    expect(shape(
+      { ...base, kind: 'otra' },
+      { ...base, kind: 3 },
+      { ...base, kind: 'hito', as: 'provider' },
+      { ...base, kind: 'alerta', as: 'contraparte' },
+      { ...base, kind: 'cumplimiento', as: 'provider' },
+      { ...base, kind: 'reparacion', as: 'provider' },
+    )).toEqual([]);
+  });
+
+  it('a hito whose key is not an id keeps the entry with no key', () => {
+    expect(shape({ ...base, kind: 'hito', hito_key: 'x' })?.[0]).toMatchObject({ kind: 'hito', hitoKey: null });
   });
 });
 

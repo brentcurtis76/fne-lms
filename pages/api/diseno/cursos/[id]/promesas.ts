@@ -16,6 +16,7 @@ import {
 } from '../../../../../lib/diseno/promesas/errors';
 import { readPromesaForm, readPromesaPeople, readPromesasOf } from '../../../../../lib/diseno/promesas/readers';
 import { parseCreateBody } from '../../../../../lib/diseno/promesas/requests';
+import { hasNul } from '../../../../../lib/diseno/shared/nul';
 
 /**
  * /api/diseno/cursos/[id]/promesas (Diseño 2027, release 3, PRD 6, 8.1): the promesas of one diseño.
@@ -57,6 +58,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (method === 'GET') {
     const buscar = queryValue(req.query.buscar);
     if (buscar !== undefined) {
+      // A NUL character cannot reach the database (it refuses it): refused here, never stripped (lib/diseno/shared/nul.ts).
+      if (hasNul(buscar)) return sendPromesaBadRequest(res, PEOPLE_FAILED_SENTENCE);
       const people = await readPromesaPeople(session, disenoId, buscar);
       if (people.kind === 'not_found') return sendDisenoNotFound(res);
       if (people.kind === 'error') return res.status(500).json({ error: PEOPLE_FAILED_SENTENCE });

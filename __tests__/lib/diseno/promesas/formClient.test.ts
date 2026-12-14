@@ -274,3 +274,30 @@ describe('the shapers', () => {
     expect(readFormView(viewAnswer({ caller: undefined }))).toBeNull();
   });
 });
+
+describe('every answer is ended', () => {
+  it('cancels the body of a 404 (real Response) and still gives not_found', async () => {
+    const response = new Response(JSON.stringify({ error: 'No encontrado' }), { status: 404, headers: { 'Content-Type': 'application/json' } });
+    const cancel = response.body ? vi.spyOn(response.body, 'cancel') : null;
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(response)));
+    expect(await fetchFormData(DISENO)).toEqual({ kind: 'not_found' });
+    expect(cancel).not.toBeNull();
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('a 404 whose body is missing or refuses to cancel is still not_found, without throwing', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(null, { status: 404 }))));
+    expect(await fetchFormData(DISENO)).toEqual({ kind: 'not_found' });
+    const refusing = new Response('{}', { status: 404 });
+    if (refusing.body) vi.spyOn(refusing.body, 'cancel').mockRejectedValue(new TypeError('locked'));
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(refusing)));
+    expect(await fetchFormData(DISENO)).toEqual({ kind: 'not_found' });
+  });
+
+  it('uses the body of a 500 that is not JSON (real Response) and gives failed', async () => {
+    const response = new Response('no es json', { status: 500 });
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(response)));
+    expect(await fetchFormData(DISENO)).toEqual({ kind: 'failed' });
+    expect(response.bodyUsed).toBe(true);
+  });
+});

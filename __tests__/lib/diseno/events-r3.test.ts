@@ -14,6 +14,7 @@ import { NOTIFICATION_EVENTS } from '../../../lib/notificationEvents';
 import {
   DISENO_RELEASE_2_EVENTS,
   DISENO_RELEASE_3_EVENTS,
+  DISENO_RELEASE_4_EVENTS,
   noticePath,
   renderDisenoNotice,
 } from '../../../lib/diseno/notices/render';
@@ -576,8 +577,8 @@ describe('hostile names, course labels and school names through the real email s
 });
 
 describe('the known list, the registry and the catalog', () => {
-  it('the dispatcher claims release 1, 2 and 3 types, exactly', () => {
-    expect(DISENO_KNOWN_EVENT_TYPES).toEqual(['diseno_activado', ...DISENO_RELEASE_2_EVENTS, ...DISENO_RELEASE_3_EVENTS]);
+  it('the dispatcher claims release 1, 2 and 3 types, exactly, then release 4\'s (events-r4.test.ts)', () => {
+    expect(DISENO_KNOWN_EVENT_TYPES).toEqual(['diseno_activado', ...DISENO_RELEASE_2_EVENTS, ...DISENO_RELEASE_3_EVENTS, ...DISENO_RELEASE_4_EVENTS]);
     expect(DISENO_RELEASE_3_EVENTS).toEqual([
       'diseno_colaborador', 'diseno_comentario', 'diseno_promesa_propuesta', 'diseno_condicion_pedida',
       'diseno_condicion_respondida', 'diseno_promesa_devuelta', 'diseno_promesa_hecha', 'diseno_recordatorios',

@@ -35,13 +35,32 @@ export function prometerHref(disenoId: string, practicaKey: string): string {
   return `/diseno/${encodeURIComponent(disenoId)}/promesas/nueva?practica=${encodeURIComponent(practicaKey)}`;
 }
 
-async function readRuta(disenoId: string): Promise<RutaAnswer | null> {
+/** Cancels a body nobody will read. A body that is missing or already used is left as it is; this never throws. */
+async function endBody(response: Response): Promise<void> {
   try {
-    const response = await fetch(rutaApi(disenoId), { credentials: 'same-origin', headers: { Accept: 'application/json' } });
-    if (response.status !== 200) return null;
+    await response.body?.cancel();
+  } catch {
+    // Already read or locked: nothing is left open.
+  }
+}
+
+/**
+ * Reads the route once; null for any status but 200, a body of another form, or a failure. Every answer's body is
+ * ended before it returns: read to its end on a 200, cancelled on any other status or when reading it fails. A body
+ * left unread keeps its request open in the browser, so the page would never finish loading.
+ */
+async function readRuta(disenoId: string): Promise<RutaAnswer | null> {
+  let response: Response | null = null;
+  try {
+    response = await fetch(rutaApi(disenoId), { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    if (response.status !== 200) {
+      await endBody(response);
+      return null;
+    }
     const body = (await response.json()) as RutaAnswer | null;
     return body && Array.isArray(body.vias) ? body : null;
   } catch {
+    if (response) await endBody(response);
     return null;
   }
 }

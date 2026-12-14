@@ -56,8 +56,12 @@ export interface Transition {
   inferred: boolean;
 }
 
-/** The release built now: acts of a later release are never offered and `canAct` refuses them. */
-export const CURRENT_RELEASE: Release = 3;
+/**
+ * The release built now: acts of a later release are never offered and `canAct` refuses them. Release 4, since
+ * both release-4 migrations (20261214100000 and 20261214100100) open their acts in the database. Its unit test is
+ * written against this value.
+ */
+export const CURRENT_RELEASE: Release = 4;
 
 type Row = [PromesaState, ActorKind, PromesaAct, PromesaState, PromesaState | null, Release, number, boolean];
 
@@ -135,7 +139,7 @@ export function findTransition(fromState: string, actorKind: string, act: string
 
 /**
  * The state the act leads to, or null when the table has no such row or the row belongs to a later release than
- * `upTo` (release 3 by default: release 4's acts give null now, as the database refuses them).
+ * `upTo` (`CURRENT_RELEASE` by default).
  */
 export function canAct(fromState: string, actorKind: string, act: string, upTo: Release = CURRENT_RELEASE): PromesaState | null {
   const row = findTransition(fromState, actorKind, act);
@@ -143,8 +147,8 @@ export function canAct(fromState: string, actorKind: string, act: string, upTo: 
 }
 
 /**
- * The acts of release 3 the table gives this part in this state, in the table's order, each once. Release 4's
- * acts are never returned. Note: 'editar' goes through the save function, not the act function, and the 'system'
+ * The acts the table gives this part in this state up to `CURRENT_RELEASE`, in the table's order, each once. Acts
+ * of a later release are never returned. Note: 'editar' goes through the save function, not the act function, and the 'system'
  * part's acts are done by the database itself; a screen offers neither as a button of the act function.
  */
 export function actsOffered(fromState: string, actorKind: string): PromesaAct[] {

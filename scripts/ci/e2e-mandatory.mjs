@@ -178,6 +178,7 @@ export const MANDATORY_SPECS = [
   'tests/e2e/diseno-2027-ground.spec.ts',
   'tests/e2e/diseno-2027-informe.spec.ts',
   'tests/e2e/diseno-2027-promesas.spec.ts',
+  'tests/e2e/diseno-2027-seguimiento.spec.ts',
 ];
 
 /** The JSON report nests suites; flatten to one entry per spec. */

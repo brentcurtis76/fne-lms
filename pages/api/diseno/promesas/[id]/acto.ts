@@ -7,8 +7,8 @@ import { runPromesaAct } from '../../../../../lib/diseno/promesas/act';
 import {
   ACT_BODY_SENTENCE,
   PROMESA_GENERAL_SENTENCE,
-  PROMESA_INVALID_SENTENCES,
   REVISION_REQUIRED_SENTENCE,
+  invalidSentenceFor,
   sendMethodNotAllowed,
   sendPromesaBadRequest,
 } from '../../../../../lib/diseno/promesas/errors';
@@ -16,17 +16,21 @@ import { readPromesaView } from '../../../../../lib/diseno/promesas/readers';
 import { parseActBody, parseRouteAct } from '../../../../../lib/diseno/promesas/requests';
 
 /**
- * /api/diseno/promesas/[id]/acto (Diseño 2027, release 3, PRD 8.1, 8.2, 8.4 revoke): one act on a promesa.
+ * /api/diseno/promesas/[id]/acto (Diseño 2027, releases 3 and 4, PRD 8.1 to 8.5): one act on a promesa.
  *
  * POST `{ act, expectedState, expectedRound, expectedTermsId, expectedRevision?, ...the act's own keys }`, one
- * route for every act of release 3 a person performs: proponer, eliminar, aceptar, devolver, cuenta_conmigo,
- * no_puedo, retirar, revocar (`diseno_promesa_act`). An act of release 4, 'editar' (the save) or an unknown act is
- * the one 404. The route checks the body's form per act (400 with a sentence; 'proponer' without
- * `expectedRevision` included), sends it, and answers what the database returned: `{ promesa_id, state,
- * proposal_round, terms_id, revision, deleted }`. It never computes a state and never decides which act a person
- * may do: the database refuses, and the refusal is mapped. The route reads the view first: a person the database
- * gives no part in the promesa (no person a cargo, contraparte or provider: a collaborator, the audience, an
- * overseer) gets the one 404 and calls no write.
+ * route for every act a person performs (`diseno_promesa_act`): release 3's proponer, eliminar, aceptar, devolver,
+ * cuenta_conmigo, no_puedo, retirar, revocar, and release 4's acts of the R4 contract, section 3 (renegotiation,
+ * avances, hitos, alerts, «dicha ante el claustro», cumplimiento, satisfacción, reclamo, reparación, nueva promesa).
+ * Until the database opens release 4 (migrations 20261214100000 and 20261214100100) it refuses those acts itself
+ * (409) and offers none. 'editar' (the save), a system act or an unknown act is the one 404. The route checks the
+ * body's form per act (400 with a sentence; a missing `expectedRevision` where the act needs it included), sends
+ * it, and answers what the database returned: `{ promesa_id, state, proposal_round, terms_id, revision, deleted,
+ * nueva_promesa_id }`. It never computes a state and never decides which act a person may do: the database
+ * refuses, and the refusal is mapped. The route reads the view first: a person the database gives no part in the
+ * promesa (no person a cargo, contraparte or provider: a collaborator, the audience, an overseer) gets the one 404
+ * and calls no write, unless the view's own `puede` offers that person this act (row 25: «Hacer una nueva promesa»
+ * by the person a cargo now, who need not be the realizador frozen on the closed promesa).
  *
  * Order: the method (405 for any other), the id's form (404), the verified person (404), the act (404), the body
  * (400 with a sentence), then the database. Every "may not", "does not exist" and "switched off" is the one 404.
@@ -60,17 +64,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const parsed = parseActBody(act, body as Record<string, unknown>);
   if (parsed.ok === false) {
     if (parsed.reason === 'missing') {
-      return res.status(400).json({ error: PROMESA_INVALID_SENTENCES[parsed.code], code: parsed.code });
+      return res.status(400).json({ error: invalidSentenceFor(act, parsed.code) ?? ACT_BODY_SENTENCE, code: parsed.code });
     }
     return sendPromesaBadRequest(res, parsed.reason === 'revision' ? REVISION_REQUIRED_SENTENCE : ACT_BODY_SENTENCE);
   }
 
-  // The door: a person with no part in the promesa by the database's own view calls no write.
+  // The door: a person with no part in the promesa by the database's own view calls no write, unless the view
+  // offers that person this very act.
   const view = await readPromesaView(session, promesaId);
   if (view.kind === 'not_found') return sendDisenoNotFound(res);
   if (view.kind === 'error') return res.status(500).json({ error: PROMESA_GENERAL_SENTENCE });
   const part = view.answer.caller;
-  if (!part.is_realizador && !part.is_contraparte && !part.is_provider) return sendDisenoNotFound(res);
+  const hasPart = part.is_realizador || part.is_contraparte || part.is_provider;
+  if (!hasPart && !(Array.isArray(view.answer.puede) && view.answer.puede.some((o) => o.act === act))) {
+    return sendDisenoNotFound(res);
+  }
 
   const done = await runPromesaAct(res, session, promesaId, parsed.value);
   if (!done) return;

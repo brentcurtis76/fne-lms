@@ -247,13 +247,39 @@ describe('a refusal in a pop-up scrolls only the pop-up’s own body (send-back 
     v.frase.getBoundingClientRect = () => caja(fraseTop, 20);
   }
 
+  /**
+   * Boxes for every element of a window the test does not build itself (the kit's: the sentence is drawn only after
+   * the send). In the whole unit run every jsdom file shares one window (vitest 0.34 with threads off), and an earlier
+   * file can leave its own getBoundingClientRect on HTMLElement.prototype, which hides a stub on Element.prototype:
+   * every box was then empty, the sentence counted as in view and nothing scrolled. So the stub goes on
+   * HTMLElement.prototype itself, and whatever was there before is given back after the test.
+   */
+  function cajasPara(dibujar: (element: Element) => DOMRect) {
+    const proto = HTMLElement.prototype;
+    const antes = Object.getOwnPropertyDescriptor(proto, 'getBoundingClientRect');
+    Object.defineProperty(proto, 'getBoundingClientRect', {
+      configurable: true,
+      writable: true,
+      value: function (this: Element) {
+        return dibujar(this);
+      },
+    });
+    deshacer.push(() => {
+      if (antes) Object.defineProperty(proto, 'getBoundingClientRect', antes);
+      else delete (proto as Partial<HTMLElement>).getBoundingClientRect;
+    });
+  }
+
   let scrollTo: ReturnType<typeof vi.spyOn>;
   let puestos: HTMLElement[] = [];
+  let deshacer: Array<() => void> = [];
   beforeEach(() => {
     scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
   });
   afterEach(() => {
     vi.restoreAllMocks();
+    deshacer.forEach((paso) => paso());
+    deshacer = [];
     puestos.forEach((element) => element.remove());
     puestos = [];
   });
@@ -325,6 +351,42 @@ describe('a refusal in a pop-up scrolls only the pop-up’s own body (send-back 
     expect(document.activeElement).toBe(v.box.querySelector('textarea'));
   });
 
+  it('(d) from a body already scrolled, the move adds to where it was', () => {
+    const v = ventana();
+    todoDesplazable(v, 900);
+    v.body.scrollTop = 200;
+    expect(mostrarRechazo(v.box)).toBe(true);
+    // 200 + (900 + 10) - (120 + 640 / 2)
+    expect(v.body.scrollTop).toBe(670);
+    expect(v.wrapper.scrollTop).toBe(0);
+    expect(v.veil.scrollTop).toBe(0);
+    expect(scrolled).toEqual([]);
+  });
+
+  it('(d) a border on the body (its clientTop) moves the view’s top edge down', () => {
+    const v = ventana();
+    todoDesplazable(v, 900);
+    Object.defineProperty(v.body, 'clientTop', { configurable: true, value: 3 });
+    expect(mostrarRechazo(v.box)).toBe(true);
+    // 0 + (900 + 10) - (120 + 3 + 640 / 2)
+    expect(v.body.scrollTop).toBe(467);
+    expect(v.veil.scrollTop).toBe(0);
+    expect(scrolled).toEqual([]);
+  });
+
+  it('(d) a sentence above the view: the move stops at the top (0), never below it', () => {
+    const v = ventana();
+    todoDesplazable(v, 50);
+    v.body.scrollTop = 100;
+    expect(mostrarRechazo(v.box)).toBe(true);
+    // 100 + (50 + 10) - (120 + 640 / 2) = -280, clamped to 0
+    expect(v.body.scrollTop).toBe(0);
+    expect(v.wrapper.scrollTop).toBe(0);
+    expect(v.veil.scrollTop).toBe(0);
+    expect(scrolled).toEqual([]);
+    expect(document.activeElement).toBe(v.box.querySelector('textarea'));
+  });
+
   it('Renegociar, with the kit’s own window: an empty send scrolls its body and leaves the veil and the page alone', () => {
     render(
       <RenegociarPromesa
@@ -346,14 +408,21 @@ describe('a refusal in a pop-up scrolls only the pop-up’s own body (send-back 
     expect(veil.getAttribute('data-kit')).toBe('dialog-veil');
     desplazable(body, 640, 2000);
     desplazable(veil, 844, 1100);
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      if (this === body) return caja(120, 640);
-      if (this === veil) return caja(0, 844);
+    const vistos = new Set<Element>();
+    cajasPara((element) => {
+      vistos.add(element);
+      if (element === body) return caja(120, 640);
+      if (element === veil) return caja(0, 844);
       return caja(900, 20);
     });
     fireEvent.click(within(dialog).getByTestId('renegociar-proponer'));
     const motivo = within(dialog).getByTestId('renegociar-motivo');
     expect(document.activeElement).toBe(motivo);
+    // The boxes measured were the drawn ones: the body's and the sentence of the reason field.
+    const frase = document.getElementById(motivo.getAttribute('aria-describedby')!.split(' ').find((id) => id.endsWith('-error'))!);
+    expect(frase).not.toBeNull();
+    expect(vistos.has(body)).toBe(true);
+    expect(vistos.has(frase!)).toBe(true);
     expect(body.scrollTop).toBe(470);
     expect(veil.scrollTop).toBe(0);
     expect(document.documentElement.scrollTop).toBe(0);

@@ -72,8 +72,8 @@ describe('the state table copy', () => {
     expect(outside).toBeGreaterThan(0);
   });
 
-  it('the release built now is 3 or 4', () => {
-    expect([3, 4]).toContain(CURRENT_RELEASE);
+  it('the release built now is exactly 4 (release 3 stays covered by the explicit canAct(..., 3) cases)', () => {
+    expect(CURRENT_RELEASE).toBe(4);
   });
 
   it('offers only acts of the release built now, never one of a later release', () => {

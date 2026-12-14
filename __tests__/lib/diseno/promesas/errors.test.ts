@@ -5,6 +5,8 @@
  * never reaches a browser. Release 4: the codes of the R4 contract, section 3 (migrations 20261214100000 and
  * 20261214100100), and the sentences an act words its own way.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   PROMESA_GENERAL_SENTENCE,
@@ -76,6 +78,7 @@ const R4_55000 = [
   'reparacion_pending',
   'no_pending_reparacion',
   'not_closed',
+  'hitos_abiertos',
 ];
 const ALL_55000 = ['stale', 'invalid_transition', 'practica_taken', 'promesa_waits', 'no_contraparte', 'already_accepted', ...R4_55000];
 
@@ -99,6 +102,30 @@ describe('mapPromesaError', () => {
   it('the tables hold exactly the messages the functions raise', () => {
     expect(Object.keys(PROMESA_INVALID_SENTENCES).sort()).toEqual([...new Set([...SAVE_22023, ...ACT_22023, ...R4_22023])].sort());
     expect(Object.keys(PROMESA_STATE_SENTENCES).sort()).toEqual([...ALL_55000].sort());
+  });
+
+  it('every 22023 and 55000 message the release 4 migrations raise has its own sentence (read from the files, not a list)', () => {
+    const files = ['20261214100000_diseno_realising.sql', '20261214100100_diseno_closing.sql'];
+    const raised = { '22023': new Set<string>(), '55000': new Set<string>() };
+    for (const file of files) {
+      const sql = readFileSync(join(process.cwd(), 'supabase', 'migrations', file), 'utf8');
+      for (const m of sql.matchAll(/RAISE EXCEPTION '([a-z_]+)' USING ERRCODE = '(22023|55000)'/gi)) {
+        raised[m[2] as '22023' | '55000'].add(m[1]);
+      }
+    }
+    expect(raised['55000'].has('hitos_abiertos')).toBe(true);
+    for (const message of raised['22023']) expect(Object.keys(PROMESA_INVALID_SENTENCES), message).toContain(message);
+    for (const message of raised['55000']) expect(Object.keys(PROMESA_STATE_SENTENCES), message).toContain(message);
+  });
+
+  it('hitos_abiertos: 409, its code and a sentence that says what to do', () => {
+    expect(mapPromesaError({ code: '55000', message: 'hitos_abiertos' }, 'declarar_cumplimiento')).toEqual({
+      status: 409,
+      body: {
+        error: 'Aún hay hitos abiertos. Cierra o retira cada hito antes de declarar el cumplimiento.',
+        code: 'hitos_abiertos',
+      },
+    });
   });
 
   it('an act words a code its own way where the general sentence would mislead; the code stays the database’s', () => {

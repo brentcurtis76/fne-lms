@@ -7,6 +7,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMocks } from 'node-mocks-http';
 import { TRANSITIONS } from '../../../lib/diseno/shared';
+import { PROMESA_ROUTE_ACTS_R4 } from '../../../lib/diseno/promesas/requests';
 import {
   D_5A,
   P,
@@ -457,10 +458,13 @@ describe('POST /api/diseno/promesas/[id]/acto: the acts', () => {
     const release4 = [...new Set(TRANSITIONS.filter((t) => t.release === 4 && t.actorKind !== 'system').map((t) => t.act))];
     const p = seedPromesa(world, { state: 'prometida', round: 1, contraparte: 'lucia' });
     signIn('marta');
-    // Without its keys, each act of release 4 is the body's 400 (or the revision's), never the 404 of an unknown act.
+    // Without its keys and without expectedRevision: the body's 400 (or the revision's) where the act needs a key;
+    // an act that needs none reaches the database, and this release-3 world refuses it (409). Never a 404, never a 500.
+    const needsNothing = ['aceptar_renegociacion', 'retirar_renegociacion', 'aceptar_reparacion'];
     for (const name of release4) {
       const answer = await act(p.id, actBody(p, name, { expectedRevision: undefined }));
-      expect(answer.status, name).not.toBe(404);
+      if (needsNothing.includes(name)) expect(answer, name).toMatchObject({ status: 409, body: { code: 'invalid_transition' } });
+      else expect(answer.status, name).toBe(400);
     }
     // With its keys it reaches the database; a database of release 3 refuses it (409), and the act's sentence is sent.
     expect(await act(p.id, actBody(p, 'avance', { texto: 'Primera sesión hecha.' }))).toMatchObject({
@@ -479,9 +483,93 @@ describe('POST /api/diseno/promesas/[id]/acto: the acts', () => {
     expect(world.writes).toEqual([]);
   });
 
+  it('release 4: every act with a valid body reaches the database with exactly its arguments, and its answer is sent (200)', async () => {
+    const p = seedPromesa(world, { state: 'prometida', round: 1, contraparte: 'lucia' });
+    const KEY = '08080808-0000-4000-8000-000000000001';
+    const OTHER = '0a0a0a0a-0000-4000-8000-0000000000AA';
+    const LINK = { url: 'https://example.org/evidencia', label: 'Fotos del taller' };
+    const terms = {
+      nivel_prometido: 3,
+      fecha: '2027-11-30',
+      evidencia: 'Las rúbricas que escribieron los cursos.',
+      condiciones: [{ condicion_key: null, texto: 'Una hora de consejo al mes.', provider_id: P.raul.id }],
+      hitos: [{ hito_key: KEY, nombre: 'Primer taller', mes_inicio: '2027-04-01', fecha_fin: '2027-05-31', evidencia: 'Las rúbricas.' }],
+    };
+    // [the body's own keys, the p_payload expected (without expected_revision)]
+    const cases: Record<string, [Record<string, unknown>, Record<string, unknown>]> = {
+      renegociar: [{ reason: 'Necesito otra fecha.', ...terms }, { reason: 'Necesito otra fecha.', ...terms }],
+      aceptar_renegociacion: [{ comment: 'De acuerdo.' }, { comment: 'De acuerdo.' }],
+      rechazar_renegociacion: [{ comment: 'Prefiero la fecha anterior.' }, { comment: 'Prefiero la fecha anterior.' }],
+      retirar_renegociacion: [{}, {}],
+      avance: [{ texto: 'Primera sesión hecha.', links: [LINK], hitoKey: KEY }, { texto: 'Primera sesión hecha.', links: [LINK], hito_key: KEY }],
+      declarar_hito: [
+        { hitoKey: KEY, note: 'Hicimos el taller.', links: [{ url: LINK.url }], peopleNamed: 'El equipo de quinto.' },
+        { hito_key: KEY, note: 'Hicimos el taller.', links: [{ url: LINK.url }], people_named: 'El equipo de quinto.' },
+      ],
+      alerta_condicion: [{ condicionId: OTHER, comment: 'Aún no hay hora de consejo.' }, { condicion_id: OTHER.toLowerCase(), comment: 'Aún no hay hora de consejo.' }],
+      dicha_ante_claustro: [{ fecha: '2027-04-15' }, { fecha: '2027-04-15' }],
+      hito_satisfaccion: [{ hitoKey: KEY, reconocimiento: 'Muy buen taller.' }, { hito_key: KEY, reconocimiento: 'Muy buen taller.' }],
+      hito_devolver: [{ hitoKey: KEY, comment: 'Falta la evidencia.' }, { hito_key: KEY, comment: 'Falta la evidencia.' }],
+      responder_avance: [{ avanceId: OTHER, comment: 'Gracias por contarlo.' }, { avance_id: OTHER.toLowerCase(), comment: 'Gracias por contarlo.' }],
+      responder_alerta: [{ condicionId: OTHER, resuelta: true }, { condicion_id: OTHER.toLowerCase(), resuelta: true }],
+      declarar_cumplimiento: [
+        { nivelAlcanzado: 3, evidenceLinks: [LINK], materialLegado: [LINK], queFunciono: 'a', queNoFunciono: 'b', queRecomiendo: 'c' },
+        { nivel_alcanzado: 3, evidence_links: [LINK], material_legado: [LINK], que_funciono: 'a', que_no_funciono: 'b', que_recomiendo: 'c' },
+      ],
+      abrir_reclamo: [{ texto: 'Esperaba el taller en mayo.' }, { texto: 'Esperaba el taller en mayo.' }],
+      declarar_satisfaccion: [{ reconocimiento: 'Se cumplió.' }, { reconocimiento: 'Se cumplió.' }],
+      proponer_reparacion: [{ texto: 'Haré el taller en junio.', nuevaPromesaFollows: false }, { texto: 'Haré el taller en junio.', nueva_promesa_follows: false }],
+      aceptar_reparacion: [{}, {}],
+      devolver_reparacion: [{ comment: 'Junio es tarde.' }, { comment: 'Junio es tarde.' }],
+      nueva_promesa: [{}, {}],
+    };
+    expect(Object.keys(cases).sort()).toEqual([...PROMESA_ROUTE_ACTS_R4].sort());
+    const answer = { promesa_id: p.id, state: 'prometida', proposal_round: 1, terms_id: p.termsId, revision: p.revision + 1, deleted: false, nueva_promesa_id: null };
+    for (const [name, [own, payload]] of Object.entries(cases)) {
+      signIn('marta', { answers: { diseno_promesa_act: answer } });
+      const sent = await act(p.id, actBody(p, name, own));
+      expect(sent, name).toEqual({ status: 200, body: { ...answer }, headers: expect.anything() });
+      expect(callsOf(session!, 'diseno_promesa_act'), name).toEqual([
+        {
+          p_promesa_id: p.id,
+          p_act: name,
+          p_expected_state: 'prometida',
+          p_expected_round: 1,
+          p_expected_terms_id: p.termsId,
+          p_payload: { ...payload, expected_revision: p.revision },
+        },
+      ]);
+    }
+  });
+
   it('release 4, row 25: a person with no part gets the 404 unless the view offers that very act', async () => {
     const p = seedPromesa(world, { state: 'prometida', round: 1, contraparte: 'lucia' });
     signIn('irene');
+    expect(await act(p.id, actBody(p, 'nueva_promesa'))).toMatchObject(NOT_FOUND);
+    expect(writesCalled(session!)).toEqual([]);
+  });
+
+  it('release 4, row 25, the positive case: no part at all, but the view offers nueva_promesa: the act is sent on', async () => {
+    const p = seedPromesa(world, { state: 'prometida', round: 1, contraparte: 'lucia' });
+    signIn('irene');
+    const own = (await session!.rpc('diseno_promesa_view', { p_promesa_id: p.id })).data as Record<string, unknown>;
+    expect(own.caller).toEqual({ is_realizador: false, is_contraparte: false, is_provider: false });
+    const NEW_ID = '0e0e0e0e-0000-4000-8000-000000000077';
+    const answer = { promesa_id: p.id, state: 'prometida', proposal_round: 1, terms_id: p.termsId, revision: p.revision + 1, deleted: false, nueva_promesa_id: NEW_ID };
+    signIn('irene', { answers: { diseno_promesa_view: { ...own, puede: [{ act: 'nueva_promesa' }] }, diseno_promesa_act: answer } });
+    expect(await act(p.id, actBody(p, 'nueva_promesa'))).toMatchObject({ status: 200, body: { promesa_id: p.id, nueva_promesa_id: NEW_ID } });
+    expect(callsOf(session!, 'diseno_promesa_act')).toEqual([
+      {
+        p_promesa_id: p.id,
+        p_act: 'nueva_promesa',
+        p_expected_state: 'prometida',
+        p_expected_round: 1,
+        p_expected_terms_id: p.termsId,
+        p_payload: { expected_revision: p.revision },
+      },
+    ]);
+    // The same view offering another act lets nothing through.
+    signIn('irene', { answers: { diseno_promesa_view: { ...own, puede: [{ act: 'avance' }] }, diseno_promesa_act: answer } });
     expect(await act(p.id, actBody(p, 'nueva_promesa'))).toMatchObject(NOT_FOUND);
     expect(writesCalled(session!)).toEqual([]);
   });

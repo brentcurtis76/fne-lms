@@ -61,6 +61,8 @@ export const PROMESA_STATE_SENTENCES: Readonly<Record<string, string>> = {
   reparacion_pending: 'Ya hay una reparación propuesta esperando respuesta. Espera esa respuesta antes de proponer otra.',
   no_pending_reparacion: 'No hay una reparación propuesta por responder. Vuelve a cargar la página para ver lo último.',
   not_closed: 'Esto se puede reconocer cuando esté cerrado.',
+  // «Declarar cumplimiento» while a hito of the terms in force is not «Cerrado» (R4-DECISIONS doubt 12).
+  hitos_abiertos: 'Aún hay hitos abiertos. Cierra o retira cada hito antes de declarar el cumplimiento.',
 };
 
 /** 22023: the request is not valid (400). */

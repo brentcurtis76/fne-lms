@@ -115,4 +115,4 @@ export function useRechazoEnVista<E extends HTMLElement = HTMLDivElement>(senal?
  * On a phone (under 560 px) the pop-ups of these screens fill the screen; the body grows, so the footer with its
  * buttons sits at the bottom of the screen even when the content is short. For the `className` of the kit's Dialog.
  */
-export const VENTANA_TELEFONO = 'max-[559px]:min-h-[90vh] max-[559px]:[&>div:nth-child(2)]:grow';
+export const VENTANA_TELEFONO = 'max-[559px]:!fixed max-[559px]:inset-0 max-[559px]:!max-w-none max-[559px]:!max-h-none max-[559px]:h-screen max-[559px]:supports-[height:100dvh]:h-[100dvh] max-[559px]:!rounded-none max-[559px]:[&>div:nth-child(2)]:grow';

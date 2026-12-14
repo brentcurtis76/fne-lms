@@ -191,7 +191,7 @@ describe('states', () => {
     };
     await draw({ onConfirmadoChange });
     expect(screen.getByTestId('contexto-2027-aviso').textContent).toBe(
-      `La asignación 2027 quedó confirmada el ${new Date('2026-12-11T15:00:00Z').toLocaleDateString('es-CL')}. Nada cambió en 2026 ni en sus registros.`
+      `La asignación 2027 quedó confirmada el 11 de diciembre de 2026. Nada cambió en 2026 ni en sus registros.`
     );
     expect(screen.getByRole('button', { name: 'Guardar' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Confirmar asignación 2027' })).toBeNull();

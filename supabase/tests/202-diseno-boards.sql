@@ -42,7 +42,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(70);
+SELECT plan(72);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -764,13 +764,13 @@ SELECT is(ARRAY[pg_temp.keys(m), jsonb_array_length(m -> 'cursos')::text,
                 ((m -> 'cursos' -> 0) - 'diseno_id')::text,
                 jsonb_array_length(m -> 'donde_colaboro')::text, (m -> 'esperan')::text],
   ARRAY['cursos,donde_colaboro,esperan', '1', 'true',
-        '{"colaboradores": [], "contraparte_name": null, "colaboradores_count": 0, "promesas_por_estado": {}}',
+        '{"colaboradores": [], "choice_pending": false, "contraparte_name": null, "colaboradores_count": 0, "promesas_por_estado": {}}',
         '0', '{"promesas": [], "comentarios": []}'],
-  'Elena (her 6° B, nothing new): one entry for her diseño, its four keys empty; nothing else')
+  'Elena (her 6° B, nothing new): one entry for her diseño, no pending choice; nothing else')
 FROM (SELECT pg_temp.more('elena') AS m) z;
 SELECT is(ARRAY[pg_temp.keys(m), jsonb_array_length(m -> 'cursos')::text, pg_temp.keys(m -> 'cursos' -> 0),
                 pg_temp.mcard('marta'), jsonb_array_length(m -> 'donde_colaboro')::text, pg_temp.esp('marta')],
-  ARRAY['cursos,donde_colaboro,esperan', '1', 'colaboradores,colaboradores_count,contraparte_name,diseno_id,promesas_por_estado',
+  ARRAY['cursos,donde_colaboro,esperan', '1', 'choice_pending,colaboradores,colaboradores_count,contraparte_name,diseno_id,promesas_por_estado',
         '5 BASICO A|false|["Bruno Lagos", "Irene Soto"]|2|{"borrador": 2}|Lucía Mena|-', '0', '<none>'],
   'Marta''s card: Irene and Bruno as collaborators, her two drafts counted, Lucía as contraparte; nothing waits for her')
 FROM (SELECT pg_temp.more('marta') AS m) z;
@@ -780,7 +780,7 @@ SELECT is(ARRAY[jsonb_array_length(m -> 'cursos')::text, jsonb_array_length(m ->
                 pg_temp.keys(m -> 'donde_colaboro' -> 0), (pg_temp.home('irene') = pg_temp.r2('irene'))::text],
   ARRAY['0', '1',
         '5 BASICO A|false|["Bruno Lagos", "Irene Soto"]|2|{"borrador": 2}|Lucía Mena|Marta Ríos', 'true',
-        'a_cargo_name,colaboradores,colaboradores_count,contraparte_name,diseno_id,legado_entregado,promesas_por_estado,school_id,school_name,subject_kind,subject_label,year',
+        'a_cargo_name,choice_pending,colaboradores,colaboradores_count,contraparte_name,diseno_id,legado_entregado,promesas_por_estado,school_id,school_name,subject_kind,subject_label,year',
         'true'],
   'Irene: «Donde colaboro» holds the 5° A with Marta''s name, the same card; her diseno_home() is release 2''s')
 FROM (SELECT pg_temp.more('irene') AS m) z;
@@ -859,7 +859,7 @@ SELECT is(ARRAY[pg_temp.cb('lucia'), pg_temp.cb('carla')],
 SELECT is(pg_temp.esp_mismatch(), '{}'::text[], '... the cheap test agrees with the reader for everybody');
 
 -- ---------------------------------------------------------------------------
--- 5. Lucía accepts, Raúl answers: «Prometida» (8)
+-- 5. Lucía accepts, Raúl answers: «Prometida» (9)
 -- ---------------------------------------------------------------------------
 SELECT is(pg_temp.act('lucia', 'P1', 'aceptar'), 'state=propuesta', 'Lucía accepts; Raúl has not answered');
 SELECT is(pg_temp.act('raul', 'P1', 'cuenta_conmigo', jsonb_build_object('condicion_id', pg_temp.cid('P1', 'raul'))),
@@ -867,6 +867,9 @@ SELECT is(pg_temp.act('raul', 'P1', 'cuenta_conmigo', jsonb_build_object('condic
 SELECT is(ARRAY[pg_temp.has('lucia'), pg_temp.has('raul'), pg_temp.esp('lucia'), pg_temp.esp('raul')],
   ARRAY['false', 'false', '<none>', '<none>'],
   'nothing waits any more: «Esperan tu respuesta» is gone and so is their entry');
+SELECT is(pg_temp.q_all(ARRAY['lucia', 'raul', 'carla', 'hugo'], 'SELECT public.diseno_return_to_panel()::text'),
+  ARRAY['lucia:true', 'raul:true', 'carla:false', 'hugo:false'],
+  'S38: only the two responders qualify for the neutral destination after their final answers');
 SELECT is(ARRAY[pg_temp.board('ana'), pg_temp.board('sofia'), pg_temp.board('nora')],
   ARRAY['course|5 BASICO A|d5|Marta Ríos|sin_legado|borrador|1;course|5 BASICO A|d5|Marta Ríos|sin_legado|prometida|1'
           || pg_temp.board_rest(),
@@ -1017,9 +1020,11 @@ SELECT is(ARRAY[pg_temp.mcard('marta'), pg_temp.card(pg_temp.more('irene') -> 'd
   'the cards list Irene only');
 
 -- ---------------------------------------------------------------------------
--- 9. School A switched off (4)
+-- 9. School A switched off (5)
 -- ---------------------------------------------------------------------------
 UPDATE public.diseno_school_switch SET enabled = false WHERE school_id = 920201;
+SELECT is(pg_temp.q_all(ARRAY['lucia', 'raul'], 'SELECT public.diseno_return_to_panel()::text'),
+  ARRAY['lucia:false', 'raul:false'], 'S72: past answers in a switched-off school give no destination');
 SELECT is(ARRAY(SELECT p || ':' || pg_temp.menu(p) FROM unnest(pg_temp.all_ps()) WITH ORDINALITY AS t(p, o) ORDER BY o),
   ARRAY(SELECT p || ':false/false/'
                || CASE WHEN p = 'nora' THEN (EXISTS (SELECT 1 FROM public.diseno_school_switch WHERE enabled))::text

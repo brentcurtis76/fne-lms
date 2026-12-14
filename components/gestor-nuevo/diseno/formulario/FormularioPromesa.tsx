@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/router';
 import { Notice, PageHeader } from '../../../ui/kit';
 import { subjectShortLabel } from '../../../../lib/diseno/shared';
+import { PROPOSAL_LEVELS_REQUIRED } from '../../../../lib/diseno/shared/levels';
 import type { Level } from '../../../../lib/diseno/shared';
 import type { RutaCurso } from '../../../../lib/diseno/ruta/shapes';
 import type { DisenoLegado } from '../../../../lib/diseno/reader';
@@ -337,6 +338,14 @@ export default function FormularioPromesa(props: FormularioPromesaProps) {
         setTopError(T.BORRADOR_NO_GUARDADO);
         return;
       }
+      // An incomplete row can block the request before server validation. Show
+      // the first missing levels both here and beside the submit button.
+      const { nivelPartida, nivelPrometido } = draftRef.current;
+      if (nivelPartida === null || nivelPrometido === null || nivelPrometido <= nivelPartida) {
+        setCardErrors({ 2: PROPOSAL_LEVELS_REQUIRED });
+        setTopError(PROPOSAL_LEVELS_REQUIRED);
+        return;
+      }
       if (hasIssues(draftIssues(draftRef.current, year)) || buildFields(draftRef.current, year, false).leftover) {
         setTopError(T.ANTES_DE_PROPONER);
         return;
@@ -500,7 +509,7 @@ export default function FormularioPromesa(props: FormularioPromesaProps) {
             error={cardErrors[6]}
           />
         </fieldset>
-        <aside className="min-w-0 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
+        <aside className="min-w-0 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto">
           <Resumen
             sentence={sentence}
             contraparteName={form.contraparte.name}

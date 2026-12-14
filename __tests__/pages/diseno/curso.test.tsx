@@ -117,7 +117,7 @@ describe('the page', () => {
     expect(within(legado).getByTestId('curso-legado-deja')).toHaveTextContent('Lo deja Tomás Vera, a cargo del 5° A en 2026');
     expect(within(legado).getByRole('heading', { name: 'Informe del 5° A · 2026' })).toBeInTheDocument();
     expect(within(legado).getByText('Vías: Convivencia, Evaluación · Escrito por Rocío Inventada · Escrito el 2 de diciembre de 2026')).toBeInTheDocument();
-    expect(within(legado).getByText('Entregado el 11 de diciembre de 2026')).toBeInTheDocument();
+    expect(within(legado).getByText('Entregado el 11 de diciembre de 2026, 10:00')).toBeInTheDocument();
     const visor = within(legado).getByTestId('visor-falso');
     expect(visor).toHaveAttribute('data-version', VERSION_5A);
     expect(visor).toHaveAttribute('data-descarga', 'true');

@@ -27,7 +27,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(139);
+SELECT plan(147);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -346,7 +346,7 @@ INSERT INTO public.diseno_transition (from_state, actor_kind, act, to_state, to_
 ON CONFLICT (from_state, actor_kind, act) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
--- 0. Catalog (20)
+-- 0. Catalog (22)
 -- ---------------------------------------------------------------------------
 SELECT tests.rls_enabled('public', 'diseno_avance');
 SELECT is(
@@ -382,6 +382,8 @@ SELECT is(
 
 CREATE TEMP TABLE fn (sig text PRIMARY KEY, auth_x boolean, svc_x boolean, secdef boolean) ON COMMIT DROP;
 INSERT INTO fn VALUES
+  ('public.diseno_sees_alert_text(uuid, uuid)',                                       true,  false, false),
+  ('public.diseno_return_to_panel(uuid)',                                              true,  false, true),
   ('public.diseno_links_valid(jsonb, boolean)',                                         false, false, false),
   ('public.diseno_renegotiation_agree(uuid, uuid)',                                     false, false, true),
   ('public.diseno_on_cargo_change(integer, smallint, uuid, text)',                      false, false, true),
@@ -699,7 +701,7 @@ SELECT is(ARRAY[pg_temp.act('marta', 'M1', 'declarar_hito', jsonb_build_object('
   'refusals: a closed hito is not declared again; a note and a link are required; only a declared hito is closed or returned; each act by its own person');
 
 -- ---------------------------------------------------------------------------
--- 3. Alerts on a condición (rows 26 and 28); dicha ante el claustro (12)
+-- 3. Alerts on a condición (rows 26 and 28); dicha ante el claustro (15)
 -- ---------------------------------------------------------------------------
 SELECT is(pg_temp.act('marta', 'M1', 'alerta_condicion', jsonb_build_object('condicion_id', pg_temp.cid('M1', 'raul'),
                                                                             'comment', 'No hemos tenido las dos horas')),
@@ -713,13 +715,13 @@ SELECT ok((SELECT c.alert_state = 'not_met' FROM public.diseno_condicion c WHERE
           AND NOT pg_temp.told('diseno_condicion_alerta', 'alert:%') && ARRAY['bruno', 'carla'],
   '... alert_state not_met; event 15 to the provider (ref the condición) and the contraparte, notice and email, nobody else');
 SELECT is(pg_temp.esp('raul', 'M1'), 'alerta:provider', '«Esperan tu respuesta»: the open alert waits for Raúl');
-SELECT ok((SELECT c ->> 'alert_state' = 'not_met' AND c ->> 'alert_comment' = 'No hemos tenido las dos horas'
+SELECT ok((SELECT c ->> 'alert_state' = 'not_met' AND c -> 'alert_comment' = 'null'::jsonb
                   AND c ->> 'alert_at' IS NOT NULL AND c ->> 'alert_answer_comment' IS NULL
              FROM jsonb_array_elements(pg_temp.view_as('carla', 'M1') -> 'condiciones') c
             WHERE c ->> 'condicion_id' = pg_temp.cid('M1', 'raul')::text)
           AND pg_temp.view_as('raul', 'M1') -> 'puede' @> jsonb_build_array(
             jsonb_build_object('act', 'responder_alerta', 'condicion_id', pg_temp.cid('M1', 'raul'))),
-  'the page shows the alert, its comment and time; Raúl may answer it');
+  'S57: Carla sees the alert state and time without the message. Raúl may answer it');
 SELECT pg_temp.setmark('alert');
 SELECT is(pg_temp.act('raul', 'M1', 'responder_alerta', jsonb_build_object('condicion_id', pg_temp.cid('M1', 'raul'),
                                                                            'resuelta', false, 'comment', 'La próxima semana')),
@@ -730,6 +732,26 @@ SELECT ok((SELECT c.alert_state = 'not_met' FROM public.diseno_condicion c WHERE
                  FROM public.diseno_promesa_act h WHERE h.promesa_id = pg_temp.k('M1') AND h.act = 'responder_alerta')
           AND pg_temp.since('alert') = 1,
   '... it stays open; the history row holds {condicion_id, resuelta}; no notice');
+-- Both copies of the alert exchange obey the form's audience, even with
+-- another provider on the very same promesa. Non-parties retain the events.
+SELECT is(pg_temp.q_all(ARRAY['marta', 'lucia', 'raul', 'bruno', 'irene', 'carla', 'ana', 'hugo'], $q$
+    SELECT count(*)::text FROM public.diseno_promesa_act
+     WHERE promesa_id = pg_temp.k('M1') AND act IN ('alerta_condicion', 'responder_alerta')
+       AND comment IN ('No hemos tenido las dos horas', 'La próxima semana') $q$),
+  ARRAY['marta:2', 'lucia:2', 'raul:2', 'bruno:0', 'irene:0', 'carla:0', 'ana:0', 'hugo:0'],
+  'S57: the history table itself restricts the exchange to the owner, counterpart and this provider');
+SELECT ok((SELECT bool_and(
+                    v -> 'condiciones' @> '[{"alert_comment":"No hemos tenido las dos horas","alert_answer_comment":"La próxima semana"}]'::jsonb
+                    AND v -> 'historia' @> '[{"act":"alerta_condicion","comment":"No hemos tenido las dos horas"},
+                                              {"act":"responder_alerta","comment":"La próxima semana"}]'::jsonb)
+             FROM (SELECT pg_temp.view_as(who, 'M1') AS v FROM unnest(ARRAY['marta', 'lucia', 'raul']) who) t),
+  'S57: each party reads the message and reply in both conditions and history');
+SELECT ok((SELECT bool_and(
+                    v::text NOT LIKE '%No hemos tenido las dos horas%' AND v::text NOT LIKE '%La próxima semana%'
+                    AND v -> 'condiciones' @> '[{"alert_state":"not_met","alert_comment":null,"alert_answer_comment":null}]'::jsonb
+                    AND v -> 'historia' @> '[{"act":"alerta_condicion","comment":null},{"act":"responder_alerta","comment":null}]'::jsonb)
+             FROM (SELECT pg_temp.view_as(who, 'M1') AS v FROM unnest(ARRAY['bruno', 'irene', 'carla', 'ana']) who) t),
+  'S57: other provider, collaborator, community and director see the state and acts without either message');
 SELECT is(pg_temp.act('raul', 'M1', 'responder_alerta', jsonb_build_object('condicion_id', pg_temp.cid('M1', 'raul'),
                                                                            'resuelta', true)),
   'state=prometida', '... then that it is solved');
@@ -768,7 +790,7 @@ SELECT is(ARRAY[pg_temp.act('marta', 'M1', 'dicha_ante_claustro', '{"fecha": "20
   'row 26: the date it was said before the staff, a date of its year, by the realizador only');
 
 -- ---------------------------------------------------------------------------
--- 4. Rows 26 to 28 in «En renegociación»; renegotiation, rows 12 to 17 (37)
+-- 4. Rows 26 to 28 in «En renegociación»; renegotiation, rows 12 to 17 (38)
 -- ---------------------------------------------------------------------------
 SELECT is(pg_temp.act('marta', 'M2', 'declarar_hito', jsonb_build_object(
             'hito_key', pg_temp.k('H3'), 'note', 'Rúbricas revisadas',
@@ -882,6 +904,10 @@ SELECT ok((SELECT jsonb_array_length(v -> 'terminos_anteriores') = 1
                   AND v ->> 'terms_id' = pg_temp.k('M2_t2')::text
              FROM (SELECT pg_temp.view_as('marta', 'M2') AS v) z),
   'the page: the terms of before under terminos_anteriores; no open renegotiation');
+SELECT ok(v ->> 'motivo_vigente' = 'Cambió el calendario del colegio' AND v::text NOT LIKE '%Sin horas%'
+          AND v -> 'historia' @> '[{"act":"alerta_condicion","comment":null}]'::jsonb,
+  'S58: even after terms change, Carla reads the accepted reason but never the previous condition message')
+FROM (SELECT pg_temp.view_as('carla', 'M2') AS v) z;
 -- Row 16: rejected.
 SELECT is(pg_temp.act('marta', 'M2', 'renegociar', pg_temp.reneg(pg_temp.cur_conds('M2'), pg_temp.cur_hitos('M2'))),
   'state=en_renegociacion', 'a second renegotiation (terms 3)');
@@ -1015,7 +1041,7 @@ SELECT is(
                        'proposed_at', 'made_at', 'closed_at', 'realizador_name', 'contraparte_name', 'contraparte_accepted',
                        'necesita_contraparte', 'espera_realizador', 'proponer_bloqueado', 'plazo_vencido', 'condiciones',
                        'hitos', 'en_apoyo_de', 'sostienen', 'historia', 'puede', 'caller', 'avances', 'renegociacion',
-                       'terminos_anteriores', 'cierre', 'reclamo', 'reconocimientos', 'puede_reconocer', 'nace_de',
+                       'motivo_vigente', 'terminos_anteriores', 'cierre', 'reclamo', 'reconocimientos', 'puede_reconocer', 'nace_de',
                        'registro_posterior']),
   'the page keeps every key and adds avances, renegociacion and terminos_anteriores (and the closing part''s keys, 20261214100100)');
 SELECT is(
@@ -1126,7 +1152,7 @@ SELECT ok((SELECT count(*) = 1 FROM public.diseno_notice n
   '... a second run writes no second row that day; the row may be sent');
 
 -- ---------------------------------------------------------------------------
--- 7. Row 29: the change of the person a cargo (13)
+-- 7. Row 29: the change of the person a cargo (14)
 -- ---------------------------------------------------------------------------
 CREATE TEMP TABLE before29 ON COMMIT DROP AS
   SELECT p.id, p.state, p.revision FROM public.diseno_promesa p WHERE p.diseno_id IN (pg_temp.k('d5'), pg_temp.k('d1C'));
@@ -1163,6 +1189,12 @@ SELECT is((SELECT string_agg(i.p || '=' || (n.payload ->> 'to') || '/' || n.enti
 SELECT ok(NOT public.diseno_home_has_anything_for(pg_temp.uid('marta'))
           AND public.diseno_home_has_anything_for(pg_temp.uid('tomas')),
   '... because her Diseño 2027 home is now empty (not found), while Tomás''s has the course');
+SELECT is(pg_temp.q_all(ARRAY['marta','carla','hugo'], $q$
+    SELECT concat_ws('|', public.diseno_return_to_panel()::text, public.diseno_return_to_panel(pg_temp.k('d5'))::text,
+                     public.diseno_return_to_panel(pg_temp.k('M1'))::text, public.diseno_return_to_panel(pg_temp.k('Q1'))::text,
+                     public.diseno_return_to_panel(gen_random_uuid())::text) $q$),
+  ARRAY['marta:true|true|true|false|false', 'carla:false|false|false|false|false', 'hugo:false|false|false|false|false'],
+  'S70: only the former owner receives a neutral destination for her own previous course and promesa');
 SELECT ok((pg_temp.nrow('diseno_cambio_a_cargo', 'marta', 'cargo:%')).entitlement_ref = pg_temp.k('asgM')::text
           AND (pg_temp.nrow('diseno_cambio_a_cargo', 'marta', 'cargo:%')).payload ->> 'new_name' = 'Tomás Vera'
           AND (pg_temp.nrow('diseno_cambio_a_cargo', 'marta', 'cargo:%')).payload ->> 'earlier_name' = 'Marta Ríos'
@@ -1220,7 +1252,7 @@ SELECT ok(public.diseno_home_has_anything_for(pg_temp.uid('diego'))
 UPDATE public.diseno_setting SET value = 'true'::jsonb WHERE key = 'cargo_change_passes_promesas';
 
 -- ---------------------------------------------------------------------------
--- 8. A switched-off school gets nothing (5)
+-- 8. A switched-off school gets nothing (6)
 -- ---------------------------------------------------------------------------
 SELECT is(ARRAY[pg_temp.act('hugo', 'MB', 'avance', '{"texto": "x"}'::jsonb),
                 pg_temp.act('hana', 'MB', 'aceptar_renegociacion')],
@@ -1248,6 +1280,10 @@ SELECT public.diseno_on_cargo_change(920302, 2027::smallint, pg_temp.k('B5'), NU
 SELECT ok(pg_temp.since('off') = 0
           AND (SELECT p.state = 'prometida' AND p.revision = 0 FROM public.diseno_promesa p WHERE p.id = pg_temp.k('MB')),
   '... row 29 writes nothing there: no history, no notice');
+SELECT is(pg_temp.q('hugo', $q$
+    SELECT (public.diseno_return_to_panel() OR public.diseno_return_to_panel(pg_temp.k('dB'))
+            OR public.diseno_return_to_panel(pg_temp.k('MB')))::text $q$), 'false',
+  'S72: even a former owner gets no destination for an inactive school');
 SELECT ok(NOT EXISTS (SELECT 1 FROM public.diseno_avance WHERE school_id = 920302)
           AND NOT EXISTS (SELECT 1 FROM public.diseno_notice WHERE school_id = 920302)
           AND NOT EXISTS (SELECT 1 FROM public.diseno_reminder_item WHERE school_id = 920302),

@@ -929,8 +929,9 @@ SELECT ok(pg_temp.keys(public.diseno_home()) = ARRAY['mi_informe', 'mis_cursos']
   'C3: Raúl''s home and page carry exactly their listed fields; no stored file, no upload');
 SELECT pg_temp.as_user('ines');
 SELECT ok(pg_temp.keys(public.diseno_home() -> 'mi_informe' -> 0)
-            = ARRAY['authors', 'informe_id', 'school_id', 'school_name', 'subject_label', 'title', 'version_id',
-                    'written_on', 'year']
+            = ARRAY['authors', 'covers_whole_course', 'informe_id', 'school_id', 'school_name', 'subject_label', 'title',
+                    'version_id', 'via_labels', 'written_on', 'year']
+          AND public.diseno_home() -> 'mi_informe' -> 0 @> '{"covers_whole_course": true, "via_labels": []}'::jsonb
           AND pg_temp.no_storage(public.diseno_home()::text),
   'C3: an entry of «Mi informe 2026» carries exactly its listed fields; no stored file, no upload');
 SELECT pg_temp.as_user('nora');

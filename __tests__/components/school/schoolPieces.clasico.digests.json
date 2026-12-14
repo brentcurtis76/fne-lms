@@ -7,10 +7,10 @@
   "history: its read fails": "c929be3e12bf8aac0ff1629b932ebb71eaeb76010aa8152ab90dadd0eb4352fc",
   "history: nothing recorded (and a refused read)": "9debded93f0389b4052507a81c1825f8b9f9362954bd9a9ffd212740141ed66b",
   "history: «Cargando...» while more load": "13e2ce1c700cc515954ffa6959c7b270ce9880dc5420f3da64903289e22f0228",
-  "vías: a refusal inside the dialog, then outside it": "c99d324acdc35bb96e4645e83a90838b70b6fcaed7f7c0d6eedf58e7f720dd4d",
-  "vías: assign through the dialog, saving, done": "939d7aa2e46a0a4a5c3cb23a0af4fbc5b4c65f1a49f01289da0b4223d09b7449",
-  "vías: loading, then its rows": "37ea51d35d8fcce4c85193468ebee1ffd2b139ec14ae24532f49b670b7072d4b",
+  "vías: a refusal inside the dialog, then outside it": "b7c8505e19e644649d8c6c544ad5c1b6322ca6654be1398ca21e20e8bc1cbe06",
+  "vías: assign through the dialog, saving, done": "3b3ec3caac6785a0ed8f93ce0f1b72f610a865282e1c434610a32da3682f6a6f",
+  "vías: loading, then its rows": "c310071eee1f2ad9009cfef27df5a10d75eb6e064e8422944a82593d9e73fe50",
   "vías: no vía (nothing drawn)": "06619f542d1e26714a119e5b15a369d4ce074d27f116e66153c4ba5c5aea0f38",
-  "vías: read-only rows": "66fe3ed95d56f4819700b7cc26e2d7ffd2502d661e3226e8621225c674442ce9",
+  "vías: read-only rows": "8cb95f6d32dbe844c0ef39658034be6c37f4558067652aec0d6a73eb03c382c9",
   "vías: the read fails": "674d5b93c4af6caa0b7337a11c28e5826dff0638cb737ceef5593ef82c967435"
 }

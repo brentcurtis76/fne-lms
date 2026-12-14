@@ -48,3 +48,5 @@ export function levelMark(n: unknown): LevelMark | null {
 export function nextLevel(n: unknown): Level | null {
   return isLevel(n) && n < 4 ? ((n + 1) as Level) : null;
 }
+
+export const PROPOSAL_LEVELS_REQUIRED = 'Para proponer, elige el nivel de partida y un nivel prometido más alto.';

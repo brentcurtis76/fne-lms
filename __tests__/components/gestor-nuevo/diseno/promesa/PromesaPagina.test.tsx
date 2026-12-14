@@ -630,6 +630,20 @@ describe('the person a cargo', () => {
     expect(buttonNames()).toEqual(['Retirar la propuesta']);
   });
 
+  it('withholds obsolete draft actions if the post-write read returns a previous revision', async () => {
+    const view = vista({ caller: A_CARGO, revision: 11, puede: [{ act: 'proponer' }, { act: 'eliminar' }] });
+    routes[`POST ${ACT_URL}`] = [{ status: 200, body: { promesa_id: PROMESA, state: 'propuesta', proposal_round: 1, terms_id: TERMS, revision: 12, deleted: false } }];
+    routes[`GET ${VIEW_URL}`] = [{ status: 200, body: view }];
+    render(<PromesaPagina view={view} />);
+    fireEvent.click(screen.getByTestId('acto-proponer'));
+    await settle();
+    await settle();
+    expect(screen.getByTestId('promesa-actualizar')).toHaveTextContent('El cambio se guardó');
+    expect(screen.queryByTestId('acto-proponer')).toBeNull();
+    expect(screen.queryByTestId('acto-eliminar')).toBeNull();
+    expect(screen.queryByTestId('promesa-aviso')).toBeNull();
+  });
+
   it('«Eliminar borrador» asks first, then goes to the diseño', async () => {
     routes[`POST ${ACT_URL}`] = [{ status: 200, body: { promesa_id: PROMESA, state: 'borrador', proposal_round: 0, terms_id: null, revision: 4, deleted: true } }];
     render(<PromesaPagina view={vista({ caller: A_CARGO, puede: [{ act: 'eliminar' }] })} />);

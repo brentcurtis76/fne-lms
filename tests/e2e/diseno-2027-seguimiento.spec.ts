@@ -861,6 +861,11 @@ async function fillNewDraft(page: Page, draft: DraftInput): Promise<string> {
   const niveles = form.getByTestId('tarjeta-2');
   await niveles.locator(`[data-testid="partida-opcion"][data-nivel="${draft.partida}"]`).getByRole('radio').check();
   const promesaId = await promesaIdFromUrl(page);
+  if (draft.condicion) {
+    await form.getByTestId('proponer').click();
+    await expect(form.getByTestId('proponer-error')).toContainText('elige el nivel de partida y un nivel prometido más alto');
+    await expect(form.getByTestId('tarjeta-2-error')).toBeVisible();
+  }
   await niveles.locator(`[data-testid="prometido-opcion"][data-nivel="${draft.prometido}"]`).getByRole('radio').check();
   await form.getByTestId('campo-fecha').fill(draft.fecha);
   await form.getByTestId('campo-evidencia').fill(draft.evidencia);
@@ -947,29 +952,11 @@ async function openFromHome(page: Page, kind: string, title: string, promesaId: 
   await expect(page.getByTestId('promesa')).toBeVisible();
 }
 
-/**
- * What the home is once the act an entry waited for is done: still drawn because the person has something else on it
- * (`shown`), or not found because nothing is left on it (`empty`: no course, no informe, no diseño they collaborate
- * in, nothing waiting; pages/diseno/index.tsx answers not found when lib/diseno/reader.ts `isHomeEmpty` holds).
- * `either` takes both, for a moment the ground does not settle.
- */
-type HomeAfter = 'shown' | 'empty' | 'either';
-
-/**
- * The home no longer lists the entry (the act it waited for is done): the home drawn without it, or the home not
- * found because it is now empty. Any other status fails, and so does the one of the two the caller did not pin.
- */
-async function expectNotWaiting(page: Page, kind: string, title: string, home: HomeAfter): Promise<void> {
-  const status = (await page.goto(HOME_PATH))?.status();
-  if (home === 'shown') expect(status, 'the home is drawn').toBe(200);
-  else if (home === 'empty') expect(status, 'the home is now empty: not found').toBe(404);
-  else expect([200, 404], 'the home: drawn, or not found because it is now empty').toContain(status);
-  if (status === 404) {
-    await expect(page.getByText(NOT_FOUND_TEXT)).toBeVisible();
-    for (const id of PAGE_IDS) await expect(page.getByTestId(id)).toHaveCount(0);
-    return;
-  }
-  await expect(page.getByTestId('diseno-inicio')).toBeVisible();
+/** A participant whose last task cleared gets a neutral destination, without a record. */
+async function expectNotWaiting(page: Page, kind: string, title: string): Promise<void> {
+  expect((await page.goto(HOME_PATH))?.status()).toBe(200);
+  await expect(page.getByTestId('diseno-volver')).toContainText('No tienes tareas pendientes');
+  await expect(page.getByTestId('diseno-ir-panel')).toHaveAttribute('href', '/dashboard');
   await expect(page.locator(`[data-testid="esperan-promesa"][data-kind="${kind}"]`).filter({ hasText: title })).toHaveCount(0);
 }
 
@@ -1268,7 +1255,34 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
       await expect(marta.getByTestId('practica-practica')).toHaveValue(practica.practicaKey);
       const id = await fillNewDraft(marta, input);
       await expect.poll(async () => (await promesaRow(id))?.hitos, { timeout: SERVER_WAIT }).toBe(input.hitos.length);
-      await marta.getByTestId('proponer').click();
+      if (input.condicion) {
+        // Hold the real read after the write. The banner, controls and status must change together.
+        await openPromesa(marta, id);
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        await marta.route(promesaApi(id), async (route) => {
+          await gate;
+          await route.continue();
+        }, { times: 1 });
+        const read = marta.waitForRequest((r) => new URL(r.url()).pathname === promesaApi(id) && r.method() === 'GET');
+        const propose = marta.getByTestId('acto-proponer');
+        try {
+          await propose.click();
+          await read;
+          await expect(propose).toBeDisabled();
+          await expect(marta.getByTestId('acto-eliminar')).toBeDisabled();
+          await expect(marta.getByTestId('promesa-aviso')).toHaveCount(0);
+        } finally {
+          release();
+        }
+        await expect(marta.getByTestId('promesa-aviso')).toHaveText('Propusiste la promesa.');
+        await expect(marta.getByTestId('acto-eliminar')).toHaveCount(0);
+        await expect(propose).toHaveCount(0);
+        await expect(marta.getByTestId('condicion-respuesta')).toHaveText('Espera respuesta');
+        await expect(marta.getByTestId('historia-linea').filter({ hasText: 'propuso la promesa' })).toHaveCount(1);
+      } else {
+        await marta.getByTestId('proponer').click();
+      }
       await expect(marta).toHaveURL(new RegExp(`${promesaPath(id)}$`), { timeout: SERVER_WAIT });
       await expect(marta.getByTestId('promesa-estado')).toContainText('Propuesta');
       return id;
@@ -1329,6 +1343,30 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     await expect(gantt.getByTestId('carta-gantt-fila')).toHaveCount(2);
     await expect(marta.getByTestId('seguimiento-hitos-cuenta')).toHaveText('0 de 2 cerrados');
     await expect(marta.getByTestId('dato-hitos')).toContainText('0 de 2 cerrados');
+
+    // S62: a second tab advances the revision while an unsent note is open.
+    await marta.getByTestId('acto-avance').click();
+    const pending = marta.getByTestId('avance-dialogo');
+    await pending.getByTestId('avance-texto').fill(AVANCE);
+    const other = await marta.context().newPage();
+    try {
+      await openPromesa(other, p1);
+      await other.getByTestId('acto-claustro').click();
+      await other.getByTestId('claustro-fecha').fill('2027-03-18');
+      const saved = answer(other, actApi(p1), 'POST');
+      await other.getByTestId('claustro-guardar').click();
+      expect((await saved).status()).toBe(200);
+      await expect(other.getByTestId('dato-claustro')).toContainText('18 de marzo');
+      const stale = answer(marta, actApi(p1), 'POST');
+      await pending.getByTestId('avance-confirmar').click();
+      expect((await stale).status()).toBe(409);
+      await expect(pending.getByTestId('avance-error')).toContainText('Alguien cambió esta promesa');
+      await expect(pending.getByTestId('avance-texto')).toHaveValue(AVANCE);
+      await expect(marta.getByTestId('dato-claustro')).toContainText('18 de marzo');
+      await pending.getByTestId('avance-cancelar').click();
+    } finally {
+      await other.close();
+    }
 
     // Marta writes an avance with a link.
     await marta.getByTestId('acto-avance').click();
@@ -1432,7 +1470,7 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     await expect(lucia.getByTestId('seguimiento-hitos-cuenta')).toHaveText('1 de 2 cerrados');
     expect((await hitoNamed(p1, HITO_UNO)).state).toBe('cerrado');
     // Lucía is only a contraparte here, and of three promesas «Prometida» with nothing else declared: her home is empty.
-    await expectNotWaiting(lucia, 'hito', hitoWaits, 'empty');
+    await expectNotWaiting(lucia, 'hito', hitoWaits);
 
     // Event 13 «reconocido»: the realizador with its e-mail, the audience with a notice, nobody else.
     const recognised = (r: NoticeRow) => r.event_no === 13 && r.occurrence.startsWith(`hito:${hito1.key}:`) && r.occurrence.includes(':hito_satisfaccion:');
@@ -1498,7 +1536,7 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     await expect(raulCondicion.getByTestId('alerta-tu-respuesta')).toHaveCount(0);
     expect((await condicionesOf(p1))[0].alert).toBe('resolved');
     // Raúl is only the provider of one condición, already answered and its alert resolved: his home is empty.
-    await expectNotWaiting(raul, 'alerta', alertWaits, 'empty');
+    await expectNotWaiting(raul, 'alerta', alertWaits);
 
     // Marta reads the state.
     await openPromesa(marta, p1);
@@ -1506,6 +1544,19 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     await expect(resolved).toHaveAttribute('data-alerta', 'resolved');
     await expect(resolved.getByTestId('alerta-badge')).toHaveText('Resuelta');
     await expect(resolved.getByTestId('alerta-respuesta')).toHaveText(`«${ALERTA_RESPUESTA}»`);
+    for (const key of ['lucia', 'carla', 'irene'] as const) {
+      const page = await as(browser, key);
+      await openPromesa(page, p1);
+      await expect(page.getByTestId('alerta-badge')).toHaveText('Resuelta');
+      const detail = await page.request.get(promesaApi(p1));
+      expect(detail.status()).toBe(200);
+      const body = await detail.text();
+      const history = await page.getByTestId('promesa-historia').innerText();
+      for (const text of [ALERTA, ALERTA_RESPUESTA]) {
+        expect(body.includes(text), key).toBe(key === 'lucia');
+        expect(history.includes(text), key).toBe(key === 'lucia');
+      }
+    }
   });
 
   test('S15b S22 renegotiation (A7a): the old terms stand until Lucía accepts and Raúl says «Cuenta conmigo»; «No puedo» ends a round and Marta is told; Lucía refuses one; Marta withdraws one', async ({
@@ -1585,6 +1636,11 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     expect(await promesaRow(p1)).toMatchObject({ state: 'prometida', fecha: '2027-11-26' });
     expect((await condicionesOf(p1)).map((c) => c.texto)).toEqual([COND_NUEVA]);
     expect((await renegotiationStatuses(p1)).find((t) => t.id === t1)?.status).not.toBe('proposed');
+    const reader = await as(browser, 'carla');
+    await openPromesa(reader, p1);
+    await expect(reader.getByTestId('motivo-vigente')).toContainText(MOTIVO_1);
+    await expect(reader.getByTestId('promesa-historia')).not.toContainText(ALERTA);
+    await expect(reader.getByTestId('promesa-historia')).not.toContainText(ALERTA_RESPUESTA);
     // The closed hito stays closed under the new terms.
     expect((await hitoNamed(p1, HITO_UNO)).state).toBe('cerrado');
 
@@ -1633,7 +1689,7 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     expect((await renegotiationStatuses(p1)).find((t) => t.id === t4)?.status).toBe('abandoned');
     expect((await ledger()).filter((r) => r.occurrence.startsWith(`reneg:${t4}:`))).toEqual([]);
     // The withdrawn round was the one thing that waited for Lucía (the three promesas are «Prometida», no hito declared).
-    await expectNotWaiting(lucia, 'renegociacion', renegotiationWaits, 'empty');
+    await expectNotWaiting(lucia, 'renegociacion', renegotiationWaits);
   });
 
   test('S15b S22 cumplimiento and satisfacción: not offered with a hito open; every field required; Lucía declares satisfacción: «Cumplida»; Carla reads the closing and leaves a reconocimiento; event 19', async ({
@@ -1715,7 +1771,7 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     await expect(lucia.getByTestId('satisfaccion-cierre')).toHaveCount(0);
     expect((await promesaRow(p1))?.state).toBe('cumplida');
     // The first promesa is «Cumplida»; the second and third are «Prometida» with their hitos not declared: nothing waits.
-    await expectNotWaiting(lucia, 'cumplimiento', cumplimientoWaits, 'empty');
+    await expectNotWaiting(lucia, 'cumplimiento', cumplimientoWaits);
 
     // Event 19 «satisfacción»: the realizador with its e-mail, the audience with a notice, nobody else.
     const satisfied = (r: NoticeRow) => r.event_no === 19 && r.occurrence === `satis:${p1}`;
@@ -1943,6 +1999,14 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     await expect(historia.getByTestId('historia-linea').filter({ hasText: `${names.elena} propuso renegociar la promesa. Quedó «En renegociación».` })).toHaveCount(1);
     await expect(historia.getByTestId('historia-linea').filter({ hasText: 'Cambió la persona a cargo.' })).toHaveCount(1);
 
+    // The old URLs show no record. The API remains unavailable.
+    const former = await as(browser, 'inactiveConsultor');
+    for (const path of [coursePath(diseno.id), formPath(diseno.id), promesaPath(p3)]) {
+      expect((await former.goto(path))?.status()).toBe(200);
+      await expect(former.getByTestId('diseno-ir-panel')).toHaveAttribute('href', '/dashboard');
+      await expect(former.getByTestId('promesa')).toHaveCount(0);
+      await expect(former.getByText(MOTIVO_ELENA)).toHaveCount(0);
+    }
     // Marta no longer acts on it: the act route's one 404 (her own request).
     const marta = await as(browser, 'inactiveConsultor');
     await expectRouteNotFound(
@@ -2095,6 +2159,19 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     );
     expect(kept).toMatchObject({ avances: 2, reclamos: 1, reparaciones: 2, reconocimientos: 1 });
     expect(kept.closings, 'the closing rows of the first, second and third promesas').toBe(3);
+    await switchPrimary(admin, true);
+    const reader = await as(browser, 'carla');
+    await openPromesa(reader, p1);
+    await expect(reader.getByTestId('promesa-estado')).toContainText('Cumplida');
+    await expect(reader.getByTestId('motivo-vigente')).toContainText(MOTIVO_1);
+    for (const text of [ALERTA, ALERTA_RESPUESTA]) await expect(reader.getByTestId('promesa')).not.toContainText(text);
+    await openPromesa(reader, p2);
+    await expect(reader.getByTestId('promesa-estado')).toContainText('Cerrada con reparación');
+    for (const text of [RECLAMO, REPARACION_1, REPARACION_DEVUELTA, REPARACION_2]) {
+      await expect(reader.getByTestId('promesa')).not.toContainText(text);
+    }
+    await switchPrimary(admin, false);
+    expect(await switchStates()).toEqual({ [PRIMARY]: false, [SECONDARY]: false });
     expect((await promesaRow(p1))?.state).toBe('cumplida');
     expect((await promesaRow(p2))?.state).toBe('cerrada_con_reparacion');
   });

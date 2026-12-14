@@ -33,6 +33,8 @@ export interface DisenoInforme {
   year: number;
   title: string;
   authors: string[];
+  coversWholeCourse?: boolean;
+  viaLabels?: string[];
   /** The date it was written, `YYYY-MM-DD`. */
   writtenOn: string | null;
 }
@@ -124,6 +126,7 @@ function toInforme(row: unknown): DisenoInforme | null {
     title: text(row.title),
     authors: names(row.authors),
     writtenOn: textOrNull(row.written_on),
+    ...(typeof row.covers_whole_course === 'boolean' ? { coversWholeCourse: row.covers_whole_course, viaLabels: names(row.via_labels) } : {}),
   };
 }
 

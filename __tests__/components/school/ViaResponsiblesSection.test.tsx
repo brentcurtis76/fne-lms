@@ -43,7 +43,7 @@ describe('ViaResponsiblesSection', () => {
   it('lists each school-level vía and assigns a picked directivo', async () => {
     render(<ViaResponsiblesSection schoolId={42} />);
     expect(await screen.findByTestId('via-row-liderazgo')).toHaveTextContent('Sin responsable asignado');
-    expect(screen.getByTestId('via-row-proposito')).toHaveTextContent('Aún no hay templates publicados');
+    expect(screen.getByTestId('via-row-proposito')).toHaveTextContent('Aún no hay plantillas publicadas');
 
     fireEvent.click(screen.getByTestId('via-assign-liderazgo'));
     fireEvent.change(screen.getByTestId('via-modal-select'), { target: { value: ANA.id } });

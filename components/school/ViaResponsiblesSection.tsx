@@ -69,7 +69,7 @@ const NUEVO = {
 };
 
 function summarize(details: Detail[]): string {
-  if (details.length === 0) return 'No hay templates publicados en esta vía todavía.';
+  if (details.length === 0) return 'No hay plantillas publicadas en esta vía todavía.';
   return details.map((d) => `${d.templateName}: ${OUTCOME_LABELS[d.outcome] ?? d.outcome}`).join(' · ');
 }
 
@@ -246,8 +246,8 @@ export default function ViaResponsiblesSection({ schoolId }: { schoolId: number 
               </p>
               <p className={isNuevo ? 'text-xs text-gray-600' : 'text-xs text-brand_primary/50'}>
                 {via.templates.length === 0
-                  ? 'Aún no hay templates publicados en esta vía.'
-                  : `${via.templates.length} template${via.templates.length === 1 ? '' : 's'} publicado${via.templates.length === 1 ? '' : 's'}`}
+                  ? 'Aún no hay plantillas publicadas en esta vía.'
+                  : `${via.templates.length} plantilla${via.templates.length === 1 ? '' : 's'} publicada${via.templates.length === 1 ? '' : 's'}`}
                 {via.responsible && via.pendingTemplates.length > 0 && (
                   <span className={isNuevo ? 'font-semibold text-amber-700' : 'text-amber-700'} data-testid={`via-pending-${via.area}`}>
                     {' '}· {via.pendingTemplates.length} pendiente{via.pendingTemplates.length === 1 ? '' : 's'} de entregar

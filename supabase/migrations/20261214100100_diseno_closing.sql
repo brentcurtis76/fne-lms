@@ -366,6 +366,12 @@ GRANT EXECUTE ON FUNCTION public.diseno_sees_reclamo(uuid) TO authenticated;
 -- lead's decision, the narrower option): refused the same way as anybody
 -- else not allowed. A collaborator resolved as the contraparte counts as the
 -- contraparte only (diseno_is_collaborator_for), so is not refused here.
+-- Nor is a person whose collaborator row survives while they are the person
+-- a cargo of the diseño now (a change of person keeps collaborator rows) or
+-- the contraparte stored on this promesa (a closed promesa keeps its
+-- contraparte when the diseño later resolves somebody else): they keep what
+-- the rule gives them in that part (send-back 1 of R4-D3). A collaborator
+-- who is only also in the wider audience stays refused.
 CREATE FUNCTION public.diseno_recognise_allowed_for(p_person uuid, p_promesa_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -378,7 +384,9 @@ AS $$
      AND NOT EXISTS (SELECT 1
                        FROM public.diseno_promesa pr
                       WHERE pr.id = p_promesa_id
-                        AND public.diseno_is_collaborator_for(p_person, pr.diseno_id))
+                        AND public.diseno_is_collaborator_for(p_person, pr.diseno_id)
+                        AND NOT public.diseno_is_a_cargo_for(p_person, pr.diseno_id)
+                        AND NOT public.diseno_is_promesa_contraparte_for(p_person, pr.id))
      AND CASE WHEN COALESCE((SELECT s.value FROM public.diseno_setting s WHERE s.key = 'audience_reconocimientos'),
                             'true'::jsonb) = 'true'::jsonb
               THEN true
@@ -386,7 +394,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION public.diseno_recognise_allowed_for(uuid, uuid) IS
-  'Diseño 2027, internal: whether a given person may add reconocimientos to a promesa at all: a reader of it (diseno_can_read_promesa_for) when the setting audience_reconocimientos is true (the default), else only its contraparte; never an active collaborator of its diseño (diseno_is_collaborator_for). No API role may call it.';
+  'Diseño 2027, internal: whether a given person may add reconocimientos to a promesa at all: a reader of it (diseno_can_read_promesa_for) when the setting audience_reconocimientos is true (the default), else only its contraparte; never an active collaborator of its diseño (diseno_is_collaborator_for) unless that person is also the person a cargo of the diseño now (diseno_is_a_cargo_for) or the contraparte stored on the promesa (diseno_is_promesa_contraparte_for), who keep what the setting gives them; a collaborator who is only also in the wider audience stays refused. No API role may call it.';
 
 REVOKE ALL ON FUNCTION public.diseno_recognise_allowed_for(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
 
@@ -1900,7 +1908,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_reconocimiento_add(uuid, uuid, text) IS
-  'Diseño 2027: the caller adds a reconocimiento (1 to 280 characters, with their name) to a promesa «Cumplida» or «Cerrada con reparación» (p_hito_key null) or to a hito «Cerrado» of its agreed terms in force. Who may: diseno_recognise_allowed_for (a reader of the promesa while the setting audience_reconocimientos is true, else its contraparte only; never an active collaborator of its diseño). No notice; the promesa''s revision does not change. Returns the new id. Errors: P0002 not_found (absent, off, not readable, not allowed: alike); 22023 unknown_hito (no hito with that key in the terms in force), texto_required, text_too_long; 55000 not_closed. Any error writes nothing.';
+  'Diseño 2027: the caller adds a reconocimiento (1 to 280 characters, with their name) to a promesa «Cumplida» or «Cerrada con reparación» (p_hito_key null) or to a hito «Cerrado» of its agreed terms in force. Who may: diseno_recognise_allowed_for (a reader of the promesa while the setting audience_reconocimientos is true, else its contraparte only; never an active collaborator of its diseño, unless also its person a cargo now or the promesa''s stored contraparte). No notice; the promesa''s revision does not change. Returns the new id. Errors: P0002 not_found (absent, off, not readable, not allowed: alike); 22023 unknown_hito (no hito with that key in the terms in force), texto_required, text_too_long; 55000 not_closed. Any error writes nothing.';
 
 REVOKE ALL ON FUNCTION public.diseno_reconocimiento_add(uuid, uuid, text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_reconocimiento_add(uuid, uuid, text) TO authenticated;

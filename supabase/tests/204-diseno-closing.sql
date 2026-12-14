@@ -14,7 +14,10 @@
 --      24, reparación rounds; row 23's freeze; event 20; row 25 and
 --      practica_taken; each closing act from a wrong state
 --   4. row 19's date guard on both sides of today
---   5. reconocimientos, both values of audience_reconocimientos
+--   5. reconocimientos, both values of audience_reconocimientos; a
+--      surviving collaborator row refuses neither the person a cargo nor the
+--      promesa's stored contraparte; a collaborator who is only also in
+--      the audience stays refused
 --   6. revocar writes the closing row
 --   7. registro posterior, for a legado reader and for someone who is not
 --   8. S17: the closings of 2027 read from a 2028 diseño
@@ -27,7 +30,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(93);
+SELECT plan(100);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -400,13 +403,13 @@ SELECT is(
 -- ---------------------------------------------------------------------------
 INSERT INTO ids SELECT p, tests.create_supabase_user('d27c_' || p, 'd27c-' || p || '@example.test')
 FROM unnest(ARRAY['ana', 'marta', 'tomas', 'raul', 'lucia', 'diego', 'irene', 'bruno', 'carla',
-                  'hugo', 'hana', 'olga', 'nina', 'luis', 'sara']) p;
+                  'hugo', 'hana', 'olga', 'nina', 'luis', 'sara', 'pia']) p;
 INSERT INTO public.profiles (id, name)
 SELECT pg_temp.uid(p), n FROM (VALUES
   ('ana', 'Ana Fuentes'), ('marta', 'Marta Ríos'), ('tomas', 'Tomás Vera'), ('raul', 'Raúl Pinto'),
   ('lucia', 'Lucía Mena'), ('diego', 'Diego Lara'), ('irene', 'Irene Soto'), ('bruno', 'Bruno Lagos'),
   ('carla', 'Carla Núñez'), ('hugo', 'Hugo Sáez'), ('hana', 'Hana Ríos'), ('olga', 'Olga Ruiz'),
-  ('nina', 'Nina Castro'), ('luis', 'Luis Mora'), ('sara', 'Sara Ibáñez')) v(p, n)
+  ('nina', 'Nina Castro'), ('luis', 'Luis Mora'), ('sara', 'Sara Ibáñez'), ('pia', 'Pía Rojas')) v(p, n)
 ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name;
 INSERT INTO public.schools (id, name) VALUES
   (920401, 'D27C Colegio Los Aromos (pgTAP 204)'),
@@ -436,6 +439,7 @@ SELECT pg_temp.uid(p), r::public.user_role_type, s, c::uuid, true FROM (VALUES
   ('hana',  'docente',          920402, NULL),
   ('olga',  'docente',          920403, NULL),
   ('nina',  'equipo_directivo', 920403, NULL),
+  ('pia',   'docente',          920403, NULL),
   ('luis',  'docente',          920404, NULL),
   ('sara',  'equipo_directivo', 920404, NULL)) v(p, r, s, c);
 
@@ -856,7 +860,7 @@ SELECT CASE WHEN (SELECT f IS NOT NULL FROM yp)
 END;
 
 -- ---------------------------------------------------------------------------
--- 5. Reconocimientos (6)
+-- 5. Reconocimientos (13)
 -- ---------------------------------------------------------------------------
 SELECT ok((pg_temp.view_as('raul', 'K1') -> 'puede_reconocer')
             = jsonb_build_object('promesa', true, 'hito_keys', jsonb_build_array(pg_temp.k('H1'), pg_temp.k('H2')))
@@ -900,6 +904,64 @@ SELECT is(ARRAY[pg_temp.rk('raul', 'K1', NULL, 'x'), pg_temp.view_as('raul', 'K1
 UPDATE public.diseno_setting SET value = 'true'::jsonb WHERE key = 'audience_reconocimientos';
 SELECT is(pg_temp.rk('tomas', 'K2', NULL, 'Bien resuelto'), 'ok',
   'the setting on again: a reader recognises a promesa «Cerrada con reparación»');
+-- A collaborator row that survives refuses neither the person a cargo nor the
+-- promesa's stored contraparte (send-back 1 of R4-D3). School C: Olga
+-- declares PX fulfilled and Nina, its contraparte, is satisfied; Pía and
+-- Nina get collaborator rows on Olga's diseño (written directly, as Irene's
+-- above); then Nina, of the equipo directivo, gives the course to Pía and
+-- names Olga as Pía's contraparte through the product's own acts. PX, closed,
+-- keeps Nina as its contraparte.
+SELECT pg_temp.mk('PX', 'dC', 'prometida', 'nina', 'evaluacion:px', (SELECT f FROM yc), ARRAY[]::text[], '[]'::jsonb);
+SELECT is(ARRAY[pg_temp.act('olga', 'PX', 'declarar_cumplimiento', pg_temp.cump()),
+                pg_temp.act('nina', 'PX', 'declarar_satisfaccion', '{"reconocimiento": "Cumplió lo prometido"}'::jsonb)],
+  ARRAY['state=cumplimiento_declarado', 'state=cumplida'],
+  'school C: Olga declares PX fulfilled and Nina, its contraparte, declares satisfacción');
+INSERT INTO public.diseno_collaborator (diseno_id, school_id, year, person_id, person_name, added_by, added_by_name)
+VALUES (pg_temp.k('dC'), 920403, (SELECT y FROM yc), pg_temp.uid('pia'), 'Pía Rojas', pg_temp.uid('olga'), 'Olga Ruiz'),
+       (pg_temp.k('dC'), 920403, (SELECT y FROM yc), pg_temp.uid('nina'), 'Nina Castro', pg_temp.uid('olga'), 'Olga Ruiz');
+SELECT is(pg_temp.q('nina', format('SELECT (public.diseno_assign(%L, %L, NULL, %L) IS NOT NULL)::text',
+                                   pg_temp.k('SYC'), pg_temp.k('SC'), pg_temp.uid('pia'))),
+  'true', 'Nina gives the 5 BASICO A of school C to Pía, its collaborator (diseno_assign)');
+SELECT is(pg_temp.q('nina', format('SELECT (public.diseno_contraparte_assign(920403, %s, %L, %L) IS NOT NULL)::text',
+                                   (SELECT y FROM yc), pg_temp.uid('pia'), pg_temp.uid('olga'))),
+  'true', '... and names Olga as Pía''s contraparte (diseno_contraparte_assign)');
+SELECT is(ARRAY[public.diseno_is_a_cargo_for(pg_temp.uid('pia'), pg_temp.k('dC')),
+                public.diseno_is_collaborator_for(pg_temp.uid('pia'), pg_temp.k('dC')),
+                public.diseno_resolve_contraparte(pg_temp.k('dC')) IS NOT DISTINCT FROM pg_temp.uid('olga'),
+                public.diseno_is_collaborator_for(pg_temp.uid('nina'), pg_temp.k('dC')),
+                public.diseno_is_promesa_contraparte_for(pg_temp.uid('nina'), pg_temp.k('PX')),
+                (SELECT p.state = 'cumplida' AND p.contraparte_id = pg_temp.uid('nina')
+                   FROM public.diseno_promesa p WHERE p.id = pg_temp.k('PX'))],
+  ARRAY[true, true, true, true, true, true],
+  'the state: Pía is the person a cargo and still counts as a collaborator; the diseño now resolves Olga; Nina counts as a collaborator and is still the stored contraparte of PX, «Cumplida»');
+SELECT pg_temp.setmark('rkx');
+SELECT is(ARRAY[pg_temp.rk('pia', 'PX', NULL, 'Gracias por dejar el camino hecho'),
+                pg_temp.view_as('pia', 'PX') -> 'puede_reconocer' ->> 'promesa',
+                pg_temp.rk('nina', 'PX', NULL, 'Un cierre muy claro'),
+                pg_temp.view_as('nina', 'PX') -> 'puede_reconocer' ->> 'promesa',
+                pg_temp.since('rkx')::text],
+  ARRAY['ok', 'true', 'ok', 'true', '2'],
+  'the setting on: Pía, a collaborator who became the person a cargo, recognises PX and the page says she may; so does Nina, its stored contraparte with a collaborator row while the diseño resolves Olga; two rows');
+UPDATE public.diseno_setting SET value = 'false'::jsonb WHERE key = 'audience_reconocimientos';
+SELECT is(ARRAY[pg_temp.rk('nina', 'PX', NULL, 'Lo reconozco otra vez'),
+                pg_temp.view_as('nina', 'PX') -> 'puede_reconocer' ->> 'promesa',
+                pg_temp.rk('pia', 'PX', NULL, 'x'),
+                pg_temp.view_as('pia', 'PX') -> 'puede_reconocer' ->> 'promesa'],
+  ARRAY['ok', 'true', 'P0002:not_found', 'false'],
+  'the setting off: Nina, the stored contraparte, still recognises PX despite her collaborator row and the page says so; Pía, a cargo but not the contraparte, does not (the contraparte-only rule unchanged)');
+UPDATE public.diseno_setting SET value = 'true'::jsonb WHERE key = 'audience_reconocimientos';
+-- Tomás (community Uno, so in K1's audience) collaborates on Marta's diseño
+-- for one check; his row is then ended.
+INSERT INTO public.diseno_collaborator (diseno_id, school_id, year, person_id, person_name, added_by, added_by_name)
+VALUES (pg_temp.k('d5'), 920401, 2027, pg_temp.uid('tomas'), 'Tomás Vera', pg_temp.uid('marta'), 'Marta Ríos');
+SELECT pg_temp.setmark('rkt');
+SELECT is(ARRAY[pg_temp.rk('tomas', 'K1', NULL, 'x'), pg_temp.view_as('tomas', 'K1') -> 'puede_reconocer' ->> 'promesa',
+                pg_temp.since('rkt')::text],
+  ARRAY['P0002:not_found', 'false', '0'],
+  'the setting on: Tomás, a collaborator who is also in the audience of K1 (neither a cargo nor its contraparte), stays refused; nothing written');
+UPDATE public.diseno_collaborator
+   SET removed_at = now(), removal = 'removed', removed_by_name = 'Marta Ríos'
+ WHERE diseno_id = pg_temp.k('d5') AND person_id = pg_temp.uid('tomas') AND removed_at IS NULL;
 
 -- ---------------------------------------------------------------------------
 -- 6. Revocar writes the closing row (2)

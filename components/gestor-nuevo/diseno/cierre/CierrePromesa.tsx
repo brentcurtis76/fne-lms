@@ -206,7 +206,9 @@ export function CierrePromesa({ state, cierre, reclamo, realizadorName, contrapa
       });
     }
   }
-  if (children) pasos.push({ key: 'accion', node: children });
+  // Each conditional child may be null: the last step is added only when one of them has content.
+  const accion = React.Children.toArray(children);
+  if (accion.length > 0) pasos.push({ key: 'accion', node: accion });
 
   const soloEstado = !reclamo && state === 'en_reclamo';
   if (pasos.length === 0 && !soloEstado) return null;

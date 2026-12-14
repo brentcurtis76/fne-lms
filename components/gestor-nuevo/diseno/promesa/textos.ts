@@ -4,7 +4,14 @@
  * Pure; safe in the browser. Dates are shown as written by the server, in Spanish, never worked out.
  */
 import { levelName, promesaStateInfo, subjectShortLabel } from '../../../../lib/diseno/shared';
-import type { PromesaActName, PromesaHistoriaView, PromesaR4ActName, PromesaView } from '../../../../lib/diseno/promesas/client';
+import type {
+  PromesaActName,
+  PromesaHistoriaView,
+  PromesaR4ActName,
+  PromesaTerminoAnterior,
+  PromesaView,
+} from '../../../../lib/diseno/promesas/client';
+import { fechaTexto } from '../cierre/textos';
 
 const MONTH = new Intl.DateTimeFormat('es-CL', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const DAY = new Intl.DateTimeFormat('es-CL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -177,6 +184,42 @@ export const RETIRAR_RENEGOCIACION = {
 } as const;
 
 export const BUSY_TEXT = 'Espera a que termine la acción anterior.';
+
+/** An act whose answer did not arrive in time (release 4; own words): it may or may not have been saved. */
+export const TIEMPO_AGOTADO =
+  'La respuesta no llegó a tiempo y no sabemos si tu acción quedó guardada. Revisa la promesa antes de enviarla de nuevo; lo que escribiste sigue aquí.';
+/** The next try after such an act: the page read the view again first and sends nothing yet (own words). */
+export const REVISA_ANTES = 'Volvimos a leer la promesa. Revisa si tu acción anterior ya quedó guardada antes de enviarla de nuevo.';
+
+/** «Términos anteriores» in the history (S15b, version 1's scenario 10: the history keeps every date; own words). */
+export const TERMINOS_ANTERIORES = 'Términos anteriores';
+
+/** What a past set of terms was: the original ones, renegotiated ones that held a while, or a proposal not taken. */
+export function terminoTitulo(t: Pick<PromesaTerminoAnterior, 'kind' | 'status'>): string {
+  if (t.kind === 'original') return 'Términos originales';
+  return t.status === 'superseded' ? 'Términos renegociados' : 'Renegociación propuesta';
+}
+
+/** «Para el 30 de noviembre de 2027», or null when the terms had no date. */
+export function terminoFecha(t: Pick<PromesaTerminoAnterior, 'fecha'>): string | null {
+  const dia = diaTexto(t.fecha);
+  return dia ? `Para el ${dia}` : null;
+}
+
+/** How the terms ended, with the day (Chile's) when the view gives it; null for a status it does not name. */
+export function terminoFin(t: Pick<PromesaTerminoAnterior, 'status' | 'decided_at'>): string | null {
+  const dia = fechaTexto(t.decided_at);
+  const el = dia ? ` el ${dia}` : '';
+  if (t.status === 'superseded') return `Reemplazados por nuevos términos${el}.`;
+  if (t.status === 'declined') return `No se aceptó${el}.`;
+  if (t.status === 'abandoned') return `Se retiró${el}.`;
+  return null;
+}
+
+/** The past terms newest first (the history's order). */
+export function terminosOrdenados(list: PromesaTerminoAnterior[]): PromesaTerminoAnterior[] {
+  return [...list].sort((a, b) => (b.terms_no ?? 0) - (a.terms_no ?? 0));
+}
 export const RECONOCIMIENTO_DONE = 'Dejaste tu reconocimiento.';
 
 /** What the page says once an act of release 4 went through (own words). */

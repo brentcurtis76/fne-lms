@@ -361,6 +361,13 @@ describe('actBody', () => {
 });
 
 describe('fetchPromesaView and actOnPromesa', () => {
+  it('both carry a deadline (R4-U6): the request gets an abort signal', async () => {
+    await fetchPromesaView(PROMESA);
+    await actOnPromesa({ promesa_id: PROMESA, state: 'prometida', proposal_round: 1, terms_id: TERMS, revision: 3 }, { act: 'avance', texto: 'x', links: [], hitoKey: null });
+    for (const call of fetchMock.mock.calls as unknown as Array<[string, RequestInit]>) expect(call[1].signal).toBeInstanceOf(AbortSignal);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('GET the view with the session’s cookies', async () => {
     const result = await fetchPromesaView(PROMESA);
     expect(result.kind).toBe('ok');

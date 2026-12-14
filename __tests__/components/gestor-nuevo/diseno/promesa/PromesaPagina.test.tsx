@@ -729,8 +729,8 @@ describe('release 4: the person a cargo', () => {
     expect(screen.getByRole('button', { name: 'Anotar cuándo la dijiste ante el claustro' })).toBeInTheDocument();
   });
 
-  it('«Declarar cumplimiento» is disabled with its reason while a hito is not closed', () => {
-    render(<PromesaPagina view={realizador()} />);
+  it('«Declarar cumplimiento» is disabled with its reason while a hito is not closed (the server leaves its offer out)', () => {
+    render(<PromesaPagina view={realizador({ puede: [{ act: 'avance' }, { act: 'renegociar' }, { act: 'revocar' }, { act: 'dicha_ante_claustro' }] })} />);
     const boton = screen.getByRole('button', { name: /Declarar cumplimiento/ });
     expect(boton).toBeDisabled();
     expect(screen.getByText('Disponible cuando cierres tus hitos')).toBeInTheDocument();
@@ -871,6 +871,8 @@ describe('release 4: the contraparte', () => {
     const reneg = vistaR4({
       caller: CONTRAPARTE,
       state: 'en_renegociacion',
+      // In «En renegociación» the view's terms_id is the open proposal's (R4 contract section 3).
+      terms_id: RENEG_TERMS,
       revision: 4,
       puede: [{ act: 'aceptar_renegociacion' }, { act: 'rechazar_renegociacion' }],
       renegociacion: {
@@ -887,7 +889,34 @@ describe('release 4: the contraparte', () => {
       },
     });
     routes[`POST ${ACT_URL}`] = [ok('prometida', 5)];
-    routes[`GET ${VIEW_URL}`] = [{ status: 200, body: { ...reneg, state: 'prometida', renegociacion: null, revision: 5, puede: [] } }];
+    // After acceptance the view carries the new date and the original terms as past terms (S15b, scenario 10).
+    routes[`GET ${VIEW_URL}`] = [
+      {
+        status: 200,
+        body: {
+          ...reneg,
+          state: 'prometida',
+          terms_id: RENEG_TERMS,
+          fecha: '2027-12-15',
+          renegociacion: null,
+          revision: 5,
+          puede: [],
+          terminos_anteriores: [
+            {
+              terms_id: TERMS,
+              terms_no: 1,
+              kind: 'original',
+              status: 'superseded',
+              nivel_prometido: 3,
+              fecha: '2027-11-30',
+              evidencia: 'Las rúbricas elaboradas por los niños',
+              reason: null,
+              decided_at: '2027-06-05T15:00:00Z',
+            },
+          ],
+        },
+      },
+    ];
     render(<PromesaPagina view={reneg} />);
     expect(yellowButtons().map((b) => b.textContent)).toEqual(['Aceptar los nuevos términos']);
     fireEvent.click(screen.getByRole('button', { name: 'Aceptar los nuevos términos' }));
@@ -897,9 +926,15 @@ describe('release 4: the contraparte', () => {
       act: 'aceptar_renegociacion',
       expectedState: 'en_renegociacion',
       expectedRound: 1,
-      expectedTermsId: TERMS,
+      expectedTermsId: RENEG_TERMS,
       expectedRevision: 4,
     });
+    // Both dates stay visible: the new one in force, the earlier one in the history with how it ended.
+    expect(screen.getByTestId('dato-fecha')).toHaveTextContent('15 de diciembre de 2027');
+    const pasados = screen.getByTestId('terminos-anteriores');
+    expect(within(pasados).getByText('Términos originales')).toBeInTheDocument();
+    expect(within(pasados).getByTestId('termino-anterior-fecha')).toHaveTextContent('Para el 30 de noviembre de 2027');
+    expect(within(pasados).getByTestId('termino-anterior-fin')).toHaveTextContent('Reemplazados por nuevos términos el 5 de junio de 2027.');
   });
 
   it('cumplimiento declared: «Declarar satisfacción» is the one yellow button; «Abrir un reclamo» opens its pop-up', async () => {
@@ -1031,5 +1066,152 @@ describe('release 4: the browser keeps a condición’s provider_id when the dat
     const without = readPromesaView({ ...raw, condiciones: [{ ...raw.condiciones[0], provider_id: null }] });
     expect(without?.condiciones[0]).not.toHaveProperty('provider_id');
     expect(readPromesaView(raw)?.condiciones[0]).not.toHaveProperty('provider_id');
+  });
+});
+
+/* ------------------------------------------------------------------------------------------------------------------
+ * R4-U6 (the code reader's first read): a 409 keeps a release-4 window and what was typed; an answer that never
+ * arrives ends at the deadline with what was typed kept, and the view is read again before another send; the closing
+ * card draws no empty step; the declared day is Chile's.
+ * ---------------------------------------------------------------------------------------------------------------- */
+
+describe('release 4: a window keeps what was typed (R4-U6)', () => {
+  const STALE = 'Alguien cambió esta promesa mientras la tenías abierta. Vuelve a cargarla para ver lo último y repite lo que querías hacer.';
+  const TIEMPO =
+    'La respuesta no llegó a tiempo y no sabemos si tu acción quedó guardada. Revisa la promesa antes de enviarla de nuevo; lo que escribiste sigue aquí.';
+  const REVISA = 'Volvimos a leer la promesa. Revisa si tu acción anterior ya quedó guardada antes de enviarla de nuevo.';
+  const realizador = () => {
+    const base = vistaR4({ caller: A_CARGO, revision: 9, puede: [{ act: 'avance' }, { act: 'renegociar' }] });
+    // The person a cargo reads each condición's provider_id (a renegotiation keeps the person).
+    return { ...base, condiciones: base.condiciones.map((c) => ({ ...c, provider_id: PROVIDER_PERSON })) };
+  };
+  const posts = () => fetchMock.mock.calls.filter(([url, init]) => url === ACT_URL && init?.method === 'POST');
+  const gets = () => fetchMock.mock.calls.filter(([url, init]) => url === VIEW_URL && (init?.method ?? 'GET') === 'GET');
+
+  async function abrirRenegociacion() {
+    fireEvent.click(screen.getByRole('button', { name: 'Renegociar' }));
+    const dialog = await screen.findByTestId('renegociar-dialogo');
+    fireEvent.change(within(dialog).getByTestId('renegociar-fecha'), { target: { value: '2027-12-15' } });
+    fireEvent.change(within(dialog).getByTestId('renegociar-motivo'), { target: { value: 'El semestre parte más tarde.' } });
+    return dialog;
+  }
+
+  afterEach(() => vi.useRealTimers());
+
+  it('a 409 while filling the renegotiation: the window stays with the fields, shows the refusal, and the next send carries the new revision', async () => {
+    const view = realizador();
+    routes[`POST ${ACT_URL}`] = [{ status: 409, body: { error: STALE, code: 'stale' } }, ok('en_renegociacion', 11)];
+    routes[`GET ${VIEW_URL}`] = [{ status: 200, body: { ...view, revision: 10 } }];
+    render(<PromesaPagina view={view} />);
+    await abrirRenegociacion();
+    fireEvent.click(screen.getByTestId('renegociar-proponer'));
+    await settle();
+    await settle();
+    expect(posts()).toHaveLength(1);
+    expect(gets()).toHaveLength(1);
+    const dialog = screen.getByTestId('renegociar-dialogo');
+    expect(within(dialog).getByTestId('renegociar-error')).toHaveTextContent(STALE);
+    expect(within(dialog).getByTestId('renegociar-fecha')).toHaveValue('2027-12-15');
+    expect(within(dialog).getByTestId('renegociar-motivo')).toHaveValue('El semestre parte más tarde.');
+    expect(screen.queryByTestId('promesa-aviso')).toBeNull();
+    fireEvent.click(screen.getByTestId('renegociar-proponer'));
+    await settle();
+    await settle();
+    expect(posts()).toHaveLength(2);
+    expect(JSON.parse(String(posts()[1][1]!.body))).toMatchObject({ act: 'renegociar', expectedRevision: 10, fecha: '2027-12-15' });
+  });
+
+  it('a 409 in a seguimiento window: the refusal comes back to it (not null), so it stays open with the text', async () => {
+    const view = realizador();
+    routes[`POST ${ACT_URL}`] = [{ status: 409, body: { error: STALE, code: 'stale' } }];
+    routes[`GET ${VIEW_URL}`] = [{ status: 200, body: { ...view, revision: 10 } }];
+    render(<PromesaPagina view={view} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Dar cuenta de un avance' }));
+    const dialog = await screen.findByTestId('avance-dialogo');
+    fireEvent.change(within(dialog).getByTestId('avance-texto'), { target: { value: 'Terminamos la segunda rúbrica.' } });
+    fireEvent.click(within(dialog).getByTestId('avance-confirmar'));
+    await settle();
+    await settle();
+    expect(gets()).toHaveLength(1);
+    expect(screen.getByTestId('avance-dialogo')).toBeInTheDocument();
+    expect(screen.getByTestId('avance-texto')).toHaveValue('Terminamos la segunda rúbrica.');
+    expect(screen.getByTestId('avance-error')).toHaveTextContent(STALE);
+  });
+
+  it('an answer that never arrives: at the deadline the window can be cancelled and keeps the fields; the view is read before another send', async () => {
+    const { PROMESA_DEADLINE_MS } = await import('../../../../../lib/diseno/promesas/client');
+    const view = realizador();
+    // The first POST never answers until its signal aborts; the view cannot be read either.
+    fetchMock.mockImplementationOnce(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+        })
+    );
+    routes[`GET ${VIEW_URL}`] = [{ status: 500, body: { error: 'No se pudo cargar la promesa. Inténtalo de nuevo.' } }];
+    render(<PromesaPagina view={view} />);
+    await abrirRenegociacion();
+    // Fake timers only from the send on (finding the window waits on real ones).
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByTestId('renegociar-proponer'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PROMESA_DEADLINE_MS - 1);
+    });
+    expect(screen.getByTestId('renegociar-cancelar')).toBeDisabled();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(screen.getByTestId('renegociar-error')).toHaveTextContent(TIEMPO);
+    expect(screen.getByTestId('renegociar-cancelar')).not.toBeDisabled();
+    expect(screen.getByTestId('renegociar-fecha')).toHaveValue('2027-12-15');
+    expect(screen.getByTestId('renegociar-motivo')).toHaveValue('El semestre parte más tarde.');
+    expect(gets()).toHaveLength(1);
+
+    // The next press reads the view first and sends nothing.
+    routes[`GET ${VIEW_URL}`] = [{ status: 200, body: { ...view, revision: 10 } }];
+    fireEvent.click(screen.getByTestId('renegociar-proponer'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(posts()).toHaveLength(1);
+    expect(gets()).toHaveLength(2);
+    expect(screen.getByTestId('renegociar-error')).toHaveTextContent(REVISA);
+
+    // Then a send goes out with the revision read again.
+    routes[`POST ${ACT_URL}`] = [ok('en_renegociacion', 11)];
+    fireEvent.click(screen.getByTestId('renegociar-proponer'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(posts()).toHaveLength(2);
+    expect(JSON.parse(String(posts()[1][1]!.body))).toMatchObject({ act: 'renegociar', expectedRevision: 10 });
+  });
+});
+
+describe('release 4: the closing card and the declared day (R4-U6)', () => {
+  it('no closing step is drawn when every conditional child is empty', () => {
+    render(<PromesaPagina view={vistaR4({ caller: A_CARGO, puede: [{ act: 'avance' }] })} />);
+    expect(screen.queryByTestId('cierre-promesa')).toBeNull();
+    expect(screen.queryByTestId('cierre-paso-accion')).toBeNull();
+  });
+
+  it('«Cumplimiento declarado» is Chile’s day, as in the closing timeline', () => {
+    const view = vistaR4({
+      state: 'cumplimiento_declarado',
+      cierre: {
+        nivel_alcanzado: 3,
+        evidence_links: [],
+        material_legado: [],
+        que_funciono: 'a',
+        que_no_funciono: 'b',
+        que_recomiendo: 'c',
+        declared_at: '2027-06-11T01:00:00Z',
+        satisfaccion_at: null,
+        reconocimiento: null,
+        revoke_reason: null,
+      },
+    });
+    render(<PromesaPagina view={view} />);
+    expect(screen.getByTestId('dato-cumplimiento')).toHaveTextContent('10 de junio de 2027');
   });
 });

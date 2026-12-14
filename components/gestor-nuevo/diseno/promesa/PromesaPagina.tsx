@@ -28,6 +28,7 @@ import type { Level } from '../../../../lib/diseno/shared';
 import {
   actOnPromesa,
   fetchPromesaView,
+  PROMESA_DEADLINE_MS,
   promesaApi,
   promesaEditHref,
   promesaPageHref,
@@ -69,6 +70,7 @@ import {
   type TerminosVigentes,
 } from '../renegociacion';
 import { momentText } from '../archivo';
+import { fechaTexto } from '../cierre/textos';
 import Conversacion, { type ConversacionParte } from '../conversacion/Conversacion';
 import RevocarPromesa from './RevocarPromesa';
 import {
@@ -81,6 +83,9 @@ import {
   R4_LABELS,
   RECONOCIMIENTO_DONE,
   RETIRAR_RENEGOCIACION,
+  REVISA_ANTES,
+  TERMINOS_ANTERIORES,
+  TIEMPO_AGOTADO,
   actoHecho,
   claustroFueraDelAno,
   diaTexto,
@@ -91,6 +96,10 @@ import {
   primerNombre,
   reclamoPlazoTexto,
   sujetoCorto,
+  terminoFecha,
+  terminoFin,
+  terminoTitulo,
+  terminosOrdenados,
 } from './textos';
 
 /**
@@ -201,7 +210,7 @@ function enlaces(links: SeguimientoEnlace[] | null | undefined): PromesaLinkInpu
 
 /** POST /api/diseno/promesas/<id>/reconocimientos (R4 contract section 5): `{texto, hitoKey}` → `{reconocimiento_id}`. */
 function dejarReconocimiento(promesaId: string, texto: string, hitoKey: string | null): Promise<DisenoClientResult<{ reconocimiento_id: string }>> {
-  return requestDiseno(`${promesaApi(promesaId)}/reconocimientos`, { method: 'POST', body: { texto, hitoKey } }, (body) =>
+  return requestDiseno(`${promesaApi(promesaId)}/reconocimientos`, { method: 'POST', body: { texto, hitoKey }, deadlineMs: PROMESA_DEADLINE_MS }, (body) =>
     isRow(body) && typeof body.reconocimiento_id === 'string' ? { reconocimiento_id: body.reconocimiento_id } : null
   );
 }
@@ -365,6 +374,8 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
   const [respuestaError, setRespuestaError] = useState<string | null>(null);
   const [comentarios, setComentarios] = useState<Record<string, string>>({});
   const [comentarioError, setComentarioError] = useState<Record<string, string>>({});
+  /** A write whose answer never arrived and whose view could not be read again: the next send reads it first. */
+  const [dudosa, setDudosa] = useState(false);
 
   const subject = sujetoCorto(view);
   const realizador = primerNombre(view.realizador_name);
@@ -377,17 +388,40 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
   /** She has accepted and only the return is still offered (the same signal as the «te propone» notice). */
   const yaAcepto = view.contraparte_accepted && !offered('aceptar');
 
-  const reload = async (): Promise<void> => {
+  /** Reads the view again; answers the new view, or null. `quiet`: a failed read says nothing (the caller does). */
+  const reload = async (quiet = false): Promise<PromesaView | null> => {
     const result = await fetchPromesaView(view.promesa_id);
-    if (result.kind === 'ok') setView(result.data);
-    else if (result.kind === 'not_found') setGone(true);
-    else setAviso({ tone: 'error', text: result.kind === 'refused' ? result.message : result.message ?? LOAD_FAILED });
+    if (result.kind === 'ok') {
+      setView(result.data);
+      return result.data;
+    }
+    if (result.kind === 'not_found') setGone(true);
+    else if (!quiet) setAviso({ tone: 'error', text: result.kind === 'refused' ? result.message : result.message ?? LOAD_FAILED });
+    return null;
+  };
+
+  /** Where a failed act's sentence goes: the revoke pop-up, the piece's own window, the piece, or the page. */
+  const mostrar = (text: string, request: PromesaActRequest, pieza?: string) => {
+    if (request.act === 'revocar') {
+      setRevocarError(text);
+    } else if (pieza === PROPIA) {
+      // The piece's own window shows the returned sentence.
+    } else if (pieza) {
+      setConfirmar(null);
+      setPiezaError({ pieza, text });
+    } else {
+      setConfirmar(null);
+      setAviso({ tone: 'error', text });
+    }
   };
 
   /**
    * One act, then the view read again. `pieza` names the release-4 piece that shows a refusal itself (its window
-   * stays open); `PROPIA` = the piece's own window shows the returned sentence. Returns null when done (or when the
-   * promesa changed meanwhile: the page then says so and reads the view again), else the sentence.
+   * stays open); `PROPIA` = the piece's own window shows the returned sentence. Returns null when done, else the
+   * sentence. A 409 (the promesa changed meanwhile): a release-3 act closes its pop-up and the page says so; a
+   * release-4 piece keeps its window and what was typed, shows the refusal inside it and returns it (the view is read
+   * again either way). An answer that did not arrive in time keeps the window too, and the view is read again
+   * before another send is allowed.
    */
   const run = async (request: PromesaActRequest, key: string, pieza?: string): Promise<string | null> => {
     if (busy) return BUSY_TEXT;
@@ -395,6 +429,15 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
     setAviso(null);
     setRevocarError(null);
     setPiezaError(null);
+    if (dudosa) {
+      // An earlier write's answer never arrived and the view could not be read since: read it first, send nothing.
+      const fresh = await reload(true);
+      if (fresh) setDudosa(false);
+      const text = fresh ? REVISA_ANTES : TIEMPO_AGOTADO;
+      mostrar(text, request, pieza);
+      setBusy(null);
+      return text;
+    }
     const result = await actOnPromesa(view, request);
     if (result.kind === 'ok') {
       if (result.data.deleted) {
@@ -414,25 +457,28 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
       setComentarios({});
       setAviso({ tone: 'success', text: actoHecho(request.act) });
       await reload();
+    } else if (result.kind === 'refused' && result.status === 409 && pieza) {
+      mostrar(result.message, request, pieza);
+      const fresh = await reload();
+      // The act is no longer offered: its window is gone with the new view, so the page says it.
+      if (fresh && !fresh.puede.some((o) => o.act === request.act)) setAviso({ tone: 'warning', text: result.message });
+      setBusy(null);
+      return result.message;
     } else if (result.kind === 'refused' && result.status === 409) {
       setRevocarOpen(false);
       setConfirmar(null);
       setVentana(null);
       setAviso({ tone: 'warning', text: result.message });
       await reload();
+    } else if (result.kind === 'failed' && result.timedOut) {
+      mostrar(TIEMPO_AGOTADO, request, pieza);
+      const fresh = await reload(true);
+      setDudosa(fresh === null);
+      setBusy(null);
+      return TIEMPO_AGOTADO;
     } else {
       const text = result.kind === 'refused' ? result.message : result.kind === 'failed' ? result.message ?? ACT_FAILED : ACT_FAILED;
-      if (request.act === 'revocar') {
-        setRevocarError(text);
-      } else if (pieza === PROPIA) {
-        // The piece's own window shows it.
-      } else if (pieza) {
-        setConfirmar(null);
-        setPiezaError({ pieza, text });
-      } else {
-        setConfirmar(null);
-        setAviso({ tone: 'error', text });
-      }
+      mostrar(text, request, pieza);
       if (result.kind === 'not_found') await reload();
       setBusy(null);
       return text;
@@ -452,9 +498,19 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
     setBusy(pieza);
     setAviso(null);
     setPiezaError(null);
+    if (dudosa) {
+      const fresh = await reload(true);
+      if (fresh) setDudosa(false);
+      setPiezaError({ pieza, text: fresh ? REVISA_ANTES : TIEMPO_AGOTADO });
+      setBusy(null);
+      return false;
+    }
     const result = await dejarReconocimiento(view.promesa_id, texto, hitoKey);
     let done = false;
-    if (result.kind === 'ok') {
+    if (result.kind === 'failed' && result.timedOut) {
+      setPiezaError({ pieza, text: TIEMPO_AGOTADO });
+      setDudosa((await reload(true)) === null);
+    } else if (result.kind === 'ok') {
       setAviso({ tone: 'success', text: RECONOCIMIENTO_DONE });
       done = true;
       await reload();
@@ -516,6 +572,13 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
   const puedeRenegociar = seguimiento && view.renegociacion !== undefined && offered('renegociar');
   const puedeClaustro = seguimiento && offered('dicha_ante_claustro');
   const puedeCumplimiento = cierreOn && offered('declarar_cumplimiento');
+  /**
+   * The server leaves «Declarar cumplimiento» out of `puede` while a hito of the terms in force is not closed (R4
+   * contract row 18, R4-DECISIONS doubt 12). The disabled button with its reason is drawn from what the view does
+   * carry: the person a cargo (`caller.is_realizador`), «Prometida», and a hito not «Cerrado».
+   */
+  const cumplimientoEspera = cierreOn && !puedeCumplimiento && view.caller.is_realizador && view.state === 'prometida' && hitosAbiertos(view);
+  const botonCumplimiento = puedeCumplimiento || cumplimientoEspera;
   const reclamoPorPlazo = cierreOn && (view.state === 'prometida' || view.state === 'en_renegociacion') && offered('abrir_reclamo');
   const satisfaccionOn = cierreOn && view.state === 'cumplimiento_declarado' && (offered('declarar_satisfaccion') || offered('abrir_reclamo'));
   const hitoEspera = marcha ? view.hitos.find((h) => view.puede.some((o) => o.act === 'hito_satisfaccion' && o.hito_key === h.hito_key)) ?? null : null;
@@ -566,8 +629,9 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
     puedeAvance ||
     puedeRenegociar ||
     puedeClaustro ||
-    puedeCumplimiento;
+    botonCumplimiento;
   const historia = historiaOrdenada(view.historia);
+  const anteriores = terminosOrdenados(view.terminos_anteriores ?? []);
   const apoyoInfo = view.en_apoyo_de ? promesaStateInfo(view.en_apoyo_de.state) : null;
   const descripcion = [view.via_name ? `Vía ${view.via_name}` : null, view.proceso_name, view.realizador_name ? `${subject}, a cargo de ${view.realizador_name}` : subject]
     .filter(Boolean)
@@ -616,7 +680,7 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
                 <Dato label="Revocada" value={view.state === 'revocada' ? momentText(view.closed_at) : null} testId="dato-revocada" />
                 <Dato label="Hitos" value={hitosDato} testId="dato-hitos" />
                 {cierreOn ? (
-                  <Dato label="Cumplimiento declarado" value={diaTexto(view.cierre?.declared_at ?? null)} testId="dato-cumplimiento" />
+                  <Dato label="Cumplimiento declarado" value={fechaTexto(view.cierre?.declared_at ?? null)} testId="dato-cumplimiento" />
                 ) : null}
               </dl>
               {view.proponer_bloqueado === 'no_contraparte' ? (
@@ -705,9 +769,9 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
                     </Button>
                   ) : null}
                 </div>
-                {puedeCumplimiento || puedeClaustro ? (
+                {botonCumplimiento || puedeClaustro ? (
                   <div className="flex flex-wrap items-center gap-2">
-                    {puedeCumplimiento ? (
+                    {botonCumplimiento ? (
                       <BotonDeclararCumplimiento
                         principal={principal === 'cumplimiento'}
                         disabledReason={hitosAbiertos(view) ? CUMPLIMIENTO_ESPERA_HITOS : null}
@@ -1215,21 +1279,52 @@ export default function PromesaPagina({ view: first }: PromesaPaginaProps) {
 
           {view.nace_de !== undefined ? <NaceDe naceDe={view.nace_de} /> : null}
 
-          {historia.length > 0 ? (
+          {historia.length > 0 || anteriores.length > 0 ? (
             <Card data-testid="promesa-historia">
               <CardHeader>
                 <CardTitle as="h2">Historia de esta promesa</CardTitle>
               </CardHeader>
-              <CardBody>
-                <ol className="divide-y divide-gray-200">
-                  {historia.map((row, i) => (
-                    <li key={`${row.acted_at}-${i}`} className="space-y-1 py-2 text-sm" data-testid="historia-linea">
-                      <p className="text-gray-600">{momentText(row.acted_at)}</p>
-                      <p className="text-gray-900">{historiaLinea(row)}</p>
-                      {row.comment ? <p className="break-words text-gray-700">{`«${row.comment}»`}</p> : null}
-                    </li>
-                  ))}
-                </ol>
+              <CardBody className="space-y-3">
+                {historia.length > 0 ? (
+                  <ol className="divide-y divide-gray-200">
+                    {historia.map((row, i) => (
+                      <li key={`${row.acted_at}-${i}`} className="space-y-1 py-2 text-sm" data-testid="historia-linea">
+                        <p className="text-gray-600">{momentText(row.acted_at)}</p>
+                        <p className="text-gray-900">{historiaLinea(row)}</p>
+                        {row.comment ? <p className="break-words text-gray-700">{`«${row.comment}»`}</p> : null}
+                      </li>
+                    ))}
+                  </ol>
+                ) : null}
+                {anteriores.length > 0 ? (
+                  <section className="space-y-1 border-t border-gray-200 pt-3" data-testid="terminos-anteriores">
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-700">{TERMINOS_ANTERIORES}</h3>
+                    <ul className="divide-y divide-gray-200">
+                      {anteriores.map((t) => {
+                        const fecha = terminoFecha(t);
+                        const fin = terminoFin(t);
+                        const nivel = levelMark(t.nivel_prometido);
+                        return (
+                          <li key={t.terms_id} className="space-y-1 py-2 text-sm" data-testid="termino-anterior">
+                            <p className="font-semibold text-gray-900">{terminoTitulo(t)}</p>
+                            {fecha ? (
+                              <p className="text-gray-900" data-testid="termino-anterior-fecha">
+                                {fecha}
+                              </p>
+                            ) : null}
+                            {nivel ? <p className="text-gray-700">{`Nivel prometido: ${nivel.name}`}</p> : null}
+                            {fin ? (
+                              <p className="text-gray-600" data-testid="termino-anterior-fin">
+                                {fin}
+                              </p>
+                            ) : null}
+                            {t.kind === 'renegotiation' && t.reason ? <p className="break-words text-gray-700">{`«${t.reason}»`}</p> : null}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                ) : null}
               </CardBody>
             </Card>
           ) : null}

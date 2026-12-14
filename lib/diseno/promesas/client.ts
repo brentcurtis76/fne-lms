@@ -605,9 +605,16 @@ export function actBody(view: Pick<PromesaView, 'state' | 'proposal_round' | 'te
   }
 }
 
+/**
+ * How long the promesa page waits for an answer, body included, before it says the answer did not arrive
+ * (`failed` with `timedOut`). The page then keeps what the person typed and, after a write, reads the view again
+ * before another send.
+ */
+export const PROMESA_DEADLINE_MS = 30_000;
+
 /** One promesa as the caller may see it, with the acts offered now; `not_found` for anyone who may not see it. */
 export function fetchPromesaView(promesaId: string): Promise<DisenoClientResult<PromesaView>> {
-  return requestDiseno(promesaApi(promesaId), { method: 'GET' }, readPromesaView);
+  return requestDiseno(promesaApi(promesaId), { method: 'GET', deadlineMs: PROMESA_DEADLINE_MS }, readPromesaView);
 }
 
 /** One act on the promesa, with the view the page last read. A 409 means it changed meanwhile: read the view again. */
@@ -615,5 +622,9 @@ export function actOnPromesa(
   view: Pick<PromesaView, 'promesa_id' | 'state' | 'proposal_round' | 'terms_id' | 'revision'>,
   request: PromesaActRequest
 ): Promise<DisenoClientResult<PromesaActResult>> {
-  return requestDiseno(promesaActApi(view.promesa_id), { method: 'POST', body: actBody(view, request) }, readActResult);
+  return requestDiseno(
+    promesaActApi(view.promesa_id),
+    { method: 'POST', body: actBody(view, request), deadlineMs: PROMESA_DEADLINE_MS },
+    readActResult
+  );
 }

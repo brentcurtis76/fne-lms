@@ -143,3 +143,170 @@ export async function readLegadosList(params: {
     .sort(byName);
   return { kind: 'ok', list: { canSwitch: true, schools } };
 }
+
+/* ------------------------------------------------------------------------------------------------------------
+ * Release 2: «Legados» of ONE school (`/diseno/legados/<school id>`), for those who load informes.
+ *
+ * Read only through `diseno_legados_school(p_school_id)` with the person's OWN session: it answers for an FNE
+ * admin, or a consultor assigned to the school, while the school is switched on, and NULL for everybody and
+ * everything else (signed out, not a loader, school off, unknown school). The answer is passed on with the
+ * function's own keys, and only the keys listed below: anything else the function might add later is dropped.
+ * The function never names a stored file, an upload, a level, a score or registro content.
+ * ---------------------------------------------------------------------------------------------------------- */
+
+export type LegadoState = 'sin_legado' | 'cargado' | 'entregado';
+
+/** The current version of a subject's informe. */
+export interface LegadoCurrent {
+  version_id: string;
+  version_no: number | null;
+  title: string;
+  authors: string[];
+  written_on: string | null;
+  covers_whole_course: boolean;
+  vias: string[];
+  loaded_by_name: string | null;
+  loaded_at: string | null;
+}
+
+/** An earlier or withdrawn version (FNE admins only). */
+export interface LegadoEarlier {
+  version_id: string;
+  version_no: number | null;
+  title: string;
+  loaded_by_name: string | null;
+  loaded_at: string | null;
+  withdrawn_at: string | null;
+  withdrawn_by_name: string | null;
+  withdraw_reason: string | null;
+}
+
+/** One course or school vía of 2026 (or a course that opens in the design year, which cannot be loaded). */
+export interface LegadoSubject {
+  subject_kind: 'course' | 'via';
+  legacy_course_key: string | null;
+  course_year_id: string | null;
+  area: string | null;
+  subject_label: string;
+  loadable: boolean;
+  informe_id: string | null;
+  state: LegadoState;
+  delivered_to: string[];
+  current: LegadoCurrent | null;
+  /** Null for a consultor, and for an admin when the subject has no informe. */
+  earlier: LegadoEarlier[] | null;
+}
+
+export interface LegadosSchoolAnswer {
+  school_id: number;
+  year: number;
+  subjects: LegadoSubject[];
+}
+
+export type LegadosSchoolResult = { kind: 'ok'; answer: LegadosSchoolAnswer } | { kind: 'not_found' } | { kind: 'error' };
+
+function textOrNull(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
+function wholeOrNull(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) ? value : null;
+}
+
+function names(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function shapeCurrent(raw: unknown): LegadoCurrent | null {
+  if (!isRecord(raw) || typeof raw.version_id !== 'string') return null;
+  return {
+    version_id: raw.version_id,
+    version_no: wholeOrNull(raw.version_no),
+    title: typeof raw.title === 'string' ? raw.title : '',
+    authors: names(raw.authors),
+    written_on: textOrNull(raw.written_on),
+    covers_whole_course: raw.covers_whole_course === true,
+    vias: names(raw.vias),
+    loaded_by_name: textOrNull(raw.loaded_by_name),
+    loaded_at: textOrNull(raw.loaded_at),
+  };
+}
+
+function shapeEarlier(raw: unknown): LegadoEarlier[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: LegadoEarlier[] = [];
+  for (const row of raw) {
+    if (!isRecord(row) || typeof row.version_id !== 'string') continue;
+    out.push({
+      version_id: row.version_id,
+      version_no: wholeOrNull(row.version_no),
+      title: typeof row.title === 'string' ? row.title : '',
+      loaded_by_name: textOrNull(row.loaded_by_name),
+      loaded_at: textOrNull(row.loaded_at),
+      withdrawn_at: textOrNull(row.withdrawn_at),
+      withdrawn_by_name: textOrNull(row.withdrawn_by_name),
+      withdraw_reason: textOrNull(row.withdraw_reason),
+    });
+  }
+  return out;
+}
+
+function shapeSubject(raw: unknown): LegadoSubject | null {
+  if (!isRecord(raw)) return null;
+  const kind = raw.subject_kind;
+  if (kind !== 'course' && kind !== 'via') return null;
+  const state: LegadoState = raw.state === 'cargado' ? 'cargado' : raw.state === 'entregado' ? 'entregado' : 'sin_legado';
+  return {
+    subject_kind: kind,
+    legacy_course_key: textOrNull(raw.legacy_course_key),
+    course_year_id: textOrNull(raw.course_year_id),
+    area: textOrNull(raw.area),
+    subject_label: typeof raw.subject_label === 'string' && raw.subject_label !== '' ? raw.subject_label : '-',
+    loadable: raw.loadable === true,
+    informe_id: textOrNull(raw.informe_id),
+    state,
+    delivered_to: names(raw.delivered_to),
+    current: shapeCurrent(raw.current),
+    earlier: shapeEarlier(raw.earlier),
+  };
+}
+
+/** The function's answer with its own keys and only the known ones; null for anything that is not an object. */
+export function shapeLegadosSchool(raw: unknown, schoolId: number): LegadosSchoolAnswer | null {
+  if (!isRecord(raw)) return null;
+  const subjects = Array.isArray(raw.subjects)
+    ? raw.subjects.map(shapeSubject).filter((row): row is LegadoSubject => row !== null)
+    : [];
+  return {
+    school_id: wholeOrNull(raw.school_id) ?? schoolId,
+    year: wholeOrNull(raw.year) ?? 2026,
+    subjects,
+  };
+}
+
+/**
+ * «Legados» of one school through `diseno_legados_school` with the person's own session. NULL is "not found"
+ * (the one answer for every refusal); an error or an answer of another form is an error.
+ */
+export async function readLegadosSchool(sessionClient: SupabaseClient, schoolId: number): Promise<LegadosSchoolResult> {
+  try {
+    const { data, error } = await sessionClient.rpc('diseno_legados_school', { p_school_id: schoolId });
+    if (error) return { kind: 'error' };
+    if (data === null || data === undefined) return { kind: 'not_found' };
+    const answer = shapeLegadosSchool(data, schoolId);
+    return answer ? { kind: 'ok', answer } : { kind: 'error' };
+  } catch {
+    return { kind: 'error' };
+  }
+}
+
+/** One school's name through the service client, for a person the rule already admitted. Null on failure. */
+export async function readSchoolName(serviceClient: SupabaseClient, schoolId: number): Promise<string | null> {
+  const found = await schoolNames(serviceClient, [schoolId]);
+  if (!found) return null;
+  return found.get(schoolId) ?? `Colegio ${schoolId}`;
+}

@@ -257,14 +257,20 @@ afterEach(() => {
 });
 
 describe('dispatchDisenoNotices: the happy path', () => {
-  it('claims only diseno_activado and leaves rows of other types alone', async () => {
-    const other = ledgerRow('n-otro', ANA, { event_type: 'diseno_legado_entregado', occurrence: 'x' });
+  it('claims only the event types it words and leaves rows of other types alone', async () => {
+    const other = ledgerRow('n-otro', ANA, { event_type: 'diseno_evento_de_otra_entrega', occurrence: 'x' });
     const ledger = fakeLedger([ledgerRow('n-ana', ANA), other]);
     await run(ledger.client);
     const claims = ledger.calls.filter((c) => c.fn === 'diseno_notice_claim');
     expect(claims.length).toBeGreaterThan(0);
-    for (const claim of claims) expect(claim.args.p_event_types).toEqual(['diseno_activado']);
-    expect(DISENO_KNOWN_EVENT_TYPES).toEqual(['diseno_activado']);
+    for (const claim of claims) expect(claim.args.p_event_types).toEqual([...DISENO_KNOWN_EVENT_TYPES]);
+    expect(DISENO_KNOWN_EVENT_TYPES).toEqual([
+      'diseno_activado',
+      'diseno_legado_entregado',
+      'diseno_sin_legado',
+      'diseno_informe_version',
+      'diseno_informe_disponible',
+    ]);
     expect(ledger.calls.some((c) => c.args.p_id === 'n-otro')).toBe(false);
     expect(other).toMatchObject({ status: 'pending', bell_status: 'pending', email_status: 'pending', lease_owner: null });
   });
@@ -561,5 +567,68 @@ describe('dispatchDisenoNotices: delivery not configured', () => {
     expect(mocks.captureOutboundEmail).not.toHaveBeenCalled();
     expect(mocks.deliverOutboundEmail).not.toHaveBeenCalled();
     expect(ledger.rows[0]).toMatchObject({ email_status: 'refused', email_code: 'not_configured', email_attempts: 0 });
+  });
+});
+
+describe('dispatchDisenoNotices: the events of release 2 (1, 2, 3, 24)', () => {
+  const SCHOOL = 'Colegio Los Aromos';
+  const DISENO = '11111111-2222-4333-8444-555555555555';
+  const r2Rows = () => [
+    ledgerRow('n-e1', ANA, {
+      event_type: 'diseno_legado_entregado',
+      occurrence: 'delivery:d-1',
+      payload: { subject_label: '6° A', year: 2027, school_name: SCHOOL, informe_subject_label: '5° A', informe_year: 2026, from_names: ['Tomás Fuentes'], path: `/diseno/${DISENO}` },
+    }),
+    ledgerRow('n-e2', PABLO, {
+      event_type: 'diseno_sin_legado',
+      occurrence: `nolegado:${DISENO}`,
+      channel: 'notice',
+      email_status: 'not_applicable',
+      payload: { subject_label: '6° A', year: 2027, school_name: SCHOOL, a_cargo_name: 'Ana Fuentes', path: '/diseno/legados' },
+    }),
+    ledgerRow('n-e3', LUIS, {
+      event_type: 'diseno_informe_version',
+      occurrence: 'informe:i-1:v2',
+      payload: { subject_label: '5° A', year: 2026, version_no: 2, school_name: SCHOOL, path: '/diseno' },
+    }),
+    ledgerRow('n-e24', LUIS, {
+      event_type: 'diseno_informe_disponible',
+      occurrence: 'informe:i-1',
+      payload: { subject_label: '5° A', year: 2026, school_name: SCHOOL, path: '/diseno' },
+    }),
+  ];
+
+  it('claims, words and delivers each: a bell for every row, an email only where the row has one', async () => {
+    const ledger = fakeLedger(r2Rows());
+    const summary = await run(ledger.client);
+    expect(summary).toMatchObject({ claimed: 4, processed: 4, bellsCreated: 4, emailsSent: 3, errors: 0 });
+
+    const bells = mocks.createInAppNotification.mock.calls.map(([, bell]) => bell);
+    expect(bells.map((b) => [b.user_id, b.title, b.related_url])).toEqual([
+      [ANA, 'Recibiste el legado del 6° A', `/diseno/${DISENO}`],
+      [PABLO, 'El 6° A espera su legado', '/diseno/legados'],
+      [LUIS, 'Tu informe 2026 del 5° A tiene una versión nueva', '/diseno'],
+      [LUIS, 'Tu informe 2026 del 5° A está disponible', '/diseno'],
+    ]);
+    for (const bell of bells) expect(bell.category).toBe('assignments');
+
+    const emails = mocks.deliverOutboundEmail.mock.calls.map(([e]) => e.message);
+    expect(emails.map((m) => m.to)).toEqual([`${ANA}@correo.ejemplo.test`, `${LUIS}@correo.ejemplo.test`, `${LUIS}@correo.ejemplo.test`]);
+    expect(emails[0].subject).toBe('Recibiste el legado del 6° A');
+    expect(emails[0].html).toContain(`https://genera.ejemplo.test/diseno/${DISENO}`);
+    expect(emails[2].html).toContain('https://genera.ejemplo.test/diseno"');
+    // The bell-only row never reaches the email gate.
+    expect(ledger.rows.find((r) => r.id === 'n-e2')).toMatchObject({ bell_status: 'created', email_status: 'not_applicable', email_attempts: 0 });
+    expect(ledger.calls.some((c) => c.fn === 'diseno_notice_email_begin' && c.args.p_id === 'n-e2')).toBe(false);
+    const words = JSON.stringify([bells.map((b) => [b.title, b.description]), emails.map((m) => [m.subject, m.html])]);
+    expect(words).not.toMatch(/nivel|puntaje|undefined|versión 2|v2/i);
+  });
+
+  it('a school that is off: the ledger defers the row and nothing goes out', async () => {
+    const ledger = fakeLedger(r2Rows().map((r) => ({ ...r, check: 'defer:off' })));
+    await run(ledger.client);
+    expect(mocks.createInAppNotification).not.toHaveBeenCalled();
+    expect(mocks.deliverOutboundEmail).not.toHaveBeenCalled();
+    for (const row of ledger.rows) expect(row.status).toBe('deferred');
   });
 });

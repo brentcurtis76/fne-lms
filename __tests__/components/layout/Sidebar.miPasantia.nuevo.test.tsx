@@ -36,6 +36,7 @@ vi.mock('@/contexts/LookContext', () => ({ useLook: () => ({ look: 'nuevo', setL
 vi.mock('@/components/notifications/ModernNotificationCenter', () => ({ default: () => null }));
 vi.mock('@/utils/navigationManager', () => ({ navigationManager: { prefetchRoute: vi.fn() } }));
 vi.mock('@/lib/featureFlags', () => ({ isFeatureEnabled: () => false }));
+vi.mock('@/lib/diseno/menuClient', () => ({ DISENO_MENU_PATH: '/api/diseno/menu', fetchDisenoMenu: async () => false }));
 
 const fetchMock = vi.fn();
 const ITEM = 'sidebar-item-mi-pasantia';

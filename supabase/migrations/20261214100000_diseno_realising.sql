@@ -996,8 +996,11 @@ BEGIN
      WHERE pr.id = p.id;
     UPDATE public.diseno_promesa_terms t SET status = 'declined', decided_at = v_now WHERE t.id = v_about;
     v_base := public.diseno_promesa_payload(p.id, v_uid);
+    -- Its own occurrence: an acceptance recorded earlier for these same terms
+    -- (a provider still pending) holds ':answer', and the ledger keeps the
+    -- first row of a key, so a shared key would lose this notice.
     PERFORM public.diseno_notice_enqueue(
-      p.school_id, 16::smallint, 'diseno_renegociacion', 'reneg:' || v_about::text || ':answer',
+      p.school_id, 16::smallint, 'diseno_renegociacion', 'reneg:' || v_about::text || ':answer:rechazada',
       v_cargo, 'notice_email', 'realizador', p.id::text,
       v_base || jsonb_build_object('to', 'realizador', 'kind', 'respuesta', 'answer', 'rechazada'), false);
     PERFORM public.diseno_promesa_log(p.id, 'rechazar_renegociacion', v_uid, 'contraparte', p.state, v_to, v_comment, NULL);

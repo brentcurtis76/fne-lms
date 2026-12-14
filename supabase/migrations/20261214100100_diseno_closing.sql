@@ -361,8 +361,11 @@ GRANT EXECUTE ON FUNCTION public.diseno_sees_reclamo(uuid) TO authenticated;
 
 -- Who may add a reconocimiento to a promesa (R4-DECISIONS (a), the PRD
 -- default): with the setting audience_reconocimientos true, anyone who may
--- read it; false, its contraparte only. Excluding collaborators would be
--- this one body.
+-- read it; false, its contraparte only. Never an active collaborator of the
+-- promesa's diseño (PRD:413, a collaborator writes nothing but comments; the
+-- lead's decision, the narrower option): refused the same way as anybody
+-- else not allowed. A collaborator resolved as the contraparte counts as the
+-- contraparte only (diseno_is_collaborator_for), so is not refused here.
 CREATE FUNCTION public.diseno_recognise_allowed_for(p_person uuid, p_promesa_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -372,6 +375,10 @@ SET search_path = public, pg_temp
 AS $$
   SELECT p_person IS NOT NULL
      AND public.diseno_can_read_promesa_for(p_person, p_promesa_id)
+     AND NOT EXISTS (SELECT 1
+                       FROM public.diseno_promesa pr
+                      WHERE pr.id = p_promesa_id
+                        AND public.diseno_is_collaborator_for(p_person, pr.diseno_id))
      AND CASE WHEN COALESCE((SELECT s.value FROM public.diseno_setting s WHERE s.key = 'audience_reconocimientos'),
                             'true'::jsonb) = 'true'::jsonb
               THEN true
@@ -379,7 +386,7 @@ AS $$
 $$;
 
 COMMENT ON FUNCTION public.diseno_recognise_allowed_for(uuid, uuid) IS
-  'Diseño 2027, internal: whether a given person may add reconocimientos to a promesa at all: a reader of it (diseno_can_read_promesa_for) when the setting audience_reconocimientos is true (the default), else only its contraparte. No API role may call it.';
+  'Diseño 2027, internal: whether a given person may add reconocimientos to a promesa at all: a reader of it (diseno_can_read_promesa_for) when the setting audience_reconocimientos is true (the default), else only its contraparte; never an active collaborator of its diseño (diseno_is_collaborator_for). No API role may call it.';
 
 REVOKE ALL ON FUNCTION public.diseno_recognise_allowed_for(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
 
@@ -1262,8 +1269,11 @@ BEGIN
      WHERE pr.id = p.id;
     UPDATE public.diseno_promesa_terms t SET status = 'declined', decided_at = v_now WHERE t.id = v_about;
     v_base := public.diseno_promesa_payload(p.id, v_uid);
+    -- Its own occurrence: an acceptance recorded earlier for these same terms
+    -- (a provider still pending) holds ':answer', and the ledger keeps the
+    -- first row of a key, so a shared key would lose this notice.
     PERFORM public.diseno_notice_enqueue(
-      p.school_id, 16::smallint, 'diseno_renegociacion', 'reneg:' || v_about::text || ':answer',
+      p.school_id, 16::smallint, 'diseno_renegociacion', 'reneg:' || v_about::text || ':answer:rechazada',
       v_cargo, 'notice_email', 'realizador', p.id::text,
       v_base || jsonb_build_object('to', 'realizador', 'kind', 'respuesta', 'answer', 'rechazada'), false);
     PERFORM public.diseno_promesa_log(p.id, 'rechazar_renegociacion', v_uid, 'contraparte', p.state, v_to, v_comment, NULL);
@@ -1890,7 +1900,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_reconocimiento_add(uuid, uuid, text) IS
-  'Diseño 2027: the caller adds a reconocimiento (1 to 280 characters, with their name) to a promesa «Cumplida» or «Cerrada con reparación» (p_hito_key null) or to a hito «Cerrado» of its agreed terms in force. Who may: diseno_recognise_allowed_for (a reader of the promesa while the setting audience_reconocimientos is true, else its contraparte only). No notice; the promesa''s revision does not change. Returns the new id. Errors: P0002 not_found (absent, off, not readable, not allowed: alike); 22023 unknown_hito (no hito with that key in the terms in force), texto_required, text_too_long; 55000 not_closed. Any error writes nothing.';
+  'Diseño 2027: the caller adds a reconocimiento (1 to 280 characters, with their name) to a promesa «Cumplida» or «Cerrada con reparación» (p_hito_key null) or to a hito «Cerrado» of its agreed terms in force. Who may: diseno_recognise_allowed_for (a reader of the promesa while the setting audience_reconocimientos is true, else its contraparte only; never an active collaborator of its diseño). No notice; the promesa''s revision does not change. Returns the new id. Errors: P0002 not_found (absent, off, not readable, not allowed: alike); 22023 unknown_hito (no hito with that key in the terms in force), texto_required, text_too_long; 55000 not_closed. Any error writes nothing.';
 
 REVOKE ALL ON FUNCTION public.diseno_reconocimiento_add(uuid, uuid, text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.diseno_reconocimiento_add(uuid, uuid, text) TO authenticated;

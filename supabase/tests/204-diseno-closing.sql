@@ -27,7 +27,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(92);
+SELECT plan(93);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -856,7 +856,7 @@ SELECT CASE WHEN (SELECT f IS NOT NULL FROM yp)
 END;
 
 -- ---------------------------------------------------------------------------
--- 5. Reconocimientos (5)
+-- 5. Reconocimientos (6)
 -- ---------------------------------------------------------------------------
 SELECT ok((pg_temp.view_as('raul', 'K1') -> 'puede_reconocer')
             = jsonb_build_object('promesa', true, 'hito_keys', jsonb_build_array(pg_temp.k('H1'), pg_temp.k('H2')))
@@ -883,6 +883,14 @@ SELECT is(ARRAY[array_to_string(pg_temp.sorted(ARRAY(SELECT COALESCE(r ->> 'hito
         array_to_string(pg_temp.sorted(ARRAY[pg_temp.k('H1')::text || ':false', 'promesa:false']), ','),
         'lucia:2,tomas:2,carla:0'],
   'the page shows them with the author''s name (mine for Raúl); the readers of the promesa read them from the table, Carla does not');
+SELECT pg_temp.setmark('rki');
+SELECT is(ARRAY[pg_temp.rk('irene', 'K1', NULL, 'Gracias por las rúbricas'),
+                pg_temp.rk('irene', 'K1', 'H1', 'Gracias por la primera aplicación'),
+                (pg_temp.view_as('irene', 'K1') -> 'puede_reconocer')::text,
+                pg_temp.since('rki')::text],
+  ARRAY['P0002:not_found', 'P0002:not_found',
+        jsonb_build_object('promesa', false, 'hito_keys', '[]'::jsonb)::text, '0'],
+  'the setting on: Irene, a collaborator who reads the promesa, may not recognise it nor a closed hito (refused as anybody not allowed); the page gives her no permission; nothing written');
 UPDATE public.diseno_setting SET value = 'false'::jsonb WHERE key = 'audience_reconocimientos';
 SELECT is(ARRAY[pg_temp.rk('raul', 'K1', NULL, 'x'), pg_temp.view_as('raul', 'K1') -> 'puede_reconocer' ->> 'promesa',
                 pg_temp.view_as('lucia', 'K1') -> 'puede_reconocer' ->> 'promesa',

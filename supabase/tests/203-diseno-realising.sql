@@ -27,7 +27,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(134);
+SELECT plan(136);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -160,7 +160,8 @@ CREATE OR REPLACE FUNCTION pg_temp.nrow(t text, who text, occ text) RETURNS publ
    WHERE n.event_type = t AND n.recipient_id = pg_temp.uid(who) AND n.occurrence LIKE occ
    ORDER BY n.created_at DESC, n.id LIMIT 1;
 $$ LANGUAGE sql;
--- Everything an act may write: history rows, ledger rows, avances.
+-- The rows an act adds: history rows, ledger rows and avances only (not a
+-- change to the promesa, its terms, condiciones or hitos).
 CREATE OR REPLACE FUNCTION pg_temp.written() RETURNS bigint AS $$
   SELECT (SELECT count(*) FROM public.diseno_promesa_act) + (SELECT count(*) FROM public.diseno_notice)
        + (SELECT count(*) FROM public.diseno_avance);
@@ -690,7 +691,7 @@ SELECT is(ARRAY[pg_temp.act('marta', 'M1', 'dicha_ante_claustro', '{"fecha": "20
   'row 26: the date it was said before the staff, a date of its year, by the realizador only');
 
 -- ---------------------------------------------------------------------------
--- 4. Rows 26 to 28 in «En renegociación»; renegotiation, rows 12 to 17 (35)
+-- 4. Rows 26 to 28 in «En renegociación»; renegotiation, rows 12 to 17 (37)
 -- ---------------------------------------------------------------------------
 SELECT is(pg_temp.act('marta', 'M2', 'declarar_hito', jsonb_build_object(
             'hito_key', pg_temp.k('H3'), 'note', 'Rúbricas revisadas',
@@ -814,10 +815,10 @@ SELECT is(pg_temp.act('lucia', 'M2', 'rechazar_renegociacion', '{"comment": "Man
   'state=prometida', 'row 16: Lucía rejects it');
 SELECT ok((SELECT t.status = 'declined' FROM public.diseno_promesa_terms t WHERE t.id = pg_temp.k('M2_t3'))
           AND pg_temp.cur_t('M2') = pg_temp.k('M2_t2')
-          AND pg_temp.told('diseno_renegociacion', 'reneg:' || pg_temp.k('M2_t3') || ':answer') = ARRAY['marta']
-          AND (pg_temp.nrow('diseno_renegociacion', 'marta', 'reneg:' || pg_temp.k('M2_t3') || ':answer')).payload ->> 'answer'
+          AND pg_temp.told('diseno_renegociacion', 'reneg:' || pg_temp.k('M2_t3') || ':answer%') = ARRAY['marta']
+          AND (pg_temp.nrow('diseno_renegociacion', 'marta', 'reneg:' || pg_temp.k('M2_t3') || ':answer:rechazada')).payload ->> 'answer'
               = 'rechazada',
-  '... terms 3 declined, terms 2 still in force; event 16 (rechazada) to the realizador');
+  '... terms 3 declined, terms 2 still in force; event 16 (rechazada, its own occurrence) to the realizador');
 -- Row 17: withdrawn.
 SELECT is(pg_temp.act('marta', 'M2', 'renegociar', pg_temp.reneg(pg_temp.cur_conds('M2'), pg_temp.cur_hitos('M2'))),
   'state=en_renegociacion', 'a third renegotiation (terms 4)');
@@ -879,6 +880,36 @@ SELECT ok((SELECT count(*) = 9 FROM public.diseno_notice n
                            WHERE n.event_type = 'diseno_renegociacion'
                              AND (n.payload ? 'reason' OR n.payload ? 'nivel_prometido' OR n.payload::text LIKE '%calendario%')),
   'event 16: five proposals to Lucía and four answers to Marta (aceptada twice, rechazada, no_puedo), each once; no reason or level in any');
+-- Row 13 then row 16 on the same terms: Lucía accepts while Bruno is still
+-- asked, then rejects them; the rejection keeps its own notice.
+SELECT is(ARRAY[pg_temp.act('marta', 'M2', 'renegociar', pg_temp.reneg(
+                  (SELECT jsonb_agg(CASE WHEN e ->> 'provider_id' = pg_temp.uid('bruno')::text
+                                         THEN jsonb_set(e, '{texto}', '"Revisar las pautas cada semana"') ELSE e END)
+                     FROM jsonb_array_elements(pg_temp.cur_conds('M2')) e),
+                  pg_temp.cur_hitos('M2'))),
+                pg_temp.act('lucia', 'M2', 'aceptar_renegociacion'),
+                pg_temp.act('lucia', 'M2', 'rechazar_renegociacion', '{"comment": "Mejor sigamos con lo acordado"}'::jsonb)],
+  ARRAY['state=en_renegociacion', 'state=en_renegociacion', 'state=prometida'],
+  'a sixth renegotiation (terms 7, Bruno asked again): Lucía accepts, so it waits for Bruno; then she rejects the same terms');
+SELECT ok((SELECT t.status = 'declined' AND t.terms_no = 7 FROM public.diseno_promesa_terms t
+            WHERE t.promesa_id = pg_temp.k('M2') AND t.terms_no = 7)
+          AND pg_temp.cur_t('M2') = pg_temp.k('M2_t6')
+          AND pg_temp.told('diseno_renegociacion',
+                           'reneg:' || (SELECT t.id FROM public.diseno_promesa_terms t
+                                         WHERE t.promesa_id = pg_temp.k('M2') AND t.terms_no = 7) || ':answer') = ARRAY['marta']
+          AND pg_temp.told('diseno_renegociacion',
+                           'reneg:' || (SELECT t.id FROM public.diseno_promesa_terms t
+                                         WHERE t.promesa_id = pg_temp.k('M2') AND t.terms_no = 7) || ':answer:rechazada')
+              = ARRAY['marta']
+          AND (pg_temp.nrow('diseno_renegociacion', 'marta',
+                            'reneg:' || (SELECT t.id FROM public.diseno_promesa_terms t
+                                          WHERE t.promesa_id = pg_temp.k('M2') AND t.terms_no = 7) || ':answer')).payload
+              @> '{"to": "realizador", "kind": "respuesta", "answer": "aceptada"}'::jsonb
+          AND (pg_temp.nrow('diseno_renegociacion', 'marta',
+                            'reneg:' || (SELECT t.id FROM public.diseno_promesa_terms t
+                                          WHERE t.promesa_id = pg_temp.k('M2') AND t.terms_no = 7) || ':answer:rechazada')).payload
+              @> '{"to": "realizador", "kind": "respuesta", "answer": "rechazada"}'::jsonb,
+  '... terms 7 declined, terms 6 still in force; event 16 to Marta twice, each with its own occurrence and payload: aceptada, then rechazada');
 
 -- ---------------------------------------------------------------------------
 -- 5. Disallowed states and the page (5)
@@ -898,7 +929,7 @@ SELECT is(ARRAY[pg_temp.act('marta', 'PP', 'renegociar', pg_temp.reneg(pg_temp.c
   ARRAY['55000:invalid_transition', '55000:invalid_transition', '55000:invalid_transition', '55000:invalid_transition',
         '55000:invalid_transition', '55000:invalid_transition', '55000:invalid_transition', '55000:invalid_transition'],
   'from «Propuesta» every realising act is refused');
-SELECT is(pg_temp.since('pp'), 0::bigint, '... writing nothing');
+SELECT is(pg_temp.since('pp'), 0::bigint, '... adding no history row, ledger row or avance');
 SELECT is(
   pg_temp.keys(pg_temp.view_as('marta', 'M1')),
   pg_temp.sorted(ARRAY['promesa_id', 'diseno_id', 'school_id', 'year', 'subject_kind', 'subject_label', 'state',

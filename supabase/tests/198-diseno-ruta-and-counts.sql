@@ -307,6 +307,21 @@ INSERT INTO public.schools (id, name) VALUES
   (919802, 'D27R Escuela El Maitén (pgTAP 198)')
 ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.diseno_school_switch (school_id, enabled) VALUES (919801, true), (919802, false);
+-- A database made from structure alone has none of the rows a migration wrote. This file reads the settings
+-- ruta_level_readers, combined_min_registros and combined_min_people at their built defaults (20261211100000)
+-- and changes two of them for a check, so it writes the nine setting rows as that migration does, each only when
+-- it is missing. On a database built from the migrations the rows are there and this writes nothing.
+INSERT INTO public.diseno_setting (key, value) VALUES
+  ('cargo_change_passes_promesas', 'true'::jsonb),
+  ('ruta_level_readers',           '"legado_readers"'::jsonb),
+  ('leaver_reads_before_delivery', 'true'::jsonb),
+  ('allow_sustain_consolidado',    'false'::jsonb),
+  ('collaborator_scope',           '"school"'::jsonb),
+  ('audience_reconocimientos',     'true'::jsonb),
+  ('single_directivo_contraparte', '"fne_named"'::jsonb),
+  ('combined_min_registros',       '3'::jsonb),
+  ('combined_min_people',          '3'::jsonb)
+ON CONFLICT (key) DO NOTHING;
 INSERT INTO public.generations (id, school_id, name) VALUES (pg_temp.k('gen'), 919801, 'D27R Generación (pgTAP 198)');
 INSERT INTO public.growth_communities (id, generation_id, school_id, name) VALUES
   (pg_temp.k('CL'), pg_temp.k('gen'), 919801, 'D27R Comunidad Aromos Norte'),

@@ -209,6 +209,21 @@ INSERT INTO public.schools (id, name) VALUES
   (919903, 'D27H Liceo Las Brisas (pgTAP 199)')
 ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.diseno_school_switch (school_id, enabled) VALUES (919901, true), (919902, false), (919903, true);
+-- A database made from structure alone has none of the rows a migration wrote. The functions this file calls
+-- read the settings at their built defaults (20261211100000), so it writes the nine setting rows as that
+-- migration does, each only when it is missing. On a database built from the migrations the rows are there and
+-- this writes nothing.
+INSERT INTO public.diseno_setting (key, value) VALUES
+  ('cargo_change_passes_promesas', 'true'::jsonb),
+  ('ruta_level_readers',           '"legado_readers"'::jsonb),
+  ('leaver_reads_before_delivery', 'true'::jsonb),
+  ('allow_sustain_consolidado',    'false'::jsonb),
+  ('collaborator_scope',           '"school"'::jsonb),
+  ('audience_reconocimientos',     'true'::jsonb),
+  ('single_directivo_contraparte', '"fne_named"'::jsonb),
+  ('combined_min_registros',       '3'::jsonb),
+  ('combined_min_people',          '3'::jsonb)
+ON CONFLICT (key) DO NOTHING;
 -- Two growth communities of school A: C1 (Marta, Carla; led by Lucía) and
 -- C2 (Diego; no leader). Elena's role and Rosa's leader role have no community.
 INSERT INTO public.growth_communities (id, school_id, name) VALUES

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /**
- * Diseño 2027, release 2: the page of one course's diseño (`/diseno/<id>`), tab «Legado» only. A legado (S5a),
- * no legado (S6a), and the same "not found" for every refusal (S25, S11a, S28). Invented people and ids; the
- * database answers and the viewer are fakes.
+ * Diseño 2027, release 2: the page of one course's diseño (`/diseno/<id>`), its tab «Legado» (`?vista=legado`). A
+ * legado (S5a), no legado (S6a), and the same "not found" for every refusal (S25, S11a, S28). Invented people and
+ * ids; the database answers and the viewer are fakes; the parts release 3 mounts (ruta, people, conversation) are
+ * fakes too, so the cases stay about the page.
  */
 import React from 'react';
 import { render, screen, within } from '@testing-library/react';
@@ -34,6 +35,9 @@ vi.mock('../../../components/gestor-nuevo/diseno/visor', () => ({
     <div data-testid="visor-falso" data-version={versionId} data-descarga={String(withDownload !== false)} />
   ),
 }));
+vi.mock('../../../components/gestor-nuevo/diseno/ruta/RutaCurso', () => ({ default: () => <div data-testid="ruta-falsa" /> }));
+vi.mock('../../../components/gestor-nuevo/diseno/personas/PersonasCurso', () => ({ default: () => <div data-testid="personas-falsas" /> }));
+vi.mock('../../../components/gestor-nuevo/diseno/conversacion/Conversacion', () => ({ default: () => <div data-testid="conversacion-falsa" /> }));
 
 import DisenoCursoPage, { getServerSideProps } from '../../../pages/diseno/[id]';
 import type { DisenoPage } from '../../../lib/diseno/reader';
@@ -55,12 +59,14 @@ const PAGE = {
 
 const session = { rpc: vi.fn(), from: vi.fn() };
 const service = { rpc: vi.fn(), from: vi.fn() };
-const contextFor = (id: unknown) => ({ params: { id } }) as any;
+const contextFor = (id: unknown, query: Record<string, unknown> = {}) => ({ params: { id }, query }) as any;
 
-async function propsFor(page: unknown): Promise<DisenoPage> {
+async function propsFor(page: unknown) {
   session.rpc.mockResolvedValue({ data: page, error: null });
-  const result = (await getServerSideProps(contextFor(DISENO_5A))) as { props: { page: DisenoPage } };
-  return result.props.page;
+  const result = (await getServerSideProps(contextFor(DISENO_5A, { vista: 'legado' }))) as {
+    props: React.ComponentProps<typeof DisenoCursoPage> & { page: DisenoPage };
+  };
+  return result.props;
 }
 
 beforeEach(() => {
@@ -102,7 +108,7 @@ describe('getServerSideProps', () => {
 
 describe('the page', () => {
   it('with a legado: the course, school, year, the person a cargo, «Lo deja», the informe and the viewer', async () => {
-    render(<DisenoCursoPage page={await propsFor(PAGE)} />);
+    render(<DisenoCursoPage {...await propsFor(PAGE)} />);
     expect(screen.getByRole('heading', { level: 1, name: '5° A' })).toBeInTheDocument();
     expect(screen.getByText('Diseño 2027')).toBeInTheDocument();
     expect(screen.getByText('A cargo: Marta Ríos · Colegio Los Aromos')).toBeInTheDocument();
@@ -118,31 +124,33 @@ describe('the page', () => {
   });
 
   it('a whole-course informe says «Todo el curso»; a person who keeps her course reads no «Lo deja»', async () => {
-    render(<DisenoCursoPage page={await propsFor({ ...PAGE, legado: { ...LEGADO, covers_whole_course: true, via_labels: [], informe_persons: [] } })} />);
+    render(<DisenoCursoPage {...await propsFor({ ...PAGE, legado: { ...LEGADO, covers_whole_course: true, via_labels: [], informe_persons: [] } })} />);
     expect(screen.getByText(/^Todo el curso · /)).toBeInTheDocument();
     expect(screen.queryByTestId('curso-legado-deja')).not.toBeInTheDocument();
   });
 
-  it('ONE tab, «Legado», and nothing that leads to what is not built', async () => {
-    const { container } = render(<DisenoCursoPage page={await propsFor(PAGE)} />);
-    const tabs = screen.getAllByRole('tab');
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Legado']);
-    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
-    for (const word of ['Promesas', 'Ruta', 'Personas', 'Conversación', 'Hacer una promesa', 'Agregar personas']) {
+  it('three tabs, «Legado» current, and nothing of release 4', async () => {
+    const { container } = render(<DisenoCursoPage {...await propsFor(PAGE)} />);
+    const tabs = within(screen.getByRole('navigation', { name: 'Secciones del diseño' })).getAllByRole('link');
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Promesas', 'Legado', 'Ruta']);
+    expect(tabs.map((tab) => tab.getAttribute('aria-current'))).toEqual([null, 'page', null]);
+    for (const word of ['Avance', 'avance', 'Renegociar', 'Reclamo', 'Reparación', 'Declarar', 'Cerrar el hito', 'cumplimiento', 'Satisfacción', 'Reconocimiento']) {
       expect(container.textContent).not.toContain(word);
     }
-    expect(container.querySelectorAll('a')).toHaveLength(0);
+    for (const link of Array.from(container.querySelectorAll('a'))) {
+      expect(link.getAttribute('href')).toMatch(new RegExp(`^/diseno/${DISENO_5A}(\\?vista=(legado|ruta))?$`));
+    }
   });
 
   it('without legado (S6a): «Este curso aún no tiene legado» and no viewer', async () => {
-    render(<DisenoCursoPage page={await propsFor({ ...PAGE, subject_label: '1° C', a_cargo_name: 'Diego Lara', legado: null })} />);
+    render(<DisenoCursoPage {...await propsFor({ ...PAGE, subject_label: '1° C', a_cargo_name: 'Diego Lara', legado: null })} />);
     expect(screen.getByRole('heading', { level: 1, name: '1° C' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Este curso aún no tiene legado' })).toBeInTheDocument();
     expect(screen.queryByTestId('visor-falso')).not.toBeInTheDocument();
   });
 
   it('several people leave it: «Lo dejan …»', async () => {
-    render(<DisenoCursoPage page={await propsFor({ ...PAGE, legado: { ...LEGADO, informe_persons: ['Ana Inventada', 'Tomás Vera'] } })} />);
+    render(<DisenoCursoPage {...await propsFor({ ...PAGE, legado: { ...LEGADO, informe_persons: ['Ana Inventada', 'Tomás Vera'] } })} />);
     expect(screen.getByTestId('curso-legado-deja')).toHaveTextContent('Lo dejan Ana Inventada y Tomás Vera, a cargo del 5° A en 2026');
   });
 });

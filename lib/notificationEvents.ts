@@ -240,7 +240,7 @@ export interface NotificationEventConfig {
  * 3. Optionally add a database template to override
  */
 
-/** A Diseño 2027 event of release 2, worded by `lib/diseno/notices/render.ts` (which words every one of them). */
+/** A Diseño 2027 event of release 2 or 3, worded by `lib/diseno/notices/render.ts` (which words every one of them). */
 function disenoLedgerEvent(eventType: string): NotificationEventConfig {
   return {
     defaultTitle: (d) => renderDisenoNotice(eventType, d)?.title ?? 'Diseño 2027',
@@ -870,6 +870,18 @@ export const NOTIFICATION_EVENTS: Record<string, NotificationEventConfig> = {
   diseno_sin_legado: disenoLedgerEvent('diseno_sin_legado'),
   diseno_informe_version: disenoLedgerEvent('diseno_informe_version'),
   diseno_informe_disponible: disenoLedgerEvent('diseno_informe_disponible'),
+
+  // Release 3, events 4, 5, 6, 7, 8, 9, 10, 11 (the reminder digest), 17 and 21: the same words as the dispatcher.
+  diseno_colaborador: disenoLedgerEvent('diseno_colaborador'),
+  diseno_comentario: disenoLedgerEvent('diseno_comentario'),
+  diseno_promesa_propuesta: disenoLedgerEvent('diseno_promesa_propuesta'),
+  diseno_condicion_pedida: disenoLedgerEvent('diseno_condicion_pedida'),
+  diseno_condicion_respondida: disenoLedgerEvent('diseno_condicion_respondida'),
+  diseno_promesa_devuelta: disenoLedgerEvent('diseno_promesa_devuelta'),
+  diseno_promesa_hecha: disenoLedgerEvent('diseno_promesa_hecha'),
+  diseno_recordatorios: disenoLedgerEvent('diseno_recordatorios'),
+  diseno_promesa_revocada: disenoLedgerEvent('diseno_promesa_revocada'),
+  diseno_contraparte: disenoLedgerEvent('diseno_contraparte'),
 };
 
 /**

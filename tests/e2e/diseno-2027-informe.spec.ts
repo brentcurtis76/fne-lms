@@ -48,6 +48,7 @@ import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { E2E_SCHOOL, E2E_SCHOOL_SECONDARY, E2E_USERS, ensureStorageState, type FixtureKey } from './helpers/auth';
+import { subjectShortLabel } from '../../lib/diseno/shared/courseName';
 
 const PRIMARY = E2E_SCHOOL.id;
 const SECONDARY = E2E_SCHOOL_SECONDARY.id;
@@ -70,6 +71,17 @@ const D27_API = '/api/school/diseno-2027';
 const CRON_PATH = '/api/cron/diseno-daily';
 const NOT_FOUND_BODY = { error: 'No encontrado' };
 const NOT_FOUND_TEXT = 'This page could not be found';
+
+/**
+ * The home's sentence under «Diseño 2027» (components/gestor-nuevo/diseno/DisenoInicio.tsx): release 3's for a
+ * person with a course a cargo (each card of «Mis cursos» gets its release 3 extras, `diseno_home_more()` lists the
+ * same diseños as `diseno_home()`), release 2's for a person with only «Mi informe 2026» and nothing of release 3.
+ */
+const HOME_SENTENCE = {
+  aCargo: 'Recibes el legado de tu curso y diseñas el año con quienes participan en él.',
+  soloInforme: 'El legado de los cursos que tienes a cargo en 2027 y tu informe 2026.',
+} as const;
+type HomeState = keyof typeof HOME_SENTENCE;
 
 const fileAddress = (versionId: string) => `/api/diseno/informes/${versionId}/archivo`;
 const textAddress = (versionId: string) => `/api/diseno/informes/${versionId}/texto`;
@@ -534,14 +546,19 @@ async function expectNoMenuEntry(page: Page): Promise<void> {
   await expectRouteNotFound(await page.request.get(MENU_API), `GET ${MENU_API}`);
 }
 
-/** Opens the home; the menu answer is 200 and «Diseño 2027» shows in the sidebar's «Gestor de Cambio» group. */
-async function openHome(page: Page): Promise<void> {
+/**
+ * Opens the home; the menu answer is 200 and «Diseño 2027» shows in the sidebar's «Gestor de Cambio» group. The
+ * sentence under the title is the one for the person's state (HOME_SENTENCE), and the other one is absent.
+ */
+async function openHome(page: Page, state: HomeState): Promise<void> {
   const menu = answer(page, MENU_API);
   const response = await page.goto(HOME_PATH);
   expect(response?.status(), `${HOME_PATH}`).toBe(200);
   expect((await menu).status(), `GET ${MENU_API} from the sidebar`).toBe(200);
   await expect(page.getByTestId('diseno-inicio')).toBeVisible();
-  await expect(page.getByText('El legado de los cursos que tienes a cargo en 2027 y tu informe 2026.', { exact: true })).toBeVisible();
+  const other: HomeState = state === 'aCargo' ? 'soloInforme' : 'aCargo';
+  await expect(page.getByText(HOME_SENTENCE[state], { exact: true })).toBeVisible();
+  await expect(page.getByText(HOME_SENTENCE[other], { exact: true })).toHaveCount(0);
   const entry = page.getByTestId('global-sidebar').locator(`a[href="${HOME_PATH}"]`);
   await expect(entry).toBeVisible();
   await expect(entry).toContainText('Diseño 2027');
@@ -1030,11 +1047,14 @@ test.describe('Diseño 2027, release 2: the informe and the legado', () => {
 
     // S6a: the person a cargo opens the diseño of a course without legado.
     const marta = await as(browser, 'inactiveConsultor');
-    await openHome(marta);
-    const card = marta.getByTestId('mis-cursos-item').filter({ hasText: `${diseno.label} · ${DESIGN_YEAR}` });
+    // Marta is a cargo of the course: release 3's sentence, and her card says the course as release 3's cards do.
+    await openHome(marta, 'aCargo');
+    const card = marta
+      .getByTestId('mis-cursos-item')
+      .filter({ hasText: `${subjectShortLabel(diseno.label, 'course')} · ${DESIGN_YEAR}` });
     await expect(card).toBeVisible();
     await expect(card.getByText('Aún sin legado', { exact: true })).toBeVisible();
-    const page = await marta.goto(`${HOME_PATH}/${diseno.id}`);
+    const page = await marta.goto(`${HOME_PATH}/${diseno.id}?vista=legado`);
     expect(page?.status()).toBe(200);
     await expect(marta.getByTestId('curso-sin-legado')).toBeVisible();
     await expect(marta.getByText('Este curso aún no tiene legado', { exact: true })).toBeVisible();
@@ -1301,20 +1321,24 @@ test.describe('Diseño 2027, release 2: the informe and the legado', () => {
     context.on('request', listen);
 
     // The home: «Diseño 2027» in the menu, «Mis cursos» with the course and its legado received.
-    await openHome(marta);
+    await openHome(marta, 'aCargo');
     await expect(marta.getByRole('heading', { name: 'Mis cursos', exact: true })).toBeVisible();
     await expect(marta.getByText('1 curso a tu cargo', { exact: true })).toBeVisible();
-    const card = marta.getByTestId('mis-cursos-item').filter({ hasText: `${diseno.label} · ${DESIGN_YEAR}` });
+    const card = marta
+      .getByTestId('mis-cursos-item')
+      .filter({ hasText: `${subjectShortLabel(diseno.label, 'course')} · ${DESIGN_YEAR}` });
     await expect(card.getByText('Legado recibido', { exact: true })).toBeVisible();
     await expect(marta.getByRole('heading', { name: 'Mi informe 2026', exact: true })).toHaveCount(0);
     await keepNextData(marta, HOME_PATH);
     await card.getByTestId('mis-cursos-abrir').click();
     await expect(marta).toHaveURL(new RegExp(`${HOME_PATH}/${diseno.id}$`));
+    await marta.getByTestId('curso-tab-legado').click();
+    await expect(marta).toHaveURL(new RegExp(`${HOME_PATH}/${diseno.id}\\?vista=legado$`));
 
-    // The course page: «Legado» the only tab, the PDF drawn inside the page.
-    const tabs = marta.getByRole('tablist', { name: 'Secciones del diseño' });
-    await expect(tabs.getByRole('tab')).toHaveCount(1);
-    await expect(tabs.getByRole('tab', { name: 'Legado', exact: true })).toHaveAttribute('aria-selected', 'true');
+    // The course page: three tabs as links, «Legado» the current one, the PDF drawn inside the page.
+    const tabs = marta.getByRole('navigation', { name: 'Secciones del diseño' });
+    await expect(tabs.getByRole('link')).toHaveCount(3);
+    await expect(tabs.getByRole('link', { name: 'Legado', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(marta.getByTestId('curso-legado-titulo')).toHaveText(TITLE_V1);
     await expect(marta.getByTestId('curso-legado-deja')).toHaveText(
       `Lo deja ${names.docente}, a cargo del ${informeLabel} en ${INFORME_YEAR}`
@@ -1366,23 +1390,27 @@ test.describe('Diseño 2027, release 2: the informe and the legado', () => {
     expect(inline.status()).toBe(200);
     keepHeaders('GET the file route', inline.headers());
 
-    // No link or button to promesas, rutas or people on these pages: the course page links only to its file.
-    for (const href of await marta.getByTestId('curso').locator('a[href]').evaluateAll((links) => links.map((a) => a.getAttribute('href') ?? ''))) {
+    // The legado itself shows nothing but the informe: no link or button to promesas, rutas or people, its one link
+    // the file. (The page around it has its tabs, «Hacer una promesa» and the aside: release 3's spec covers them.)
+    const legado = marta.getByTestId('curso-legado');
+    await expect(legado).toHaveCount(1);
+    for (const href of await legado.locator('a[href]').evaluateAll((links) => links.map((a) => a.getAttribute('href') ?? ''))) {
       expect(href).toMatch(/^\/api\/diseno\/informes\/[0-9a-f-]{36}\/archivo\?descargar=1$/);
     }
-    await expect(marta.getByTestId('curso').getByText(/promesa|ruta/i)).toHaveCount(0);
-    await expect(marta.getByTestId('curso').getByRole('button')).toHaveText(['Anterior', 'Siguiente']);
+    await expect(legado.getByText(/promesa|ruta/i)).toHaveCount(0);
+    await expect(legado.getByRole('button')).toHaveText(['Anterior', 'Siguiente']);
 
     // The phone: the course page with the viewer has no sideways scroll.
     const phone = await onPhone(browser, 'inactiveConsultor');
-    await phone.goto(`${HOME_PATH}/${diseno.id}`);
+    await phone.goto(`${HOME_PATH}/${diseno.id}?vista=legado`);
     await expect(phone.getByTestId('visor-pagina')).toHaveText('Página 1 de 1');
     await expectNoSideways(phone, 'the course page with the legado');
 
     // The informe's person (a cargo in 2026, of nothing in 2027): «Mi informe 2026» with «Leer» and «Descargar»,
     // and not found on the course's diseño.
     const docente = await as(browser, 'docente');
-    await openHome(docente);
+    // No course a cargo, no collaboration, nothing waiting: release 2's sentence.
+    await openHome(docente, 'soloInforme');
     await expect(docente.getByRole('heading', { name: 'Mis cursos', exact: true })).toHaveCount(0);
     await expect(docente.getByRole('heading', { name: 'Mi informe 2026', exact: true })).toBeVisible();
     const item = docente.getByTestId('mi-informe-item').filter({ hasText: TITLE_V1 });
@@ -1399,7 +1427,7 @@ test.describe('Diseño 2027, release 2: the informe and the legado', () => {
 
     // The assigned consultor reads the course's diseño and its legado (S19a).
     const consultor = await as(browser, 'consultorAssigned');
-    expect((await consultor.goto(`${HOME_PATH}/${diseno.id}`))?.status()).toBe(200);
+    expect((await consultor.goto(`${HOME_PATH}/${diseno.id}?vista=legado`))?.status()).toBe(200);
     await expect(consultor.getByTestId('curso-legado-titulo')).toHaveText(TITLE_V1);
     await expect(consultor.getByTestId('visor-pagina')).toHaveText('Página 1 de 1');
 
@@ -1478,7 +1506,7 @@ test.describe('Diseño 2027, release 2: the informe and the legado', () => {
 
     // The person a cargo now reads version 2.
     const marta = await as(browser, 'inactiveConsultor');
-    expect((await marta.goto(`${HOME_PATH}/${diseno.id}`))?.status()).toBe(200);
+    expect((await marta.goto(`${HOME_PATH}/${diseno.id}?vista=legado`))?.status()).toBe(200);
     await expect(marta.getByTestId('curso-legado-titulo')).toHaveText(TITLE_V2);
     await expect(marta.getByTestId('visor-descargar')).toHaveAttribute('href', `${fileAddress(courseLoad2.versionId)}?descargar=1`);
     await expect(marta.getByTestId('visor-pagina')).toHaveText('Página 1 de 1');
@@ -1505,7 +1533,7 @@ test.describe('Diseño 2027, release 2: the informe and the legado', () => {
     expect((await courseInforme(courseKey))!.current).toBeNull();
     expect((await marta.request.get(fileAddress(courseLoad2.versionId))).status(), 'the address of a moment ago').toBe(404);
     expect((await marta.request.get(`${fileAddress(courseLoad2.versionId)}?descargar=1`)).status()).toBe(404);
-    expect((await marta.goto(`${HOME_PATH}/${diseno.id}`))?.status()).toBe(200);
+    expect((await marta.goto(`${HOME_PATH}/${diseno.id}?vista=legado`))?.status()).toBe(200);
     await expect(marta.getByText('Este curso aún no tiene legado', { exact: true })).toBeVisible();
     await expect(marta.getByTestId('visor-pdf')).toHaveCount(0);
   });

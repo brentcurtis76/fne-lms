@@ -177,6 +177,7 @@ export const MANDATORY_SPECS = [
   // Contexto Transversal (prepare, assign, confirm), the consultor's reading, and a school that is off sees nothing.
   'tests/e2e/diseno-2027-ground.spec.ts',
   'tests/e2e/diseno-2027-informe.spec.ts',
+  'tests/e2e/diseno-2027-promesas.spec.ts',
 ];
 
 /** The JSON report nests suites; flatten to one entry per spec. */

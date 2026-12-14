@@ -36,7 +36,7 @@ vi.mock('../../../components/gestor-nuevo/diseno/visor', () => ({
 }));
 
 import DisenoInicioPage, { getServerSideProps } from '../../../pages/diseno/index';
-import type { DisenoHome } from '../../../lib/diseno/reader';
+import type { DisenoHomeFull } from '../../../lib/diseno/inicio/shapes';
 
 const DISENO_6B = '0a6b0000-0000-4000-8000-000000000001';
 const VERSION_6B = '0b6b0000-0000-4000-8000-000000000002';
@@ -55,13 +55,18 @@ const context = {} as any;
 const session = { rpc: vi.fn(), from: vi.fn() };
 const service = { rpc: vi.fn(), from: vi.fn() };
 
+/** Release 3's second read, empty: a person of release 2 with nothing new. */
+const MORE_EMPTY = { cursos: [], donde_colaboro: [], esperan: { promesas: [], comentarios: [] } };
+
 function arrange(home: unknown, error: unknown = null) {
-  session.rpc.mockResolvedValue({ data: home, error });
+  session.rpc.mockImplementation(async (name: string) =>
+    name === 'diseno_home_more' ? { data: MORE_EMPTY, error: null } : { data: home, error }
+  );
 }
 
-async function propsFor(home: unknown): Promise<DisenoHome> {
+async function propsFor(home: unknown): Promise<DisenoHomeFull> {
   arrange(home);
-  const result = (await getServerSideProps(context)) as { props: { home: DisenoHome } };
+  const result = (await getServerSideProps(context)) as { props: { home: DisenoHomeFull } };
   return result.props.home;
 }
 

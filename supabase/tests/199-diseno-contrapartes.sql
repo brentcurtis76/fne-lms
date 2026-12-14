@@ -320,7 +320,8 @@ SELECT pg_temp.reset_auth();
 -- A second leader of Marta's community.
 INSERT INTO public.user_roles (user_id, role_type, school_id, community_id, is_active)
 VALUES (pg_temp.uid('ines'), 'lider_comunidad', 919901, pg_temp.k('C1'), true);
-SELECT is(pg_temp.res('d5'), '-:choice_pending', 'a second leader: Marta must choose');
+SELECT ok(pg_temp.res('d5') = '-:choice_pending' AND (public.diseno_home_card_extra(pg_temp.k('d5')) ->> 'choice_pending')::boolean,
+  'S25: a second leader means the home card offers Marta a choice');
 SELECT pg_temp.as_user('marta');
 SELECT ok((v ->> 'must_choose')::boolean AND v -> 'contraparte_name' = 'null'::jsonb
           AND ARRAY(SELECT c ->> 'name' FROM jsonb_array_elements(v -> 'candidates') c ORDER BY c ->> 'name' COLLATE "C")
@@ -340,6 +341,7 @@ SELECT is(public.diseno_contraparte_choose(pg_temp.k('d5'), pg_temp.uid('lucia')
   'Marta chooses Lucía');
 SELECT pg_temp.reset_auth();
 SELECT ok(pg_temp.res('d5') = 'lucia:chosen'
+          AND NOT (public.diseno_home_card_extra(pg_temp.k('d5')) ->> 'choice_pending')::boolean
           AND (SELECT chosen_contraparte_id = pg_temp.uid('lucia') AND chosen_at IS NOT NULL
                  FROM public.diseno WHERE id = pg_temp.k('d5')),
   'the choice holds for the course');

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Button, Card, CardBody, EmptyState, PageHeader, TabLinks } from '../../ui/kit';
 import type { DisenoLegado, DisenoPage } from '../../../lib/diseno/reader';
-import { dayText, joinNames, momentText } from './archivo';
+import { dayText, joinNames, deliveryText } from './archivo';
 import VisorPdf from './visor';
 import RutaCurso from './ruta/RutaCurso';
 import PersonasCurso from './personas/PersonasCurso';
@@ -58,7 +58,7 @@ export interface LegadoLectorProps {
  */
 export function LegadoLector({ legado, subjectKind }: LegadoLectorProps) {
   const written = dayText(legado.writtenOn);
-  const delivered = momentText(legado.deliveredAt);
+  const delivered = deliveryText(legado.deliveredAt);
   const facts = [
     legado.coversWholeCourse ? 'Todo el curso' : legado.viaLabels.length > 0 ? `Vías: ${legado.viaLabels.join(', ')}` : null,
     legado.authors.length > 0 ? `Escrito por ${joinNames(legado.authors)}` : null,

@@ -184,7 +184,7 @@ describe('LegadoLector', () => {
     expect(alone.getByTestId('curso-legado-deja')).toHaveTextContent('Lo deja Tomás Vera, a cargo del 5° A en 2026');
     expect(alone.getByRole('heading', { level: 2, name: 'Informe del 5° A · 2026' })).toBeInTheDocument();
     expect(alone.getByText('Vías: Convivencia, Evaluación · Escrito por Rocío Inventada · Escrito el 2 de diciembre de 2026')).toBeInTheDocument();
-    expect(alone.getByText('Entregado el 11 de diciembre de 2026')).toBeInTheDocument();
+    expect(alone.getByText('Entregado el 11 de diciembre de 2026, 10:00')).toBeInTheDocument();
     expect(alone.getByTestId('visor-falso')).toHaveAttribute('data-version', LEGADO.versionId);
     cleanup();
 

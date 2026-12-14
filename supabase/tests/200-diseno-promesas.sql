@@ -490,6 +490,7 @@ SELECT is(
     'diseno_hito|forced_password_change_guard:*:f:{authenticated}',
     'diseno_promesa|diseno_promesa_read:r:t:{authenticated}',
     'diseno_promesa|forced_password_change_guard:*:f:{authenticated}',
+    'diseno_promesa_act|diseno_alert_private:r:f:{authenticated}',
     'diseno_promesa_act|diseno_promesa_act_read:r:t:{authenticated}',
     'diseno_promesa_act|forced_password_change_guard:*:f:{authenticated}',
     'diseno_promesa_terms|diseno_promesa_terms_read:r:t:{authenticated}',
@@ -497,7 +498,7 @@ SELECT is(
     'diseno_reminder_item|forced_password_change_guard:*:f:{authenticated}',
     'diseno_transition|diseno_transition_read:r:t:{authenticated}',
     'diseno_transition|forced_password_change_guard:*:f:{authenticated}']),
-  'one SELECT rule for authenticated per table (none for the reminder items) and the forced-password-change guard');
+  'one permissive SELECT rule per readable table, the alert restriction and the forced-password-change guard');
 SELECT is(
   pg_temp.sorted(ARRAY(SELECT format('%s:%s:%s', c.relname,
                                      CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE a.grantee::regrole::text END,

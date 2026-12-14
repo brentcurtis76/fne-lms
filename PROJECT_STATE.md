@@ -1,3 +1,9 @@
+## D27 review — 2026-12-14 · local corrections after release 4
+
+Branch `fix/d27-review` on `5b75aa933`. The two additive migrations narrow missed-condition exchanges to the parties, surface the current renegotiation reason, distinguish counterpart choices and support neutral return pages. Proposal success waits for the committed view. The existing FNE admin and director assignment rights remain in place. Consultant access stays read-only. No push or deployment.
+
+All 41 Diseño browser tests and 14,603 pgTAP tests passed locally. Vitest covered all 1,104 files with 28,705 tests passed and 19 existing skips. I finished in batches after a worker stalled. Four unrelated suites with fake timers used the node-fetch Response implementation in the test process to avoid a native stream hang. No test runner configuration changed. See [the review request](docs/planning/reviews/fase-d27-review-review-request.md) for scope, decisions and limits.
+
 ## D27-3 — Diseño 2027, release 3: making promesas (2026-12-12, built and proven locally on release 2's tip; not pushed)
 
 Branch `feat/d27-3-promesas` on release 2's tip (`4c8e9dc4`, which stands on main `26870498`, after pull request 241), 55 commits `8792f5e8` to `4cda44d0`. Record and reviewer notes: `docs/planning/reviews/diseno-2027-r3-review-request.md`. The fourth release of «Diseño 2027»: writing, proposing and making the promesas of 2027, the people around them, and the boards. It stands on release 2 and is proposed only after release 2 is live.

@@ -1,4 +1,6 @@
 import React from 'react';
+import VolverAlPanel from '@/components/gestor-nuevo/diseno/VolverAlPanel';
+import { returnOrNotFound, type ReturnProps } from '@/lib/diseno/returnToPanel';
 import type { GetServerSideProps } from 'next';
 import { createPagesServerClient } from '@supabase/auth-helpers-nextjs';
 import MainLayout from '../../components/layout/MainLayout';
@@ -11,30 +13,34 @@ import type { DisenoHomeFull } from '../../lib/diseno/inicio/shapes';
 /**
  * «Diseño 2027» (`/diseno`): the person's home. Release 2: «Mis cursos» and «Mi informe 2026»; release 3 adds
  * «Esperan tu respuesta», the cards' extras and «Donde colaboro». Read on the server with the person's own session
- * (`diseno_home()` and `diseno_home_more()`, through `readDisenoHomeFull`). A person with nothing on it (a school
- * that is off, a role lost, no course, no informe, nothing waiting, no diseño they collaborate in), anybody signed
- * out, and a failed read get "not found", like any unknown address of the component.
+ * (`diseno_home()` and `diseno_home_more()`, through `readDisenoHomeFull`). An empty home can offer a way back to
+ * Mi Panel after a task or assignment ends. This requires a current tie to an active school and a prior
+ * participation check. Otherwise the empty home, signed-out visitors and failed reads get "not found".
  */
 
 interface DisenoInicioProps {
   home: DisenoHomeFull;
 }
 
-export const getServerSideProps: GetServerSideProps<DisenoInicioProps> = async (context) => {
+export const getServerSideProps: GetServerSideProps<DisenoInicioProps | ReturnProps> = async (context) => {
   try {
     const viewer = await getServerSideUser(context);
     if (!viewer) return { notFound: true };
     const verdict = await getForcedPasswordChangeVerdict(createServiceRoleClient(), viewer.id);
     if (verdict !== 'allowed') return { notFound: true };
-    const result = await readDisenoHomeFull(createPagesServerClient(context));
-    if (result.kind !== 'ok' || isHomeEmpty(result.home)) return { notFound: true };
+    const client = createPagesServerClient(context);
+    const result = await readDisenoHomeFull(client);
+    if (result.kind !== 'ok') return { notFound: true };
+    if (isHomeEmpty(result.home)) return returnOrNotFound(client, null);
     return { props: { home: result.home } };
   } catch {
     return { notFound: true };
   }
 };
 
-export default function DisenoInicioPage({ home }: DisenoInicioProps) {
+export default function DisenoInicioPage(props: DisenoInicioProps | ReturnProps) {
+  if ('returnToPanel' in props) return <VolverAlPanel title="No tienes tareas pendientes en Diseño." />;
+  const { home } = props;
   return (
     <MainLayout currentPage="diseno-inicio" pageTitle="" breadcrumbs={DISENO_INICIO_CRUMBS}>
       <DisenoInicio home={home} />

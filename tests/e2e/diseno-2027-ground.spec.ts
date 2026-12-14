@@ -890,7 +890,9 @@ test.describe('Diseño 2027, release 1: the switch, the 2027 tab and «Legados»
       expect(year.confirmed_at).not.toBeNull();
       await expect(tab2027(directivo)).toHaveAccessibleName(TAB_CONFIRMED);
       await expect(panel).toHaveAccessibleName(TAB_CONFIRMED);
-      const date = await directivo.evaluate((iso) => new Date(iso).toLocaleDateString('es-CL'), year.confirmed_at!.toISOString());
+      const date = year.confirmed_at!.toLocaleDateString('es-CL', {
+        day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Santiago',
+      });
       await expect(panel.getByTestId('contexto-2027-aviso')).toHaveText(
         `La asignación 2027 quedó confirmada el ${date}. Nada cambió en 2026 ni en sus registros.`
       );

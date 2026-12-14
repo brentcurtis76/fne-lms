@@ -11,6 +11,7 @@
  *
  * Server only.
  */
+import { PROPOSAL_LEVELS_REQUIRED } from '../shared/levels';
 import type { NextApiResponse } from 'next';
 import { DISENO_NOT_FOUND_BODY } from '../switch';
 import { CANDIDATES_FAILED_SENTENCE, CONTRAPARTE_GENERAL_SENTENCE } from '../contrapartes/errors';
@@ -94,7 +95,7 @@ export const PROMESA_INVALID_SENTENCES: Readonly<Record<string, string>> = {
   condicion_required: 'Indica a qué condición respondes.',
   not_your_condicion: 'Esa condición no está a tu nombre en esta promesa.',
   condicion_not_pending: 'Ya respondiste esta condición.',
-  invalid_niveles: 'Para proponer, elige el nivel de partida y un nivel prometido más alto.',
+  invalid_niveles: PROPOSAL_LEVELS_REQUIRED,
   evidencia_required: 'Para proponer, escribe la evidencia: qué mostrará que lo lograste.',
   hito_required: 'Para proponer, agrega al menos un hito.',
   hito_incomplete: 'Para proponer, completa cada hito: nombre, mes de inicio, fecha de término y evidencia.',

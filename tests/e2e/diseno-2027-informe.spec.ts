@@ -1340,6 +1340,7 @@ test.describe('Diseño 2027, release 2: the informe and the legado', () => {
     await expect(tabs.getByRole('link')).toHaveCount(3);
     await expect(tabs.getByRole('link', { name: 'Legado', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(marta.getByTestId('curso-legado-titulo')).toHaveText(TITLE_V1);
+    await expect(marta.getByTestId('curso-legado')).toContainText(/Entregado el .*?, \d{2}:\d{2}/);
     await expect(marta.getByTestId('curso-legado-deja')).toHaveText(
       `Lo deja ${names.docente}, a cargo del ${informeLabel} en ${INFORME_YEAR}`
     );
@@ -1411,6 +1412,7 @@ test.describe('Diseño 2027, release 2: the informe and the legado', () => {
     const docente = await as(browser, 'docente');
     // No course a cargo, no collaboration, nothing waiting: release 2's sentence.
     await openHome(docente, 'soloInforme');
+    await expect(docente.getByTestId('mi-informe')).toContainText('Todo el curso');
     await expect(docente.getByRole('heading', { name: 'Mis cursos', exact: true })).toHaveCount(0);
     await expect(docente.getByRole('heading', { name: 'Mi informe 2026', exact: true })).toBeVisible();
     const item = docente.getByTestId('mi-informe-item').filter({ hasText: TITLE_V1 });

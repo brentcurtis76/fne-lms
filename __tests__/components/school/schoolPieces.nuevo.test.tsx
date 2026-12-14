@@ -384,7 +384,7 @@ describe('ViaResponsiblesSection, new look', () => {
     await settle();
     expect(screen.getByText('Registros del equipo directivo')).toBeInTheDocument();
     expect(screen.getByTestId('via-row-liderazgo')).toHaveTextContent('Sin responsable asignado');
-    expect(screen.getByTestId('via-row-liderazgo')).toHaveTextContent('1 template publicado');
+    expect(screen.getByTestId('via-row-liderazgo')).toHaveTextContent('1 plantilla publicada');
     expect(screen.getByTestId('via-row-proposito')).toHaveTextContent('Persona Inventada · persona@ejemplo.invalid');
     expect(screen.getByTestId('via-pending-proposito')).toHaveTextContent('· 1 pendiente de entregar');
     expect(screen.getByTestId('via-assign-liderazgo')).toHaveTextContent('Asignar');
@@ -457,7 +457,7 @@ describe('ViaResponsiblesSection, new look', () => {
     await settle();
     fireEvent.click(screen.getByTestId('via-resend-proposito'));
     await settle();
-    expect(screen.getByTestId('via-responsibles-notice')).toHaveTextContent('Propósito: Registros reenviados. No hay templates publicados en esta vía todavía.');
+    expect(screen.getByTestId('via-responsibles-notice')).toHaveTextContent('Propósito: Registros reenviados. No hay plantillas publicadas en esta vía todavía.');
     fireEvent.click(within(screen.getByTestId('via-responsibles-notice')).getByRole('button', { name: 'Cerrar' }));
     await settle();
     expect(screen.queryByTestId('via-responsibles-notice')).toBeNull();

@@ -38,6 +38,7 @@ export interface PromesaViewR4<C, H> {
   avances?: PromesaAvance[];
   /** Null unless the promesa is «En renegociación». */
   renegociacion?: PromesaRenegociacion<C, H> | null;
+  motivo_vigente?: string | null;
   terminos_anteriores?: PromesaTerminoAnterior[];
   // Part D2 (closing).
   cierre?: PromesaCierre | null;
@@ -59,6 +60,7 @@ export function readViewR4<C, H>(
   const out: PromesaViewR4<C, H> = {};
   if (hasKey(raw, 'avances')) out.avances = listOf(raw.avances, readAvance);
   if (hasKey(raw, 'renegociacion')) out.renegociacion = readRenegociacion(raw.renegociacion, condicion, hito);
+  if (hasKey(raw, 'motivo_vigente')) out.motivo_vigente = typeof raw.motivo_vigente === 'string' ? raw.motivo_vigente : null;
   if (hasKey(raw, 'terminos_anteriores')) out.terminos_anteriores = listOf(raw.terminos_anteriores, readTerminoAnterior);
   if (hasKey(raw, 'cierre')) out.cierre = readCierre(raw.cierre);
   if (hasKey(raw, 'reclamo')) out.reclamo = readReclamo(raw.reclamo);

@@ -1235,6 +1235,10 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
   test('S20 off: no board, no promesa page, no form, no menu entry and no route of release 3', async ({ browser }) => {
     test.setTimeout(TEST_TIMEOUT);
     expect(await switchStates()).toEqual({ [PRIMARY]: false, [SECONDARY]: false });
+    // Use a signed-in director of the other school as the unknown-page control.
+    const outsider = await as(browser, 'directivoSecondary');
+    await expectNotFound(outsider, promesaPath(randomUUID()));
+    await expectNotFound(outsider, HOME_PATH);
     // The course's real diseño when an earlier run opened it, else a made-up one: the answer is the same.
     const disenoId = (await existingDiseno(courseKey))?.id ?? randomUUID();
     for (const key of ['inactiveConsultor', 'directivo', 'consultorAssigned'] as const) {
@@ -1465,6 +1469,22 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
   }) => {
     test.setTimeout(LONG_TEST_TIMEOUT);
     const marta = await as(browser, 'inactiveConsultor');
+    // Two eligible leaders are a choice, not a missing appointment. Restore the no-leader fixture before drafting.
+    const leaders = [pid.lucia, pid.teresa];
+    try {
+      await sql(
+        `INSERT INTO public.user_roles (user_id, role_type, is_active, school_id, community_id)
+         SELECT id, 'lider_comunidad', true, $2, $3 FROM unnest($1::uuid[]) AS leader(id)`,
+        [leaders, PRIMARY, COMMUNITY_ONE]
+      );
+      expect((await marta.goto(HOME_PATH))?.status()).toBe(200);
+      await expect(marta.getByTestId('mis-cursos-contraparte').filter({ hasText: 'Abre el diseño para elegir tu contraparte.' }).first()).toBeVisible();
+    } finally {
+      await sql(
+        "DELETE FROM public.user_roles WHERE user_id = ANY($1::uuid[]) AND community_id = $2 AND role_type = 'lider_comunidad'",
+        [leaders, COMMUNITY_ONE]
+      );
+    }
     expect((await marta.goto(coursePath(diseno.id, 'ruta')))?.status()).toBe(200);
     const via = marta.locator(`[data-testid="ruta-via"][data-area="${rubric.area}"]`);
     const opener = via.getByTestId('ruta-via-abrir');
@@ -1567,6 +1587,12 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
       const row = page.locator(`[data-testid="colegio-fila"][data-diseno="${diseno.id}"]`);
       await expect(row.getByTestId('colegio-fila-promesas')).toContainText(drafts);
       await expect(page.getByTestId('colegio-tablero')).not.toContainText(practicas[0].practicaName);
+      await page.getByTestId('tab-contrapartes').click();
+      const assigned = page.locator(`[data-testid="contraparte-fila"][data-persona="${ids.marta}"]`);
+      await expect(assigned.getByTestId('contraparte-de')).toContainText(names.lucia);
+      for (const action of ['contraparte-cambiar', 'contraparte-quitar']) {
+        await expect(assigned.getByTestId(action)).toHaveCount(key === 'consultorAssigned' ? 0 : 1);
+      }
       await expectNotFound(page, promesaPath(p1));
       await expectRouteNotFound(await page.request.get(promesaApi(p1)), `${key}: GET the draft`);
       await expectRouteNotFound(await page.request.get(`${commentsApi(diseno.id)}?promesa=${p1}`), `${key}: the draft's comments`);
@@ -1711,6 +1737,10 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
     expect((await accepted).status()).toBe(200);
     await expect(lucia.getByTestId('promesa-aviso')).toHaveText('Aceptaste la promesa.');
     await expect(lucia.getByTestId('promesa-estado')).toContainText('Propuesta');
+    expect((await lucia.goto(HOME_PATH))?.status()).toBe(200);
+    await expect(lucia.getByTestId('diseno-volver')).toContainText('No tienes tareas pendientes');
+    await expect(lucia.getByTestId('diseno-ir-panel')).toHaveAttribute('href', '/dashboard');
+    await expect(lucia.getByTestId('esperan-promesa')).toHaveCount(0);
     expect((await promesaRow(p1))?.state).toBe('propuesta');
 
     // Raúl answers «Cuenta conmigo»: still «Propuesta», Teresa has not answered.
@@ -1831,6 +1861,10 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
     await expectNotFound(carla, coursePath(diseno.id, 'legado'));
     expect((await carla.request.get(fileAddress(informe!.versionId))).status(), 'Carla: the legado\'s file').toBe(404);
 
+    expect((await carla.goto(COMUNIDAD_PATH))?.status()).toBe(200);
+    await expect(carla.getByTestId('comunidad-tablero')).toBeVisible();
+    await expect(carla.getByTestId('tab-informe')).toHaveCount(0);
+
     // The overseers read it now.
     for (const key of ['directivo', 'consultorAssigned', 'admin'] as const) {
       const page = await as(browser, key);
@@ -1840,7 +1874,7 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
     }
 
     // Another community, the other school: nothing, by any address.
-    for (const key of ['diego', 'hugo', 'consultorOtherSchool'] as const) {
+    for (const key of ['diego', 'hugo', 'directivoSecondary', 'consultorOtherSchool'] as const) {
       const page = await as(browser, key);
       for (const promesa of [p1, p2]) {
         await expectNotFound(page, promesaPath(promesa));
@@ -1857,6 +1891,7 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
     );
     const lucia = await as(browser, 'lucia');
     expect((await lucia.goto(COMUNIDAD_PATH))?.status()).toBe(200);
+    await expect(lucia.getByTestId('tab-informe')).toBeVisible();
     const board = lucia.getByTestId('comunidad-tablero');
     await expect(board).toBeVisible();
     // One open promesa per práctica: exactly one «Prometida» row for each (an earlier run's revoked ones may be listed).

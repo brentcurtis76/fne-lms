@@ -1,4 +1,6 @@
 import React from 'react';
+import VolverAlPanel from '@/components/gestor-nuevo/diseno/VolverAlPanel';
+import { returnOrNotFound, type ReturnProps } from '@/lib/diseno/returnToPanel';
 import type { GetServerSideProps } from 'next';
 import { createPagesServerClient } from '@supabase/auth-helpers-nextjs';
 import MainLayout from '../../../../components/layout/MainLayout';
@@ -16,8 +18,9 @@ import { subjectShortLabel } from '../../../../lib/diseno/shared';
  *
  * Read on the server with the person's own session: `diseno_promesa_form` first, which answers the person a cargo
  * of the diseño only (anybody else, a wrong id, a school switched off: nothing), then `diseno_page` (the year, the
- * course and its legado, which the form shows beside it) and, when editing, `diseno_promesa_view`. Every refusal,
- * a malformed id, anybody signed out and a failed read get the same "not found" as a wrong address. A promesa of
+ * course and its legado, which the form shows beside it) and, when editing, `diseno_promesa_view`. A verified former
+ * owner may get a neutral return link when the form is denied. Other denials, disabled schools, invalid ids,
+ * signed-out visits and failed reads get "not found". A promesa of
  * this diseño in any other state, or one the person may read but not edit, sends the person to its own page.
  */
 
@@ -35,7 +38,7 @@ interface NuevaPromesaProps {
 const first = (value: string | string[] | undefined): string | undefined => (Array.isArray(value) ? value[0] : value);
 const EDITABLE: readonly string[] = ['borrador', 'devuelta'];
 
-export const getServerSideProps: GetServerSideProps<NuevaPromesaProps> = async (context) => {
+export const getServerSideProps: GetServerSideProps<NuevaPromesaProps | ReturnProps> = async (context) => {
   try {
     const disenoId = parseDisenoId(context.params?.id);
     if (!disenoId) return { notFound: true };
@@ -50,6 +53,7 @@ export const getServerSideProps: GetServerSideProps<NuevaPromesaProps> = async (
 
     const session = createPagesServerClient(context);
     const formRead = await readPromesaForm(session, disenoId);
+    if (formRead.kind === 'not_found') return returnOrNotFound(session, disenoId);
     if (formRead.kind !== 'ok') return { notFound: true };
     const form = readFormData(formRead.answer);
     if (!form || form.diseno_id !== disenoId) return { notFound: true };
@@ -95,7 +99,8 @@ function nuevaCrumbs(props: Pick<NuevaPromesaProps, 'disenoId' | 'year' | 'subje
   ];
 }
 
-export default function NuevaPromesaPage(props: NuevaPromesaProps) {
+export default function NuevaPromesaPage(props: NuevaPromesaProps | ReturnProps) {
+  if ('returnToPanel' in props) return <VolverAlPanel title="Ya no puedes editar este diseño." />;
   return (
     <MainLayout currentPage="diseno-curso" pageTitle="" breadcrumbs={nuevaCrumbs(props)}>
       <FormularioPromesa key={`${props.disenoId}:${props.view?.promesa_id ?? 'nueva'}:${props.practicaInicial ?? ''}`} {...props} />

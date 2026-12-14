@@ -63,7 +63,7 @@ export const COMBINED_PDF_TITLES: Readonly<Record<CombinedScope, string>> = {
 
 const NOTICE_SUBJECT: Readonly<Record<CombinedScope, string>> = {
   colegio: 'del colegio',
-  comunidad: 'de la comunidad',
+  comunidad: 'de tu comunidad',
 };
 
 const FILE_STEMS: Readonly<Record<CombinedScope, string>> = {

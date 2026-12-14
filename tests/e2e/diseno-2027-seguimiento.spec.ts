@@ -1618,7 +1618,7 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     await expect(lucia.getByTestId('renegociacion-propuesta')).toHaveCount(0);
     expect(await promesaRow(p1)).toMatchObject({ state: 'prometida', fecha: '2027-11-26' });
     expect((await renegotiationStatuses(p1)).find((t) => t.id === t3)?.status).toBe('declined');
-    const refused = await noticeFor('event 16 refused to Marta', (r) => r.event_no === 16 && r.occurrence === `reneg:${t3}:answer` && r.recipient === ids.marta);
+    const refused = await noticeFor('event 16 refused to Marta', (r) => r.event_no === 16 && r.occurrence === `reneg:${t3}:answer:rechazada` && r.recipient === ids.marta);
     expect(await bellTitle(ids.marta, refused.idempotency_key)).toBe(`${names.lucia} respondió a tu renegociación`);
 
     // Round 4: Marta withdraws it through its confirmation; nobody is told.
@@ -1642,9 +1642,11 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     test.setTimeout(LONGEST_TEST_TIMEOUT);
     const marta = await as(browser, 'inactiveConsultor');
     await openPromesa(marta, p1);
-    // With the second hito open the view does not offer «Declarar cumplimiento»: the page draws no such button.
+    // With the second hito open the view does not offer «Declarar cumplimiento»: the page draws the button disabled,
+    // with its reason (PromesaPagina `cumplimientoEspera`: the person a cargo, «Prometida», a hito not «Cerrado»).
     await expect(marta.getByTestId('seguimiento-hito').filter({ hasText: HITO_DOS })).toHaveAttribute('data-state', 'pendiente');
-    await expect(marta.getByTestId('acto-declarar-cumplimiento')).toHaveCount(0);
+    await expect(marta.getByTestId('acto-declarar-cumplimiento')).toBeDisabled();
+    await expect(marta.getByTestId('declarar-cumplimiento-motivo')).toHaveText('Disponible cuando cierres tus hitos');
     await expect(marta.getByTestId('acto-avance')).toBeVisible();
 
     // The second hito: declared by Marta, closed by Lucía through its pop-up.
@@ -2025,9 +2027,11 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     test.setTimeout(LONG_TEST_TIMEOUT);
     const marta = await as(browser, 'inactiveConsultor');
     await openPromesa(marta, p3);
-    // The person a cargo's acts on a «Prometida» promesa with an open hito, and nothing else.
+    // The person a cargo's acts on a «Prometida» promesa with an open hito, and nothing else; «Declarar cumplimiento»
+    // is drawn disabled while the hito is open (PromesaPagina `cumplimientoEspera`) and opens nothing.
     const acts = await marta.getByTestId('promesa-actos').getByRole('button').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-testid')));
-    expect(acts.sort()).toEqual(['acto-avance', 'acto-claustro', 'acto-renegociar', 'acto-revocar']);
+    expect(acts.sort()).toEqual(['acto-avance', 'acto-claustro', 'acto-declarar-cumplimiento', 'acto-renegociar', 'acto-revocar']);
+    await expect(marta.getByTestId('acto-declarar-cumplimiento')).toBeDisabled();
     for (const [button, dialogId] of [
       ['acto-avance', 'avance-dialogo'],
       ['acto-renegociar', 'renegociar-dialogo'],

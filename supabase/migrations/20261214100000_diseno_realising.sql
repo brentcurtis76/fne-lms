@@ -1450,7 +1450,11 @@ BEGIN
 
   -- Event 22, once per change: the new person, the earlier person, the
   -- contraparte, the collaborators. The actor is never told (the ledger skips
-  -- them) and nobody twice (the ledger's key).
+  -- them) and nobody twice (the ledger's key). The earlier person's link is
+  -- the Diseño 2027 home only while that home still has something of theirs
+  -- after the change (diseno_home_has_anything_for, the menu's rule: an empty
+  -- home is not found); else the platform's start page, the address behind
+  -- the sidebar's «Mi Panel».
   v_base := public.diseno_people_payload(v_did, v_actor)
             || jsonb_build_object('new_name', left(v_new.person_name, 200),
                                   'earlier_name', left(v_old.person_name, 200));
@@ -1463,7 +1467,11 @@ BEGIN
   IF v_old.person_id IS NOT NULL THEN
     PERFORM public.diseno_notice_enqueue(
       p_school_id, 22::smallint, 'diseno_cambio_a_cargo', v_occ, v_old.person_id, 'notice_email',
-      'former_a_cargo', v_old.id::text, v_base || jsonb_build_object('to', 'anterior', 'path', '/diseno'), false);
+      'former_a_cargo', v_old.id::text,
+      v_base || jsonb_build_object('to', 'anterior',
+                                   'path', CASE WHEN public.diseno_home_has_anything_for(v_old.person_id)
+                                                THEN '/diseno' ELSE '/dashboard' END),
+      false);
   END IF;
   v_cp := public.diseno_resolve_contraparte(v_did);
   IF v_cp IS NOT NULL AND v_cp IS DISTINCT FROM v_new.person_id THEN
@@ -1488,7 +1496,7 @@ END;
 $$;
 
 COMMENT ON FUNCTION public.diseno_on_cargo_change(integer, smallint, uuid, text) IS
-  'Diseño 2027, internal (row 29 of the state table): called by diseno_on_ground_change after the ensure step of an assignment in a confirmed year. Acts only when the subject''s earlier assignment ended replaced in this very transaction (the pair named by the assign act''s ground log row) by another person, in a switched-on school, and the subject has a diseño. Locks the diseño row and then its promesa rows in id order. Each open promesa (borrador, propuesta, devuelta, prometida, en_renegociacion, cumplimiento_declarado, en_reclamo): with the setting cargo_change_passes_promesas true it passes to the new person in its state (revision + 1, history row cambio_a_cargo, kind system, detail {from_name, to_name, assignment_id}); with the setting false a promesa already made (prometida, en_renegociacion, cumplimiento_declarado, en_reclamo) becomes revocada, frozen to the earlier person (key, live link, name, communities now), its open renegotiation abandoned, history comment «Cambió la persona a cargo del curso», while one not yet made passes as with true. The stored and the chosen contraparte are left as they are. Then event 22 once (diseno_cambio_a_cargo, cargo:<new assignment id>): the new person (notice_email, a_cargo, the diseño), the earlier person (notice_email, former_a_cargo, the ended assignment), the contraparte resolved now (notice_email, legado_reader, the diseño), the active collaborators (notice, collaborator, the diseño); payload diseno_people_payload + to (nueva, anterior, contraparte, collaborator), new_name, earlier_name, path. No API role may call it.';
+  'Diseño 2027, internal (row 29 of the state table): called by diseno_on_ground_change after the ensure step of an assignment in a confirmed year. Acts only when the subject''s earlier assignment ended replaced in this very transaction (the pair named by the assign act''s ground log row) by another person, in a switched-on school, and the subject has a diseño. Locks the diseño row and then its promesa rows in id order. Each open promesa (borrador, propuesta, devuelta, prometida, en_renegociacion, cumplimiento_declarado, en_reclamo): with the setting cargo_change_passes_promesas true it passes to the new person in its state (revision + 1, history row cambio_a_cargo, kind system, detail {from_name, to_name, assignment_id}); with the setting false a promesa already made (prometida, en_renegociacion, cumplimiento_declarado, en_reclamo) becomes revocada, frozen to the earlier person (key, live link, name, communities now), its open renegotiation abandoned, history comment «Cambió la persona a cargo del curso», while one not yet made passes as with true. The stored and the chosen contraparte are left as they are. Then event 22 once (diseno_cambio_a_cargo, cargo:<new assignment id>): the new person (notice_email, a_cargo, the diseño), the earlier person (notice_email, former_a_cargo, the ended assignment), the contraparte resolved now (notice_email, legado_reader, the diseño), the active collaborators (notice, collaborator, the diseño); payload diseno_people_payload + to (nueva, anterior, contraparte, collaborator), new_name, earlier_name, path (the diseño''s page, except the earlier person''s: /diseno while diseno_home_has_anything_for still holds for them after the change, else /dashboard, the platform''s start page). No API role may call it.';
 
 REVOKE ALL ON FUNCTION public.diseno_on_cargo_change(integer, smallint, uuid, text) FROM PUBLIC, anon, authenticated, service_role;
 

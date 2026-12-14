@@ -27,7 +27,7 @@
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap;
-SELECT plan(136);
+SELECT plan(139);
 
 CREATE TEMP TABLE ids (p text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO anon, authenticated, service_role;
@@ -1049,7 +1049,7 @@ SELECT ok((SELECT count(*) = 1 FROM public.diseno_notice n
   '... a second run writes no second row that day; the row may be sent');
 
 -- ---------------------------------------------------------------------------
--- 7. Row 29: the change of the person a cargo (10)
+-- 7. Row 29: the change of the person a cargo (13)
 -- ---------------------------------------------------------------------------
 CREATE TEMP TABLE before29 ON COMMIT DROP AS
   SELECT p.id, p.state, p.revision FROM public.diseno_promesa p WHERE p.diseno_id IN (pg_temp.k('d5'), pg_temp.k('d1C'));
@@ -1080,9 +1080,12 @@ SELECT is((SELECT string_agg(i.p || '=' || (n.payload ->> 'to') || '/' || n.enti
             WHERE n.event_type = 'diseno_cambio_a_cargo' AND n.occurrence = 'cargo:' || pg_temp.k('asgT')
               AND i.p IN ('irene', 'marta', 'tomas')),
   'irene=collaborator/collaborator/notice/' || '/diseno/' || pg_temp.k('d5')
-  || ',marta=anterior/former_a_cargo/notice_email//diseno'
+  || ',marta=anterior/former_a_cargo/notice_email//dashboard'
   || ',tomas=nueva/a_cargo/notice_email//diseno/' || pg_temp.k('d5'),
-  '... each with its part, entitlement, channel and path');
+  '... each with its part, entitlement, channel and path; Marta, with nothing of Diseño 2027 left, is sent to the start page');
+SELECT ok(NOT public.diseno_home_has_anything_for(pg_temp.uid('marta'))
+          AND public.diseno_home_has_anything_for(pg_temp.uid('tomas')),
+  '... because her Diseño 2027 home is now empty (not found), while Tomás''s has the course');
 SELECT ok((pg_temp.nrow('diseno_cambio_a_cargo', 'marta', 'cargo:%')).entitlement_ref = pg_temp.k('asgM')::text
           AND (pg_temp.nrow('diseno_cambio_a_cargo', 'marta', 'cargo:%')).payload ->> 'new_name' = 'Tomás Vera'
           AND (pg_temp.nrow('diseno_cambio_a_cargo', 'marta', 'cargo:%')).payload ->> 'earlier_name' = 'Marta Ríos'
@@ -1096,6 +1099,9 @@ SELECT is(ARRAY[pg_temp.act('tomas', 'M1', 'avance', '{"texto": "Retomo el traba
   ARRAY['state=prometida', '55000:invalid_transition'],
   '... Tomás now acts as the realizador; Marta no longer does');
 UPDATE public.diseno_setting SET value = 'false'::jsonb WHERE key = 'cargo_change_passes_promesas';
+-- Diego keeps a part after the change: he collaborates on the 5 BASICO A.
+INSERT INTO public.diseno_collaborator (diseno_id, school_id, year, person_id, person_name, added_by, added_by_name)
+VALUES (pg_temp.k('d5'), 920301, 2027, pg_temp.uid('diego'), 'Diego Lara', pg_temp.uid('tomas'), 'Tomás Vera');
 INSERT INTO k SELECT 'asgD', a.id FROM public.diseno_assignment a WHERE a.course_year_id = pg_temp.k('1C') AND a.is_active;
 SELECT is(pg_temp.q('ana', format('SELECT public.diseno_assign(%L, %L, NULL, %L)::text',
                                   pg_temp.k('SYA'), pg_temp.k('1C'), pg_temp.uid('carla'))) LIKE 'ERR:%',
@@ -1124,6 +1130,16 @@ SELECT is(pg_temp.told('diseno_cambio_a_cargo', 'cargo:' || pg_temp.k('asgC')),
                  || ARRAY(SELECT i.p FROM ids i WHERE i.id = public.diseno_resolve_contraparte(pg_temp.k('d1C'))
                                                   AND i.p NOT IN ('carla', 'diego'))),
   '... event 22 once: Carla, Diego and the contraparte resolved now');
+SELECT is((SELECT string_agg(i.p || '=' || (n.payload ->> 'to') || '/' || n.entitlement || '/' || (n.payload ->> 'path'),
+                             ',' ORDER BY i.p)
+             FROM public.diseno_notice n JOIN ids i ON i.id = n.recipient_id
+            WHERE n.event_type = 'diseno_cambio_a_cargo' AND n.occurrence = 'cargo:' || pg_temp.k('asgC')
+              AND i.p IN ('carla', 'diego')),
+  'carla=nueva/a_cargo//diseno/' || pg_temp.k('d1C') || ',diego=anterior/former_a_cargo//diseno',
+  '... Diego, who still collaborates on another course, keeps the link to the Diseño 2027 home');
+SELECT ok(public.diseno_home_has_anything_for(pg_temp.uid('diego'))
+          AND public.diseno_notice_check((pg_temp.nrow('diseno_cambio_a_cargo', 'diego', 'cargo:%')).id) = 'send',
+  '... his home still has that collaboration; his notice is sent');
 UPDATE public.diseno_setting SET value = 'true'::jsonb WHERE key = 'cargo_change_passes_promesas';
 
 -- ---------------------------------------------------------------------------

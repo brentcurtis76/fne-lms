@@ -9,7 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NOTIFICATION_CATALOG, buildNotificationUrl, resolveNotificationSource } from '../../../lib/notifications/catalog';
 import { NOTIFICATION_EVENTS } from '../../../lib/notificationEvents';
-import { DISENO_RELEASE_4_EVENTS, fechaText, renderDisenoNotice } from '../../../lib/diseno/notices/render';
+import { DISENO_RELEASE_4_EVENTS, PLATFORM_START_PATH, fechaText, renderDisenoNotice } from '../../../lib/diseno/notices/render';
 import { DISENO_KNOWN_EVENT_TYPES } from '../../../lib/diseno/notices/dispatch';
 import { buildNotificationEmail, platformPath } from '../../../lib/email/notifications';
 import { getAppBaseUrl } from '../../../lib/utils/app-url';
@@ -318,8 +318,30 @@ describe('the words, per event and recipient (PRD 10 rows 12 to 16, 18 to 20 and
     );
   });
 
-  it('the earlier person a cargo always gets the home, whatever the payload says', () => {
+  it('the earlier person a cargo gets the home, never the diseño, whatever the payload says', () => {
     expect(renderDisenoNotice('diseno_cambio_a_cargo', { ...PAYLOADS.e22Anterior, path: `/diseno/${D}` })!.relatedUrl).toBe('/diseno');
+    for (const path of [undefined, null, 42, '/admin', '/dashboard/', '/dashboard?x=1', ' /dashboard', 'https://genera.ejemplo.test/dashboard']) {
+      expect(renderDisenoNotice('diseno_cambio_a_cargo', { ...PAYLOADS.e22Anterior, path })!.relatedUrl).toBe('/diseno');
+    }
+  });
+
+  it('the earlier person a cargo with nothing of Diseño 2027 left gets the platform\'s start page, with the same words', () => {
+    const rendered = renderDisenoNotice('diseno_cambio_a_cargo', { ...PAYLOADS.e22Anterior, path: '/dashboard' })!;
+    expect(rendered).toEqual({ ...EXPECTED.e22Anterior, relatedUrl: '/dashboard' });
+    expect(PLATFORM_START_PATH).toBe('/dashboard');
+    expect(platformPath(rendered.relatedUrl)).toBe('/dashboard');
+    expect(everyRenderedForm('diseno_cambio_a_cargo', { ...PAYLOADS.e22Anterior, path: '/dashboard' })).toContain(
+      'https://genera.ejemplo.test/dashboard'
+    );
+  });
+
+  it('only the earlier person\'s notice may lead to the start page: every other recipient of event 22 keeps its link', () => {
+    for (const form of ['e22Nueva', 'e22Contraparte', 'e22Collaborator'] as const) {
+      expect(renderDisenoNotice('diseno_cambio_a_cargo', { ...PAYLOADS[form], path: '/dashboard' })!.relatedUrl).toBe('/diseno');
+    }
+    expect(renderDisenoNotice('diseno_cambio_a_cargo', { ...PAYLOADS.e22Anterior, to: 'otro', path: '/dashboard' })!.relatedUrl).toBe(
+      '/diseno'
+    );
   });
 });
 

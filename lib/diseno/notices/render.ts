@@ -128,6 +128,11 @@ export const DISENO_RELEASE_2_EVENTS = [
 /** Where a release 2 notice leads when its payload names no page this code accepts. */
 export const DISENO_HOME_PATH = '/diseno';
 const DISENO_LEGADOS_PATH = '/diseno/legados';
+/**
+ * The platform's start page for a signed-in person (the sidebar's «Mi Panel»). Only event 22's notice to the earlier
+ * person a cargo may lead there, when the database wrote it because nothing of Diseño 2027 is left to them.
+ */
+export const PLATFORM_START_PATH = '/dashboard';
 const DISENO_PATH = /^\/diseno\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** Release 3: one promesa's page, as the database writes it (`/diseno/promesas/<uuid>`, lower case, nothing after). */
 const PROMESA_PATH = /^\/diseno\/promesas\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -1076,8 +1081,9 @@ function reclamo(data: Record<string, unknown>): RenderedDisenoNotice {
 
 /**
  * Event 22 (`diseno_cambio_a_cargo`). `to: nueva`: «Ahora estás a cargo del Diseño 2027 del [curso]» (PRD 10);
- * `to: anterior`: «Ya no estás a cargo del Diseño 2027 del [curso]», always to the home (the person no longer opens
- * the diseño); `to: contraparte` and `to: collaborator`: «[Nombre] está ahora a cargo del Diseño 2027 del [curso]».
+ * `to: anterior`: «Ya no estás a cargo del Diseño 2027 del [curso]», to the home (the person no longer opens the
+ * diseño), or to the platform's start page when the database wrote exactly that (the home has nothing left of
+ * theirs, so it would be not found); never to the diseño; `to: contraparte` and `to: collaborator`: «[Nombre] está ahora a cargo del Diseño 2027 del [curso]».
  * Never says whether the open promesas passed or were revoked: the page shows what happened.
  */
 function cambioACargo(data: Record<string, unknown>): RenderedDisenoNotice {
@@ -1100,7 +1106,7 @@ function cambioACargo(data: Record<string, unknown>): RenderedDisenoNotice {
     return notice(
       `Ya no estás a cargo del ${dis}`,
       `${nueva ? `Desde ahora ${nueva} está a cargo` : 'Desde ahora otra persona está a cargo'} del ${dis} ${where}: la historia de sus promesas guarda con tu nombre lo que hiciste.`,
-      DISENO_HOME_PATH
+      own(data, 'path') === PLATFORM_START_PATH ? PLATFORM_START_PATH : DISENO_HOME_PATH
     );
   }
   const title = nueva ? `${nueva} está ahora a cargo del ${dis}` : `Cambió la persona a cargo del ${dis}`;

@@ -157,6 +157,19 @@ describe('the save and the creation', () => {
     }
   });
 
+  it('fields: a text holding a NUL character (U+0000) is refused as a value of the wrong kind, never sent on', () => {
+    for (const key of ['practica_key', 'fecha', 'evidencia', 'en_apoyo_de']) {
+      expect(parsePromesaFields({ [key]: 'a\u0000b' }), key).toBeNull();
+      expect(parsePromesaFields({ [key]: 3 }), key).toBeNull();
+      expect(parseCreateBody({ fields: { [key]: 'a\u0000b' } }), key).toEqual({ ok: false, reason: 'body' });
+      expect(parseSaveBody({ expectedState: 'borrador', expectedRevision: 2, fields: { [key]: 'a\u0000b' } }), key).toEqual({
+        ok: false,
+        reason: 'body',
+      });
+    }
+    expect(parsePromesaFields({ fecha: null, evidencia: null, en_apoyo_de: null })).toEqual({ fecha: null, evidencia: null, en_apoyo_de: null });
+  });
+
   it('creation: { fields } only', () => {
     expect(parseCreateBody({ fields: { practica_key: 'ev-1-1' } })).toEqual({ ok: true, value: { practica_key: 'ev-1-1' } });
     for (const body of [undefined, null, {}, { fields: { practica_key: 'ev-1-1' }, expectedRevision: 0 }, { practica_key: 'ev-1-1' }]) {

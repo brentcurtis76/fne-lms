@@ -55,6 +55,14 @@ describe('parseCommentText', () => {
     expect(parseCommentText('🙂'.repeat(4001)).ok).toBe(false);
   });
 
+  it('a text holding a NUL character (U+0000) is refused as a value that is not a string, never stripped', () => {
+    for (const raw of ['a\u0000b', '\u0000', ' hola\u0000 ']) {
+      expect(parseCommentText(raw)).toEqual({ ok: false, sentence: BODY_REQUIRED_SENTENCE });
+    }
+    expect(parseEditBody({ body: 'a\u0000b' })).toEqual({ ok: false, sentence: BODY_REQUIRED_SENTENCE });
+    expect(parseWriteBody({ body: 'a\u0000b' })).toEqual({ ok: false, sentence: BODY_REQUIRED_SENTENCE });
+  });
+
   it('parseEditBody reads { body }', () => {
     expect(parseEditBody({ body: ' nuevo ' })).toEqual({ ok: true, value: 'nuevo' });
     expect(parseEditBody('nuevo')).toEqual({ ok: false, sentence: BODY_REQUIRED_SENTENCE });
@@ -97,5 +105,11 @@ describe('parseSearchQuery', () => {
     expect(parseSearchQuery('  i ')).toEqual({ ok: true, value: { query: 'i', short: true } });
     expect(parseSearchQuery(' ir ')).toEqual({ ok: true, value: { query: 'ir', short: false } });
     expect(parseSearchQuery(['ir', 'br'])).toEqual({ ok: false, sentence: SEARCH_SENTENCE });
+  });
+
+  it('a text holding a NUL character (U+0000) is refused as two values are, never stripped', () => {
+    for (const raw of ['ir\u0000', '\u0000', ` ${'a'.repeat(200)}\u0000 `]) {
+      expect(parseSearchQuery(raw)).toEqual({ ok: false, sentence: SEARCH_SENTENCE });
+    }
   });
 });

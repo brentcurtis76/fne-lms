@@ -313,6 +313,14 @@ describe('POST: write', () => {
     expect(session!.rpc).not.toHaveBeenCalled();
   });
 
+  it('a text holding a NUL character (U+0000): the not-a-text 400, no database call', async () => {
+    signIn('marta');
+    const answer = await write({ body: 'Ho\u0000la' });
+    expect(answer.status).toBe(400);
+    expect(answer.body).toEqual({ error: BODY_REQUIRED });
+    expect(session!.rpc).not.toHaveBeenCalled();
+  });
+
   it('4000 characters after trimming pass', async () => {
     signIn('marta');
     expect((await write({ body: `  ${'x'.repeat(4000)}  ` })).status).toBe(200);
@@ -379,6 +387,14 @@ describe('PATCH and DELETE: the author’s own comment', () => {
     expect(await edit(irenes, { body: ' ' })).toMatchObject({ status: 400, body: { error: BODY_REQUIRED } });
     expect(await edit(irenes, {})).toMatchObject({ status: 400, body: { error: BODY_REQUIRED } });
     expect(await edit(irenes, { body: 'x'.repeat(4001) })).toMatchObject({ status: 400, body: { error: BODY_TOO_LONG } });
+    expect(session!.rpc).not.toHaveBeenCalled();
+  });
+
+  it('an edit holding a NUL character (U+0000): the not-a-text 400 before any database call', async () => {
+    signIn('irene');
+    const answer = await edit(irenes, { body: 'cam\u0000bio' });
+    expect(answer.status).toBe(400);
+    expect(answer.body).toEqual({ error: BODY_REQUIRED });
     expect(session!.rpc).not.toHaveBeenCalled();
   });
 

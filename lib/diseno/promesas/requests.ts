@@ -148,13 +148,13 @@ export interface PromesaFields {
   }>;
 }
 
-const nullableString = (value: unknown) => value === null || typeof value === 'string';
+const nullableString = (value: unknown) => value === null || isCleanString(value);
 const nullableNumber = (value: unknown) => value === null || (typeof value === 'number' && Number.isFinite(value));
 const onlyKeys = (row: Row, keys: readonly string[]) => Object.keys(row).every((k) => keys.includes(k));
 
 /** The form of each field's value; the database says whether the value itself is valid. */
 const FIELD_FORMS: Readonly<Record<PromesaFieldKey, (value: unknown) => boolean>> = {
-  practica_key: (v) => typeof v === 'string',
+  practica_key: isCleanString,
   nivel_partida: nullableNumber,
   nivel_prometido: nullableNumber,
   fecha: nullableString,

@@ -97,13 +97,15 @@ describe('POST /api/diseno/promesas/[id]/reconocimientos', () => {
       { texto: 'Bien', hitoKey: 'no-uuid' },
       { texto: 'Bien', hitoKey: 5 },
       { texto: 7 },
-      { texto: 'Bien\u0000hecho' },
       {},
       ['Bien'],
       'Bien',
     ]) {
       expect(await post(PROMESA, body)).toMatchObject({ status: 400, body: { error: RECONOCIMIENTO_BODY_SENTENCE } });
     }
+    const nul = await post(PROMESA, { texto: 'Bien\u0000hecho' });
+    expect(nul.status).toBe(400);
+    expect(nul.body).toEqual({ error: RECONOCIMIENTO_BODY_SENTENCE });
     expect(rpc).not.toHaveBeenCalled();
   });
 

@@ -228,6 +228,21 @@ describe('PUT /api/diseno/promesas/[id]: the save', () => {
     expect(session!.rpc).not.toHaveBeenCalled();
   });
 
+  it('a text field holding a NUL character (U+0000): the wrong kind’s 400, before the view and the write', async () => {
+    const p = seedPromesa(world);
+    signIn('marta');
+    for (const key of ['practica_key', 'fecha', 'evidencia', 'en_apoyo_de']) {
+      for (const value of ['a\u0000b', 3]) {
+        const answer = await save(p.id, { expectedState: 'borrador', expectedRevision: 1, fields: { [key]: value } });
+        expect(answer.status, key).toBe(400);
+        expect(answer.body, key).toEqual({ error: 'No se pudieron leer los cambios de la promesa. Vuelve a cargar la página e inténtalo de nuevo.' });
+      }
+    }
+    expect(session!.rpc).not.toHaveBeenCalled();
+    expect(p.revision).toBe(1);
+    expect(world.writes).toEqual([]);
+  });
+
   it('a returned promesa is saved too; a made one is not (the database refuses: 409)', async () => {
     const back = seedPromesa(world, { state: 'devuelta', round: 1, contraparte: 'lucia', revision: 6 });
     signIn('marta');
@@ -472,7 +487,9 @@ describe('POST /api/diseno/promesas/[id]/acto: the acts', () => {
       body: { code: 'invalid_transition' },
     });
     expect(await act(p.id, actBody(p, 'avance', { texto: 'x', hito_key: PR_NONE }))).toMatchObject({ status: 400 });
-    expect(await act(p.id, actBody(p, 'avance', { texto: 'a\u0000b' }))).toMatchObject({ status: 400, body: { error: ACT_BODY } });
+    const nulAvance = await act(p.id, actBody(p, 'avance', { texto: 'a\u0000b' }));
+    expect(nulAvance.status).toBe(400);
+    expect(nulAvance.body).toEqual({ error: ACT_BODY });
     expect(await act(p.id, actBody(p, 'renegociar', { expectedRevision: undefined, reason: 'x' }))).toMatchObject({
       status: 400,
       body: { error: 'Falta saber qué versión de la promesa tienes a la vista. Vuelve a cargar la página e inténtalo de nuevo.' },
@@ -636,10 +653,12 @@ describe('POST /api/diseno/promesas/[id]/acto: the acts', () => {
       { ...actBody(p, 'aceptar'), expectedTermsId: undefined },
       { ...actBody(p, 'aceptar'), expectedState: 'aceptada' },
       { ...actBody(p, 'aceptar'), comment: 3 },
-      { ...actBody(p, 'aceptar'), comment: 'a\u0000b' },
     ]) {
       expect(await act(p.id, body)).toMatchObject({ status: 400, body: { error: ACT_BODY } });
     }
+    const nulComment = await act(p.id, { ...actBody(p, 'aceptar'), comment: 'a\u0000b' });
+    expect(nulComment.status).toBe(400);
+    expect(nulComment.body).toEqual({ error: ACT_BODY });
     expect(await act(p.id, actBody(p, 'aceptar', { expectedRevision: 'x' }))).toMatchObject({ status: 400, body: { error: REVISION_REQUIRED } });
     signIn('raul');
     expect(await act(p.id, actBody(p, 'cuenta_conmigo'))).toMatchObject({ status: 400, body: { error: 'Indica a qué condición respondes.' } });

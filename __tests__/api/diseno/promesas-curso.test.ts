@@ -231,6 +231,16 @@ describe('GET ?buscar=: the people who may be named in a condición', () => {
     expect(callsOf(session!, 'diseno_promesa_people')[1]).toEqual({ p_diseno_id: D_5A, p_query: 'a'.repeat(100) });
   });
 
+  it('a search holding a NUL character (U+0000): 400 with the list’s sentence only, before the database', async () => {
+    signIn('marta');
+    for (const buscar of ['ra\u0000u', '\u0000', `${'a'.repeat(99)}\u0000`]) {
+      const answer = await call(D_5A, 'GET', undefined, { buscar });
+      expect(answer.status).toBe(400);
+      expect(answer.body).toEqual({ error: 'No se pudo cargar la lista de personas. Inténtalo de nuevo.' });
+    }
+    expect(session!.rpc).not.toHaveBeenCalled();
+  });
+
   it('fewer than two letters: an empty list (the database’s answer)', async () => {
     signIn('marta');
     expect((await call(D_5A, 'GET', undefined, { buscar: 'r' })).body).toEqual({ people: [] });
@@ -347,6 +357,19 @@ describe('POST: a new draft', () => {
       expect(session!.rpc).not.toHaveBeenCalled();
     }
   );
+
+  it('a text field holding a NUL character (U+0000): the wrong kind’s 400, before the form and the write', async () => {
+    for (const key of ['practica_key', 'fecha', 'evidencia', 'en_apoyo_de']) {
+      signIn('marta');
+      for (const value of ['a\u0000b', 3]) {
+        const answer = await call(D_5A, 'POST', { fields: { ...(key === 'practica_key' ? {} : { practica_key: 'ev-1-1' }), [key]: value } });
+        expect(answer.status, key).toBe(400);
+        expect(answer.body, key).toEqual({ error: 'No se pudieron leer los cambios de la promesa. Vuelve a cargar la página e inténtalo de nuevo.' });
+      }
+      expect(session!.rpc, key).not.toHaveBeenCalled();
+    }
+    expect(world.writes).toEqual([]);
+  });
 
   it('a failed door or write: 500 with the general sentence, never the database text', async () => {
     signIn('marta', { errors: { diseno_promesa_form: { code: '57014', message: 'timeout' } } });

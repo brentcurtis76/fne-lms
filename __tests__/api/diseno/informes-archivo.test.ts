@@ -374,6 +374,16 @@ describe('POST /api/diseno/informes/[id]/retirar', () => {
     expect(mocks.dispatch).not.toHaveBeenCalled();
   });
 
+  it('a reason holding a NUL character (U+0000) is answered as a reason that is not a text; nothing is withdrawn', async () => {
+    signIn('nora');
+    const answer = await withdraw(INFORME, { reason: 'Motivo\u0000inventado' });
+    expect(answer).toEqual(await withdraw(INFORME, { reason: 7 }));
+    expect(answer).toEqual({ status: 400, body: { error: expect.any(String), code: 'bad_reason' } });
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+    signIn('sofia');
+    expect(await withdraw(INFORME, { reason: 'Motivo\u0000inventado' })).toEqual(NOT_FOUND);
+  });
+
   it.each(['sofia', 'marta', null] as Array<PersonKey | null>)('%s gets 404', async (person) => {
     signIn(person);
     expect(await withdraw(INFORME, { reason: 'Motivo inventado' })).toEqual(NOT_FOUND);

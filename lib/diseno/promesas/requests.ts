@@ -21,6 +21,7 @@ import {
   type SeguimientoAct,
 } from '../seguimiento/payload';
 import { CIERRE_ACT_SPECS, type CierreAct } from '../cierre/payload';
+import { isCleanString } from '../shared/nul';
 
 /** The acts of release 3 the act route accepts (a person's acts, without 'editar'). */
 export type PromesaRouteActR3 =
@@ -300,7 +301,7 @@ export function parseActBody(act: PromesaRouteAct, body: Row): ParsedAct {
     for (const key of ownKeys) {
       const value = body[key];
       if (value === undefined || value === null) continue;
-      if (key === 'condicionId' ? !isUuid(value) : typeof value !== 'string') return { ok: false, reason: 'body' };
+      if (key === 'condicionId' ? !isUuid(value) : !isCleanString(value)) return { ok: false, reason: 'body' };
     }
     for (const key of r3.required) {
       const value = body[key];

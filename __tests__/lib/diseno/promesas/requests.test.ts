@@ -104,6 +104,8 @@ describe('parseActBody', () => {
       ['proponer', { act: 'proponer', ...base, expectedRevision: 1, comment: 'x' }],
       ['eliminar', { act: 'eliminar', ...base, state: 'prometida' }],
       ['aceptar', { act: 'aceptar', ...base, comment: 7 }],
+      ['aceptar', { act: 'aceptar', ...base, comment: 'a\u0000b' }],
+      ['revocar', { act: 'revocar', ...base, reason: 'a\u0000b' }],
       ['cuenta_conmigo', { act: 'cuenta_conmigo', ...base, condicionId: 'c1' }],
       ['aceptar', { act: 'aceptar', expectedRound: 1, expectedTermsId: TERMS }],
       ['aceptar', { act: 'aceptar', ...base, expectedState: 'aceptada' }],

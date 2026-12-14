@@ -472,6 +472,7 @@ describe('POST /api/diseno/promesas/[id]/acto: the acts', () => {
       body: { code: 'invalid_transition' },
     });
     expect(await act(p.id, actBody(p, 'avance', { texto: 'x', hito_key: PR_NONE }))).toMatchObject({ status: 400 });
+    expect(await act(p.id, actBody(p, 'avance', { texto: 'a\u0000b' }))).toMatchObject({ status: 400, body: { error: ACT_BODY } });
     expect(await act(p.id, actBody(p, 'renegociar', { expectedRevision: undefined, reason: 'x' }))).toMatchObject({
       status: 400,
       body: { error: 'Falta saber qué versión de la promesa tienes a la vista. Vuelve a cargar la página e inténtalo de nuevo.' },
@@ -635,6 +636,7 @@ describe('POST /api/diseno/promesas/[id]/acto: the acts', () => {
       { ...actBody(p, 'aceptar'), expectedTermsId: undefined },
       { ...actBody(p, 'aceptar'), expectedState: 'aceptada' },
       { ...actBody(p, 'aceptar'), comment: 3 },
+      { ...actBody(p, 'aceptar'), comment: 'a\u0000b' },
     ]) {
       expect(await act(p.id, body)).toMatchObject({ status: 400, body: { error: ACT_BODY } });
     }

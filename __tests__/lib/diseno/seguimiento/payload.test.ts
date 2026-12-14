@@ -75,6 +75,58 @@ describe('parseSpecKeys', () => {
     expect(parseSpecKeys(CIERRE_ACT_SPECS.declarar_cumplimiento, { nivelAlcanzado: 0 })).toEqual({ ok: false, reason: 'missing', code: 'links_required' });
   });
 
+  it('a text holding a NUL character (U+0000) is refused as a value of the wrong kind, never sent on', () => {
+    const NUL = 'a\u0000b';
+    const LINK = { url: 'https://a.example.org', label: 'A' };
+    const TERMS = { reason: 'x', nivel_prometido: null, fecha: null, evidencia: null, condiciones: [], hitos: [] };
+    const CUMPLE = {
+      nivelAlcanzado: 3,
+      evidenceLinks: [LINK],
+      materialLegado: [LINK],
+      queFunciono: 'x',
+      queNoFunciono: 'x',
+      queRecomiendo: 'x',
+    };
+    // Each answer is the one the same key gives today for a value that is not a string.
+    expect(parseSpecKeys(ALL.avance, { texto: NUL })).toEqual({ ok: false, reason: 'body' });
+    expect(parseSpecKeys(ALL.avance, { texto: 3 })).toEqual({ ok: false, reason: 'body' });
+    for (const key of ['queFunciono', 'queNoFunciono', 'queRecomiendo']) {
+      expect(parseSpecKeys(ALL.declarar_cumplimiento, { ...CUMPLE, [key]: NUL }), key).toEqual({ ok: false, reason: 'body' });
+    }
+    expect(parseSpecKeys(ALL.declarar_cumplimiento, CUMPLE).ok).toBe(true);
+    expect(parseSpecKeys(ALL.proponer_reparacion, { texto: NUL, nuevaPromesaFollows: false })).toEqual({ ok: false, reason: 'body' });
+    expect(parseSpecKeys(ALL.declarar_satisfaccion, { reconocimiento: NUL })).toEqual({ ok: false, reason: 'body' });
+    expect(parseSpecKeys(ALL.hito_satisfaccion, { hitoKey: HITO, reconocimiento: NUL })).toEqual({ ok: false, reason: 'body' });
+    expect(parseSpecKeys(ALL.avance, { texto: 'x', links: [{ url: 'https://a.example.org', label: NUL }] })).toEqual({
+      ok: false,
+      reason: 'missing',
+      code: 'invalid_links',
+    });
+    expect(parseSpecKeys(ALL.avance, { texto: 'x', links: [{ url: 'https://a.example.org/\u0000' }] })).toEqual({
+      ok: false,
+      reason: 'missing',
+      code: 'invalid_links',
+    });
+    expect(parseSpecKeys(ALL.declarar_cumplimiento, { ...CUMPLE, materialLegado: [{ url: LINK.url, label: NUL }] })).toEqual({
+      ok: false,
+      reason: 'missing',
+      code: 'material_required',
+    });
+    expect(parseSpecKeys(ALL.rechazar_renegociacion, { comment: NUL })).toEqual({ ok: false, reason: 'body' });
+    expect(parseSpecKeys(ALL.declarar_hito, { hitoKey: HITO, note: 'x', links: [LINK], peopleNamed: NUL })).toEqual({
+      ok: false,
+      reason: 'body',
+    });
+    expect(parseSpecKeys(ALL.renegociar, { ...TERMS, fecha: NUL })).toEqual({ ok: false, reason: 'body' });
+    expect(parseSpecKeys(ALL.renegociar, { ...TERMS, hitos: [{ nombre: NUL }] })).toEqual({ ok: false, reason: 'body' });
+    expect(parseSpecKeys(ALL.renegociar, { ...TERMS, hitos: [{ nombre: 3 }] })).toEqual({ ok: false, reason: 'body' });
+    expect(parseSpecKeys(ALL.renegociar, { ...TERMS, condiciones: [{ texto: NUL, provider_id: HITO }] })).toEqual({
+      ok: false,
+      reason: 'body',
+    });
+    expect(parseSpecKeys(ALL.renegociar, { ...TERMS, condiciones: [{ texto: 'x', provider_id: HITO }], hitos: [{ nombre: 'y' }] }).ok).toBe(true);
+  });
+
   it('present keys pass null on; optional keys leave null out', () => {
     const r = parseSpecKeys(ALL.renegociar, { reason: 'x', nivel_prometido: null, fecha: null, evidencia: null, condiciones: [], hitos: [] });
     expect(r).toEqual({ ok: true, payload: { reason: 'x', nivel_prometido: null, fecha: null, evidencia: null, condiciones: [], hitos: [] } });

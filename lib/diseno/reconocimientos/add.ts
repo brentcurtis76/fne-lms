@@ -13,6 +13,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PROMESA_GENERAL_SENTENCE, mapPromesaError, type MappedPromesaError } from '../promesas/errors';
+import { isCleanString } from '../shared/nul';
 
 export const RECONOCIMIENTO_MAX_CHARS = 280;
 
@@ -51,7 +52,7 @@ export function parseReconocimientoBody(body: unknown): ParsedReconocimiento {
   if (rawHito === undefined || rawHito === null) hitoKey = null;
   else if (typeof rawHito === 'string' && UUID_FORM.test(rawHito)) hitoKey = rawHito.toLowerCase();
   else return { ok: false };
-  if (typeof row.texto !== 'string') return { ok: false };
+  if (!isCleanString(row.texto)) return { ok: false };
   const texto = row.texto.trim();
   if (texto === '') return { ok: false, code: 'texto_required' };
   if ([...texto].length > RECONOCIMIENTO_MAX_CHARS) return { ok: false, code: 'text_too_long' };

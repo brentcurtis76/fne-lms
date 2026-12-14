@@ -12,6 +12,8 @@
  * Pure: no database, no request object.
  */
 
+import { isCleanString } from '../shared/nul';
+
 type Row = Record<string, unknown>;
 
 const UUID_FORM = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -19,14 +21,14 @@ const DAY_FORM = /^\d{4}-\d{2}-\d{2}$/;
 
 const isRow = (value: unknown): value is Row => typeof value === 'object' && value !== null && !Array.isArray(value);
 const onlyKeys = (row: Row, keys: readonly string[]) => Object.keys(row).every((k) => keys.includes(k));
-const nullableString = (value: unknown) => value === null || typeof value === 'string';
+const nullableString = (value: unknown) => value === null || isCleanString(value);
 
 /** One condición of a list, as the save route sends it (`condicion_key` absent or null: a new condición). */
 export function isCondicionItem(raw: unknown): boolean {
   if (!isRow(raw) || !onlyKeys(raw, ['condicion_key', 'texto', 'provider_id'])) return false;
   if (raw.condicion_key !== undefined && !nullableString(raw.condicion_key)) return false;
   if (raw.texto !== undefined && !nullableString(raw.texto)) return false;
-  return typeof raw.provider_id === 'string';
+  return isCleanString(raw.provider_id);
 }
 
 /** One hito of a list, as the save route sends it (`hito_key` absent or null: a new hito). */
@@ -40,8 +42,8 @@ export function isHitoItem(raw: unknown): boolean {
 /** One link `{ url, label? }`: a string url and, when given, a string label (the database checks «https://» and lengths). */
 function isLinkItem(raw: unknown, labelRequired: boolean): boolean {
   if (!isRow(raw) || !onlyKeys(raw, ['url', 'label'])) return false;
-  if (typeof raw.url !== 'string') return false;
-  if (labelRequired) return typeof raw.label === 'string' && raw.label.trim() !== '';
+  if (!isCleanString(raw.url)) return false;
+  if (labelRequired) return isCleanString(raw.label) && raw.label.trim() !== '';
   return raw.label === undefined || nullableString(raw.label);
 }
 
@@ -109,7 +111,7 @@ export interface ActSpec {
 }
 
 const FORMS: Readonly<Record<KeyForm, (value: unknown) => boolean>> = {
-  text: (v) => typeof v === 'string',
+  text: isCleanString,
   uuid: (v) => typeof v === 'string' && UUID_FORM.test(v),
   boolean: (v) => typeof v === 'boolean',
   level: (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 4,

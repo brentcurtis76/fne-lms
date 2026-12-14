@@ -97,6 +97,7 @@ describe('POST /api/diseno/promesas/[id]/reconocimientos', () => {
       { texto: 'Bien', hitoKey: 'no-uuid' },
       { texto: 'Bien', hitoKey: 5 },
       { texto: 7 },
+      { texto: 'Bien\u0000hecho' },
       {},
       ['Bien'],
       'Bien',

@@ -636,6 +636,7 @@ async function openLoadDialog(
   const proposal = answer(page, PROPOSAL_API);
   await row.getByRole('button', { name: button, exact: true }).click();
   const dialog = page.getByTestId('cargar-informe');
+  await expect(dialog.getByTestId('guia-g04')).toBeVisible();
   await expect(dialog).toBeVisible();
   // The dialog's title is «<button> · <the row's label>» (CargarInforme); its text, not its drawn case.
   const heading = dialog.getByRole('heading', { name: new RegExp(`^${button} · `) });

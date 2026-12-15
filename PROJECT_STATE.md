@@ -1,3 +1,7 @@
+## Diseño 2027 · 14 December 2026 · private video guide release
+
+Branch `feat/d27-private` on `c5a007714`. Sixteen Spanish guides open in context from Legados through closure and repair. The Diseño, school and community headers also offer the complete stage-based library. Signed-in users with existing access can stream the private examples. The 48 recordings and transcripts are encrypted before entering Git and require a server-only production key. No migration, permission or school configuration change. The local build, lint, type check, 42 Diseño browser scenarios and 14,603 database tests passed. Vitest across runs passed 28,709 with 18 skips before encryption and all 1,365 focused checks passed on the encrypted release. [Independent review request](docs/planning/reviews/fase-d27-guides-review-request.md) includes the remaining hosted and physical-device checks.
+
 ## D27 review — 2026-12-14 · release verification follow-up
 
 PR #249 stopped in CI before rehearsal. The report test now checks the assignment history that distinguishes an unrelated teacher from a former owner. A fresh local database passed 41/41 Diseño browser checks. The unit job had reported success despite a worker crash. Three suites now simulate only dates and timers. An uninterrupted UTC run completed all 1,104 files with 28,706 passes and 18 existing skips. Only tests, the unit timeout and documentation changed after `e69e4dab1`. See [release verification](docs/planning/reviews/fase-d27-review-review-request.md#release-check-follow-up).

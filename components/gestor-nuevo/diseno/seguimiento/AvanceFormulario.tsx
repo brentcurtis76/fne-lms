@@ -1,3 +1,4 @@
+import Guia from '../guias/Guia';
 import React, { useEffect, useState } from 'react';
 import { Button, Dialog, Field, Notice, Select, Textarea } from '../../../ui/kit';
 import { EnlacesEditor, FILA_VACIA, useEnvio } from './Enlaces';
@@ -87,6 +88,7 @@ export default function AvanceFormulario({ open, hitos, contraparteName, onClose
       }
     >
       <div className="space-y-4" ref={rechazo.ref}>
+        {!cerrado && <Guia id="g11" />}
         <Field label={T.queAvanzaste} required error={missing ? T.textoRequired : undefined}>
           <Textarea
             rows={5}

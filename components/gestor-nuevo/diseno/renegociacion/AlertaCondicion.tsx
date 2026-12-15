@@ -1,3 +1,4 @@
+import Guia from '../guias/Guia';
 import React, { useEffect, useState } from 'react';
 import { Badge, Button, Dialog, Field, Notice, Textarea } from '../../../ui/kit';
 import { CONDICION_ALERT_INFO } from '../../../../lib/diseno/shared';
@@ -76,6 +77,7 @@ export function AvisarCondicion({ open, condicionTexto, providerName, contrapart
         <p className="text-gray-700" data-testid="avisar-aviso">
           {T.avisarAviso(providerName, contraparteName)}
         </p>
+        <Guia id="g12" />
         <Field label={T.LABEL_QUE_PASA} required help={T.QUE_PASA_AYUDA} error={missing ? T.QUE_PASA_REQUERIDO : undefined}>
           <Textarea
             rows={4}
@@ -182,6 +184,7 @@ export default function AlertaCondicion(props: AlertaCondicionProps) {
       {puedeResponder ? (
         <div className="space-y-2 rounded-md border border-gray-200 p-3" ref={rechazoRespuesta.ref} data-testid="alerta-tu-respuesta">
           <p className="text-sm text-gray-700">{T.proveedorAlertaIntro(props.realizadorName)}</p>
+          <Guia id="g12" />
           <Field label={T.comentarioPara(props.realizadorName)} help={T.COMENTARIO_AYUDA_ALERTA}>
             <Textarea
               rows={2}

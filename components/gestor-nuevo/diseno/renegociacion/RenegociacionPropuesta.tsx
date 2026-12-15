@@ -1,3 +1,4 @@
+import Guia from '../guias/Guia';
 import React, { useId, useState } from 'react';
 import { Badge, Button, Card, CardBody, CardHeader, CardTitle, Field, Notice, Textarea } from '../../../ui/kit';
 import { NivelMarca } from '../../NivelMarca';
@@ -321,6 +322,7 @@ export default function RenegociacionPropuesta(props: RenegociacionPropuestaProp
 
           {puedeAceptar || puedeRechazar ? (
             <div className="space-y-3 rounded-md border border-gray-200 p-3" data-testid="renegociacion-tu-respuesta">
+              <Guia id="g13" />
               <h3 className="font-semibold text-gray-900">{T.TU_RESPUESTA}</h3>
               <p className="text-sm text-gray-700">
                 {r.contraparte_accepted ? T.CONTRAPARTE_YA_ACEPTASTE : T.contraparteIntro(props.realizadorName)}

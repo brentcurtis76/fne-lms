@@ -1,3 +1,4 @@
+import Guia from '../guias/Guia';
 import React from 'react';
 import Link from 'next/link';
 import { ArrowRight, Check } from 'lucide-react';
@@ -92,6 +93,7 @@ export default function Resumen(props: ResumenProps) {
               {props.contraparteName ? T.QUEDARA_HECHA(props.contraparteName, props.conCondiciones) : T.QUEDARA_HECHA_SIN_NOMBRE(props.conCondiciones)}
             </Notice>
           ) : null}
+          {props.bloqueo === null && !props.stopped && <Guia id="g03" />}
           {props.stopped && status.kind === 'conflict' ? (
             <ConflictNotice message={status.message} onRecargar={props.onRecargar} testId="resumen-conflicto" />
           ) : null}

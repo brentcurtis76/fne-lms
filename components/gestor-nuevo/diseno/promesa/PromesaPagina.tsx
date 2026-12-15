@@ -1,3 +1,4 @@
+import Guia from '../guias/Guia';
 import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -822,6 +823,10 @@ export default function PromesaPagina({ view: first, inicioPropio = true }: Prom
                   .
                 </Notice>
               ) : null}
+              {view.caller.is_realizador && (
+                view.proponer_bloqueado ? <Guia id="g07" /> :
+                view.state === 'propuesta' || offered('proponer') ? <Guia id="g03" /> : null
+              )}
               {view.caller.is_realizador && view.state === 'devuelta' ? (
                 <Notice tone="neutral" data-testid="promesa-devuelta">
                   Tu promesa volvió para ajustarla. Lee el comentario en la historia, edítala y vuelve a proponerla.
@@ -1023,6 +1028,7 @@ export default function PromesaPagina({ view: first, inicioPropio = true }: Prom
                 <CardTitle as="h2">Tu respuesta</CardTitle>
               </CardHeader>
               <CardBody className="space-y-3">
+                {!yaAcepto && <Guia id="g09" />}
                 <p className="text-sm text-gray-700">
                   {yaAcepto
                     ? `Eres la contraparte de ${realizador ?? 'esta promesa'}. Ya aceptaste su promesa: quedará «Prometida» cuando cada condición tenga un «Cuenta conmigo». Todavía puedes devolvérsela para conversarla.`
@@ -1083,6 +1089,9 @@ export default function PromesaPagina({ view: first, inicioPropio = true }: Prom
                 </span>
               </CardHeader>
               <CardBody>
+                {view.state === 'propuesta' && view.condiciones.some(c => providerOffers(c.condicion_id).length > 0) && (
+                  <Guia id="g10" />
+                )}
                 <ul className="divide-y divide-gray-200">
                   {view.condiciones.map((condicion) => {
                     const badge = condicionBadge(view, condicion);

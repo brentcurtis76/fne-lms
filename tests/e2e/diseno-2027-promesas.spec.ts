@@ -1239,6 +1239,9 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
     const outsider = await as(browser, 'directivoSecondary');
     await expectNotFound(outsider, promesaPath(randomUUID()));
     await expectNotFound(outsider, HOME_PATH);
+    for (const path of ['05.mp4', '05.webm', '05.vtt']) {
+      await expectRouteNotFound(await outsider.request.get('/api/diseno/guias/' + path), 'guides unavailable with Diseño off');
+    }
     // The course's real diseño when an earlier run opened it, else a made-up one: the answer is the same.
     const disenoId = (await existingDiseno(courseKey))?.id ?? randomUUID();
     for (const key of ['inactiveConsultor', 'directivo', 'consultorAssigned'] as const) {
@@ -1321,6 +1324,73 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
     await removeNotices(R3_TYPES);
   });
 
+  test('Guides: the library loads only the requested example, plays all 16 and offers timed Spanish text', async ({ browser }) => {
+    test.setTimeout(LONG_TEST_TIMEOUT);
+    const page = await as(browser, 'inactiveConsultor');
+    const media: string[] = [];
+    const record = (request: Request) => {
+      if (request.url().includes('/api/diseno/guias/')) media.push(request.url());
+    };
+    page.on('request', record);
+    try {
+      expect((await page.goto(HOME_PATH))?.status()).toBe(200);
+      await expect(page.getByTestId('guia-g01')).toBeVisible();
+      await page.getByTestId('guias-abrir').click();
+      const library = page.getByTestId('guias-biblioteca');
+      await expect(library.getByRole('button', { name: /Ver video/ })).toHaveCount(16);
+      expect(media).toEqual([]);
+      if (!process.env.DISENO_GUIDES_KEY) {
+        // Public CI cannot access the private recordings, even for an eligible viewer.
+        for (const ext of ['mp4', 'webm', 'vtt']) {
+          expect((await page.request.get('/api/diseno/guias/05.' + ext)).status()).toBe(404);
+        }
+        await page.keyboard.press('Escape');
+        await expect(library).toHaveCount(0);
+        return;
+      }
+      const format = await page.evaluate(() =>
+        document.createElement('video').canPlayType('video/mp4; codecs="avc1.64001F, mp4a.40.2"') ? 'mp4' : 'webm',
+      );
+      for (let i = 1; i <= 16; i++) {
+        const id = String(i).padStart(2, '0');
+        media.length = 0;
+        await library.getByTestId('guia-g' + id).click();
+        const player = library.locator('video');
+        await expect(player).toHaveCount(1);
+        await expect.poll(() => player.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: SERVER_WAIT }).toBeGreaterThan(0);
+        expect(await player.evaluate((v: HTMLVideoElement) => v.currentSrc)).toContain('/guias/' + id + '.' + format);
+        await library.getByTestId('guia-texto-g' + id).click();
+        await expect(library.getByTestId('guia-frase-g' + id + '-1')).toBeVisible();
+        expect(media.some(url => url.endsWith(id + '.vtt'))).toBe(true);
+        expect(media.every(url => url.includes('/guias/' + id + '.'))).toBe(true);
+        if (id === '05') {
+          await library.getByTestId('guia-frase-g05-5').click();
+          await expect.poll(() => player.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(20);
+        }
+        await library.getByTestId('guia-cerrar-g' + id).click();
+        await expect(player).toHaveCount(0);
+      }
+      await page.keyboard.press('Escape');
+      await expect(library).toHaveCount(0);
+      for (const ext of ['mp4', 'webm']) {
+        const url = '/api/diseno/guias/05.' + ext;
+        const head = await page.request.head(url);
+        expect(head.status()).toBe(200);
+        expect(head.headers()['cache-control']).toContain('private');
+        const size = Number(head.headers()['content-length']);
+        for (const range of ['0-1', '-2', String(size - 2) + '-']) {
+          const result = await page.request.get(url, { headers: { Range: 'bytes=' + range } });
+          expect(result.status()).toBe(206);
+          expect(await result.body()).toHaveLength(2);
+        }
+        expect((await page.request.get(url, { headers: { Range: 'bytes=' + size + '-' } })).status()).toBe(416);
+      }
+      expect((await page.request.get('/api/diseno/guias/17.mp4')).status()).toBe(404);
+    } finally {
+      page.off('request', record);
+    }
+  });
+
   test('S5b S24 S6b the course page: three tabs as links, «Hacer una promesa» only for Marta, the ruta, the legado, every link answers', async ({
     browser,
   }) => {
@@ -1344,6 +1414,7 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
     await expect(marta.getByTestId('curso-tab-ruta')).toHaveAttribute('href', coursePath(diseno.id, 'ruta'));
     const hacer = marta.getByTestId('curso-hacer-promesa');
     await expect(hacer).toHaveText('Hacer una promesa');
+    await expect(marta.getByTestId('guia-g02')).toBeVisible();
     await expect(hacer).toHaveAttribute('href', formPath(diseno.id));
     await expect(marta.getByTestId('curso-vista')).toHaveAttribute('data-vista', 'promesas');
     await expect(marta.getByTestId('curso-aside')).toBeVisible();
@@ -1353,6 +1424,7 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
     await marta.getByTestId('curso-tab-legado').click();
     await expect(marta).toHaveURL(new RegExp(`${HOME_PATH}/${diseno.id}\\?vista=legado$`));
     await expect(marta.getByTestId('curso-tab-legado')).toHaveAttribute('aria-current', 'page');
+    await expect(marta.getByTestId('guia-g01')).toBeVisible();
     await expect(marta.getByTestId('curso-legado-titulo')).toHaveText(INFORME_TITLE);
     await expect(marta.getByTestId('visor-pagina')).toHaveText('Página 1 de 1');
     await keepLinks();
@@ -1499,6 +1571,8 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
     await expect(form.getByTestId('tarjeta-2').getByTestId('nivel-sin-registro')).toContainText(SIN_REGISTRO);
     // S13: no contraparte, said on card 6 and instead of the button.
     await expect(form.getByTestId('tarjeta-6').getByTestId('contraparte-ninguna')).toContainText(SIN_CONTRAPARTE);
+    await expect(form.getByTestId('guia-g07')).toBeVisible();
+    await expect(form.getByTestId('guia-g03')).toHaveCount(0);
 
     p1 = await fillNewDraft(marta, {
       partida: 1,
@@ -1521,6 +1595,14 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
         providers: [pid.raul],
       });
     const resumen = marta.getByTestId('resumen');
+    await form.getByTestId('guia-g05').click();
+    await expect(form.locator('video')).toBeVisible();
+    await form.getByTestId('guia-g06').click();
+    await expect(form.locator('video')).toHaveCount(1);
+    await expect(form.getByTestId('guia-g05')).toHaveAttribute('aria-expanded', 'false');
+    await form.getByTestId('guia-cerrar-g06').click();
+    await expect(form.getByTestId('condicion-texto')).toHaveValue(COND_ONE);
+    await expect(form.getByTestId('hito-nombre')).toHaveValue('Primer hito sintético');
     const blocked = resumen.getByTestId('proponer-sin-contraparte');
     await expect(blocked).toContainText(SIN_CONTRAPARTE);
     await expect(blocked).toContainText(SIN_CONTRAPARTE_SIGUE);
@@ -1543,6 +1625,7 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
     const row = ana.locator(`[data-testid="contraparte-fila"][data-persona="${ids.marta}"]`);
     await expect(row).toContainText(names.marta);
     await expect(row).toContainText('No puede proponer');
+    await expect(ana.getByTestId('guia-g08')).toBeVisible();
     await row.getByTestId('contraparte-asignar').click();
     const dialog = ana.getByTestId('asignar-dialogo');
     await expect(dialog).toBeVisible();
@@ -1566,6 +1649,8 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
     await expect(form.getByTestId('tarjeta-6').getByTestId('contraparte-nombre')).toHaveText(names.lucia);
     await expect(marta.getByTestId('proponer')).toHaveText('Proponer promesa');
     await expect(marta.getByTestId('proponer-sin-contraparte')).toHaveCount(0);
+    await expect(marta.getByTestId('guia-g03')).toBeVisible();
+    await expect(marta.getByTestId('guia-g07')).toHaveCount(0);
   });
 
   test('S29 S10 S11b a draft: Irene and Bruno read it; Ana, Sofía and Nora see the count on the board and nothing else; Carla and Diego find nothing', async ({
@@ -1733,6 +1818,8 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
     await expect(lucia).toHaveURL(new RegExp(`${promesaPath(p1)}$`));
     await expect(lucia.getByTestId('promesa-te-propone')).toBeVisible();
     const accepted = answer(lucia, actApi(p1), 'POST');
+    await expect(lucia.getByTestId('guia-g09')).toBeVisible();
+    await expect(lucia.getByTestId('guia-g10')).toHaveCount(0);
     await lucia.getByTestId('acto-aceptar').click();
     expect((await accepted).status()).toBe(200);
     await expect(lucia.getByTestId('promesa-aviso')).toHaveText('Aceptaste la promesa.');
@@ -1752,6 +1839,8 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
     const condicion = raul.locator(`[data-testid="condicion"][data-condicion-id="${cond1.id}"]`);
     await expect(condicion.getByTestId('condicion-tu-respuesta')).toBeVisible();
     const answered = answer(raul, actApi(p1), 'POST');
+    await expect(raul.getByTestId('guia-g10')).toBeVisible();
+    await expect(raul.getByTestId('guia-g09')).toHaveCount(0);
     await condicion.getByTestId('acto-cuenta-conmigo').click();
     expect((await answered).status()).toBe(200);
     await expect(raul.getByTestId('promesa-aviso')).toHaveText('Respondiste «Cuenta conmigo».');
@@ -2126,6 +2215,10 @@ test.describe('Diseño 2027, release 3: making promesas', () => {
     await expect(ver).toHaveText('Ver el legado');
     await expect(ver).toHaveAttribute('aria-expanded', 'false');
     await expect(marta.getByTestId('legado-lector')).toHaveCount(0);
+    await marta.getByTestId('guia-g05').click();
+    await expect(marta.locator('video')).toBeVisible();
+    await expectNoSideways(marta, 'the open guide');
+    await marta.getByTestId('guia-cerrar-g05').click();
     await expectNoSideways(marta, 'the form');
     await ver.click();
     await expect(ver).toHaveAttribute('aria-expanded', 'true');

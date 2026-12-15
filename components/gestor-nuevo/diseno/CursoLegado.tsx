@@ -1,3 +1,4 @@
+import Guia from './guias/Guia';
 import React from 'react';
 import { Button, Card, CardBody, EmptyState, PageHeader, TabLinks } from '../../ui/kit';
 import type { DisenoLegado, DisenoPage } from '../../../lib/diseno/reader';
@@ -147,6 +148,8 @@ export default function CursoLegado({ page, vista, isACargo, callerPersonId, pro
       />
       <div className="mt-4 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
         <div className="min-w-0" data-testid="curso-vista" data-vista={vista}>
+          {vista === 'legado' && page.subjectKind === 'course' && <Guia id="g01" />}
+          {vista === 'promesas' && isACargo && <Guia id="g02" />}
           {vista === 'legado' ? (
             <LegadoTab page={page} />
           ) : vista === 'ruta' ? (

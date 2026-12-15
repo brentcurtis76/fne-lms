@@ -382,7 +382,10 @@ describe('nothing of release 4', () => {
     for (const word of ['Avance', 'avance', 'Renegociar', 'renegoci', 'Reclamo', 'Reparación', 'Declarar', 'Cerrar el hito', 'cumplimiento', 'Satisfacción', 'Reconocimiento', 'Revocar']) {
       expect(container.textContent).not.toContain(word);
     }
-    expect(container.querySelectorAll('button')).toHaveLength(0);
+    // The only buttons on these tabs open contextual help. No release 4 act belongs here.
+    const buttons = Array.from(container.querySelectorAll('button'), (button) => button.dataset.testid);
+    expect(buttons).toEqual(vista === 'promesas' ? ['guia-g02'] : vista === 'legado' ? ['guia-g01'] : []);
+    expect(container.querySelector('video')).toBeNull();
     for (const link of Array.from(container.querySelectorAll('a'))) {
       expect(link.getAttribute('href')).toMatch(
         new RegExp(`^/diseno/(${DISENO}(\\?vista=(legado|ruta)|/promesas/nueva)?|promesas/[0-9a-f-]{36})$`)

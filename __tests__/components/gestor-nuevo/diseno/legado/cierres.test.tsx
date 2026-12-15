@@ -2,7 +2,7 @@
 /**
  * Diseño 2027, release 4: in the tab «Legado», how last year's promesas of the course closed (S17's screen). The
  * shape of the route's answer (`diseno_legado_cierres`), the section with what was promised, how it closed, the three
- * texts and a revoked promesa's reason; and the tab exactly as before when the route answers 404, fails, or holds no
+ * texts and a revoked promesa's reason; and the tab with just its guide and legacy state when the route answers 404, fails, or holds no
  * closing. Invented people, ids and links.
  */
 import React from 'react';
@@ -215,13 +215,14 @@ describe('the tab «Legado» with closings and without', () => {
     ['a failure', () => fetchMock.mockRejectedValue(new Error('red'))],
     ['an empty list', () => respond(200, { ...ANSWER, cierres: [] })],
     ['another form', () => respond(200, { cierres: 'x' })],
-  ])('is exactly as before on %s', async (_label, setUp) => {
+  ])('keeps the guide and empty state on %s', async (_label, setUp) => {
     setUp();
     const before = tab();
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     await Promise.resolve();
     const vista = before.getByTestId('curso-vista');
-    expect(vista.children).toHaveLength(1);
+    expect(vista.children).toHaveLength(2);
+    expect(within(vista).getByTestId('guia-g01')).toHaveAttribute('aria-expanded', 'false');
     expect(within(vista).getByTestId('curso-sin-legado')).toBeInTheDocument();
     expect(within(vista).queryByTestId('legado-cierres')).not.toBeInTheDocument();
   });
@@ -231,7 +232,8 @@ describe('the tab «Legado» with closings and without', () => {
     tab();
     const section = await screen.findByTestId('legado-cierres');
     const vista = screen.getByTestId('curso-vista');
-    expect(Array.from(vista.children).map((child) => child.getAttribute('data-testid'))).toEqual(['curso-sin-legado', 'legado-cierres']);
+    expect(vista.firstElementChild).toContainElement(screen.getByTestId('guia-g01'));
+    expect(Array.from(vista.children).slice(1).map((child) => child.getAttribute('data-testid'))).toEqual(['curso-sin-legado', 'legado-cierres']);
     expect(within(section).getAllByTestId('legado-cierre')).toHaveLength(2);
   });
 

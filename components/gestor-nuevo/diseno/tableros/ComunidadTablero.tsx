@@ -1,3 +1,4 @@
+import Biblioteca from '../guias/Biblioteca';
 import React from 'react';
 import Link from 'next/link';
 import {
@@ -201,7 +202,7 @@ export default function ComunidadTablero({ board, vista }: ComunidadTableroProps
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6" data-testid="comunidad-tablero">
-      <PageHeader eyebrow="Gestor de Cambio" title={comunidadTitle(board.year)} description={descripcion} />
+      <PageHeader eyebrow="Gestor de Cambio" title={comunidadTitle(board.year)} description={descripcion} actions={<Biblioteca />} />
       {askable.length > 0 ? (
         <TabLinks
           label="Vistas del diseño de mi comunidad"

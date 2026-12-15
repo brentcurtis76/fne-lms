@@ -1,3 +1,4 @@
+import Guia from '../guias/Guia';
 import React, { useId, useState } from 'react';
 import { Button, Card, CardBody, CardHeader, CardTitle, Checkbox, Field, Notice, Textarea } from '../../../ui/kit';
 import {
@@ -98,6 +99,7 @@ export function ReparacionForm({
           {devuelta}
         </p>
       ) : null}
+      {!cerrado && <Guia id="g16" />}
       <Field label={REPARACION.campo} required error={missing ? REPARACION.requerido : undefined}>
         <Textarea
           rows={4}
@@ -201,6 +203,7 @@ export function RespuestaReparacion({
         {REPARACION.responder}
       </h3>
       <p className="text-sm text-gray-700">{respuestaReparacionIntro(realizadorName)}</p>
+      <Guia id="g16" />
       {puedeDevolver ? (
         <Field label={REPARACION.comentario} help={REPARACION.comentarioAyuda} error={missing ? REPARACION.comentarioRequerido : undefined}>
           <Textarea

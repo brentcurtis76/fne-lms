@@ -1371,6 +1371,7 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     // Marta writes an avance with a link.
     await marta.getByTestId('acto-avance').click();
     const avanceDialog = marta.getByTestId('avance-dialogo');
+    await expect(avanceDialog.getByTestId('guia-g11')).toBeVisible();
     await expect(avanceDialog).toBeVisible();
     await avanceDialog.getByTestId('avance-texto').fill(AVANCE);
     await avanceDialog.getByTestId('avance-enlaces-url-0').fill(AVANCE_LINK);
@@ -1506,6 +1507,7 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     const condicion = marta.locator(`[data-testid="condicion"][data-condicion-id="${cond.id}"]`);
     await condicion.getByTestId('alerta-avisar').click();
     const avisar = marta.getByTestId('avisar-dialogo');
+    await expect(avisar.getByTestId('guia-g12')).toBeVisible();
     await expect(avisar.getByRole('heading', { name: 'Esta condición no se está cumpliendo', exact: true })).toBeVisible();
     await avisar.getByTestId('avisar-comentario').fill(ALERTA);
     await acted(marta, p1, () => avisar.getByTestId('avisar-confirmar').click(), DONE.alerta_condicion);
@@ -1530,6 +1532,7 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     await openFromHome(raul, 'alerta', alertWaits, p1);
     const raulCondicion = raul.locator(`[data-testid="condicion"][data-condicion-id="${cond.id}"]`);
     const tuRespuesta = raulCondicion.getByTestId('alerta-tu-respuesta');
+    await expect(tuRespuesta.getByTestId('guia-g12')).toBeVisible();
     await tuRespuesta.getByTestId('alerta-respuesta-comentario').fill(ALERTA_RESPUESTA);
     await acted(raul, p1, () => tuRespuesta.getByTestId('alerta-resuelta').click(), DONE.responder_alerta);
     await expect(raulCondicion.getByTestId('alerta-condicion')).toHaveAttribute('data-alerta', 'resolved');
@@ -1572,6 +1575,7 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
       await openPromesa(marta, p1);
       await marta.getByTestId('acto-renegociar').click();
       const dialog = marta.getByTestId('renegociar-dialogo');
+      await expect(dialog.getByTestId('guia-g13')).toBeVisible();
       await expect(dialog).toBeVisible();
       await dialog.getByTestId('renegociar-fecha').fill(fecha);
       if (condicionTexto) await dialog.getByTestId('renegociar-condicion').first().getByTestId('renegociar-condicion-texto').fill(condicionTexto);
@@ -1730,6 +1734,7 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     await expect(declararCumplimiento).toBeEnabled();
     await declararCumplimiento.click();
     const dialog = marta.getByTestId('cumplimiento-dialogo');
+    await expect(dialog.getByTestId('guia-g14')).toBeVisible();
     await expect(dialog).toBeVisible();
     await dialog.getByTestId('cumplimiento-confirmar').click();
     await expect(dialog.getByText('Elige el nivel que alcanzaron.', { exact: true })).toBeVisible();
@@ -1763,6 +1768,7 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     const cumplimientoWaits = `${names.marta} declaró cumplida su promesa: «${practicas[0].practicaName}»`;
     await openFromHome(lucia, 'cumplimiento', cumplimientoWaits, p1);
     const satisfaccion = lucia.getByTestId('satisfaccion-cierre');
+    await expect(satisfaccion.getByTestId('guia-g15')).toBeVisible();
     await satisfaccion.getByTestId('acto-declarar-satisfaccion').click();
     await expect(satisfaccion.getByText('Escribe tu reconocimiento; es necesario para declarar satisfacción.', { exact: true })).toBeVisible();
     await satisfaccion.getByTestId('satisfaccion-reconocimiento').fill(SATISFACCION);
@@ -1869,6 +1875,7 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     await openPromesa(marta, p2);
     await expect(marta.getByTestId('aviso-reclamo')).toBeVisible();
     const form = marta.getByTestId('reparacion-form');
+    await expect(form.getByTestId('guia-g16')).toBeVisible();
     await form.getByTestId('reparacion-campo').fill(REPARACION_1);
     await acted(marta, p2, () => form.getByTestId('acto-proponer-reparacion').click(), DONE.proponer_reparacion);
     await expect(marta.getByTestId('reparacion-decision')).toHaveText('Espera respuesta');
@@ -1886,6 +1893,7 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     const reparacionWaits = `${names.marta} te propone una reparación: «${practicas[1].practicaName}»`;
     await openFromHome(lucia, 'reparacion', reparacionWaits, p2);
     const respuesta = lucia.getByTestId('respuesta-reparacion');
+    await expect(respuesta.getByTestId('guia-g16')).toBeVisible();
     await respuesta.getByTestId('acto-devolver-reparacion').click();
     await expect(respuesta.getByText('Escribe un comentario; es necesario para devolver.', { exact: true })).toBeVisible();
     await respuesta.getByTestId('respuesta-reparacion-comentario').fill(REPARACION_DEVUELTA);
@@ -2105,6 +2113,8 @@ test.describe('Diseño 2027, release 4: realising and closing a promesa', () => 
     ] as const) {
       await marta.getByTestId(button).click();
       await expect(marta.getByTestId(dialogId), `${button} opens its window`).toBeVisible();
+      // The window can paint before Radix moves the keyboard focus into it.
+      await expect(marta.getByTestId(dialogId).locator(':focus')).toHaveCount(1);
       await marta.keyboard.press('Escape');
       await expect(marta.getByTestId(dialogId)).toHaveCount(0);
     }

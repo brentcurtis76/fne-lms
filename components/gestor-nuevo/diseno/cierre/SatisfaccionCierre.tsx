@@ -1,3 +1,4 @@
+import Guia from '../guias/Guia';
 import React, { useState } from 'react';
 import { Button, Card, CardBody, CardHeader, CardTitle, Field, Notice, Textarea } from '../../../ui/kit';
 import {
@@ -77,6 +78,7 @@ export function SatisfaccionCierre({
         <CardTitle as="h2">{SATISFACCION.titulo}</CardTitle>
       </CardHeader>
       <CardBody className="space-y-3">
+        {!cerrado && <Guia id="g15" />}
         <p className="text-sm text-gray-700">{satisfaccionIntro(realizadorName, declaredAt)}</p>
         {conCampo ? (
           <Field

@@ -1,3 +1,4 @@
+import Guia from '../guias/Guia';
 import React, { useId } from 'react';
 import Link from 'next/link';
 import { X } from 'lucide-react';
@@ -229,6 +230,7 @@ export function PracticaCard(props: PracticaCardProps) {
 
   return (
     <CardShell no={1} status={practicaKey ? completa : undefined} error={props.error}>
+      <Guia id="g02" />
       {props.pedidaOcupada ? (
         <Notice tone="warning" data-testid="practica-pedida-ocupada">
           {T.PRACTICA_OCUPADA_AVISO}{' '}
@@ -458,6 +460,7 @@ export function CondicionesCard(props: CondicionesCardProps) {
   return (
     <CardShell no={4} status={status} error={props.error}>
       <p className="text-sm text-gray-700">{T.CONDICIONES_INTRO}</p>
+      <Guia id="g05" />
       {condiciones.length > 0 ? (
         <ul className="space-y-3">
           {condiciones.map((c, i) => {
@@ -542,6 +545,7 @@ export function HitosCard(props: HitosCardProps) {
   return (
     <CardShell no={5} status={status} error={props.error}>
       <Notice tone="neutral">{T.HITOS_AYUDA}</Notice>
+      <Guia id="g06" />
       {hitos.length > 0 ? (
         <ol className="space-y-3">
           {hitos.map((h, i) => {
@@ -675,6 +679,7 @@ export function ContraparteCard(props: ContraparteCardProps) {
               </Link>
             </Notice>
           )}
+          {status !== null && <Guia id="g07" />}
         </div>
         <div className="min-w-0" data-testid="quien-la-vera">
           <h3 className="text-sm font-semibold text-gray-900">{T.LABEL_QUIEN_VE}</h3>

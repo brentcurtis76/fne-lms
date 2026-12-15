@@ -1,3 +1,4 @@
+import Guia from '../diseno/guias/Guia';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Checkbox, Dialog, Field, Input, LoadingBlock, Notice, Textarea } from '../../ui/kit';
 import type { LegadoSubject } from '../../../lib/diseno/legados';
@@ -463,6 +464,7 @@ export default function CargarInforme({ schoolId, year, subject, onClose, onLoad
           </div>
         )}
 
+        <Guia id="g04" />
         <Field label="Archivo" required help="Un PDF de hasta 20 MB." error={errores.archivo}>
           <Input type="file" accept="application/pdf,.pdf" onChange={elegirArchivo} disabled={ocupado} data-testid="cargar-archivo" />
         </Field>

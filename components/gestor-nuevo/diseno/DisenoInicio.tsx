@@ -1,3 +1,5 @@
+import Guia from './guias/Guia';
+import Biblioteca from './guias/Biblioteca';
 import React from 'react';
 import { Badge, Button, Card, CardBody, PageHeader } from '../../ui/kit';
 import type { DisenoCurso, DisenoHome } from '../../../lib/diseno/reader';
@@ -112,6 +114,7 @@ export default function DisenoInicio({ home }: { home: Home }) {
       <PageHeader
         eyebrow="Gestor de Cambio"
         title="Diseño 2027"
+        actions={<Biblioteca />}
         description={
           nuevo
             ? home.misCursos.length > 0
@@ -131,6 +134,7 @@ export default function DisenoInicio({ home }: { home: Home }) {
             </h2>
             <span className="text-sm text-gray-700">{cursosLine(home.misCursos.length)}</span>
           </div>
+          {home.misCursos.some(course => course.subjectKind === 'course') && <Guia id="g01" />}
           <ul className="space-y-4">
             {home.misCursos.map((curso) => (
               <Curso

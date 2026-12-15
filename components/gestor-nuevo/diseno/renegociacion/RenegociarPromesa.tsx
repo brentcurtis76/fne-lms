@@ -1,3 +1,4 @@
+import Guia from '../guias/Guia';
 import React, { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { Badge, Button, Dialog, Field, Input, Notice, Select, Textarea } from '../../../ui/kit';
@@ -135,6 +136,7 @@ export default function RenegociarPromesa(props: RenegociarPromesaProps) {
           <p className="text-sm text-gray-600">{T.RENEGOCIAR_INTRO_CONDICIONES}</p>
         </div>
 
+        {!cerrado && <Guia id="g13" />}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label={T.LABEL_FECHA_NUEVA}

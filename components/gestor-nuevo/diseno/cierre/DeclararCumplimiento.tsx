@@ -1,3 +1,4 @@
+import Guia from '../guias/Guia';
 import React, { useEffect, useId, useState } from 'react';
 import { Button, Dialog, Field, Notice, Select, Textarea } from '../../../ui/kit';
 import { LEVELS, LEVEL_NAMES, isLevel } from '../../../../lib/diseno/shared';
@@ -232,6 +233,7 @@ export function DeclararCumplimiento({ open, nivelPrometido, busy, error, onClos
           </Select>
         </Field>
 
+        {!cerrado && <Guia id="g14" />}
         <Field label={CUMPLIMIENTO.evidencia} required group help={CUMPLIMIENTO.evidenciaAyuda} error={errores.evidenciaLista}>
           <EnlacesEditor
             nombre={CUMPLIMIENTO.evidencia}

@@ -1,3 +1,4 @@
+import Guia from '../guias/Guia';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Badge,
@@ -320,6 +321,7 @@ export default function Contrapartes({ schoolId, year }: ContrapartesProps) {
         Quién responde a quién
       </h2>
 
+      {puedeAsignar && people.length > 0 && <Guia id="g08" />}
       {people.length === 0 ? (
         <EmptyState
           headingLevel={3}

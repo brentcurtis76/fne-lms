@@ -32,6 +32,8 @@ const nextConfig = {
   },
 
   experimental: {
+    // Private, range-served tutorials belong only to this API function.
+    outputFileTracingIncludes: { '/api/diseno/guias/*': ['./media/diseno/*.gcm'] },
     esmExternals: true,
     optimizePackageImports: ['@heroicons/react', 'lucide-react'],
   },

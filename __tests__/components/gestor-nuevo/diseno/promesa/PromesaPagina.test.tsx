@@ -119,9 +119,9 @@ const A_CARGO = { is_realizador: true, is_contraparte: false, is_provider: false
 const CONTRAPARTE = { is_realizador: false, is_contraparte: true, is_provider: false };
 const PROVIDER = { is_realizador: false, is_contraparte: false, is_provider: true };
 
-/** Every button's accessible name, the comments stub has none. */
+/** Workflow actions only. Each role's guide controls are asserted separately. */
 function buttonNames(): string[] {
-  return screen.queryAllByRole('button').map((b) => (b.textContent ?? '').trim()).sort();
+  return screen.queryAllByRole('button').filter(b => !b.matches('[data-testid^="guia-g"]')).map((b) => (b.textContent ?? '').trim()).sort();
 }
 
 function yellowButtons(): HTMLElement[] {
@@ -163,22 +163,25 @@ afterEach(() => {
 });
 
 describe('each view shows exactly its acts', () => {
-  const cases: Array<{ name: string; view: PromesaView; buttons: string[]; editar: boolean }> = [
+  const cases: Array<{ name: string; view: PromesaView; buttons: string[]; guide?: string; editar: boolean }> = [
     {
       name: 'person a cargo, «Borrador»',
       view: vista({ caller: A_CARGO, puede: [{ act: 'proponer' }, { act: 'eliminar' }, { act: 'editar' }] }),
+      guide: 'guia-g03',
       buttons: ['Eliminar borrador', 'Proponer promesa'],
       editar: true,
     },
     {
       name: 'person a cargo, «Propuesta»',
       view: vista({ caller: A_CARGO, state: 'propuesta', proposal_round: 1, terms_id: TERMS, puede: [{ act: 'retirar' }] }),
+      guide: 'guia-g03',
       buttons: ['Retirar la propuesta'],
       editar: false,
     },
     {
       name: 'person a cargo, «Devuelta»',
       view: vista({ caller: A_CARGO, state: 'devuelta', proposal_round: 1, puede: [{ act: 'proponer' }, { act: 'editar' }, { act: 'retirar' }] }),
+      guide: 'guia-g03',
       buttons: ['Proponer promesa', 'Retirar la propuesta'],
       editar: true,
     },
@@ -197,6 +200,7 @@ describe('each view shows exactly its acts', () => {
     {
       name: 'contraparte, «Propuesta»',
       view: vista({ caller: CONTRAPARTE, state: 'propuesta', proposal_round: 1, terms_id: TERMS, puede: [{ act: 'aceptar' }, { act: 'devolver' }] }),
+      guide: 'guia-g09',
       buttons: ['Aceptar promesa', 'Devolver con un comentario'],
       editar: false,
     },
@@ -213,6 +217,7 @@ describe('each view shows exactly its acts', () => {
           { act: 'no_puedo', condicion_id: COND_1 },
         ],
       }),
+      guide: 'guia-g10',
       buttons: ['Cuenta conmigo', 'No puedo'],
       editar: false,
     },
@@ -228,6 +233,7 @@ describe('each view shows exactly its acts', () => {
     it(c.name, () => {
       render(<PromesaPagina view={c.view} />);
       expect(buttonNames()).toEqual([...c.buttons].sort());
+      expect(screen.queryAllByTestId(/^guia-g/).map(b => b.dataset.testid)).toEqual(c.guide ? [c.guide] : []);
       expect(yellowButtons().length).toBeLessThanOrEqual(1);
       const editar = screen.queryByRole('link', { name: 'Editar' });
       if (c.editar) {

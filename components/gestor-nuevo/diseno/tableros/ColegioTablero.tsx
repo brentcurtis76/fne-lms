@@ -1,3 +1,4 @@
+import Biblioteca from '../guias/Biblioteca';
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -192,6 +193,7 @@ export default function ColegioTablero({ schoolId, schoolName, board, vista }: C
       <PageHeader
         eyebrow="Gestor de Cambio"
         title={colegioTitle(board.year)}
+        actions={<Biblioteca />}
         description={`${schoolName} · Los cursos, las personas a cargo y sus promesas, y las vías del colegio.`}
       />
       <TabLinks

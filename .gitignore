@@ -209,3 +209,7 @@ tests/e2e/.auth/
 
 # Redesign picture harness (docs/plan/redesign/harness): the kept list of browser-test results is part of the record.
 !docs/plan/redesign/harness/*.json
+
+# Plain guides and keys belong outside this public repository.
+/media/diseno/*
+!/media/diseno/D27-*.gcm
